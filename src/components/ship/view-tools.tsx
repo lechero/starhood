@@ -21,15 +21,15 @@ interface Face {
 
 export const viewFaces = {
   look: { name: () => 'Look', word: 'Look from one place towards another', ink: '#ffda8b', icon: (_, size) => <Glyph name="focus" size={size} /> },
-  angle: { name: on => on ? 'Top' : 'Tilt', word: 'Tilted, or from straight above', ink: '#96eaff', once: true, icon: (on, size) => <AngleIcon above={on()} size={size} /> },
+  angle: { name: on => on ? 'Top' : 'Tilt', word: 'Tilted, or from straight above', ink: '#dedbd3', once: true, icon: (on, size) => <AngleIcon above={on()} size={size} /> },
   grid: { name: () => 'Grid', word: 'A 3D grid round the nearest world', ink: '#87efcd', icon: (_, size) => <Glyph name="cube" size={size} /> },
-  paths: { name: () => 'Paths', word: 'Your course and where things go', ink: '#8fd4ff', icon: (_, size) => <Glyph name="route" size={size} /> },
+  paths: { name: () => 'Paths', word: 'Your course and where things go', ink: '#cdcac2', icon: (_, size) => <Glyph name="route" size={size} /> },
   ranges: { name: () => 'Ranges', word: 'Other ships and how far you see', ink: '#ff9fb0', icon: (_, size) => <Glyph name="radar" size={size} /> },
-  orbits: { name: () => 'Orbits', word: 'The orbits of the worlds', ink: '#b9c8ff', layer: true, icon: (_, size) => <Glyph name="orbit" size={size} /> },
-  names: { name: () => 'Names', word: 'Names and notes on the chart', ink: '#ffe3a8', layer: true, icon: (_, size) => <Glyph name="flag" size={size} /> },
+  orbits: { name: () => 'Orbits', word: 'The orbits of the worlds', ink: '#cfccc4', layer: true, icon: (_, size) => <Glyph name="orbit" size={size} /> },
+  names: { name: () => 'Names', word: 'Names and notes on the chart', ink: '#f6f5f2', layer: true, icon: (_, size) => <Glyph name="flag" size={size} /> },
   belt: { name: () => 'Belt', word: 'The asteroid belt and its ports', ink: '#e0b894', layer: true, icon: (_, size) => <Glyph name="stars" size={size} /> },
   route: { name: () => 'Route', word: 'The whole crossing at a glance', ink: '#c6aeff', once: true, icon: (_, size) => <DeckIcon name="course" size={size} /> },
-  inspect: { name: () => 'Inspect', word: 'Go round the ship and pan freely', ink: '#a6f0ff', once: true, icon: (_, size) => <Glyph name="ship" size={size} /> },
+  inspect: { name: () => 'Inspect', word: 'Go round the ship and pan freely', ink: '#ffd694', once: true, icon: (_, size) => <Glyph name="ship" size={size} /> },
   cinema: { name: () => 'Cinema', word: 'The camera finds its own angles', ink: '#f2a6ff', icon: (_, size) => <Glyph name="camera" size={size} /> },
 } as const satisfies Record<string, Face>;
 

@@ -1,33 +1,33 @@
 @scope (:root) {
 /* Local flights share the port board with the town and the helm. */
 .uc-traffic {display:grid;gap:8px;flex-shrink:0}
-.uc-contacts {background:#0b1c2b;border:1px solid #94d8ff32;border-radius:12px;overflow:hidden}
-.uc-ships,.uc-vessel>button {display:flex;align-items:center;gap:11px;width:100%;min-height:48px;cursor:pointer;text-align:left;padding:5px 12px;color:#edfbff;font:600 14px/1.3 var(--font-sans)}
-.uc-ships::after {content:'+';margin-left:auto;color:#93e5ff}
+.uc-contacts {background:#17191d;border:1px solid #d1cec632;border-radius:12px;overflow:hidden}
+.uc-ships,.uc-vessel>button {display:flex;align-items:center;gap:11px;width:100%;min-height:48px;cursor:pointer;text-align:left;padding:5px 12px;color:#f9f8f6;font:600 14px/1.3 var(--font-sans)}
+.uc-ships::after {content:'+';margin-left:auto;color:#dad7cf}
 .uc-ships[aria-expanded=true]::after {content:'−'}
-.uc-ships svg,.uc-vessel svg {color:#81dffc}
-.uc-traffic p,.uc-proposal span {margin:0;padding:0 12px 12px;color:#bad3e6;font:500 13px/1.45 var(--font-sans)}
-.uc-vessel {border-top:1px solid #a7d6ff1f}
-.uc-vessel > button:is(:hover,[aria-expanded=true]),.uc-ships:hover {background:#13324c}
-.uc-vessel > button small {display:block;color:#a6c1d9;font:500 12px/1.4 var(--font-sans)}
-.uc-vessel > button img,.uc-vessel > button svg {width:42px;height:44px;object-fit:cover;object-position:top;border-radius:8px;background:#1a374f}
+.uc-ships svg,.uc-vessel svg {color:#d2cfc8}
+.uc-traffic p,.uc-proposal span {margin:0;padding:0 12px 12px;color:#d1cfca;font:500 13px/1.45 var(--font-sans)}
+.uc-vessel {border-top:1px solid #d3d0c81f}
+.uc-vessel > button:is(:hover,[aria-expanded=true]),.uc-ships:hover {background:#3a2a12}
+.uc-vessel > button small {display:block;color:#babdc3;font:500 12px/1.4 var(--font-sans)}
+.uc-vessel > button img,.uc-vessel > button svg {width:42px;height:44px;object-fit:cover;object-position:top;border-radius:8px;background:#2f3239}
 .uc-vessel > button svg {padding:8px}
-.uc-vessel > button i {margin-left:auto;color:#93e5ff;font:16px var(--font-mono)}
-.uc-proposal {display:grid;padding:12px;gap:8px;background:#112b41}
+.uc-vessel > button i {margin-left:auto;color:#dad7cf;font:16px var(--font-mono)}
+.uc-proposal {display:grid;padding:12px;gap:8px;background:#24272d}
 .uc-proposal span {padding:0}
 .uc-ship-name {display:flex;align-items:center;gap:8px}
 .uc-inspect {display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;
-  border:1px solid #82d9ff63;border-radius:10px;background:#10293eeb;color:#a6e9ff;cursor:pointer;pointer-events:auto;font:650 14px var(--font-sans)}
-.uc-inspect:is(:focus-visible,:hover) {background:#214965;color:white}
-.uc-manifest {display:grid;gap:5px;border-bottom:1px solid #8cc9ff31;padding-bottom:9px;color:#c7e1ef;font:500 13px/1.35 var(--font-sans)}
+  border:1px solid #cfccc463;border-radius:10px;background:#22252beb;color:#e0ddd5;cursor:pointer;pointer-events:auto;font:650 14px var(--font-sans)}
+.uc-inspect:is(:focus-visible,:hover) {background:#3f424a;color:white}
+.uc-manifest {display:grid;gap:5px;border-bottom:1px solid #c5c2ba31;padding-bottom:9px;color:#dedcd8;font:500 13px/1.35 var(--font-sans)}
 .uc-manifest b {color:#efefee;margin-bottom:3px}
 .uc-manifest > div {display:flex;justify-content:space-between;gap:8px}
 .uc-manifest strong {white-space:nowrap;color:#ffd58b}
-.uc-reports {flex:none;border:1px solid #94d8ff32;border-radius:12px;background:#0b1c2b}
-.uc-reports summary {cursor:pointer;padding:13px 12px;color:#9be2fc;font:600 14px/1.4 var(--font-sans)}
+.uc-reports {flex:none;border:1px solid #d1cec632;border-radius:12px;background:#17191d}
+.uc-reports summary {cursor:pointer;padding:13px 12px;color:#d9d5ce;font:600 14px/1.4 var(--font-sans)}
 .uc-reports :is(.uc-list,.uc-lines) {padding:0 6px 6px}
 .uc-traffic .uc-go {min-height:46px}
-.sd[data-hud] [data-tool=couple] {background:#113947;color:#b5ffe8;border-color:#76ebcd7d}
+.sd[data-hud] [data-tool=couple] {background:#2f3138;color:#b5ffe8;border-color:#76ebcd7d}
 @media (max-width:760px) {
   .sd[data-hud] [data-tool=couple] {width:var(--control);padding:0;font-size:12px;line-height:1.04}
   .sd[data-hud] [data-tool=couple] svg {display:none}
@@ -36,26 +36,26 @@
 
 /* Bridge conversations use the station stage and scroll behaviour. On a
    wide screen give the captain a full-height window beside the dialogue. */
-.sd > .uc-bridge {background:#071220;outline:none}
+.sd > .uc-bridge {background:#0f1014;outline:none}
 .uc-bridge .uc-cmds {grid-template-columns:minmax(0,1fr);gap:10px}
 .uc-bridge .uc-cmd {justify-content:start;padding:12px 16px}
 .uc-bridge .uc-cmd b {font-size:clamp(14px,1.1vw,18px)}
-.uc-bridge .uc-cmd span {margin-left:auto;font:22px/1 var(--font-sans);color:#89d4ff}
-.uc-bridge .uc-cmd[aria-pressed=true] {background:#143956;box-shadow:inset 0 0 0 1px #83e3ff9e}
+.uc-bridge .uc-cmd span {margin-left:auto;font:22px/1 var(--font-sans);color:#ccc9c2}
+.uc-bridge .uc-cmd[aria-pressed=true] {background:#413018;box-shadow:inset 0 0 0 1px #fac46a9e}
 .uc-bridge .uc-state span:first-child {color:#93f5d6;--ink:#70f5c5}
 .uc-bridge .uc-state .uc-emblem {width:7px;height:7px;margin:0 4px}
 @media (min-width:980px) and (min-height:640px) {
   .sd > .uc-bridge[data-orbit] {
     --edge:clamp(24px,4vw,86px);
     grid-template-columns:51% minmax(0,1fr);grid-template-rows:minmax(150px,0.64fr) auto minmax(0,1.36fr) auto;
-    background:radial-gradient(ellipse at 70% 20%,#12304b,#06101d 65%);
+    background:radial-gradient(ellipse at 70% 20%,#292c33,#0d0e12 65%);
   }
   .uc-bridge[data-orbit] .uc-town-head {display:contents}
   .uc-bridge[data-orbit] .uc-town-art[data-conversation] {grid-column:1;grid-row:1/4;aspect-ratio:auto;max-height:none;height:100%;border-radius:0}
   .uc-bridge[data-orbit] .uc-host {height:min(89%,60vw);left:50%}
   .uc-bridge[data-orbit] .uc-town-title {grid-column:2;grid-row:1;align-self:end;margin:0 var(--edge) 18px}
   .uc-bridge[data-orbit] .uc-town-title small {font-size:12px;letter-spacing:.13em}
-  .uc-bridge[data-orbit] .uc-keeper {grid-column:2;grid-row:2;margin:0 var(--edge);min-height:clamp(100px,16dvh,148px);border-left:3px solid #8ce2ff;padding:20px 24px}
+  .uc-bridge[data-orbit] .uc-keeper {grid-column:2;grid-row:2;margin:0 var(--edge);min-height:clamp(100px,16dvh,148px);border-left:3px solid #d7d3cc;padding:20px 24px}
   .uc-bridge[data-orbit] .uc-keeper p {line-height:1.5}
   .uc-bridge[data-orbit] .uc-town-body {grid-column:2;grid-row:3;padding:20px var(--edge)}
 }
@@ -69,7 +69,7 @@
   .uc-bridge .uc-cmd {padding-block:17px}
 }
 .uc-bridge .uc-go {min-height:46px}
-.uc-bridge .uc-go:disabled {background:#143956;color:#d4e4ed}
+.uc-bridge .uc-go:disabled {background:#31343b;color:#e2e1de}
 
 /* The bridge keeps the speaker visible beside a single service at a time. */
 .uc-bridge .uc-town-body {outline:none;container:services / size}
@@ -78,30 +78,30 @@
 .uc-bridge .uc-back {min-height:44px}
 .uc-services {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .uc-services button,.uc-order-list button,.uc-offer {
-  display:flex;align-items:center;gap:12px;padding:14px 16px;text-align:left;color:#ecf7ff;
-  background:linear-gradient(112deg,#12304b,#0d2136);border:1px solid #8cc9ff31;border-radius:12px;
+  display:flex;align-items:center;gap:12px;padding:14px 16px;text-align:left;color:#f6f5f3;
+  background:linear-gradient(112deg,#292c33,#1c1e24);border:1px solid #c5c2ba31;border-radius:12px;
 }
 .uc-services button {min-height:clamp(72px,9dvh,100px)}
-.uc-services svg,.uc-service svg {flex:none;color:#91dcff}
+.uc-services svg,.uc-service svg {flex:none;color:#d3d0c8}
 .uc-services [data-open=mission] svg,.uc-services [data-open=mission] small {color:#ffd58b}
 .uc-services [data-open=trade] svg,.uc-services [data-open=repairs] svg {color:#82efd1}
 .uc-services button:is(:hover,:focus-visible),.uc-order-list button:is(:hover,:focus-visible,[aria-pressed=true]) {
-  background:#173d59;border-color:#76dff3;
+  background:#44341b;border-color:#f4be62;
 }
 .uc-services span {display:grid;gap:4px;min-width:0}
 .uc-services b,.uc-offer strong {font:640 clamp(14px,1.14vw,19px)/1.22 var(--font-sans)}
 .uc-services small,.uc-brief,.uc-offer span,.uc-order-list small,.uc-service .uc-cmd small {
-  margin:0;color:#b1ccdf;font:500 13px/1.35 var(--font-sans);
+  margin:0;color:#c9c7c3;font:500 13px/1.35 var(--font-sans);
 }
 .uc-service {display:grid;gap:11px;min-width:0}
 .uc-service > header {display:flex;align-items:center;justify-content:space-between;gap:10px}
 .uc-service > header button,.uc-deal-controls button:not(.uc-go) {
-  min-height:44px;min-width:44px;padding-inline:12px;border-radius:10px;background:#13334a;color:#a6eaff;font:620 14px/1.2 var(--font-sans);
+  min-height:44px;min-width:44px;padding-inline:12px;border-radius:10px;background:#2b2e35;color:#e1ddd6;font:620 14px/1.2 var(--font-sans);
 }
-.uc-service > header h3 {margin:0;color:#a2d8ec;text-transform:uppercase;letter-spacing:.13em;font:620 12px/1.2 var(--font-mono)}
+.uc-service > header h3 {margin:0;color:#d1cec6;text-transform:uppercase;letter-spacing:.13em;font:620 12px/1.2 var(--font-mono)}
 .uc-service .uc-go {line-height:1.3}
 .uc-service .uc-go svg {color:inherit}
-.uc-service .uc-cmd small {margin-left:auto;color:#93e5ff}
+.uc-service .uc-cmd small {margin-left:auto;color:#dad7cf}
 .uc-bridge .uc-offer {display:grid;align-items:start;gap:7px}
 .uc-offer progress {display:block;width:100%;height:10px;accent-color:#7eeed8}
 .uc-order-list {display:grid;gap:5px}
@@ -111,7 +111,7 @@
 @container services (max-width:325px) {
   .uc-order-list img {display:none}
 }
-.uc-order-list span {color:#91dfff;font:650 12px var(--font-mono);text-transform:uppercase}
+.uc-order-list span {color:#d5d2ca;font:650 12px var(--font-mono);text-transform:uppercase}
 .uc-order-list span[data-sell] {color:#93f5d6}
 .uc-order-list strong {text-align:right;color:#ffd58b;font:600 13px var(--font-mono)}
 .uc-deal-controls {display:grid;grid-template-columns:44px 30px 44px auto 1fr;align-items:center;gap:7px}
@@ -165,20 +165,20 @@
 }
 .uc-route-tabs {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
 .uc-route-tabs button,.sd .uc-set-course {
-  min-height:44px;border-radius:10px;padding:6px;border:1px solid #335169;
-  color:#bed6e9;background:#10293e;font:620 14px/1.25 var(--font-sans);
+  min-height:44px;border-radius:10px;padding:6px;border:1px solid #474a51;
+  color:#d4d2cd;background:#22252b;font:620 14px/1.25 var(--font-sans);
 }
-.sd .uc-bridge .uc-route-tabs button[aria-pressed=true] {background:#a1e5ff;border-color:#a1e5ff;color:#092636}
-.uc-route-tabs button:is(:hover,:focus-visible) {border-color:#9aeaff}
+.sd .uc-bridge .uc-route-tabs button[aria-pressed=true] {background:#facd83;border-color:#facd83;color:#271d0e}
+.uc-route-tabs button:is(:hover,:focus-visible) {border-color:#dedbd4}
 .sd .uc-set-course {
   display:flex;gap:8px;align-items:center;justify-content:center;width:100%;
-  color:#9cf4df;background:#103637;border-color:#56c5bb;
+  color:#9cf4df;background:#2b2d32;border-color:#56c5bb;
 }
 .sd .uc-set-course svg {flex:none;color:inherit}
-.uc-course-here {margin:0;color:#aac8dd;font:530 13px/1.4 var(--font-sans)}
-.sd .uc-set-course:enabled:is(:hover,:focus-visible) {background:#1b5355;border-color:#b0ffef}
+.uc-course-here {margin:0;color:#c5c3be;font:530 13px/1.4 var(--font-sans)}
+.sd .uc-set-course:enabled:is(:hover,:focus-visible) {background:#43464e;border-color:#b0ffef}
 .uc-list .uc-set-course {margin-top:7px}
-.uc-bridge .uc-incoming {margin-bottom:10px;border-color:#56c5bb;background:#0d2f35}
+.uc-bridge .uc-incoming {margin-bottom:10px;border-color:#56c5bb;background:#26282d}
 .uc-incoming .uc-go {width:100%}
 .uc-bridge[data-service=mission] .uc-service {gap:8px}
 @media (max-width:380px) {
@@ -203,24 +203,24 @@
 .uc-reputation small {text-transform:none;letter-spacing:normal}
 .uc-bridge .uc-trust {letter-spacing:0}
 .uc-captain-name,.uc-trust-summary {display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
-.uc-trust {display:inline-flex;align-items:center;gap:5px;color:#a6cde2;font:600 12px/1.35 var(--font-mono)}
+.uc-trust {display:inline-flex;align-items:center;gap:5px;color:#c9c6c0;font:600 12px/1.35 var(--font-mono)}
 .uc-trust[data-earned],.uc-bridge .uc-services [data-open=reputation] :is(svg,small),
 .uc-bridge .uc-private :is(svg,small),.sd .uc-known,.uc-captains strong {color:#ffd58b}
 .uc-trust[data-earned] svg {fill:#ffce72}
-.uc-bridge .uc-private {border:1px solid #977b48;background:linear-gradient(100deg,#332d25,#132336)}
+.uc-bridge .uc-private {border:1px solid #977b48;background:linear-gradient(100deg,#332d25,#1e2025)}
 .uc-reputation {display:grid;gap:12px}
 .uc-trust-summary strong {color:#ffd58b;font:650 18px/1.2 var(--font-sans)}
-.uc-trust-summary span,.uc-reputation small,.uc-ranks em {color:#b4cfe4;font:500 13px/1.3 var(--font-sans)}
-.uc-ranks {margin:0;padding:0;list-style:none;border-block:1px solid #365069}
+.uc-trust-summary span,.uc-reputation small,.uc-ranks em {color:#cdcbc6;font:500 13px/1.3 var(--font-sans)}
+.uc-ranks {margin:0;padding:0;list-style:none;border-block:1px solid #474a51}
 .uc-ranks li {display:grid;align-items:center;grid-template-columns:30px 1fr auto;gap:10px;padding:10px 0}
-.uc-ranks li + li {border-top:1px solid #243b50}
+.uc-ranks li + li {border-top:1px solid #34363c}
 .uc-ranks div {display:grid;gap:2px}
 .uc-ranks b {font:620 15px/1.2 var(--font-sans)}
-.uc-ranks span {display:grid;place-items:center;height:30px;border-radius:50%;border:1px solid #57778a;color:#c5d6e5;font:600 14px var(--font-mono)}
+.uc-ranks span {display:grid;place-items:center;height:30px;border-radius:50%;border:1px solid #6f7277;color:#d5d3d0;font:600 14px var(--font-mono)}
 .uc-ranks [data-earned] span {background:#ffe5a7;border-color:#ffe5a7;color:#332712}
 .uc-ranks [data-earned] em {color:#90f4d0}
 .uc-captains .uc-contact {display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.uc-captains img {width:46px;height:46px;object-fit:cover;object-position:top;background:#19324b;border-radius:50%}
+.uc-captains img {width:46px;height:46px;object-fit:cover;object-position:top;background:#2b2e35;border-radius:50%}
 .uc-captains .uc-contact b {font:630 15px var(--font-sans)}
 .uc-captains p {margin:3px 0 0}
 .uc-bridge [aria-label="Mission type"] {grid-template-columns:1fr 1.48fr .8fr 1.12fr}

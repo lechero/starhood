@@ -228,8 +228,8 @@ export function drawBattleGrid(
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   const backdrop = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h) * 0.6);
-  backdrop.addColorStop(0, '#0a1e32');
-  backdrop.addColorStop(1, '#030611');
+  backdrop.addColorStop(0, '#191b21');
+  backdrop.addColorStop(1, '#050608');
   ctx.fillStyle = backdrop;
   ctx.fillRect(-w / 2, -h / 2, w, h);
   drawBlockGrid(

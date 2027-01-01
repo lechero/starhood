@@ -150,7 +150,7 @@ export function drawTimeMarks(ctx: Ctx, f: CourseFrame, elapsed: number, worlds:
         across: { x: -(b.y - a.y) / d, y: (b.x - a.x) / d },
       };
     };
-    const next = [on(f.trackPoint(i), f.trackPoint(i + 1), '#c9f5ff')];
+    const next = [on(f.trackPoint(i), f.trackPoint(i + 1), '#eeece6')];
     if (worlds) next.push(on(f.place(f.path.target[i]), f.place(f.path.target[i + 1]), '#ffcb8c'));
     // Marks closer than their own labels say nothing. Earth keeps still on
     // the chart it carries, so only the ship is marked there.
@@ -163,7 +163,7 @@ export function drawTimeMarks(ctx: Ctx, f: CourseFrame, elapsed: number, worlds:
       const r = k ? 4.5 : 3.6;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, TAU);
-      ctx.fillStyle = k ? color + 'b0' : '#061a2b';
+      ctx.fillStyle = k ? color + 'b0' : '#15171c';
       ctx.fill();
       ctx.strokeStyle = p.ink;
       ctx.lineWidth = 1.4;
@@ -191,7 +191,7 @@ export function labelTimeMarks(ctx: Ctx, f: CourseFrame, ticks: Tick[], busy: Bo
       )
         continue;
       busy.push({ ...q, w, h: 12 });
-      ctx.strokeStyle = '#030c18';
+      ctx.strokeStyle = '#090a0e';
       ctx.lineWidth = 3.5;
       ctx.strokeText(p.label, q.x, q.y);
       ctx.fillStyle = p.ink;
@@ -322,9 +322,9 @@ function closeUp(
   ctx.translate(box.x, box.y);
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h / 2, w, h, 13);
-  ctx.fillStyle = '#071523f2';
+  ctx.fillStyle = '#111317f2';
   ctx.fill();
-  ctx.strokeStyle = '#46618b';
+  ctx.strokeStyle = '#595c64';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.clip();
@@ -335,7 +335,7 @@ function closeUp(
   ctx.fillStyle = color;
   ctx.fillText((leaving ? 'Escape from ' : 'Capture at ') + well.body.name, 0, 12 - h / 2, w - 10);
   ctx.font = (large ? 11 : 10) + 'px ui-monospace, monospace';
-  ctx.fillStyle = '#e3f2ff';
+  ctx.fillStyle = '#f1f0ec';
   ctx.fillText(
     leaving
       ? well.at
@@ -352,9 +352,9 @@ function closeUp(
   const globe = Math.max(1.5, well.body.radiusKm * scale);
   if (well.strong) shadeWell(ctx, { x: 0, y: 0 }, globe, well.strong * scale);
   const shade = ctx.createRadialGradient(-globe * 0.4, -globe * 0.45, 0, 0, 0, globe);
-  shade.addColorStop(0, '#f2fbff');
+  shade.addColorStop(0, '#faf9f8');
   shade.addColorStop(0.5, well.body.color);
-  shade.addColorStop(1, '#172a40');
+  shade.addColorStop(1, '#24272d');
   ctx.beginPath();
   ctx.arc(0, 0, globe, 0, TAU);
   ctx.fillStyle = shade;
@@ -362,7 +362,7 @@ function closeUp(
   trace(
     ctx,
     circle({ x: 0, y: 0 }, port.radius * scale, onChart(f, port.radial, turn), onChart(f, port.tangent, turn)),
-    leaving ? '#8bc6f2b8' : stageInk.dock + 'a0',
+    leaving ? '#c1beb7b8' : stageInk.dock + 'a0',
     1.2,
   );
   const along = (from: number, until: number) => {
@@ -383,7 +383,7 @@ function closeUp(
   const fix = (p: CoursePoint, r: number, ink: string) => {
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, TAU);
-    ctx.fillStyle = '#041222';
+    ctx.fillStyle = '#0e1014';
     ctx.fill();
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.6;

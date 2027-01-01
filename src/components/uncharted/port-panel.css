@@ -39,13 +39,13 @@
   .uc-port-panel {
     anchor-name:--port;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);
     position:relative;align-self:end;width:var(--port-width);height:var(--port-height);max-height:100%;
-    margin-left:var(--port-left);border:1px solid #8cc9f16b;border-radius:20px;overflow:hidden;
+    margin-left:var(--port-left);border:1px solid #c3c0b96b;border-radius:20px;overflow:hidden;
     pointer-events:auto;isolation:isolate;
-    background:linear-gradient(140deg,#10273bf7,#061424fa 70%);box-shadow:0 12px 42px #0009;
+    background:linear-gradient(140deg,#212329f7,#101216fa 70%);box-shadow:0 12px 42px #0009;
   }
   .uc-port-foot {
     padding-right:calc(var(--edge-x) + 140px);padding-left:var(--edge-x);
-    background:linear-gradient(transparent,#030a13c9);
+    background:linear-gradient(transparent,#08080bc9);
   }
   .uc-port-foot :is(button,.uc-ship-status,.uc-shore-tip,dialog) {pointer-events:auto}
   .uc-ship-status {
@@ -59,7 +59,7 @@
     padding:0;margin:0;gap:0;pointer-events:auto;background:none;
   }
   .uc-town-title {margin:0;min-width:0;padding:0;pointer-events:none}
-  .uc-town-title small {font-size:10px;letter-spacing:.085em;color:#a6e6ff}
+  .uc-town-title small {font-size:10px;letter-spacing:.085em;color:#dedbd3}
   .uc-town-title h2 {margin:4px 0 0;font-size:26px;line-height:1.04}
   .uc-town-title p,.uc-back kbd {display:none}
   .uc-town-body {
@@ -69,9 +69,9 @@
   .uc-port-close,.uc-back,.uc-change-view,.uc-enlarge {
     position:static;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;
     padding:0 10px;min-width:36px;border-radius:10px;font:620 13px/1.1 var(--font-sans);
-    background:#061726db;box-shadow:inset 0 0 0 1px #acd5fa47;color:#def3ff;
+    background:#131419db;box-shadow:inset 0 0 0 1px #d3cfc847;color:#f0efec;
   }
-  :is(.uc-port-close,.uc-back,.uc-change-view,.uc-enlarge):hover {background:#204764;color:white}
+  :is(.uc-port-close,.uc-back,.uc-change-view,.uc-enlarge):hover {background:#3d4048;color:white}
   .uc-town-tools {display:flex;align-items:center;gap:6px}
 
   &[data-office] {
@@ -82,7 +82,7 @@
     }
     .uc-town-art::after {
       display:block;content:"";position:absolute;inset:0;pointer-events:none;
-      background:linear-gradient(90deg,#03101ded,transparent 72%),linear-gradient(0deg,#081b30a8,transparent 55%);
+      background:linear-gradient(90deg,#0c0e12ed,transparent 72%),linear-gradient(0deg,#16191ea8,transparent 55%);
     }
     .uc-town-art .uc-art {object-fit:cover}
     .uc-host {top:2%;left:75%;height:148%}
@@ -97,7 +97,7 @@
     .uc-port-close,.uc-back {position:relative;inset:auto}
     .uc-back {padding:0;width:40px;height:40px;border-radius:50%}
     .uc-port-close {border-radius:50%}
-    .uc-enlarge {position:absolute;inset:auto 7px 3px auto;height:28px;min-height:28px;background:#06172688}
+    .uc-enlarge {position:absolute;inset:auto 7px 3px auto;height:28px;min-height:28px;background:#13141988}
     .uc-enlarge svg {width:15px}
     /* Drawn small on the picture, but as wide as a thumb to press. */
     .uc-port-close::before,.uc-back::before {content:"";position:absolute;inset:-5px}
@@ -135,7 +135,7 @@
     .uc-town-art,.uc-change-view svg {display:none}
     .uc-town-tools {display:flex;flex:none}
     .uc-town-tools button {font-size:12px;padding:0 8px}
-    .uc-change-view {background:#103450;color:#adecff}
+    .uc-change-view {background:#2c2f36;color:#e3e0d8}
     /* The head is low, so the two switches reach a thumb's height past their edge. */
     .uc-town-tools > :is(.uc-change-view,.uc-back) {position:relative;inset:auto;min-width:44px;&::before {content:"";position:absolute;inset:-5px -3px}}
     .uc-doors {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -318,7 +318,7 @@
     }
   }
   .uc-shore-pip[data-hint]:not([data-open]) .uc-pip-toggle {
-    box-shadow:inset 0 0 0 1px #91e8ff80;border-radius:50%;background:#102e47
+    box-shadow:inset 0 0 0 1px #dcd8d180;border-radius:50%;background:#272a31
   }
   .uc-town[data-panel] .uc-port-banner {min-height:54px;padding:6px 9px;align-items:center}
   .uc-town[data-panel] .uc-port-banner h2 {font-size:20px}

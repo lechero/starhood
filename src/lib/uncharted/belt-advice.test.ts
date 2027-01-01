@@ -77,14 +77,24 @@ describe('Pip at Occator Exchange', () => {
     expect(ceresStep(digging)).toMatchObject({ move: 'recall', pick: 'haulani-rim' });
     expect(ceresStep(ok(recall(digging, 0)))).toMatchObject({ move: 'survey', pick: 'shallows' });
   });
-  it('leads from an empty plot to a filed rock by what the spin gives away', () => {
+  it('leads from an empty plot to a filed rock by what the spin gives away and the drones hear', () => {
     let game: Game = { ...paid(at(6, 'occator', 5_000)), craft: [{ kind: 'wren', name: 'Wren One', pack: 'drill' }] };
     game = ok(survey(game, 'shallows'));
     expect(ceresStep(game)?.text).toMatch(/surveying The Shallows/);
     game = tick(game, facts(game.craft[0].away!.until + 1, 'ceres', 'parked'));
+    const first = ceresStep(game)!;
+    expect(first).toMatchObject({ move: 'sound', text: expect.stringMatching(/has \d signs, .*rubble would fly apart/) });
+    expect(rockOf(first.pick!)!.solid).toBe(true);
+    expect([stepName(game, first), rockWork(first)]).toEqual(['Prospect ' + rockOf(first.pick!)!.name, 'Prospect']);
+    // The drones need neither a shuttle nor a drill.
+    expect(ceresStep({ ...game, craft: [] })).toMatchObject({ move: 'sound', pick: first.pick });
+    game = ok(doStep(game, first));
+    expect(ceresStep(game)).toMatchObject({ at: 'aboard', pick: first.pick, text: expect.stringMatching(/^The drones are listening on .* for another 2 h\.$/) });
+    expect(craftOut(game)).toBe(ceresStep(game)!.text);
+    game = tick(game, facts(game.at + 2 * HOUR + 1, 'ceres', 'parked'));
+    expect(ceresStep({ ...game, craft: [{ kind: 'wren', name: 'Wren One' }] })).toMatchObject({ at: 'yard', pick: 'craft' });
     const step = ceresStep(game)!;
-    expect(step).toMatchObject({ move: 'core', text: expect.stringContaining('rubble would fly apart') });
-    expect(rockOf(step.pick!)!.solid).toBe(true);
+    expect(step).toMatchObject({ move: 'core', pick: first.pick, text: expect.stringMatching(/^The drones heard .* pods\. .*back in 2 h\.$/) });
     game = ok(core(game, step.pick!));
     game = tick(game, facts(game.craft[0].away!.until + 1, 'ceres', 'parked'));
     expect(ceresStep(game)).toMatchObject({ at: 'claims', pick: step.pick });

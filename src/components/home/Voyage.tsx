@@ -174,7 +174,7 @@ export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) 
           <i class="vm-sailed" aria-hidden="true" />
           <div class="vm-courier" aria-hidden="true">
             <svg viewBox="-34 -12 60 24" width="44" height="18">
-              <path class="vm-plume" d="M-15 -3.4 L-34 0 L-15 3.4Z" fill="#8BE4FF" />
+              <path class="vm-plume" d="M-15 -3.4 L-34 0 L-15 3.4Z" fill="#FFBE5C" />
               <path d="M-15 -5h5v-3h13v3h7l9 3.4v3.2L10 5H3v3h-13V5h-5Z" fill="#DCE5F2" />
               <path d="M-8 -8h9v16h-9Z" fill="#5E7894" />
               <path d="M11 -2.4l5 1.6v1.6l-5 1.6Z" fill="#0A1A2E" />

@@ -22,7 +22,7 @@ export function pickedMark(ctx: CanvasRenderingContext2D, p: Point, r: number) {
   for (let i = 0; i < 4; i++) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, (i * TAU) / 4 + 0.35, ((i + 1) * TAU) / 4 - 0.35);
-    ctx.strokeStyle = '#f3fbff';
+    ctx.strokeStyle = '#faf9f8';
     ctx.stroke();
   }
   ctx.restore();

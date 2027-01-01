@@ -11,7 +11,7 @@ body:has(.sd[data-menu]) .sh-header {
   border: 1px solid var(--line); background: var(--deck); color: var(--cyan);
 }
 .sd .sd-menu-shade, .sd .sd-menu-shade:hover:not(:disabled) {
-  display: block; inset: 0; z-index: 5; background: #010712a8;
+  display: block; inset: 0; z-index: 5; background: #050609a8;
 }
 .sd .sd-modes .sd-expand { flex: none; min-width: 34px; padding: 0 7px; color: var(--cyan); }
 .sd .sd-modes .sd-expand svg { display: block; }

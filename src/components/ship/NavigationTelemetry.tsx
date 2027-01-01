@@ -74,11 +74,11 @@ export function StationOrbit(props: { status: DeckStatus }) {
     <Show when={s().orbit && s().local}>
       <div class="sn-orbit">
         <svg viewBox="-45 -45 90 90" aria-label="Station orbit viewed from ecliptic north" role="img">
-          <circle r="42" stroke="#90d5ff36" fill="#030b16b8" />
+          <circle r="42" stroke="#cecbc336" fill="#08090cb8" />
           <circle
             r="1"
             transform={ring()}
-            stroke="#bce1ff90"
+            stroke="#dedbd490"
             stroke-width="1"
             vector-effect="non-scaling-stroke"
             fill="none"
@@ -101,13 +101,13 @@ export function StationOrbit(props: { status: DeckStatus }) {
             preserveAspectRatio="xMidYMid slice"
             clip-path="url(#sn-disc)"
           />
-          <path transform={'scale(' + disc() / 16 + ')'} d="M0 -16 A16 16 0 0 1 0 16 Q15 0 0 -16" fill="#010a1799" />
+          <path transform={'scale(' + disc() / 16 + ')'} d="M0 -16 A16 16 0 0 1 0 16 Q15 0 0 -16" fill="#07090c99" />
           <polyline points={track()} fill="none" stroke="#74ffca" stroke-width="1.7" />
           <Repeat count={8}>
-            {(i) => <rect x={slot(i, 0) - 1.6} y={slot(i, 1) - 1.6} width="3.2" height="3.2" fill="#c1d9fa" />}
+            {(i) => <rect x={slot(i, 0) - 1.6} y={slot(i, 1) - 1.6} width="3.2" height="3.2" fill="#d9d7d0" />}
           </Repeat>
           <line x2={berth(0)} y2={berth(1)} stroke="#7affcc" stroke-width="1.2" />
-          <circle cx={berth(0)} cy={berth(1)} r="5" fill="#051d1f" stroke="#71fac7" />
+          <circle cx={berth(0)} cy={berth(1)} r="5" fill="#16171b" stroke="#71fac7" />
           <circle cx={berth(0)} cy={berth(1)} r="2.6" fill="#71fac7" />
         </svg>
         <div>

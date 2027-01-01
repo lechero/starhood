@@ -60,9 +60,9 @@ function Departure(props: EditorProps) {
       <Show when={orbit()?.rate && !lagrangePoint(props.course.origin)} fallback={<span>{lagrangePoint(props.course.origin) ? 'Off the buoy, at any time' : 'From current position'}</span>}>
         <div class="uc-orbit-picker" role="group" aria-label={'Departure orbit · ' + start() + ' at top, counterclockwise'}>
           <svg viewBox="0 0 132 132" aria-hidden="true">
-            <circle cx="66" cy="66" r="48" stroke="#597998" fill="none" stroke-dasharray="3 3" />
+            <circle cx="66" cy="66" r="48" stroke="#72767c" fill="none" stroke-dasharray="3 3" />
             <g transform={'rotate(' + (-45 * window()) + ' 66 66)'}>
-              <path d="M66 18h-27l6 -4m-6 4 6 4" fill="none" stroke="#87edff" stroke-width="2" />
+              <path d="M66 18h-27l6 -4m-6 4 6 4" fill="none" stroke="#dedbd3" stroke-width="2" />
             </g>
             <Show when={vector()}>{v =>
               <path transform={'rotate(' + v().bearing + ' 66 66)'} d="M66 43V26m-5 6 5-6 5 6"

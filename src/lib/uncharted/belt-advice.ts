@@ -9,11 +9,13 @@ import { berthFee, crossingSupplies, fuelCost, portDues, provisionsQuote } from 
 import type { ShoreAdvice } from './highport';
 import { forHere, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
 import { short } from './money';
-import { core, craftFor, errandHours, errandName, fileFee, findsAt, fileHold, survey, surveyHold, type FindRow } from './prospecting';
+import { core, coreHours, craftFor, errandName, fileFee, findsAt, fileHold, survey, surveyHold, surveyHours, type FindRow } from './prospecting';
 import { isRock, regions, rockOf, surelySolid, type RegionId } from './rocks';
 import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './rooms';
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
+import { barren, bestSpots, dronesOut, groundMap, onVein, sound } from './soundings';
+import { signs } from './rock-veins';
 import { placeName, towns, townOn } from './towns';
 import { isShuttle, shuttles } from './ship';
 import { cr, daysOf, HOUR, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
@@ -35,7 +37,7 @@ export interface Step {
   lead: string;
   pick?: string;
   /** On the Belt board: the thing to press. */
-  move?: 'survey' | 'core' | 'dig' | 'rig' | 'fetch' | 'recall' | RoomId;
+  move?: 'survey' | 'sound' | 'core' | 'dig' | 'rig' | 'fetch' | 'recall' | RoomId;
 }
 const thingOf = (id: string) => siteOf(id)?.name ?? rockOf(id)?.name ?? 'the rock';
 /** The step on a button. */
@@ -45,6 +47,7 @@ export function stepName(game: Game, step: Step): string {
   switch (step.move) {
     case undefined: return game.deeds.some((d) => d.site === id && d.outpost?.tug) ? 'Watch ' + tugName(id) : 'Skip ahead';
     case 'survey': return 'Survey ' + regions[id as RegionId].name;
+    case 'sound': return 'Prospect ' + thingOf(id);
     case 'core': return 'Core ' + thingOf(id);
     case 'dig': return 'Dig at ' + thingOf(id);
     case 'recall': return 'Call the craft in';
@@ -58,6 +61,7 @@ export function rockWork(step: Step): string | undefined {
   if (step.at !== 'aboard' || !step.move || !isRock(step.pick ?? '')) return;
   switch (step.move) {
     case 'survey': case 'recall': return;
+    case 'sound': return 'Prospect';
     case 'core': return 'Take a core';
     case 'dig': return 'Start digging';
     case 'fetch': return 'Bring it up';
@@ -74,6 +78,7 @@ export function doStep(game: Game, step: Step): Did {
   switch (step.move) {
     case undefined: return no('Nothing to do but wait.');
     case 'survey': return survey(game, id as RegionId);
+    case 'sound': return sound(game, id, bestSpots(game, id));
     case 'core': return core(game, id);
     case 'dig': return dig(game, Math.max(0, game.craft.findIndex((_, i) => !digHold(game, i, id))), id);
     case 'recall': return recall(game, game.craft.findIndex((c) => c.away?.site === id));
@@ -245,10 +250,23 @@ function waiting(game: Game): Step | undefined {
   const text = craft.name + ' is ' + (craft.away.task === 'core' ? 'drilling ' : craft.away.task ? 'surveying ' : 'digging at ') + errandName(craft.away) + ' for another ' + left + '.';
   return { at: 'aboard', text, lead: text };
 }
+/** The drones listen: nothing to do about that rock until they are done. */
+function listening(game: Game): Step | undefined {
+  const out = dronesOut(game);
+  if (!out) return;
+  const text = 'The drones are listening on ' + thingOf(out.rock) + ' for another ' + hoursLeft(out.until - game.at) + '.';
+  return { at: 'aboard', pick: out.rock, text, lead: text };
+}
+/** What the scouts marked on a rock, as Pip reads it out. */
+function signWords(game: Game, id: string) {
+  const { spots } = groundMap(game, id)!, strong = spots.filter((s) => s.strength === 3);
+  const kinds = [...new Set(strong.map((s) => signs[s.kind].name.toLowerCase()))].join(' and ');
+  return spots.length + ' signs' + (strong.length ? ', ' + (strong.length === 1 ? 'one' : strong.length === 2 ? 'two' : strong.length) + ' of them strong: ' + kinds : ', none of them strong');
+}
 /** What a craft of ours is out for and when she is done, for whoever has nothing else to do at the berth. */
 export function craftOut(game: Game): string | undefined {
   const craft = game.craft.find((c) => c.away);
-  if (!craft?.away) return;
+  if (!craft?.away) return listening(game)?.text;
   if (craft.away.task) return waiting({ ...game, craft: [craft] })!.text;
   return craft.name + ' is digging at ' + errandName(craft.away) + '. She’ll have all we can carry in ' + hoursLeft(lastTrip(game, craft) - game.at) + '. The Belt board can call her in sooner.';
 }
@@ -285,20 +303,30 @@ function prospect(game: Game, more?: More): Step | undefined {
       lead: name + ' has ' + goodsNames[site!.ore].toLowerCase() + ' in it, and it’s one solid piece. Let’s file our claim for ' + cr(fee) + '.',
     };
   }
+  const next = bestRock(finds.filter((f) => !f.cored && (surelySolid(f.rock) || f.rock.n === 1) && !barren(game, f.rock)));
+  // The drones need no shuttle and no drill, so they go first, whatever the craft are at.
+  if (next && !onVein(game, next.rock)) {
+    const out = listening(game);
+    if (out) return out;
+    const text = groundMap(game, next.id)!.heard
+      ? 'Nothing under those signs on ' + next.rock.name + ', but there are more. Let’s land the drones again.'
+      : next.rock.name + ' has ' + signWords(game, next.id) + '. It turns once in ' + (next.rock.spin < 1 ? Math.round(next.rock.spin * 60) + ' minutes' : next.rock.spin + ' hours') + '. A heap of rubble would fly apart, so it’s one solid piece. Let’s land our drones and hear what’s under it.';
+    return { at: 'aboard', move: 'sound', pick: next.id, text, lead: more ? 'I like the look of a rock for our ' + more.nth + '. ' + text : 'Back aboard, Captain. ' + text };
+  }
   const busy = craftFor(game, 'ceres', false).index < 0 ? waiting(game) : undefined;
   if (busy) return busy;
-  const next = bestRock(finds.filter((f) => !f.cored && (surelySolid(f.rock) || f.rock.n === 1)));
   if (next) {
     if (!canDrill(game)) return drillFirst(game);
-    const text = next.rock.name + ' turns once in ' + (next.rock.spin < 1 ? Math.round(next.rock.spin * 60) + ' minutes' : next.rock.spin + ' hours') + '. A heap of rubble would fly apart, so it’s one solid piece. Send the drill for a core.';
-    return { at: 'aboard', move: 'core', pick: next.id, text, lead: more ? 'I like the look of a rock for our ' + more.nth + '. ' + text : 'Back aboard, Captain. ' + text };
+    const { veins, pods } = groundMap(game, next.id)!;
+    const text = 'The drones heard ' + (veins.length === 1 ? 'a vein' : veins.length + ' veins') + ' of ' + goodsNames[veins[0].ore].toLowerCase() + ' in ' + next.rock.name + ': ' + pods!.join(' to ') + ' pods. Send the drill for a core. She knows where to go now, so she’s back in ' + coreHours(game, next.rock) + ' h.';
+    return { at: 'aboard', move: 'core', pick: next.id, text, lead: text };
   }
   const open = (['shallows', 'long-drift', 'kettle-dark'] as RegionId[]).find((id) => regions[id].near === game.world && !surveyHold(game, id));
   if (!open) return more ? undefined : { at: 'aboard', text: 'Every region here is on the plot. Core what we have not cored yet, or try Vesta.', lead: 'I’d like another look at the plot, Captain. Back aboard, open Belt.' };
   const region = regions[open];
   const again = findsAt(game, game.world).length > 0;
   const goes = game.craft[craftFor(game, region.near, false).index]?.kind, scout = goes && isShuttle(goes) ? goes : undefined;
-  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with ' + (scout ? 'the ' + shuttles[scout].class : 'a shuttle') + '. ' + region.word + ' She’s back in ' + errandHours(game, 'survey', region) + ' h.';
+  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with ' + (scout ? 'the ' + shuttles[scout].class : 'a shuttle') + '. ' + region.word + ' She’s back in ' + surveyHours(game, region) + ' h.';
   return { at: 'aboard', move: 'survey', pick: open, text, lead: more ? more.why + 'Back aboard, open Belt and we’ll look for it.' : again ? 'Nothing on the plot is worth a base yet. Let’s look at another region.' : 'The best rocks aren’t in the cabinet, Captain. Back aboard, open Belt and we’ll look for our own.' };
 }
 /** Parts for the next piece of work, or the work itself once they are in the hold. */

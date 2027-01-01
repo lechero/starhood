@@ -130,10 +130,11 @@ export const chapters: Chapter[] = [
     title: 'Off the paper',
     where: 'The Ceres drift',
     card:
-      'Everyone at the claims office buys from the same cabinet, Captain. The rocks that aren’t in it cost less, because nobody has looked.\n\nThree regions round Ceres are close enough for a shuttle. A survey gives us size, colour and spin. A core tells us what’s inside. If it’s worth having, we file it and it’s ours.',
+      'Everyone at the claims office buys from the same cabinet, Captain. The rocks that aren’t in it cost less, because nobody has looked.\n\nThree regions round Ceres are close enough for a shuttle. A survey marks every spot that looks like something. Our drones land there and listen for veins, and a core settles it. If it’s worth having, we file it and it’s ours.',
     orders: [
       { id: 'survey', text: 'Survey a region round Ceres', hint: 'Open the Belt board and send a shuttle to The Shallows. She needs no drill to look.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.length },
-      { id: 'core', text: 'Bring back a core', hint: 'Pick a rock that turns fast: it is one solid piece. The Wren needs her drill pack for this.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.some((f) => f.cored) },
+      { id: 'map', text: 'Land the drones on a rock', hint: 'Pick a rock that turns fast: it is one solid piece. Open it on the Belt board and send the three drones to its strongest signs.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.some((f) => f.sounded?.length || f.cored) },
+      { id: 'core', text: 'Bring back a core', hint: 'A vein on the map is worth a drill. The Wren needs her drill pack for this.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.some((f) => f.cored) },
       { id: 'file', text: 'Put your own rock on paper', hint: 'When a core shows ore, the registrar at Occator Exchange files the rock in your name.', go: 'claims', at: 'occator', met: (g) => rocks(g).length > 0 },
     ],
   },

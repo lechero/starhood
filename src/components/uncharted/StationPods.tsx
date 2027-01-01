@@ -55,7 +55,7 @@ export function OrbitPods(props: { open: boolean; stops: readonly string[]; wait
           const title = captain ? captain.ship.name + ' · Captain ' + captain.name : 'Return to port';
           return (
             <button style={{ '--seat': i() }} data-place={captain ? 'ship' : 'port'} data-waits={props.waits === to} aria-label={title} title={title} onClick={() => props.pick(to)}>
-              <OrbitPod faces={captain ? [captain.portrait] : []} lamp={captain ? '#9fe7ff' : '#63edff'} icon={captain ? 'wren' : 'docking'} port={!captain} />
+              <OrbitPod faces={captain ? [captain.portrait] : []} lamp={captain ? '#ddd9d2' : '#fec45e'} icon={captain ? 'wren' : 'docking'} port={!captain} />
               <span>{captain ? captain.ship.name : 'Port'}</span>
             </button>
           );
@@ -117,7 +117,7 @@ export function StationPods(props: Pods & { ashore?: boolean; near?: Near }) {
         }}</For>
         <Show when={props.near}>{near => (
           <button style={{ '--seat': doors().length }} data-place="near" data-waits={near().waits} title={nearby(near())} aria-label={nearby(near())} onClick={() => near().open()}>
-            <OrbitPod faces={props.open ? near().ships.map(c => c.portrait) : []} lamp="#9fe7ff" icon="wren" />
+            <OrbitPod faces={props.open ? near().ships.map(c => c.portrait) : []} lamp="#ddd9d2" icon="wren" />
             <span>Nearby<Show when={near().ships.length}>{n => <b> · {n()}</b>}</Show></span>
           </button>
         )}</Show>
@@ -138,9 +138,9 @@ export function StationHub(props: Pods & {
   dispatch: () => void;
 }) {
   const services = createMemo<FanStation<Service>[]>(() => [
-    { key: 'street', label: 'Street', title: 'Street', ink: '#92efed', icon: () => <Icon name="street" size={24} /> },
-    ...(props.station ? [{ key: 'decks' as const, label: 'Decks', title: 'Decks of the station', ink: '#85e6ff', icon: () => <Icon name="decks" size={24} /> }] : []),
-    { key: 'convoy', label: 'Convoy', title: 'Convoy office' + (props.reserved ? ' · Passage booked' : ''), ink: props.reserved ? '#91f5ca' : '#dcefff',
+    { key: 'street', label: 'Street', title: 'Street', ink: '#dfdcd4', icon: () => <Icon name="street" size={24} /> },
+    ...(props.station ? [{ key: 'decks' as const, label: 'Decks', title: 'Decks of the station', ink: '#d8d5ce', icon: () => <Icon name="decks" size={24} /> }] : []),
+    { key: 'convoy', label: 'Convoy', title: 'Convoy office' + (props.reserved ? ' · Passage booked' : ''), ink: props.reserved ? '#91f5ca' : '#edece8',
       icon: () => <Icon name="convoy" size={24} /> },
     { key: 'shuttles', label: 'Shuttles', title: 'Shuttle dispatch', ink: '#ffd98a', icon: () => <Icon name="wren" size={24} /> },
   ]);

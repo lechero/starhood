@@ -22,9 +22,9 @@ export type FanStation<Key extends string = string> = {
 
 // Left to right along the arc. The bridge, which holds every station, is its crown.
 const stations = [
-  { key: 'Helm', label: 'Helm', title: 'Take the helm', ink: '#85e6ff', icon: 'helm', shortcut: 'H' },
+  { key: 'Helm', label: 'Helm', title: 'Take the helm', ink: '#d8d5ce', icon: 'helm', shortcut: 'H' },
   { key: 'Tactical', label: 'Fire control', title: 'Fire control', ink: '#ffa48e', icon: 'fire' },
-  { key: 'Bridge', label: 'Bridge', title: 'Open bridge stations', ink: '#dcefff', icon: 'bridge' },
+  { key: 'Bridge', label: 'Bridge', title: 'Open bridge stations', ink: '#edece8', icon: 'bridge' },
   { key: 'CAC', label: 'Air wing', title: 'Air wing · Combat air control', ink: '#c3abff', icon: 'wing' },
   { key: 'Economy', label: 'Economy', title: 'Stations, cargo and ledger', ink: '#7cebc1', icon: 'trade', shortcut: 'E' },
 ] as const satisfies readonly FanStation[];
@@ -51,7 +51,7 @@ export function ShipKey(props: { open: boolean; toggle: () => void; controls: st
         <circle cx="40" cy="40" r="36" pathLength="100" stroke-dasharray="42.5 100" transform="translate(80 0) scale(-1 1) rotate(103.5 40 40)" />
         <circle cx="40" cy="40" r="36" pathLength="100" stroke={props.hull < 30 ? '#ff9274' : '#81f0c4'}
           stroke-dasharray={props.hull * .425 + ' 100'} transform="rotate(103.5 40 40)" />
-        <circle cx="40" cy="40" r="36" pathLength="100" stroke={props.fuel < 15 ? '#ffb061' : '#70dfff'}
+        <circle cx="40" cy="40" r="36" pathLength="100" stroke={props.fuel < 15 ? '#ffb061' : '#d1cdc6'}
           stroke-dasharray={props.fuel * .425 + ' 100'} transform="translate(80 0) scale(-1 1) rotate(103.5 40 40)" />
       </svg>
       <DeckIcon name="ship" size={32} />

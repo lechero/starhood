@@ -38,20 +38,20 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
               : 'Velocity in cyan, bow in white and thrust in amber, projected onto the ecliptic'
           }
         >
-          <circle r="95" fill="#051322" stroke="#203e59" />
-          <circle r="73" fill="none" stroke="#1b374f" stroke-dasharray="2 4" />
-          <circle r="48" fill="#0b2031" fill-opacity=".52" stroke="#1b374f" />
-          <path d="M-94 0H94M0 -94V94" stroke="#28485e" stroke-dasharray="4 4" />
+          <circle r="95" fill="#0f1115" stroke="#363940" />
+          <circle r="73" fill="none" stroke="#2f3239" stroke-dasharray="2 4" />
+          <circle r="48" fill="#1a1d22" fill-opacity=".52" stroke="#2f3239" />
+          <path d="M-94 0H94M0 -94V94" stroke="#3e4148" stroke-dasharray="4 4" />
           <Repeat count={72}>
             {(i) => (
               <path
                 d={i % 9 === 0 ? 'M0 -84V-99' : 'M0 -92V-96'}
                 transform={`rotate(${i * 5})`}
-                stroke={i % 9 === 0 ? '#99c1d9' : '#386381'}
+                stroke={i % 9 === 0 ? '#b7bbc1' : '#575a62'}
               />
             )}
           </Repeat>
-          <g text-anchor="middle" fill="#96b9d1" font-size="10">
+          <g text-anchor="middle" fill="#b0b4ba" font-size="10">
             <text y="-105">000°</text>
             <text x="109" y="4">
               90°
@@ -67,9 +67,9 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
               <>
                 <Show when={tip() > 4}>
                   <g transform={`rotate(${degrees(bow())})`}>
-                    <path d={'M0 0V' + -tip()} stroke="#eef8ff" stroke-width="1.5" stroke-dasharray="3 4" />
-                    <path d="M-6 0L0 -10 6 0Z" transform={`translate(0 ${-tip()})`} fill="#eef8ff" />
-                    <path d="M0 -15L9 10 0 6 -9 10Z" fill="#0d2940" stroke="#eef8ff" stroke-width="1.7" />
+                    <path d={'M0 0V' + -tip()} stroke="#f7f6f4" stroke-width="1.5" stroke-dasharray="3 4" />
+                    <path d="M-6 0L0 -10 6 0Z" transform={`translate(0 ${-tip()})`} fill="#f7f6f4" />
+                    <path d="M0 -15L9 10 0 6 -9 10Z" fill="#22252c" stroke="#f7f6f4" stroke-width="1.7" />
                   </g>
                 </Show>
                 <Show when={thrust().track !== null}>
@@ -93,7 +93,7 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
                     />
                   </g>
                 </Show>
-                <circle r="3" fill="#e1fbff" />
+                <circle r="3" fill="#f7f5f2" />
               </>
             }
           >

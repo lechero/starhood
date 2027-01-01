@@ -13,9 +13,9 @@
   .uc-job-board > nav svg {display:none}
 }
 .uc-local {
-  display:grid;gap:12px;min-width:0;color:#e3f2ff;font:540 14px/1.35 var(--font-sans);
+  display:grid;gap:12px;min-width:0;color:#f1f0ec;font:540 14px/1.35 var(--font-sans);
 }
-.uc-local p {margin:0;color:#b9d1e4;font:510 13px/1.45 var(--font-sans)}
+.uc-local p {margin:0;color:#cfcdc8;font:510 13px/1.45 var(--font-sans)}
 .uc-local :is(strong,b) {color:white;font:640 16px/1.2 var(--font-sans);overflow-wrap:anywhere}
 .uc-local :is(.uc-local-launch,.uc-local-run) small {
   color:var(--tone);font:630 11px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.08em;
@@ -23,7 +23,7 @@
 .uc-local-launch {
   --tone:#81f1cc;display:grid;grid-template-columns:clamp(84px,24cqw,153px) 1fr auto;
   align-items:center;border:1px solid #68dfc353;overflow:hidden;border-radius:16px;min-height:88px;
-  padding-right:clamp(12px,3cqw,24px);background:linear-gradient(112deg,#061227 10%,#0a1e2c 46%,#103837);
+  padding-right:clamp(12px,3cqw,24px);background:linear-gradient(112deg,#0f1116 10%,#191a1f 46%,#2c2f34);
 }
 .uc-local-launch img {
   width:100%;height:100%;max-height:102px;object-fit:contain;mix-blend-mode:screen;transform:scaleX(-1);
@@ -32,7 +32,7 @@
 .uc-local-launch div,.uc-local-run header div,.uc-local-load div {display:grid;gap:4px;min-width:0}
 .uc-local-launch div:last-child {text-align:right;padding-left:8px}
 .uc-local-launch strong {font-size:clamp(15px,3.8cqw,21px)}
-.uc-local-launch span,.uc-local-run header span {font:530 13px/1.25 var(--font-sans);color:#c6dfec}
+.uc-local-launch span,.uc-local-run header span {font:530 13px/1.25 var(--font-sans);color:#dcdad6}
 .uc-local-margin,.uc-local .uc-local-hold,.uc-local-empty {
   display:flex;align-items:center;gap:8px;background:#0e3633;color:#98f5d2;
   padding:10px 12px;border-radius:12px;font:580 13px/1.35 var(--font-sans);
@@ -40,15 +40,15 @@
 .uc-local-margin[data-late],.uc-local .uc-local-hold {background:#402b1e;color:#ffd9a8}
 .uc-local-list,.uc-local-flights {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr))}
 .uc-office-card.uc-local-run {
-  --tone:#89dbff;--pad:clamp(10px,2.4cqw,16px);padding-top:var(--pad);gap:10px;
-  background:radial-gradient(ellipse at 0 0,#1a4160,transparent 70%),#0b1c2d;
+  --tone:#d1cec6;--pad:clamp(10px,2.4cqw,16px);padding-top:var(--pad);gap:10px;
+  background:radial-gradient(ellipse at 0 0,#383b43,transparent 70%),#17191e;
 }
-.uc-office-card.uc-local-run[data-fare] {--tone:#b4bdff;background:radial-gradient(ellipse at 0 0,#2c3761,transparent 70%),#0b1c2d}
+.uc-office-card.uc-local-run[data-fare] {--tone:#c9ccd3;background:radial-gradient(ellipse at 0 0,#3c4048,transparent 70%),#17191e}
 .uc-local-run header,.uc-local-load,.uc-local-route,.uc-local-run header span {display:flex;align-items:center;gap:10px}
-.uc-local-run header {padding-bottom:11px;border-bottom:1px solid #a2dcff2e}
+.uc-local-run header {padding-bottom:11px;border-bottom:1px solid #d6d3cb2e}
 .uc-local-run header img {
   flex:none;width:clamp(43px,18cqw,60px);aspect-ratio:1;object-fit:cover;object-position:top;
-  border-radius:50%;border:1px solid var(--tone);background:#12304c;box-shadow:0 2px 6px #0006;
+  border-radius:50%;border:1px solid var(--tone);background:#292c33;box-shadow:0 2px 6px #0006;
 }
 .uc-local-run header span {color:#ffdc89;gap:4px;font-size:12px}
 .uc-local-run header strong {font-size:clamp(14px,5.5cqw,17px)}
@@ -56,21 +56,21 @@
 .uc-local-run .uc-local-net b {color:#8af0c8;font:680 clamp(15px,6.3cqw,21px)/1.2 var(--font-mono)}
 .uc-local-run .uc-local-net span {color:#b4d9d4}
 .uc-local-load {margin-bottom:auto}
-.uc-local-load img {width:clamp(40px,17cqw,56px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 4px #010811a1)}
-.uc-local-route {gap:6px;color:#daedff;font-size:13px}
+.uc-local-load img {width:clamp(40px,17cqw,56px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 4px #060709a1)}
+.uc-local-route {gap:6px;color:#eceae6;font-size:13px}
 .uc-local-route svg {color:var(--tone)}
 .uc-local-run button,.uc-local-empty button {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:5px 12px;
   background:var(--go);color:var(--go-ink);
   border-radius:10px;font:670 14px/1.25 var(--font-sans);touch-action:manipulation;
 }
-.uc-local-run button:disabled {background:#183144;color:#b5cbdc;opacity:1}
+.uc-local-run button:disabled {background:#2a2c32;color:#c9c7c3;opacity:1}
 .uc-local-run button:enabled:hover,.uc-local-empty button:hover {background:var(--go-lit)}
 /* Pip means one run: the other keys step back. */
-.uc-local:has(.uc-local-run[data-pick]) .uc-local-run:not([data-pick]) button:enabled {color:#9feaff;background:#15364e;box-shadow:inset 0 0 0 1px #6cc8ff4d}
+.uc-local:has(.uc-local-run[data-pick]) .uc-local-run:not([data-pick]) button:enabled {color:#dfdcd4;background:#2d3038;box-shadow:inset 0 0 0 1px #b9bdc44d}
 .uc-local-empty {justify-content:center;flex-direction:column;text-align:center;padding:18px 10px}
 .uc-local-empty button {margin-top:5px}
-.uc-local .uc-return {background:linear-gradient(135deg,#0e3342,#091d2d);border-color:#84edc966}
+.uc-local .uc-return {background:linear-gradient(135deg,#2a2c32,#181a1e);border-color:#84edc966}
 .uc-local .uc-flight-stage b {color:#8af0c8}
 .uc-local .uc-flight-actions .uc-go {font-size:13px}
 @container (max-width:410px) {

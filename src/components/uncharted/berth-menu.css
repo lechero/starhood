@@ -45,7 +45,7 @@
   .dk {
     display:block;position:absolute;left:calc(var(--side) * var(--ring) * .82);translate:-50% 0;
     width:17px;height:17px;padding:2px;box-sizing:border-box;
-    background:#061624;border-radius:50%;border:1px solid currentColor
+    background:#121317;border-radius:50%;border:1px solid currentColor
   }
   i {display:block;position:absolute;clip-path:inset(50%)}
   b {position:absolute;font-size:11px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
@@ -56,7 +56,7 @@
   .am-vitals::before {
     content:"";position:absolute;translate:-50% -50%;border-radius:50%;
     width:calc(2 * var(--ring) + 12px);aspect-ratio:1;
-    background:radial-gradient(closest-side,#061524f5 78%,#061524a8 90%,transparent)
+    background:radial-gradient(closest-side,#111317f5 78%,#111317a8 90%,transparent)
   }
 }
 
@@ -105,7 +105,7 @@
 .sd[data-hud] .uc-fan > button[aria-expanded=true]::before {opacity:0}
 .am-berth {
   position:absolute;top:-8px;right:-6px;width:30px;height:30px;display:grid;place-items:center;
-  color:#9bffe3;background:#0b303c;border:1px solid #78f3d9ba;border-radius:50%;
+  color:#9bffe3;background:#27292f;border:1px solid #78f3d9ba;border-radius:50%;
   box-shadow:0 0 10px #62ffdc45,0 2px 6px #000b;transition:opacity .15s,scale .25s
 }
 [aria-expanded=true] .am-berth {opacity:0;scale:.4}
@@ -115,7 +115,7 @@
   content:"";position:absolute;z-index:-1;left:50%;bottom:calc(-1 * var(--heel));translate:-50% 0;pointer-events:none;
   width:var(--span);height:var(--canopy);
   border:1px solid #88f7df55;border-radius:var(--arc);
-  background:radial-gradient(ellipse at 50% 80%,#091e2dfc 15%,#041120f7 65%,#0a2737f5);
+  background:radial-gradient(ellipse at 50% 80%,#181a1ffc 15%,#0d0f13f7 65%,#202227f5);
   box-shadow:inset 0 0 18px #65ebd412,0 10px 30px #0008;
   opacity:0;scale:.4;transform-origin:50% 100%;transition:opacity .18s,scale .28s
 }
@@ -138,8 +138,8 @@
   width:calc(2 * var(--divider));height:var(--divider);
   padding:0;border-radius:50% 50% 0 0 / 100% 100% 0 0;
   border:1px solid #62cabba6;border-bottom:0;touch-action:manipulation;
-  box-shadow:inset 0 12px 26px #45cfd217,0 -1px 9px #0e273c;
-  background:radial-gradient(ellipse at 50% 100%,#081d30 35%,#103547);
+  box-shadow:inset 0 12px 26px #b5b9c017,0 -1px 9px #212329;
+  background:radial-gradient(ellipse at 50% 100%,#181a1f 35%,#2c2e35);
   mask-image:linear-gradient(black 68%,transparent 99%);
   transition:width var(--sweep),height var(--sweep),box-shadow .25s,border-color .25s;
 }
@@ -164,7 +164,7 @@
 }
 .uc-ring-toggle[aria-pressed=true]::after {rotate:180deg}
 .uc-ring-toggle:is(:hover,:focus-visible,[aria-pressed=true]) {
-  border-color:#83ffe5;box-shadow:inset 0 7px 25px #58ede333,0 -2px 12px #72ebe832;
+  border-color:#83ffe5;box-shadow:inset 0 7px 25px #58ede333,0 -2px 12px #fec56232;
 }
 .sd[data-hud] [data-berthed] #uc-stations {
   --lift:0px;--reach:var(--inner);--size:var(--inner-size);--spread:var(--fan-inner);translate:none;
@@ -205,7 +205,7 @@
 #uc-keepers:has(button:nth-child(9)) {--size:calc(var(--face) * .69)}
 #uc-keepers::before {
   content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
-  width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
+  width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #d1cec657;border-bottom:0;
   border-radius:var(--reach) var(--reach) 0 0;clip-path:inset(0 0 calc(100% * cos(var(--spread) / 2)) 0);
   opacity:0;transition:opacity .2s,width var(--sweep),height var(--sweep)
 }
@@ -231,16 +231,16 @@
 .uc-pod-host {
   position:absolute;inset:-4% 8% 10%;overflow:hidden;
   clip-path:polygon(0 0,100% 0,100% 80%,69% 100%,31% 100%,0 80%);
-  background:radial-gradient(ellipse closest-side at 50% 58%,#08172a 60%,transparent)
+  background:radial-gradient(ellipse closest-side at 50% 58%,#13151a 60%,transparent)
 }
 .uc-pod-host img {
   position:absolute;left:53%;top:0;translate:-50% 0;height:158%;width:auto;max-width:none;
-  filter:drop-shadow(1px 1px 1px #041226);transform-origin:50% 45%;
+  filter:drop-shadow(1px 1px 1px #0f1116);transform-origin:50% 45%;
   transition:scale var(--sweep),translate var(--sweep)
 }
 .uc-pod-host img[data-standing] {height:365%;top:-4%}
 /* The captains of other ships, as their portraits hang on the bridge. */
-.uc-pod-captains {background:radial-gradient(circle at 50% 40%,#1d4560,#08172a 75%)}
+.uc-pod-captains {background:radial-gradient(circle at 50% 40%,#3b3e46,#13151a 75%)}
 .uc-pod-captains img {position:absolute;left:50%;top:0;translate:-50% 0;width:100%;height:100%;object-fit:cover;object-position:top}
 .uc-pod-captains[data-count="2"] img {width:52%;&:first-child {left:25%} &:last-child {left:75%}}
 /* Whole faces, clear of the name on the sill. */
@@ -248,13 +248,13 @@
 .uc-pod-guests[data-count="2"] img {height:98%;top:0;&:first-child {left:31%} &:last-child {left:72%;top:5%}}
 .uc-pod-sign {
   position:absolute;left:-2%;bottom:23%;width:33%;aspect-ratio:1;display:grid;place-items:center;
-  transition:translate var(--sweep);border:1.5px solid currentColor;border-radius:37%;background:#092033;color:var(--lamp);
-  box-shadow:0 0 0 2px #03101c,0 3px 7px #02091388,inset 0 0 9px color-mix(in srgb,currentColor 28%,transparent)
+  transition:translate var(--sweep);border:1.5px solid currentColor;border-radius:37%;background:#1a1d22;color:var(--lamp);
+  box-shadow:0 0 0 2px #0c0e11,0 3px 7px #07080a88,inset 0 0 9px color-mix(in srgb,currentColor 28%,transparent)
 }
 .uc-pod-sign svg {width:82%;height:82%;stroke-width:2}
 #uc-keepers span {
   position:absolute;bottom:-4px;left:50%;translate:-50% 0;padding:2px 6px;border-radius:6px;white-space:nowrap;
-  background:#061425;border:1px solid #77c4d681;box-shadow:0 2px 5px #0009;font:640 12px/1.15 var(--font-sans);color:#e4fffa;
+  background:#101217;border:1px solid #b3b7be81;box-shadow:0 2px 5px #0009;font:640 12px/1.15 var(--font-sans);color:#e4fffa;
   scale:var(--label);transition:scale var(--sweep),translate var(--sweep)
 }
 #uc-keepers span b {font-weight:inherit}
@@ -273,7 +273,7 @@
   background:#ffce70;box-shadow:0 0 0 2px #38261a,0 0 10px #ffbf46
 }
 #uc-keepers[data-open] button:is(:hover,:focus-visible) {
-  z-index:1;filter:drop-shadow(0 0 7px #70e7ff70)
+  z-index:1;filter:drop-shadow(0 0 7px #d6d3cc70)
 }
 #uc-keepers button:is(:hover,:focus-visible) .uc-pod-host img {translate:-50% -2%;scale:1.05}
 @media (max-width:940px) {
@@ -302,7 +302,7 @@
     button[data-station=navigation] span::after {content:"Nav";font-size:10px}
   }
   #uc-keepers span {font-size:10px;padding:1px 4px}
-  .uc-pod-sign {bottom:26%;border-width:1px;box-shadow:0 0 0 1px #03101c}
+  .uc-pod-sign {bottom:26%;border-width:1px;box-shadow:0 0 0 1px #0c0e11}
   #uc-keepers [data-waits]::after {width:7px;height:7px;right:5%}
   .am-berth {height:26px;width:26px;right:-5px}
 }

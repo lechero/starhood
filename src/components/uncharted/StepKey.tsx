@@ -48,6 +48,7 @@ export function stepIcon(label: string, town?: TownId) {
   if (label === 'Harbour office') return places.harbour;
   if (label.endsWith(' office')) return places.claims;
   if (/^(Survey|Call) /.test(label)) return () => <Glyph name="radar" size={18} />;
+  if (label.startsWith('Prospect')) return () => <Icon name="lander" />;
   // What is left is work on a rock: a core, a dig, a rig, a room.
   return () => <Icon name="bench" />;
 }

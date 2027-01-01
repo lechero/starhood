@@ -1,46 +1,46 @@
 @scope (:root) {
 .sd[data-hud] .uc-sensors,.uc-receiver {
-  background:var(--glass);color:#e6f4ff;border:var(--rim);box-shadow:var(--shade);
+  background:var(--glass);color:#f3f2ef;border:var(--rim);box-shadow:var(--shade);
   border-radius:14px;font:540 13px/1.35 var(--font-sans);pointer-events:auto;
 }
 .sd[data-hud] .uc-sensors {
   display:flex;align-items:center;text-align:left;gap:12px;padding:8px 13px;
-  min-height:46px;color:#8cecff;border-color:#76dfff55;justify-self:start;
+  min-height:46px;color:#dedbd3;border-color:#d1cec755;justify-self:start;
 }
-.sd[data-hud] .uc-sensors:hover {background:#0d3147}
+.sd[data-hud] .uc-sensors:hover {background:#282b32}
 .uc-sensors span,.uc-receiver :is(div,span) {min-width:0}
 .uc-sensors b,.uc-sensors small,.uc-receiver small {display:block}
-.uc-sensors small,.uc-receiver small {color:#b4cadb;font:540 11.5px/1.4 var(--font-mono)}
-.uc-sensors .uc-net {border-left:1px solid #a9d8fc40;padding-left:13px;color:#cfbaff}
+.uc-sensors small,.uc-receiver small {color:#c8c6c2;font:540 11.5px/1.4 var(--font-mono)}
+.uc-sensors .uc-net {border-left:1px solid #d4d1c940;padding-left:13px;color:#cfbaff}
 .uc-receiver {
   position:fixed;inset:0;margin:auto;padding:16px;max-height:calc(100dvh - 28px);width:min(440px,100vw - 24px);
-  overscroll-behavior:contain;border-radius:20px;overflow:auto;background:linear-gradient(145deg,#102b41,#05101d 70%);
+  overscroll-behavior:contain;border-radius:20px;overflow:auto;background:linear-gradient(145deg,#24272d,#0d0e12 70%);
 }
-.uc-receiver::backdrop {background:#01071080}
+.uc-receiver::backdrop {background:#05060880}
 .uc-receiver :is(header,nav,.uc-uplink,.uc-sensor-control,.uc-sightings button,.uc-bands button) {
   display:flex;align-items:center;gap:10px;
 }
-.uc-receiver header {color:#95eaff}
+.uc-receiver header {color:#dedad3}
 .uc-receiver header > div {flex:1}
 .uc-receiver h2 {margin:0;color:white;font:680 21px/1.2 var(--font-sans)}
 .uc-receiver h3 {margin:16px 0 7px;font-size:15px}
-.uc-receiver p {margin:10px 0;color:#bdcfdf;font-size:13px;line-height:1.45}
+.uc-receiver p {margin:10px 0;color:#ceccc8;font-size:13px;line-height:1.45}
 .uc-receiver button {
-  min-height:44px;border-radius:10px;padding:5px 12px;color:#e3f6ff;background:#18384f;
+  min-height:44px;border-radius:10px;padding:5px 12px;color:#f3f2ef;background:#2f3239;
   font:630 13px/1.3 var(--font-sans);touch-action:manipulation;
 }
-.uc-receiver .uc-fit-systems {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;background:#a0eaff;color:#031727}
-.uc-receiver .uc-fit-systems:hover:not(:disabled) {background:#74d7fa}
+.uc-receiver .uc-fit-systems {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;background:#fed085;color:#1d1405}
+.uc-receiver .uc-fit-systems:hover:not(:disabled) {background:#f0b959}
 .uc-receiver header button {width:44px;display:grid;place-items:center}
 .uc-receiver button:disabled {opacity:.55}
-.uc-receiver button:not(:disabled):hover {background:#214d66}
+.uc-receiver button:not(:disabled):hover {background:#41454d}
 .uc-uplink {margin:14px 0 10px;padding:10px 12px;border-radius:12px;background:#a589ff14;color:#d4beff;border:1px solid #ab99f94d}
 .uc-uplink p {margin:1px 0 0;font:540 12px/1.4 var(--font-mono)}
-.uc-receiver nav {gap:4px;padding:3px;background:#030d18;border-radius:12px}
-.uc-receiver nav button {flex:1;background:none;color:#b1ccdf}
-.uc-receiver button[aria-pressed=true] {background:#15435a;color:#a6f2ff;box-shadow:inset 0 0 0 1px #6edaff73}
+.uc-receiver nav {gap:4px;padding:3px;background:#0a0b0e;border-radius:12px}
+.uc-receiver nav button {flex:1;background:none;color:#c9c7c3}
+.uc-receiver button[aria-pressed=true] {background:#49381f;color:#fed89b;box-shadow:inset 0 0 0 1px #f4ba5473}
 .uc-sightings,.uc-bands {display:grid;gap:5px}
-.uc-receiver :is(.uc-sightings,.uc-bands) button {background:#102539;text-align:left;min-height:44px}
+.uc-receiver :is(.uc-sightings,.uc-bands) button {background:#1f2227;text-align:left;min-height:44px}
 .uc-sightings button {padding:9px 10px}
 .uc-sightings button i {flex:none;width:10px;height:10px;border-radius:50%;background:var(--source)}
 .uc-sightings button[data-relay] i {background:none;border-radius:1px;border:2px solid var(--source);rotate:45deg}
@@ -48,12 +48,12 @@
 .uc-sightings strong,.uc-source strong {color:var(--source);font-size:12px}
 .uc-sightings b {font-size:14px}
 .uc-receiver :is(.uc-sensor-control,.uc-bands button) {justify-content:space-between}
-.uc-sensor-control {padding:9px 0;border-bottom:1px solid #a5ddff26}
+.uc-sensor-control {padding:9px 0;border-bottom:1px solid #d7d4cc26}
 .uc-sensor-control button {flex:none}
 .uc-bands b,.uc-band-list b {font:600 12px var(--font-mono);white-space:nowrap}
 .uc-band-list {display:flex;flex-wrap:wrap;gap:6px}
-.uc-band-list span {background:#0b1c2f;padding:6px 9px;border-radius:9px}
-.uc-source {display:grid;gap:2px;padding:7px 10px;background:#051321;border-radius:9px;color:#c1d9ec;font-size:12px}
+.uc-band-list span {background:#181a1f;padding:6px 9px;border-radius:9px}
+.uc-source {display:grid;gap:2px;padding:7px 10px;background:#0f1115;border-radius:9px;color:#d7d5d0;font-size:12px}
 .sd[data-hud]:has(> .am-pick) > .sb-hud:has(.uc-track,.uc-sensors) {display:none}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud] .uc-sensors {padding:5px 9px;justify-self:center;gap:8px;font-size:12px}

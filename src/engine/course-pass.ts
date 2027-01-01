@@ -127,13 +127,13 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
   const { w, h } = box;
   const scale = (h - 38) / 3.2;
   const ring = scale * body.radiusKm / radius;
-  const cyan = '#8eeaff', gold = '#ffcb82';
+  const silver = '#ddd9d2', gold = '#ffcb82';
   // Tie the detail view to closest approach (or to the entry point of
   // a forecast), even while both worlds share one unresolved chart icon.
   const index = c.flyby && !forecast.length ? c.samples.findIndex(p => p.elapsed === c.flyby!.closest) : -1;
   const anchor = visibleFix(index < 0 ? f.end : f.trackPoint(index));
   if (f.visible(anchor)) {
-    const color = forecast.length ? gold : cyan;
+    const color = forecast.length ? gold : silver;
     const x = box.x + Math.max(12 - w / 2, Math.min(w / 2 - 12, anchor.x - box.x));
     const y = box.y + Math.max(12 - h / 2, Math.min(h / 2 - 12, anchor.y - box.y));
     ctx.save();
@@ -155,18 +155,18 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
   ctx.translate(box.x, box.y);
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h / 2, w, h, 13);
-  ctx.fillStyle = '#071523f2';
+  ctx.fillStyle = '#111317f2';
   ctx.fill();
-  ctx.strokeStyle = '#46718b';
+  ctx.strokeStyle = '#686b72';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.clip();
   ctx.textAlign = 'center';
   ctx.font = '600 ' + (w > 180 ? 13 : 11) + 'px system-ui, sans-serif';
-  ctx.fillStyle = forecast.length ? gold : cyan;
+  ctx.fillStyle = forecast.length ? gold : silver;
   ctx.fillText(body.name + (forecast.length ? ' · Coast forecast' : ' · Gravity assist'), 0, 13 - h / 2, w - 10);
   ctx.font = (w > 180 ? 12 : 10) + 'px ui-monospace, monospace';
-  ctx.fillStyle = '#e3f2ff';
+  ctx.fillStyle = '#f1f0ec';
   ctx.fillText(Math.round(altitude).toLocaleString('en-US') + ' km · ' + turn.toFixed(1) + '° turn', 0, h / 2 - 12, w - 8);
   ctx.beginPath();
   ctx.rect(-w / 2, 20 - h / 2, w, h - 38);
@@ -179,16 +179,16 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
     ctx.fill();
   };
   const shade = ctx.createRadialGradient(-ring * 0.44, -ring * 0.45, 0, 0, 0, ring);
-  shade.addColorStop(0, '#f2fbff');
+  shade.addColorStop(0, '#faf9f8');
   shade.addColorStop(0.55, body.color);
-  shade.addColorStop(1, '#172a40');
+  shade.addColorStop(1, '#24272d');
   disc(0, 0, ring, shade);
   ctx.strokeStyle = body.color;
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(0, side * ring);
   ctx.lineTo(0, side * scale);
-  ctx.strokeStyle = '#96bedc';
+  ctx.strokeStyle = '#b4b8bf';
   ctx.stroke();
   const draw = (points: CoursePoint[], color: string) => {
     ctx.beginPath();
@@ -200,12 +200,12 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
     ctx.stroke();
     ctx.shadowBlur = 0;
   };
-  draw(track, cyan);
+  draw(track, silver);
   if (forecast.length) {
     ctx.setLineDash([4, 4]);
     draw(forecast, gold);
     ctx.setLineDash([]);
-    disc(forecast[0].x * scale, forecast[0].y * scale, 3.5, cyan);
+    disc(forecast[0].x * scale, forecast[0].y * scale, 3.5, silver);
   }
   disc(0, side * scale, 3, gold);
   const out = forecast.length ? forecast : track;
@@ -225,7 +225,7 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
   const relative = subtract(state.position, site.position);
   if (Math.hypot(...relative) < 4 * radius) {
     const p = chart.project(relative);
-    disc(p.x * scale, p.y * scale, 6, '#042339');
+    disc(p.x * scale, p.y * scale, 6, '#1c1f26');
     disc(p.x * scale, p.y * scale, 4, '#ffffff');
   }
   ctx.restore();

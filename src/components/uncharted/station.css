@@ -2,8 +2,8 @@
 /* Street and plan are two views of the same call. The plan uses the space
    between the header and the purse so the lift always remains reachable. */
 .sd > .uc-town[data-map] {
-  --signal:#8ee4ff;--gold:#ffcf80;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
-  .uc-town-head {position:relative;grid-area:1/1;align-items:center;padding-bottom:12px;background:#081424}
+  --signal:#d8d5cd;--gold:#ffcf80;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  .uc-town-head {position:relative;grid-area:1/1;align-items:center;padding-bottom:12px;background:#111217}
   .uc-town-title h2 {font-size:clamp(20px,2.4vw,32px)}
   .uc-town-title p {margin-top:3px}
   .uc-town-body {grid-area:2/1;display:flex;flex-direction:column;min-width:0;overflow:auto;overscroll-behavior:contain}
@@ -14,13 +14,13 @@
 .uc-orbit {
   position:relative;isolation:isolate;flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto;
   min-height:398px;padding:0 max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left));
-  background:#061425;
+  background:#101217;
 }
 .uc-orbit-sky,.uc-orbit::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .uc-orbit-sky {object-fit:cover;opacity:.72}
 .uc-orbit::after {
-  content:"";background:radial-gradient(ellipse at center,#061326e6 12%,#061326a4 56%,#06132644),
-    linear-gradient(#020a18ad,transparent 30%,transparent 68%,#041123c9);
+  content:"";background:radial-gradient(ellipse at center,#101217e6 12%,#101217a4 56%,#10121744),
+    linear-gradient(#08090dad,transparent 30%,transparent 68%,#0e1014c9);
 }
 .uc-cutaway {grid-area:1/1;display:grid;place-items:center;min-width:0;min-height:0;container-type:size}
 .uc-stack {
@@ -33,10 +33,10 @@
 .uc-stack::before {
   content:"";position:absolute;top:calc(var(--step) * .5 - var(--line) / 2 - 20px);
   bottom:calc(var(--step) * .5 + var(--line) / 2 - 20px);left:50%;transform:translateX(-50%);
-  width:clamp(22px,3cqw,36px);border:2px solid #14233a;border-radius:6px;
-  background:linear-gradient(90deg,#415676 5%,#8cabbf 7%,#263852 14% 21%,transparent 21% 79%,#263852 79% 86%,#8cabbf 93%,#415676 95%),
-    repeating-linear-gradient(#132741 0 6px,#416181 6px 8px,#17304c 8px 12px);
-  box-shadow:0 0 0 1px #6384a3,0 6px 22px #0009;
+  width:clamp(22px,3cqw,36px);border:2px solid #1f2127;border-radius:6px;
+  background:linear-gradient(90deg,#4e515a 5%,#a3a6ab 7%,#32353b 14% 21%,transparent 21% 79%,#32353b 79% 86%,#a3a6ab 93%,#4e515a 95%),
+    repeating-linear-gradient(#22242b 0 6px,#575a62 6px 8px,#292c34 8px 12px);
+  box-shadow:0 0 0 1px #7d8087,0 6px 22px #0009;
 }
 .uc-tier:not([hidden]) {
   display:grid;position:relative;align-items:center;
@@ -44,10 +44,10 @@
 }
 .uc-tier::before {
   content:"";position:absolute;left:8%;right:8%;top:calc(50% - var(--line) / 2);transform:translateY(-50%);
-  height:14%;border-block:2px solid #7990a9;
-  background:repeating-linear-gradient(90deg,transparent 0 14px,#071d34 14px 17px,#516782 17px 19px),
-    linear-gradient(#4e6881,#10253f 35%,#72d7fa 49%,#1b3853 58%,#253754);
-  box-shadow:0 0 0 2px #061124,0 4px 7px #030816ad;
+  height:14%;border-block:2px solid #8b8e93;
+  background:repeating-linear-gradient(90deg,transparent 0 14px,#181b21 14px 17px,#62656b 17px 19px),
+    linear-gradient(#62656a,#202229 35%,#cac7c0 49%,#30333b 58%,#31343b);
+  box-shadow:0 0 0 2px #0e1015,0 4px 7px #07080bad;
 }
 .uc-tier[data-side=left]::before {right:50%}
 .uc-tier[data-side=right]::before {left:50%}
@@ -57,41 +57,41 @@
 }
 .uc-lift span {
   display:grid;place-items:center;width:clamp(34px,5.6cqw,54px);height:39px;border-radius:8px;
-  font:650 14px var(--font-mono);background:linear-gradient(#1b3550,#0a1a33);
-  border:2px solid #647c96;box-shadow:0 0 0 2px #091427,inset 0 0 0 2px #14233c;
+  font:650 14px var(--font-mono);background:linear-gradient(#2e3138,#16191f);
+  border:2px solid #777a7f;box-shadow:0 0 0 2px #111318,inset 0 0 0 2px #1f2128;
 }
 .uc-lift span::before,.uc-lift span::after {content:"";width:10px;height:2px;background:var(--signal);border-radius:1px}
 .uc-module {
   grid-column:1;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;position:relative;min-width:0;
-  color:white;padding:0;background:transparent;filter:drop-shadow(0 5px 7px #01081799);
+  color:white;padding:0;background:transparent;filter:drop-shadow(0 5px 7px #06070b99);
 }
 .uc-tier[data-side=right] .uc-module,.uc-module + .uc-module {grid-column:3}
 .uc-module img {display:block;width:100%;height:auto;pointer-events:none}
 .uc-module span {
   display:flex;align-items:center;justify-content:center;gap:6px;
   height:var(--line);margin-top:-2px;margin-bottom:2px;white-space:nowrap;position:relative;
-  border:1px solid #6c849e;border-radius:6px;padding:0 clamp(6px,1.3cqw,14px);
-  font:620 clamp(12px,2.4cqh,16px)/1.2 var(--font-sans);background:linear-gradient(#142940,#081427);
+  border:1px solid #7f8187;border-radius:6px;padding:0 clamp(6px,1.3cqw,14px);
+  font:620 clamp(12px,2.4cqh,16px)/1.2 var(--font-sans);background:linear-gradient(#23262c,#111318);
 }
 .uc-module[data-waits] span {color:var(--gold);border-color:#e4b466}
 .uc-module[data-waits] span::before {content:"";width:6px;height:6px;background:var(--gold);box-shadow:0 0 8px #fbb043;border-radius:50%}
 .uc-lift:is(:hover,:focus-visible) span,.uc-module:is(:hover,:focus-visible) span {
-  background:#1b4870;color:white;box-shadow:0 0 0 2px #07111f,0 0 0 4px var(--signal)
+  background:#3f424a;color:white;box-shadow:0 0 0 2px #0e1013,0 0 0 4px var(--signal)
 }
-.uc-module:is(:hover,:focus-visible) img {filter:brightness(1.12) drop-shadow(0 0 5px #7fcbff99)}
+.uc-module:is(:hover,:focus-visible) img {filter:brightness(1.12) drop-shadow(0 0 5px #c4c1ba99)}
 /* The lounge is the bar's picture from the other side, under violet light. */
 .uc-module[data-room=lounge] img {scale:-1 1;filter:hue-rotate(285deg) saturate(1.1)}
-.uc-module[data-room=lounge]:is(:hover,:focus-visible) img {filter:hue-rotate(285deg) saturate(1.1) brightness(1.12) drop-shadow(0 0 5px #7fcbff99)}
+.uc-module[data-room=lounge]:is(:hover,:focus-visible) img {filter:hue-rotate(285deg) saturate(1.1) brightness(1.12) drop-shadow(0 0 5px #c4c1ba99)}
 .uc-switch {
   justify-self:center;display:flex;gap:3px;max-width:100%;border-radius:10px;
-  background:#051222f5;border:1px solid #536e88;padding:4px;
+  background:#0f1015f5;border:1px solid #686b71;padding:4px;
 }
 .uc-switch button {
   min-height:44px;min-width:44px;padding:0 clamp(10px,2.1vw,30px);white-space:nowrap;
-  font:600 14px var(--font-sans);border-radius:6px;background:none;color:#c1d4e5;
+  font:600 14px var(--font-sans);border-radius:6px;background:none;color:#d3d1cd;
 }
-.uc-switch button:hover {background:#182f46}
-.uc-switch button[aria-pressed=true] {background:#23415d;color:var(--signal);box-shadow:inset 0 0 0 1px #83caed9e}
+.uc-switch button:hover {background:#282b31}
+.uc-switch button[aria-pressed=true] {background:#493820;color:var(--signal);box-shadow:inset 0 0 0 1px #e2b2619e}
 
 /* Zooming a deck turns its modules into a directory, with larger touch targets. */
 .uc-orbit[data-focus] .uc-stack {
@@ -104,7 +104,7 @@
 .uc-module strong,.uc-module small {
   margin-top:11px;text-align:center;color:#fff;text-shadow:0 1px 5px #000;font:640 clamp(16px,2.4cqw,22px)/1.25 var(--font-sans)
 }
-.uc-module small {display:block;text-transform:none;letter-spacing:normal;margin-top:4px;font:500 14px/1.4 var(--font-sans);color:#cee1f3}
+.uc-module small {display:block;text-transform:none;letter-spacing:normal;margin-top:4px;font:500 14px/1.4 var(--font-sans);color:#e0deda}
 
 @container (max-width:720px) or (max-height:490px) {
   .uc-module kbd {display:none}
@@ -129,13 +129,13 @@
 }
 /* Each room has a separate foreground. Keep the speaker clear of the title
    on short screens and use the same layers for the larger view. */
-.uc-town-art[data-conversation] {isolation:isolate;background:#0d2136}
+.uc-town-art[data-conversation] {isolation:isolate;background:#1c1e24}
 .uc-town-art[data-conversation] > img.uc-art {object-fit:cover;object-position:50% 32%}
 .uc-town-art[data-conversation]::after {pointer-events:none}
 .uc-host,.uc-counter-view .uc-host {position:absolute;top:3%;height:97%;left:50%;transform:translateX(-50%);width:auto;max-width:none;max-height:none;pointer-events:none}
 .uc-host[data-standing],.uc-counter-view .uc-host[data-standing] {height:166%}
 .uc-enlarge {position:absolute;z-index:2;top:max(8px,env(safe-area-inset-top));left:10px;width:44px;height:44px;
-  display:grid;place-items:center;cursor:zoom-in;border-radius:10px;color:#e3f7ff;background:#06121ed9;box-shadow:inset 0 0 0 1px #bcdbff55}
+  display:grid;place-items:center;cursor:zoom-in;border-radius:10px;color:#f4f3f0;background:#0e1013d9;box-shadow:inset 0 0 0 1px #dbd7d055}
 .uc-counter-view {color:white}
 .uc-composite {position:relative;display:block;overflow:hidden}
 .uc-composite > img:first-child {display:block;max-height:78dvh;max-width:92vw}

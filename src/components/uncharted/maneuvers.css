@@ -1,26 +1,26 @@
 @scope (:root) {
 .uc-course .uc-burn-cost .uc-mode {
   min-height:34px;gap:4px;padding-inline:8px;font-size:11.5px;
-  background:#173448;color:#92e8ff;border:1px solid #33586f;
+  background:#2c2f35;color:#dcd9d1;border:1px solid #4c5057;
 }
 .uc-maneuvers {
-  display:grid;gap:6px;min-width:0;color:#b5cfe3;font:510 11.5px/1.35 var(--font-sans);
+  display:grid;gap:6px;min-width:0;color:#cdcbc6;font:510 11.5px/1.35 var(--font-sans);
 }
 .uc-maneuvers strong {font-size:13px;color:white}
-.uc-maneuvers b {color:#dcf4ff;font:560 11px/1.2 var(--font-mono)}
+.uc-maneuvers b {color:#f1efeb;font:560 11px/1.2 var(--font-mono)}
 .uc-maneuvers button {
-  min-height:36px;font-size:12px;min-width:0;background:#162d41;border:1px solid #304d62;border-radius:9px;
+  min-height:36px;font-size:12px;min-width:0;background:#26292f;border:1px solid #43464d;border-radius:9px;
 }
 .uc-maneuvers button[aria-pressed=true] {
-  background:#163f56;color:#a6f2ff;border-color:#64dcff;box-shadow:inset 0 0 14px #55dbff18;
+  background:#45351c;color:#fed89b;border-color:#f4ba55;box-shadow:inset 0 0 14px #f2b85218;
 }
 .uc-burn-tabs {display:flex;align-items:center;gap:6px}
 .uc-burn-tabs button {flex:1 1 36px;min-height:40px}
 .uc-burn-tabs button:first-child {flex-basis:60px}
-.uc-burn-tabs .uc-node-add {color:#8de9ff;border-style:dashed}
+.uc-burn-tabs .uc-node-add {color:#dcd9d1;border-style:dashed}
 .uc-exit,.uc-node {
-  background:radial-gradient(ellipse at 20% 45%,#11304c,#061421 68%);
-  border:1px solid #254158;border-radius:12px;min-width:0;
+  background:radial-gradient(ellipse at 20% 45%,#292c33,#101215 68%);
+  border:1px solid #383b42;border-radius:12px;min-width:0;
 }
 .uc-exit {display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;gap:0 6px;padding:4px}
 .uc-orbit-picker {position:relative;width:132px;height:132px;display:grid;place-items:center}
@@ -31,25 +31,25 @@
   background:transparent;box-shadow:none;
 }
 .uc-orbit-picker span {
-  width:21px;height:21px;display:grid;place-items:center;color:#b4d2e6;font:600 10px var(--font-mono);
-  border-radius:50%;border:1px solid #47718c;background:#0d2437;
+  width:21px;height:21px;display:grid;place-items:center;color:#cfcdc8;font:600 10px var(--font-mono);
+  border-radius:50%;border:1px solid #686c72;background:#1e2026;
 }
-.uc-orbit-picker button:first-of-type span {border-color:#9fc1d8;width:27px;font-size:9px}
+.uc-orbit-picker button:first-of-type span {border-color:#b9bcc2;width:27px;font-size:9px}
 .uc-orbit-picker button:is(:hover,[aria-pressed=true]) span {
-  background:#8ae8ff;color:#031a2d;box-shadow:0 0 12px #38d6ffa6;border-color:#b8f5ff;
+  background:#fdc972;color:#201708;box-shadow:0 0 12px #ecb24ca6;border-color:#fedfad;
 }
 .uc-exit-info {display:grid;gap:4px;padding:3px;line-height:1.2}
 .uc-exit-info i,.uc-exit-info em {color:#ffc57b;font-style:normal}
-.uc-exit-info em {color:#8feaff}
+.uc-exit-info em {color:#dddad2}
 .uc-exit-info span {font-size:11px}
 .uc-pass,.uc-match {display:flex;align-items:center;justify-content:space-between;gap:4px}
 .uc-assist-choice {
   display:grid;grid-template-columns:1fr 1.8fr;gap:3px;padding:3px;border-radius:12px;
-  background:#050f1bbb;border:1px solid #253e53;
+  background:#0c0d11bb;border:1px solid #36393f;
 }
-.uc-course .uc-assist-choice button {min-height:34px;background:transparent;border-color:transparent;gap:6px;color:#aac6da}
+.uc-course .uc-assist-choice button {min-height:34px;background:transparent;border-color:transparent;gap:6px;color:#c3c1bc}
 .uc-course .uc-assist-choice button[aria-pressed=true] {
-  background:linear-gradient(120deg,#134456,#143048);border-color:#3e879e;color:#a6f2ff;
+  background:linear-gradient(120deg,#49381f,#372912);border-color:#9a6f1d;color:#fed89b;
 }
 .uc-course .uc-assist-choice .sd-planet {--disc:20px;width:20px;align-self:center;flex:none}
 .uc-pass {grid-column:1/-1;padding:1px 5px 2px;color:#ffd69e;font-size:11px}
@@ -82,9 +82,9 @@
 .uc-burn-slider {
   display:grid;grid-template-columns:60px minmax(0,1fr) 59px;gap:6px;align-items:center;min-height:35px;
 }
-.uc-burn-slider input {margin:0;width:100%;height:32px;cursor:pointer;accent-color:#7be4ff;touch-action:pan-y}
+.uc-burn-slider input {margin:0;width:100%;height:32px;cursor:pointer;accent-color:#d6d2cb;touch-action:pan-y}
 .uc-burn-slider b {text-align:right}
-.uc-burn-error small {display:block;color:#a7c7dd;font-size:10px}
+.uc-burn-error small {display:block;color:#c4c2bc;font-size:10px}
 .uc-burn-error {flex:none;min-height:44px}
 @media (max-width:950px) and (orientation:portrait) {
   .uc-maneuvers,.uc-burn-plan:has(.uc-maneuvers) {gap:3px}

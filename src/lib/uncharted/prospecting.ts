@@ -1,21 +1,26 @@
-import { craftHold, knownRange, MAX_DEEDS, officeOf, siteOf, trueReserve } from './claims';
-import { credit, mateAt } from './crew';
+import { craftHold, knownRange, MAX_DEEDS, officeOf, siteOf } from './claims';
+import { credit } from './crew';
 import { goodsNames } from './goods';
 import { note, pay } from './money';
 import { regions, regionsOf, rockOf, rocksIn, spinWords, surelySolid, type Region, type RegionId, type Rock } from './rocks';
 import { pilotSkill, roster } from './shuttle-roster';
+import { groundMap, mapWord, onVein, read } from './soundings';
 import { towns } from './towns';
 import { canMine } from './ship';
 import { cr, dayOf, did, no, HOUR, type Craft, type Did, type Errand, type Find, type Game, type Prospects } from './types';
 
 // Looking for a rock of her own. A Wren goes out from the berth to a region
-// and comes back with a few rocks on the plot. It goes out again with a drill
-// and brings a core of one. What the core says decides whether the rock is
-// worth a filing fee. Both trips cost hours and nothing else.
+// and comes back with a few rocks on the plot, each with the signs its scouts
+// saw on it. Her drones land on those and hear what lies under them
+// (`soundings.ts`). Then a craft goes out with a drill and brings a core of one.
+// What the core says decides whether the rock is worth a filing fee. All of it
+// costs hours and nothing else.
 
 /** Rocks one survey looks at. The survey sensor suite sees one more. */
 export const LOOK = 3;
 export const CORE_HOURS = 4;
+/** The same with a map of the veins: the drill goes straight to one. */
+export const VEIN_HOURS = 2;
 /** What a filing costs, as a share of what the registrar would ask for the paper. */
 export const FILE_SHARE = 0.2;
 export const FILE_LEAST = 200;
@@ -46,8 +51,9 @@ export function findsAt(game: Game, world?: string): FindRow[] {
 
 const pilotOf = (game: Game) => roster(game).pilot?.id;
 /** Hours a craft is gone. A pilot who knows the drift is quicker about it. */
-export const errandHours = (game: Game, task: Errand, region: Region) =>
-  Math.round(((task === 'survey' ? region.hours : CORE_HOURS) / (1 + 0.1 * pilotSkill(game, pilotOf(game)))) * 10) / 10;
+const gone = (game: Game, hours: number) => Math.round((hours / (1 + 0.1 * pilotSkill(game, pilotOf(game)))) * 10) / 10;
+export const surveyHours = (game: Game, region: Region) => gone(game, region.hours);
+export const coreHours = (game: Game, rock: Rock) => gone(game, onVein(game, rock) ? VEIN_HOURS : CORE_HOURS);
 /** The craft that would go, or the reason none can. A Lark has the surveys, which leaves the Wren and her drill free. */
 export function craftFor(game: Game, near: Region['near'], drill: boolean): { index: number; hold?: string } {
   const able = (kind: Craft['kind']) => (drill ? canMine(kind) : kind !== 'fighter');
@@ -78,7 +84,7 @@ export function survey(game: Game, id: RegionId): Did {
   if (hold) return no(hold);
   const region = regions[id];
   const { index } = craftFor(game, region.near, false);
-  const hours = errandHours(game, 'survey', region);
+  const hours = surveyHours(game, region);
   return did(send(game, index, errandId(id), 'survey', hours), game.craft[index].name + ' is away to ' + region.name + '. Back in ' + hours + ' h with ' + Math.min(looks(game), unseen(game, id)) + ' rocks on the plot.');
 }
 export const looks = (game: Pick<Game, 'equipment'>) => LOOK + (game.equipment?.suite ? 1 : 0);
@@ -98,7 +104,7 @@ export function core(game: Game, id: string): Did {
   const rock = rockOf(id)!;
   const region = regions[rock.region];
   const { index } = craftFor(game, region.near, true);
-  const hours = errandHours(game, 'core', region);
+  const hours = coreHours(game, rock);
   return did(send(game, index, id, 'core', hours), game.craft[index].name + ' is away to ' + rock.name + ' with the drill. The core is back in ' + hours + ' h.');
 }
 
@@ -128,8 +134,6 @@ function plotted(game: Game, craft: string, id: RegionId): Game {
     craft + ' is back from ' + region.name + ' with ' + (names.length === 1 ? 'one more rock' : names.length + ' rocks') + ' on the plot: ' + list(names) + '.',
   );
 }
-/** How far from the truth a core may be: a prospector reads it closer. */
-export const coreSpread = (game: Pick<Game, 'crew'>) => (mateAt(game, 'prospector') ? 0.1 : 0.3);
 function cored(game: Game, craft: string, id: string): Game {
   const rock = rockOf(id);
   if (!rock) return game;
@@ -137,11 +141,8 @@ function cored(game: Game, craft: string, id: string): Game {
   let next: Game = { ...game, prospects: { ...before, finds: before.finds.map((f) => (f.id === id ? { ...f, cored: true } : f)) } };
   next = credit(next, 'prospector', 5);
   if (!rock.site) return note(next, craft + ' is back with a core of ' + rock.name + '. Nothing in it but rock.');
-  const real = trueReserve(next, rock.site);
-  const spread = coreSpread(next);
-  const low = Math.max(1, Math.round(real * (1 - spread)));
-  const high = Math.round(real * (1 + spread));
-  next = { ...next, assays: { ...next.assays, [id]: { day: dayOf(next.at), low, high } } };
+  next = read(next, rock);
+  const { low, high } = next.assays[id];
   return note(
     next,
     craft + ' is back with a core of ' + rock.name + ': ' + oreWords[rock.site.ore] + ', ' + low + ' to ' + high + ' pods. ' +
@@ -184,6 +185,8 @@ export const seenWords = (rock: Rock) => rock.metres + ' m, one turn in ' + spin
 /** What is known of a rock on the plot, in a line: what its spin says of it, or what the core found. */
 export function findWord(game: Game, find: Pick<FindRow, 'rock' | 'cored'>) {
   const { rock } = find;
+  const map = find.cored ? undefined : groundMap(game, rock.id);
+  if (map?.heard) return mapWord(map) + ' · ' + (map.body === 'solid' ? 'solid' : 'rubble, no rooms');
   if (!find.cored) return surelySolid(rock) ? 'One solid piece, or it would fly apart' : 'Slow enough to be a pile of rubble';
   if (!rock.site) return 'Nothing in it but rock';
   return goodsNames[rock.site.ore] + ', ' + knownRange(game, rock.site).join(' to ') + ' pods · ' + (rock.solid ? 'solid' : 'rubble, no rooms');

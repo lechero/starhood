@@ -105,7 +105,7 @@ it('leaves the craft out of the pick targets, flying or on station', () => {
   };
   expect(drawProspects(page.ctx, picture, project, onChart).hits).toEqual([]);
   // Three hulls all the same, each on its own dark edge.
-  expect(page.fills.filter((color) => color === '#8beaff')).toHaveLength(3);
+  expect(page.fills.filter((color) => color === '#dcd9d1')).toHaveLength(3);
 });
 
 it('draws every status in its own ink without a throw', () => {
@@ -153,12 +153,12 @@ it('tracks a craft in flight along its leg, and not one on station or on a leg t
   const flying = dashed([scout('outbound', [40_000, 0, 0], [0, 0, 0], [150_000, 0, 0])]);
   expect(flying.runs).toBe(1);
   // The run ahead, the leg flown, and the hull's edge.
-  expect(flying.strokes).toEqual(['#8beaffb8', '#8beaff5c', '#071424']);
+  expect(flying.strokes).toEqual(['#dcd9d1b8', '#dcd9d15c', '#101216']);
   expect(dashed([scout('working', [40_000, 0, 0])]).runs).toBe(0);
   expect(dashed([scout('inbound', [10_000, 0, 0], [20_000, 0, 0], [0, 0, 0])]).runs).toBe(0);
   // Off the chart she still shows the way in, without a wake or a hull.
   const away = dashed([scout('inbound', [400_000, 0, 0], [500_000, 0, 0], [0, 0, 0])]);
-  expect(away.strokes).toEqual(['#8beaffb8']);
+  expect(away.strokes).toEqual(['#dcd9d1b8']);
 });
 
 it('heads a craft along its leg', () => {
@@ -192,7 +192,7 @@ it('names the fields in hand first, with what a craft on station is doing there'
   expect(taken[0]).toMatchObject({ detail: 'Harvester · Loading', id: 'field/3', color: fieldKinds.M.color });
   // A craft's own plate is not a pick target, and an idle field's name is dim.
   expect(taken[3].id).toBe('');
-  expect(taken[4]).toMatchObject({ id: 'field/1', color: '#8fa5ba' });
+  expect(taken[4]).toMatchObject({ id: 'field/1', color: '#a0a2a7' });
   // Every mark on the chart keeps its own room: four fields and the scout in flight.
   expect(blocked).toHaveLength(5);
 

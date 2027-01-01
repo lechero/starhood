@@ -23,7 +23,8 @@ export interface TrafficView {
 
 type Point = [number, number];
 const overview = 3.65 * AU_KM;
-const cyan = '#8eeaff',
+const silver = '#ddd9d2',
+  chosen = '#ffc76f',
   amber = '#ffc078';
 const stars = Array.from({ length: 1350 }, (_, i) => [
   Math.abs(Math.sin(i * 53) * 999) % 1,
@@ -213,12 +214,12 @@ export class TradeChart {
       c.textAlign = 'center';
       c.lineJoin = 'round';
       c.lineWidth = 4;
-      c.strokeStyle = '#060e1a';
+      c.strokeStyle = '#0b0d10';
       c.strokeText(text, x, y);
       c.fillStyle = color;
       c.fillText(text, x, y);
     };
-    c.fillStyle = '#aecff277';
+    c.fillStyle = '#cecbc377';
     for (const [x, y, size] of stars) c.fillRect(w * x, h * y, size, size);
     const bounds: Obstacle[] = [];
     const earth = gravity.position(3 * gravity.layout.indexOf('earth'));
@@ -232,7 +233,7 @@ export class TradeChart {
         c.beginPath();
         for (const v of this.orbits.get(id)!)
           c.lineTo(...project(id === 'moon' ? [v[0] + earth[0], v[1] + earth[1], v[2] + earth[2]] : v));
-        c.strokeStyle = body.kind === 'dwarf-planet' ? '#99bdd624' : '#90bce43b';
+        c.strokeStyle = body.kind === 'dwarf-planet' ? '#b4b8be24' : '#b3b7be3b';
         c.lineWidth = 1;
         c.stroke();
       }
@@ -265,11 +266,11 @@ export class TradeChart {
         plot(false);
         if (active) {
           c.lineWidth = 7;
-          c.strokeStyle = '#6adeff24';
+          c.strokeStyle = '#cfccc424';
           c.stroke();
         }
         c.lineWidth = active ? 1.8 : 1.15;
-        c.strokeStyle = active ? cyan : ship.owned ? '#52c9ebbc' : '#8ebffa66';
+        c.strokeStyle = active ? chosen : ship.owned ? '#b4b8bfbc' : '#b7bbc366';
         c.stroke();
         if (active) {
           plot(true);
@@ -280,7 +281,7 @@ export class TradeChart {
           c.setLineDash([]);
           const p = at(course.samples.at(-1)!.position, course.samples.length - 1);
           if (visible(p)) {
-            dot(p, 6, '#101722', amber);
+            dot(p, 6, '#141518', amber);
             dot(p, 2.4, amber);
             bounds.push({ x: p[0], y: p[1], radius: 8 });
             label([p[0], p[1] - 12], 'Arrival', amber, 10);
@@ -294,15 +295,15 @@ export class TradeChart {
       const sun = id === 'sun';
       const r = Math.max(sun ? 12 : body.kind === 'dwarf-planet' ? 5 : 8, body.radiusKm * unit);
       if (!visible(point, r + 20) || r > Math.max(w, h) * 2) continue;
-      const color = sun ? '#ffbc5e' : id === 'earth' ? '#5bbcff' : body.color;
+      const color = sun ? '#ffbc5e' : id === 'earth' ? '#afb3ba' : body.color;
       const glow = c.createRadialGradient(x, y, 0, x, y, 4 * r);
       glow.addColorStop(0, color + (sun ? 'aa' : '5c'));
       glow.addColorStop(1, color + '00');
       dot(point, 4 * r, glow);
       const light = c.createRadialGradient(x - r * 0.35, y - r * 0.42, 0, x, y, r);
-      light.addColorStop(0, sun ? '#fffbd9' : '#f1f8ff');
+      light.addColorStop(0, sun ? '#fffbd9' : '#f8f7f5');
       light.addColorStop(0.46, color);
-      light.addColorStop(1, sun ? '#ff8b38' : '#101930');
+      light.addColorStop(1, sun ? '#ff8b38' : '#16191e');
       dot(point, r, light, color + 'cc');
       bounds.push({ x, y, radius: r + 5 });
       const index = terminals.findIndex((t) => t.body === id);
@@ -310,15 +311,15 @@ export class TradeChart {
       if (this.industry?.view) continue;
       if (index >= 0 && local) {
         const dock = project(berth(gravity, index, time).position);
-        dot(dock, 4, cyan, '#031327');
+        dot(dock, 4, silver, '#0f1117');
         if (visible(dock) && Math.hypot(dock[0] - x, dock[1] - y) > r + 12)
-          label([dock[0], dock[1] - 10], terminals[index].name, cyan);
+          label([dock[0], dock[1] - 10], terminals[index].name, silver);
       }
       if (!sun) {
         const name = id === 'earth' && unit * 380000 < 32 ? 'Earth / Moon' : body.name;
         const ly = y + r + 15;
         if (!bounds.some((o) => Math.abs(o.x - x) < 34 && Math.abs(o.y - ly) < 10)) {
-          label([x, ly], name, highlight ? amber : '#d0e3fa', w < 450 ? 10 : 12);
+          label([x, ly], name, highlight ? amber : '#e3e1dc', w < 450 ? 10 : 12);
           bounds.push({ x, y: ly, radius: 12 });
         }
       }
@@ -347,22 +348,22 @@ export class TradeChart {
         c.moveTo(...p);
         c.lineTo(x, y);
         c.lineWidth = 1;
-        c.strokeStyle = active ? cyan : '#7794bb99';
+        c.strokeStyle = active ? chosen : '#8e929999';
         c.stroke();
-        dot(p, 2.3, active ? cyan : '#91aac6');
+        dot(p, 2.3, active ? chosen : '#a4a7ad');
       }
       bounds.push({ x, y, radius: active ? 21 : 3 });
       this.hits.push({ point: [x, y], id: s.id });
       const accent = registry[s.hull].paint;
       if (active) {
-        dot([x, y], 21, '#081a2e', cyan);
+        dot([x, y], 21, '#16181d', silver);
         const above = y > h - 77 || bounds.some((o) => o.y > y + 8 && o.y < y + 44 && Math.abs(o.x - x) < 40);
-        label([Math.min(w - 34, Math.max(34, x)), y + (above ? -27 : 35)], s.name, cyan);
+        label([Math.min(w - 34, Math.max(34, x)), y + (above ? -27 : 35)], s.name, silver);
       } else if (s.owned) {
-        dot([x, y], 14, '#072339', cyan);
+        dot([x, y], 14, '#1d1f26', silver);
         if (w > 480 && y > 31 && !bounds.some((o) => o.y < y - 5 && o.y > y - 35 && Math.abs(o.x - x) < 40))
-          label([x, y - 18], s.name, cyan, 10);
-      } else dot([x, y], 11, '#081a2ecc', accent + '77');
+          label([x, y - 18], s.name, silver, 10);
+      } else dot([x, y], 11, '#16181dcc', accent + '77');
       paintHull(
         c,
         { hull: s.hull, load: s.tonnes },
@@ -388,7 +389,7 @@ export class TradeChart {
     }
     const length = niceBelow(Math.min(w * 0.23, 112) / unit),
       px = length * unit;
-    c.fillStyle = '#94adc8';
+    c.fillStyle = '#a7aab0';
     c.fillRect(14, h - 13, px, 1);
     c.fillRect(14, h - 17, 1, 4);
     c.fillRect(14 + px, h - 17, 1, 5);

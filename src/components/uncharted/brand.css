@@ -1,7 +1,7 @@
 /* In a scope of the whole page: see "Her style sheets" in docs/UNCHARTED.md. */
 /* The brand on her page: the Δv star and the drawn letters, as on the title
-   screen. Gold is for the star and its orbits. Everything round them keeps
-   the deck's blues. */
+   screen, in its two metals. They are the colors of the whole deck: gold for
+   what is chosen, what goes on and what it pays, silver for the rest. */
 @keyframes mogul-orbit {to {offset-distance:100%}}
 @keyframes mogul-late {to {opacity:1}}
 @keyframes mogul-front {0%,50% {opacity:1} 50.01%,100% {opacity:0}}
@@ -44,16 +44,16 @@
 .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:82px}
 .sd[data-hud] .sd-menu:has(.mogul-star) {
   left:calc(var(--edge-x) - 8px);top:calc(var(--edge-y) + 3px);width:var(--star);height:60px;
-  border:0;border-radius:16px;background:radial-gradient(closest-side,#061426d9 30%,#06142600);box-shadow:none;
+  border:0;border-radius:16px;background:radial-gradient(closest-side,#101217d9 30%,#10121700);box-shadow:none;
 }
-.sd[data-hud] .sd-menu:has(.mogul-star):hover {background:radial-gradient(closest-side,#15436199,#06142600)}
-.sd[data-hud] .sd-menu .mogul-star {width:100%;height:auto;rotate:none;filter:drop-shadow(0 1px 5px #020a14);transition:scale .25s cubic-bezier(.16,1,.3,1)}
+.sd[data-hud] .sd-menu:has(.mogul-star):hover {background:radial-gradient(closest-side,#393c4499,#10121700)}
+.sd[data-hud] .sd-menu .mogul-star {width:100%;height:auto;rotate:none;filter:drop-shadow(0 1px 5px #07080b);transition:scale .25s cubic-bezier(.16,1,.3,1)}
 .sd[data-hud] .vc-branded {padding-left:calc(var(--star) + 2px)}
-.vc-branded .mogul-name {width:138px;margin-bottom:5px;filter:drop-shadow(0 1px 4px #020a14)}
+.vc-branded .mogul-name {width:138px;margin-bottom:5px;filter:drop-shadow(0 1px 4px #07080b)}
 .sd[data-hud] .vc-branded .vc-pick {display:flex;align-items:center;gap:10px;min-height:0}
 .sd[data-hud] .vc-branded .vc-pick strong {font-size:24px;font-weight:560;line-height:1.1;letter-spacing:-.035em}
 /* Her number, as it is painted on the hull. */
-.sd[data-hud] .vc-branded .am-registry {flex:none;padding:2px 5px 1px;border:1px solid #a7d6ff4d;border-radius:4px;background:#06142699;color:#c4dbee;font-size:10px;letter-spacing:.08em}
+.sd[data-hud] .vc-branded .am-registry {flex:none;padding:2px 5px 1px;border:1px solid #d3d0c84d;border-radius:4px;background:#10121799;color:#d9d7d3;font-size:10px;letter-spacing:.08em}
 .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:2px}
 /* The name stands once: the corner waits until the big one goes. A load that takes long gives the way out back. */
 .sd:has(> .sd-menu > .mogul-star) > :is(.sd-menu,.vc) {transition:opacity .5s ease-out}
@@ -61,8 +61,8 @@
 /* A lit station or a day side can lie right behind it. */
 .sd[data-hud]:has(> .sd-menu > .mogul-star):not([data-focus])::before {
   background:
-    radial-gradient(ellipse 430px 168px at 130px 34px,#010814d6,#01081499 45%,transparent),
-    linear-gradient(#010611a6,transparent 19%,transparent 75%,#010611c9);
+    radial-gradient(ellipse 430px 168px at 130px 34px,#06070ad6,#06070a99 45%,transparent),
+    linear-gradient(#050508a6,transparent 19%,transparent 75%,#050508c9);
 }
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:64px}

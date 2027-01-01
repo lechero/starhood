@@ -5,7 +5,7 @@
   --pip-size:84px;position:relative;grid-area:-2/1/-1/-1;min-width:0;flex:none;z-index:3;
   display:grid;grid-template-columns:var(--pip-size) minmax(0,1fr) auto;grid-template-rows:1fr auto;
   align-items:end;gap:6px 12px;padding:8px var(--edge-x) max(8px,env(safe-area-inset-bottom));
-  background:linear-gradient(transparent,#030a13b8 72%);
+  background:linear-gradient(transparent,#08080bb8 72%);
 }
 .uc-shore-pip {display:contents}
 .uc-shore-pip .uc-pip-toggle {grid-area:1/1/3/2}
@@ -18,11 +18,11 @@
 .uc-shore-tip button {flex:none}
 .uc-state {
   grid-area:2/2;min-width:0;min-height:44px;display:flex;align-items:center;gap:12px;
-  white-space:nowrap;scrollbar-width:none;font:560 12.5px/1.2 var(--font-sans);color:#e2eefa;
+  white-space:nowrap;scrollbar-width:none;font:560 12.5px/1.2 var(--font-sans);color:#edecea;
 }
 .uc-state span {display:inline-flex;align-items:center;gap:6px}
-.uc-state .uc-icon {color:var(--ink)}
-.uc-bridge .uc-clamped {color:#a8f1ff}
+.uc-state .uc-icon {color:#cfd1d6}
+.uc-bridge .uc-clamped {color:#e6e3db}
 .uc-port-foot .uc-ship-status {gap:clamp(12px,1.8vw,22px)}
 .uc-port-foot .uc-port-clock {grid-area:1/3/3/4}
 @media (min-width:621px) {
@@ -72,7 +72,7 @@
 }
 /* The ground fades behind the two corners. Door hit areas stay in the street. */
 .uc-town[data-street="true"] .uc-ground {mask-image:linear-gradient(black calc(100% - 90px),transparent)}
-.uc-town[data-street="true"] .uc-port-foot {background:linear-gradient(transparent,#050a14 68%)}
+.uc-town[data-street="true"] .uc-port-foot {background:linear-gradient(transparent,#08090c 68%)}
 
 @media (max-height:600px) and (orientation:landscape) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
@@ -108,7 +108,7 @@
   --dial:68px;--lamp:#ffc079;--readout:13px;
   display:flex;flex-direction:column;align-items:center;justify-content:end;
   width:120px;height:auto;gap:4px;flex:none;padding:0;border:0;border-radius:0;
-  background:none;box-shadow:none;color:#edfbff;touch-action:manipulation;
+  background:none;box-shadow:none;color:#f9f8f6;touch-action:manipulation;
 }
 .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,
 .sd > .uc-port-clock {
@@ -123,7 +123,7 @@
 .uc-play {
   position:relative;display:grid;place-items:center;flex:none;width:var(--dial);height:var(--dial);
   margin-block:calc(var(--dial) * .17);overflow:visible;
-  border-radius:50%;background:radial-gradient(circle,#213747,#081523 67%);
+  border-radius:50%;background:radial-gradient(circle,#303237,#111317 67%);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lamp) 65%,transparent),0 0 18px color-mix(in srgb,var(--lamp) 13%,transparent),0 4px 10px #0007;
 }
 .sd[data-hud] .sd-time .am-day-markers,
@@ -131,7 +131,7 @@
 .uc-play .am-face {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
 .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial:not(:disabled) .am-hub,
 .uc-play i {
-  position:absolute;inset:24%;display:grid;place-items:center;border-radius:50%;color:#0a1922;
+  position:absolute;inset:24%;display:grid;place-items:center;border-radius:50%;color:#1f1507;
   background:var(--lamp);box-shadow:0 0 12px color-mix(in srgb,var(--lamp) 36%,transparent);
 }
 .uc-play i svg {width:54%;height:54%}
@@ -139,7 +139,7 @@
 .uc-port-clock .uc-time {
   display:flex;align-items:center;justify-content:center;align-self:center;
   gap:4px;width:100%;min-height:28px;height:28px;margin:0;padding:0 7px;white-space:nowrap;
-  border:none;border-radius:14px;background:#061221da;color:#e3f2ff;box-shadow:none;
+  border:none;border-radius:14px;background:#0f1014da;color:#f1f0ec;box-shadow:none;
   font:570 var(--readout)/1 var(--font-mono);font-variant-numeric:tabular-nums;
 }
 .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock > span {display:block}
@@ -161,12 +161,12 @@
 .uc-skip b {font:600 12px/1.1 var(--font-mono)}
 .sd .uc-skip:not(:disabled):hover {background:#ffe1ad;color:#231408}
 /* Gold says that something is under way. With nothing to wait for the key is there, and quiet. */
-.uc-skip[data-idle] {background:#10263bd9;color:#cfe6f7;box-shadow:inset 0 0 0 1px #8fc9ee4d}
-.sd .uc-skip[data-idle]:not(:disabled):hover {background:#1a3649;color:white}
+.uc-skip[data-idle] {background:#202328d9;color:#e4e2de;box-shadow:inset 0 0 0 1px #c3c0b94d}
+.sd .uc-skip[data-idle]:not(:disabled):hover {background:#2e3037;color:white}
 /* The dial is drawn small in a room, but it is as wide as a thumb to press. */
 .uc-play::before {content:"";position:absolute;inset:-5px;border-radius:50%}
-.sd .uc-play:not(:disabled):hover {background:#1a3649}
-.sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#173449;color:white}
+.sd .uc-play:not(:disabled):hover {background:#2e3037}
+.sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#2c2f35;color:white}
 /* While Pip holds the key to skip ahead, the clock need not hold it too. */
 .sd[data-hud]:has(.uc-belt-pip [data-skip],.uc-ai-brief [data-skip]) > .uc-port-clock > .uc-skip {display:none}
 @media (max-width:950px),(max-height:650px) {
@@ -184,21 +184,21 @@
   position:fixed;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;
   width:min(340px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;
   padding:8px 16px 16px;margin:0;border:1px solid #fdc98980;border-radius:18px;
-  background:linear-gradient(130deg,#142c40,#071325);color:#e6f4ff;box-shadow:0 10px 40px #0009;
+  background:linear-gradient(130deg,#25282e,#101216);color:#f3f2ef;box-shadow:0 10px 40px #0009;
 }
-.uc-skip-menu::backdrop {background:#030b1566}
+.uc-skip-menu::backdrop {background:#08090c66}
 .uc-skip-menu header,.uc-skip-menu form,.uc-intervals,.uc-to-stop {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .uc-skip-menu header {margin:0 -8px 6px 0;font:650 17px var(--font-sans)}
-.uc-skip-menu p {margin:10px 0;color:#bfdaef;font:490 13px/1.4 var(--font-sans)}
-.uc-skip-menu button,.uc-skip-menu input {border-radius:10px;min-height:44px;padding:0 10px;background:#193951;font:620 13px var(--font-sans);color:white}
+.uc-skip-menu p {margin:10px 0;color:#d8d6d0;font:490 13px/1.4 var(--font-sans)}
+.uc-skip-menu button,.uc-skip-menu input {border-radius:10px;min-height:44px;padding:0 10px;background:#30333b;font:620 13px var(--font-sans);color:white}
 .uc-skip-menu header button {width:44px;display:grid;place-items:center;background:transparent}
 .uc-skip-menu .uc-to-stop {width:100%;color:#ffdc9a;background:#382c1e;text-align:left;padding-block:10px}
 .uc-to-stop b,.uc-to-stop svg {flex:none}
 .uc-to-stop b {margin-left:auto}
 .uc-intervals button {flex:1}
 .uc-skip-menu form {margin-top:14px;align-items:flex-end}
-.uc-skip-menu label {display:grid;gap:4px;flex:1;min-width:0;color:#b9daef;font:550 12px var(--font-sans)}
-.uc-skip-menu input {min-width:0;width:100%;font-size:16px;border:1px solid #83b9e350;background:#08121f}
+.uc-skip-menu label {display:grid;gap:4px;flex:1;min-width:0;color:#d7d4cf;font:550 12px var(--font-sans)}
+.uc-skip-menu input {min-width:0;width:100%;font-size:16px;border:1px solid #aeb2b950;background:#0f1014}
 .uc-skip-menu form button {color:var(--skip-ink);background:var(--skip)}
 .uc-skip-menu button:disabled {opacity:.5}
 
@@ -234,7 +234,7 @@
   max-width:min(360px,100% - var(--edge-x) * 2);border:var(--rim);border-radius:16px;
   padding:13px 16px 15px;background:var(--glass);box-shadow:var(--shade);
 }
-.uc-skip-view small {display:flex;align-items:center;gap:8px;color:#93e5ff;text-transform:uppercase;letter-spacing:.1em;font:600 12px var(--font-mono)}
+.uc-skip-view small {display:flex;align-items:center;gap:8px;color:#dad7cf;text-transform:uppercase;letter-spacing:.1em;font:600 12px var(--font-mono)}
 .uc-skip-view strong {font:620 16px/1.3 var(--font-sans)}
 .uc-traffic-key {display:flex;align-items:center;gap:12px;margin-top:5px;font:540 12px var(--font-sans)}
 .uc-traffic-key span {display:flex;align-items:center;gap:4px;color:#ffe4ad}
@@ -243,27 +243,27 @@
   clip-path:none;box-sizing:border-box;border:1.5px solid currentColor;border-radius:50%;
   background:radial-gradient(circle,#ffbf63 28%,transparent 30%);
 }
-.uc-traffic-key span:nth-child(2) {color:#72f1ed}
+.uc-traffic-key span:nth-child(2) {color:#dcd9d1}
 .uc-traffic-key span:last-child {color:#ffbe6d}
 .uc-traffic-key span:last-child::before {transform:rotate(180deg)}
-.uc-skip-view progress {appearance:none;width:100%;height:4px;border:0;border-radius:4px;background:#30445b;overflow:hidden;margin-top:3px}
-.uc-skip-view progress::-webkit-progress-bar {background:#30445b}
+.uc-skip-view progress {appearance:none;width:100%;height:4px;border:0;border-radius:4px;background:#3d3f46;overflow:hidden;margin-top:3px}
+.uc-skip-view progress::-webkit-progress-bar {background:#3d3f46}
 .uc-skip-view progress::-webkit-progress-value {background:#84f1ca}
 .uc-skip-view progress::-moz-progress-bar {background:#84f1ca}
 .uc-skip-view .uc-port-clock {position:absolute;bottom:var(--return-y);right:var(--edge-x)}
 .uc-skip-view .uc-skip svg {width:15px;height:15px}
 .uc-restore {
   position:absolute;left:var(--edge-x);bottom:var(--return-y);padding:0;min-height:44px;
-  display:flex;align-items:center;justify-content:start;overflow:hidden;border:1px solid #8adfff9c;
-  border-radius:14px;box-shadow:0 6px 24px #000b;color:#e0f6ff;background:#0a1e2e;
+  display:flex;align-items:center;justify-content:start;overflow:hidden;border:1px solid #d4d1c99c;
+  border-radius:14px;box-shadow:0 6px 24px #000b;color:#f3f1ee;background:#191b1f;
 }
 .uc-restore span {
   width:100%;min-height:var(--return-h);display:flex;align-items:center;gap:8px;
-  padding:5px 12px;background:#0a1e2e;font:600 14px/1.15 var(--font-sans);text-align:left;
+  padding:5px 12px;background:#191b1f;font:600 14px/1.15 var(--font-sans);text-align:left;
 }
-.uc-restore svg {flex:none;color:#91e4ff}
-.uc-restore:hover {border-color:#9eeaff}
-.uc-restore:hover span {background:#17405c}
+.uc-restore svg {flex:none;color:#d9d6ce}
+.uc-restore:hover {border-color:#dfdcd4}
+.uc-restore:hover span {background:#363941}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud]:has(.uc-skip-view[open]) {--mini:.22;--return-h:34px}
   .uc-restore span {font-size:12px;padding:4px 8px;gap:5px}

@@ -1,5 +1,5 @@
 import type { Rock, RockClass } from './rocks';
-import { roll, type RoomId } from './types';
+import { roll, type GoodsId, type RoomId } from './types';
 
 // What a rock looks like on paper: an outline as uneven as the real ones, the
 // same every time it is drawn, and where the rooms of a base lie in the cut.
@@ -11,6 +11,9 @@ export const rockInks: Record<RockClass, { rock: string; edge: string; inside: s
   M: { rock: '#566a7c', edge: '#c4dcf0', inside: '#1f2d3a' },
   V: { rock: '#6a4f4c', edge: '#d0a59b', inside: '#2d2120' },
 };
+/** What a vein of each ore is drawn in, on the map of what lies under the ground. */
+export const oreInks: Partial<Record<GoodsId, string>> = { hydrate: '#48e0c2', ice: '#c3c8ff', 'iron-nickel': '#ff9c50', basalt: '#f58fb0', pgm: '#ffd861' };
+export const oreInk = (ore: GoodsId) => oreInks[ore] ?? '#9fd8ff';
 export type Point = [number, number];
 const round = (v: number) => Math.round(v * 10) / 10;
 

@@ -100,7 +100,7 @@ export function drawField(
     if (!onChart(p, 8)) continue;
     const held = rock.state === 'held' || rock.state === 'rig' || rock.state === 'base';
     ctx.lineWidth = 1.4;
-    ctx.fillStyle = '#06111e';
+    ctx.fillStyle = '#0e0f13';
     ctx.strokeStyle = rock.color;
     if (rock.state === 'base') house(ctx, p);
     else if (rock.state === 'rig') square(ctx, p);

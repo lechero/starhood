@@ -146,3 +146,5 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid'>): R
 }
 const roomDoors: RoomId[] = ['dock', 'watch', 'quarters', 'vault'];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+/** How far out the ground is on the way from the middle to a place. `at` takes its directions on the ball the rock was stretched from, so they are not quite the same. Close to the level ground for the rig and to the doors it is off by a little. */
+export const groundUnder = (form: Pick<RockForm, 'half' | 'at'>, x: number, y: number, z: number) => Math.hypot(...form.at(x / form.half[0], y / form.half[1], z / form.half[2]));

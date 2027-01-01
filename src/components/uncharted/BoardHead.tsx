@@ -5,16 +5,16 @@ import type { BoardId } from './play';
 
 /** A board's own picture, name and light: on the fan, on its tab and at its head. */
 export const boardFaces: Record<BoardId, { name: string; ink: string; icon: (size: number) => JSX.Element }> = {
-  ship: { name: 'Ship', ink: '#dcefff', icon: (size) => <Mark size={size + 2} /> },
+  ship: { name: 'Ship', ink: '#edece8', icon: (size) => <Mark size={size + 2} /> },
   crew: { name: 'Crew', ink: '#c3abff', icon: (size) => <Icon name="crew" size={size} /> },
   ledger: { name: 'Purse', ink: '#ffe08a', icon: (size) => <Icon name="purse" size={size} /> },
   log: { name: 'Log', ink: '#ffb994', icon: (size) => <Icon name="story" size={size} /> },
-  near: { name: 'Nearby', ink: '#8fe3ff', icon: (size) => <Glyph name="radar" size={size} /> },
-  way: { name: 'Buoy', ink: '#9fe7ff', icon: (size) => <Icon name="docking" size={size} /> },
+  near: { name: 'Nearby', ink: '#d8d5cd', icon: (size) => <Glyph name="radar" size={size} /> },
+  way: { name: 'Buoy', ink: '#ddd9d2', icon: (size) => <Icon name="docking" size={size} /> },
   earn: { name: 'Earn', ink: '#87f0c4', icon: (size) => <Icon name="wren" size={size} /> },
   jobs: { name: 'Jobs', ink: '#ffd277', icon: (size) => <Icon name="jobs" size={size} /> },
-  belt: { name: 'Belt', ink: '#9fd8ff', icon: (size) => <Icon name="claim" size={size} /> },
-  settings: { name: 'Settings', ink: '#9be9ff', icon: (size) => <Icon name="settings" size={size} /> },
+  belt: { name: 'Belt', ink: '#d3d0c8', icon: (size) => <Icon name="claim" size={size} /> },
+  settings: { name: 'Settings', ink: '#fdce80', icon: (size) => <Icon name="settings" size={size} /> },
 };
 
 /** The head of every board: what it is, where things stand, and the way out. */
