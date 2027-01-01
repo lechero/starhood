@@ -532,8 +532,8 @@
 .am-pick dd em {font-style:normal;font-size:10px;color:#a7a9ae}
 .am-pick-does {display:flex;gap:7px}
 .sd[data-hud] .am-pick-does > * {
-  flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 10px;
-  border:var(--rim);border-radius:9px;background:#1f2126;color:#e9e7e3;font:550 13px var(--font-sans);white-space:nowrap;
+  flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 6px;
+  border:var(--rim);border-radius:9px;background:#1f2126;color:#e9e7e3;font:550 12.5px var(--font-sans);white-space:nowrap;
 }
 .sd[data-hud] .am-pick-does button.am-pick-go {background:#43464e;border-color:#cbc8c1a0;color:#f8f8f6}
 .sd[data-hud] .am-pick-does button:hover {background:#33363d}
