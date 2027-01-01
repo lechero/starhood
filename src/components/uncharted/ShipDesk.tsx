@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo } from 'solid-js';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import { cutOut } from '~/lib/uncharted/faces';
 import { companyAt, deskNames, deskOf, roomAt, speakerAt, type PageId } from '~/lib/uncharted/ship-desks';
@@ -45,6 +46,7 @@ export function ShipDesk(props: {
   const company = createMemo(() => companyAt(props.game, props.page).join(' '));
   const title = () => props.title ?? deskNames[desk()];
   const said = createMemo(() => apart(props.said || props.word));
+  useDeckWord('board');
   return (
     <section class="am-board uc-board uc-own" aria-label={title()} tabindex="-1" data-desk={desk()} data-page={props.page} data-empty={!who().id} data-back={!!props.back}>
       <header class="uc-own-head">

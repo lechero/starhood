@@ -162,7 +162,7 @@
 .sd[data-admiral][data-focus] .ad-sector {display:none}
 @media (max-width:1270px) {
   .sd[data-admiral] .ad-sector {top:calc(var(--battle-top) + 77px);width:148px}
-  .sd[data-admiral]:has(.vb-drawer) .ad-sector {display:none}
+  .sd[data-admiral][data-has-drawer] .ad-sector {display:none}
 }
 @media (max-width:700px), (max-height:600px) {
   .sd[data-admiral] .ad-sector {width:112px;top:calc(var(--battle-top) + 76px)}

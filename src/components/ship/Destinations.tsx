@@ -3,6 +3,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js';
 import { EntryLink } from '~/components/ui/EntryLink';
 import { Glyph } from '~/components/ui/icons';
 import { placeCount, type Place } from '~/engine/places';
+import { useDeckWord } from './deck-words';
 import './destinations.css';
 
 // Where Aurora can go: every world as a row that opens to the stations and
@@ -129,6 +130,7 @@ export function Destinations(props: DestinationsProps) {
     });
   }
   const picked = (row: WorldRow) => row.id === props.world;
+  useDeckWord('places', () => props.open);
   return (
     <aside class="sd-nav ds" data-open={props.open} data-deep={props.deep} aria-label="Destinations">
       <div class="sd-nav-head">

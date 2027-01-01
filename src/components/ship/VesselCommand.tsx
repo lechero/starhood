@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { useDeckWord } from './deck-words';
 import { PanelMark } from './deck-icons';
 import { riskNames } from '~/engine/admiral-operations';
 import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
@@ -1434,6 +1435,8 @@ export function VesselCommand(props: {
       </div>
     </>
   );
+  useDeckWord('section', section);
+  useDeckWord('aiming', aiming);
   return (
     <section
       ref={(el) => (column = el)}

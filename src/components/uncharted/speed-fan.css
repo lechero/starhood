@@ -104,7 +104,7 @@
   }
 }
 
-.sd[data-hud][data-tray=clock]:has(> .sd-time[data-speed-fan]) {
+.sd[data-hud][data-tray=clock][data-has-speed-fan][data-has-speed-fan] {
   .sn-legend {visibility:hidden}
   @media (max-height:719px),(max-width:950px) {
     .am-zoom {visibility:hidden}

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { For, createMemo } from 'solid-js';
 import { viewIcon } from '~/components/ship/AdmiralRuler';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { AngleIcon } from '~/components/ship/deck-icons';
 import { startPlaces, viewFace, viewKeys, type StartPlace, type ViewKey } from '~/components/ship/view-tools';
 import { Glyph } from '~/components/ui/icons';
@@ -65,6 +66,8 @@ export function Settings(props: { deck: DeckFrame; ui: Ui }) {
     if (next === menu) return props.deck.tell('Your View menu holds ' + MENU_SIZE + ' tools. Take a star off one first.');
     props.ui.keep({ menu: next });
   };
+  useDeckWord('board');
+  useDeckWord('settings');
   return (
     <section class="am-board uc-board uc-settings" aria-label="Settings" tabindex="-1">
       <BoardHead board="settings" title="Settings" sub="Kept in this browser" onClose={() => props.ui.setBoard(undefined)} />

@@ -3,6 +3,7 @@ import { gaugeReading } from './gauge-reading';
 import { ShipKey, StationFan, type AdmiralSheet } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { Says } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import { built } from '~/lib/uncharted/engine-room';
 import { waitsAft } from '~/lib/uncharted/engine-desk';
@@ -53,6 +54,7 @@ import { portStep } from '~/lib/uncharted/port-step';
 import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
 import { led, progress, quiet } from '~/lib/uncharted/moments';
+import { portStop } from '~/lib/uncharted/port-clock';
 import { ShipDesk, type DeskTab } from './ShipDesk';
 import { BenchPage, CrewPage, HelmPage, HoldPage, JobsPage, NewsPage, ShipPage, StoryPage, TacticalPage } from './ShipPages';
 import { Icon } from './icons';
@@ -699,6 +701,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     <>
     {/* The bar of the chart stands in its place ashore as well: nobody goes back aboard to set a clock. */}
     <Show when={!props.ui.watching() && !alongside(props.deck, true)}>
+      <Says word="bar" />
+      <Says word="first" when={chapterOf(game())?.n === 1} />
       <nav class="am-tools uc-bar" aria-label="Chart tools">
         <button
           data-tool="view"
@@ -728,6 +732,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </nav>
     </Show>
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
+      <Says word="dock" />
       <button
         class="am-fleet"
         data-tool="jobs"
@@ -744,6 +749,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </button>
       {/* In port the clock is the same one aboard and ashore, with Skip ahead under it. */}
       <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock}>
+        <Says word="port-clock" />
+        <Says word="skip-key" when={!!portStop(game())} />
         <PortClock deck={props.deck} ui={props.ui} room={boardTitle()} />
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts" data-first={chapterOf(game())?.n === 1}>
@@ -761,6 +768,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'log'}>
         <Show when={!expanded() && props.ui.board() !== 'log' && !berth()}>
+          <Says word="track" />
           <Show when={!props.deck.preview()} fallback={
             <div class="sb-track uc-track uc-preview" role="status">
               <Glyph name="orbit" size={17} />
@@ -824,6 +832,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>
       </div>
       <div class="am-dock uc-fan uc-crew-fan" data-berthed={ringed()} data-ring={back()}>
+        <Says word="berthed" when={ringed()} />
         <i class="uc-fan-ground" aria-hidden="true" data-over-chart={props.deck.fan.open() && !back()} />
         {props.deck.leg()}
         <ShipKey

@@ -266,7 +266,7 @@ button.uc-next:hover {background:radial-gradient(120% 120% at 0 0,#4a3920,transp
 @media (min-height:481px) {.uc-card .uc-ways .uc-go:nth-child(odd):last-child:not(:first-child) {grid-column:1/-1}}
 @media (min-width:560px) {.uc-ways:has(> :nth-child(4):last-child) {grid-template-columns:1fr 1fr}}
 /* The question stands for the sheet it came from. */
-.sd[data-hud]:has(> .uc-veil) > .sd-console {visibility:hidden}
+.sd[data-hud]:is([data-has-boot],[data-has-intro],[data-has-page]) > .sd-console {visibility:hidden}
 .uc-story[data-alert] header small {color:#ffb38a}
 @media (max-height:480px) and (min-width:640px) {
   .uc-card.uc-story[data-page]:has(.uc-ways) {width:min(760px,100%);gap:6px;padding:10px 16px}

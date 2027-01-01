@@ -1370,8 +1370,18 @@ more than it did. With the scope her page looks the same in all three rows.
 - What opens, shuts or lights up takes its timing from `motion.css`, by name:
   `--pace-open` for rings and menus, `--pace-panel` for boards, cards and
   counters, `--pace-shut` and `--pace-lit`. Move with `transform` and `opacity`.
-- A `:has()` costs more than it looks. There are some 490 of them on the deck,
-  and the browser keeps one list for all: when something any of them asks about
-  comes or goes, it styles nearly the whole deck again, 8 ms on a desktop and
-  40 on a phone. A word on the deck itself, such as `data-board`, costs next to
-  nothing. Use that for a new state.
+- Nothing asks the deck with `:has()` to style a part of it. The browser keeps
+  one list for every such rule: when something any of them asks about comes or
+  goes, it styles nearly the whole deck again. So the deck says what is up on
+  it, in words: `data-has-leg`, `data-has-town`. Whoever draws the part says
+  its word, with `useDeckWord('town')` in the component or `<Says word="leg" />`
+  beside it, and a sheet reads `.sd[data-has-leg] .sb-hud`. The words stand in
+  `deck-words.ts`. Each is an attribute of its own, because the browser tells
+  attributes apart by name and not by value.
+- A `:has()` on something small, or one that styles only what it is asked of,
+  is cheap. `deck-words.test.ts` fails on the dear kind, and when there are
+  more of the others than there were.
+- Two other things restyle the whole deck. A rule that ends in `> *` or
+  `> :not(.x)` names nothing to look for, so let its last step name a class or
+  a tag. And a variable set on the deck is inherited by every part: opening a
+  board sets `--board-width` there, and a course `--review-width`.

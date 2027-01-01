@@ -262,6 +262,7 @@ import { helmApproachOrder } from '~/lib/flight/helm-approach';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
+import { createDeckWords, DeckWords, Says } from './deck-words';
 import type { CoursePickerProps, CourseReviewProps, DeckFrame, HelmApproachProps, VisitCamera } from './deck-frame';
 import type { SidePath } from '~/engine/course-ink';
 import { fetchDesks, FleetDesks, laterDesks } from './later-desks';
@@ -409,6 +410,8 @@ export function ShipDeck(props: {
   const otherKinds = ['All', 'Stations', 'Ships'] as const;
   // The deck's own word for the player's ship is a key in its code. On screen it is her name.
   const shown = (name: string) => (name === 'Aurora' ? her() : name);
+  let deck!: HTMLElement;
+  const putWord = createDeckWords(() => deck);
   let canvas!: HTMLCanvasElement;
   let scope!: HTMLCanvasElement;
   let readout!: HTMLSpanElement;
@@ -6774,7 +6777,10 @@ export function ShipDeck(props: {
   );
   return (
     <main
-      ref={(el) => el.addEventListener('click', shieldChart, true)}
+      ref={(el) => {
+        deck = el;
+        el.addEventListener('click', shieldChart, true);
+      }}
       class="sd"
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
@@ -6856,7 +6862,11 @@ export function ShipDeck(props: {
       data-navigation={navigating()}
       data-following={following()}
       data-rendezvous={inspecting()}
+      // The server sends these two. Every other word comes from the part itself: deck-words.ts.
+      data-has-star={!!profile().ship.hull}
+      data-has-boot={!!props.opening && !snapshot()}
     >
+      <DeckWords value={putWord}>
       <Show when={props.opening}>
         {(opening) => (
           <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} film={(shot) => view?.film(shot)}
@@ -6956,6 +6966,7 @@ export function ShipDeck(props: {
           />
         </Show>
         <Show when={showBattleTools()}>
+          <Says word="tools" />
           <section class="ab-tools" aria-label="Battle view controls">
             <header>
               <strong>Battle view</strong>
@@ -7679,6 +7690,7 @@ export function ShipDeck(props: {
             !helmShown() && !showOrders() && !observer() && !(canLook() && look()) && pin()}>
             {(contact) => (
               <div class="am-pin" aria-label="Selected contact">
+                <Says word="pin" />
                 <button disabled={!contact().target} title="Frame selected contact" aria-label={'Frame ' + contact().name} onClick={framePin}>
                   <Glyph name="focus" size={18} />
                 </button>
@@ -8121,6 +8133,7 @@ export function ShipDeck(props: {
                   data-burning={s().burn > 0}
                   title="Engine Δv counts thrust. Relative speed also changes with gravity and orbital motion."
                 >
+                  <Says word="thrust" />
                   <small>{reading().label}</small>
                   {reading().value}
                 </div>
@@ -8130,6 +8143,7 @@ export function ShipDeck(props: {
         </header>
         <div class="sd-modes" role="group" aria-label={props.unified ? 'Flagship and overlays' : 'Camera'}>
           <Show when={props.unified && !fallback() && (!hasDock() || observer() || followingAuxiliary())}>
+            <Says word="home" />
             <button
               class="ad-home"
               aria-label={'Return to flagship ' + (encounter.remote() ? encounter.hud().flagship : her())}
@@ -8271,6 +8285,7 @@ export function ShipDeck(props: {
           )}
         </Show>
         <Show when={canShowDynamics()}>
+          <Says word="vectors" />
           <button
             type="button"
             class="sd-vectors"
@@ -8332,6 +8347,7 @@ export function ShipDeck(props: {
               {zoomControls()}
             </div>
           </Show>
+          <Says word="stop" when={!!zoomHint()?.stopped && !!zoomHint()?.direction} />
           <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
             <Show when={!hasDock()}>{zoomControls()}</Show>
             <Show when={hasDock()}>
@@ -9166,6 +9182,7 @@ export function ShipDeck(props: {
           )}
         </Show>
         <Show when={!review()}>
+        <Says word="console" when={expandedCourse()} />
         <section class="sd-console" aria-label="Course controls" data-expanded={expandedCourse()} data-docked={docked()}>
           <div class="sd-route">
             <Show
@@ -9524,6 +9541,7 @@ export function ShipDeck(props: {
           </div>
         </dialog>
       </Show>
+      </DeckWords>
     </main>
   );
 }

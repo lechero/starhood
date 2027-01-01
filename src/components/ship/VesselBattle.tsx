@@ -1,5 +1,6 @@
 import type { DistanceUnit } from '~/lib/astro/admiral-distance';
 import { salvo as salvoName } from '~/engine/battle-outlook';
+import { Says, useDeckWord } from './deck-words';
 import { TimeScale } from './FlightTime';
 import { fighterGroups, fighterViews, flightSize } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
@@ -1272,6 +1273,7 @@ export function BattleContacts(props: {
       })
       .map((c) => c.id);
 
+  useDeckWord('drawer', () => actions().drawer() === 'contacts' || actions().drawer() === 'target');
   return (
     <Show when={actions().drawer() === 'contacts' || actions().drawer() === 'target'}>
       <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
@@ -1411,6 +1413,7 @@ type Controls = ReturnType<typeof createBattleControls>;
 function BattleTimeline(props: { controls: Controls }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
+  useDeckWord('drawer');
   return (
     <aside class="vb-drawer vb-timeline" aria-label="Battle timeline">
       <header>
@@ -1598,6 +1601,7 @@ function BattleScenarios(props: { controls: Controls }) {
     const row = rows.querySelector<HTMLElement>('[aria-pressed=true]');
     if (row) rows.scrollTop = row.offsetTop - rows.offsetTop;
   });
+  useDeckWord('drawer');
   return (
     <aside class="vb-drawer vb-scenarios" aria-label="Battle scenarios">
       <header>
@@ -2174,6 +2178,7 @@ export function VesselBattlePanel(props: {
       </Show>
       <BattleContacts controls={props.controls} admiral={props.admiral} compact={props.compact} />
       <Show when={hud().result && actions().drawer() !== 'scenarios'}>
+        <Says word="result" />
         <section class="vb-result" role="status">
           <small>
             {hud().exercise ?? 'Battle'} · {clock(hud().elapsed)}

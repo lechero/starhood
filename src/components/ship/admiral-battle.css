@@ -170,11 +170,11 @@
 }
 /* Free the same part of the view for every tray. Orders have their own
    pinned actions, so the weapons do not compete for the bottom edge. */
-.sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) {
+.sd[data-compact-battle]:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders]) {
   --ab-foot:calc(var(--battle-bottom) + var(--ab-sheet) + 6px);
 }
-.sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) :is(.vb-desk,.ad-sector),
-.sd[data-compact-battle]:has(.vb-drawer,.ab-tools) .ad-orders {display:none}
+.sd[data-compact-battle]:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders]) :is(.vb-desk,.ad-sector),
+.sd[data-compact-battle]:is([data-has-drawer],[data-has-tools]) .ad-orders {display:none}
 .sd[data-compact-battle] :is(.ad-orders:not([data-open]),.ad-sector) {top:var(--ab-head)}
 .sd[data-compact-battle] .ad-orders[data-open] {padding:0;gap:0}
 .sd[data-compact-battle] .ao-title {position:sticky;top:0;flex:none;z-index:1}
@@ -209,7 +209,7 @@
 .sd[data-compact-battle] .vb-rows button[data-side=enemy][aria-pressed=true] {background:#3a2733;color:#ffbeac}
 .sd[data-compact-battle] .vb:has(.vb-result) :is(.vb-desk,.vb-event) {display:none}
 /* Let the player watch the squadron return after the fight. */
-.sd[data-compact-battle]:has(.vb-result) {--ab-foot:calc(var(--battle-bottom) + 188px)}
+.sd[data-compact-battle][data-has-result] {--ab-foot:calc(var(--battle-bottom) + 188px)}
 .sd[data-compact-battle] .vb .vb-result {
   top:auto;bottom:var(--battle-bottom);transform:translateX(-50%);width:min(380px,var(--battle-width));
   border-radius:20px;padding:14px;max-height:calc(100% - var(--ab-head) - var(--battle-bottom));overflow:auto;
@@ -260,21 +260,21 @@
   .ab-tools .ab-telemetry {font-size:10px}
 }
 @media(max-height:600px) and (min-width:540px) {
-  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) {
+  .sd[data-compact-battle]:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders]) {
     --ab-foot:var(--battle-bottom);
     --ab-head:calc(var(--battle-top) + 60px);
   }
-  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.vb-result) {--ab-right:calc(var(--battle-edge) + var(--ab-side))}
-  .sd[data-compact-battle]:has(.vb-result) {--ab-foot:var(--battle-bottom)}
+  .sd[data-compact-battle]:is([data-has-drawer],[data-has-tools],[data-has-result]) {--ab-right:calc(var(--battle-edge) + var(--ab-side))}
+  .sd[data-compact-battle][data-has-result] {--ab-foot:var(--battle-bottom)}
   .sd[data-compact-battle] .vb .vb-result {left:auto;right:var(--battle-edge);transform:none;width:var(--ab-side)}
-  .sd[data-compact-battle]:has(.ad-orders[data-open]) {--ab-left:calc(var(--battle-edge) + var(--ab-side))}
+  .sd[data-compact-battle][data-has-orders][data-has-orders] {--ab-left:calc(var(--battle-edge) + var(--ab-side))}
   .sd[data-compact-battle] .vb .vb-drawer,.sd[data-compact-battle] > .ab-tools,
   .sd[data-compact-battle] .ad-orders[data-open] {
     inset:var(--ab-head) var(--battle-edge) auto auto;
     translate:none;width:var(--ab-side);max-height:calc(100% - var(--ab-head) - var(--battle-bottom));
   }
   .sd[data-compact-battle] .ad-orders[data-open] {left:var(--battle-edge);right:auto}
-  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) .vb-event {display:none}
+  .sd[data-compact-battle]:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders]) .vb-event {display:none}
   .sd[data-compact-battle] .vb-event {font-size:10px}
   .sd[data-compact-battle] .vb-target em {display:none}
   .sd[data-compact-battle] .vb-drawer .vb-buttons button {font-size:11px}
@@ -305,7 +305,7 @@
   .sd[data-compact-battle] .vb[data-intercept] .vb-target .vb-lock {font-size:11px}
 }
 
-.sd[data-intercept-battle]:has(.vb-result) .ad-sector {display:none}
+.sd[data-intercept-battle][data-has-result] .ad-sector {display:none}
 .sd[data-compact-battle] .vb[data-intercept] .vb-buttons {grid-template-columns:repeat(4,1fr)}
 @media(max-height:600px) and (max-width:680px) {
   .sd[data-compact-battle] .vb[data-intercept] .vb-list span,
@@ -335,8 +335,8 @@
 .sd[data-compact-battle] .ad-orders .ao-unit {min-height:44px}
 .sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] span {white-space:nowrap}
 @media (orientation:portrait) {
-  .sd[data-compact-battle]:has(.ad-sector):not(:has(.vb-result,.vb-drawer,.ab-tools,.ad-orders[data-open])) {--intercept-inset:76px}
-  .sd[data-compact-battle]:has(.vb-approach,.vb-info:not([data-home]),.vb-watch):not(:has(.vb-drawer,.ab-tools,.ad-orders[data-open])) {
+  .sd[data-compact-battle]:has(.ad-sector):not(:is([data-has-result],[data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-result],[data-has-drawer],[data-has-tools],[data-has-orders])) {--intercept-inset:76px}
+  .sd[data-compact-battle]:has(.vb-approach,.vb-info:not([data-home]),.vb-watch):not(:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders])) {
     --ab-foot:calc(var(--battle-bottom) + 232px);
   }
   .sd[data-compact-battle][data-intercept-battle]:has(.ad-orders[data-open] .ao-fleet) {--ab-sheet:min(390px,100dvh - var(--ab-head) - 120px)}
@@ -345,7 +345,7 @@
   .sd[data-admiral][data-compact-battle] .ad-sector {
     top:calc(var(--ab-head) + 51px);left:var(--battle-edge);right:auto;
   }
-  .sd[data-compact-battle]:has(.vb-approach):not(:has(.vb-drawer,.ab-tools,.ad-orders[data-open])) {
+  .sd[data-compact-battle]:has(.vb-approach):not(:is([data-has-drawer],[data-has-tools],[data-has-orders]):is([data-has-drawer],[data-has-tools],[data-has-orders])) {
     --ab-left:calc(var(--battle-edge) + 152px);
   }
   .sd[data-compact-battle] .vb-desk .vb-approach {left:0;right:auto;padding:0 6px;font-size:12px}

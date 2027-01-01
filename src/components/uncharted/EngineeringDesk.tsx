@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { dressOf } from '~/engine/uncharted/windfall-look';
@@ -268,6 +269,7 @@ function Asks(props: { card: Tale; here?: boolean; answer: (choice: HumChoice) =
 /** A part of the tale, when it is new: the engineer comes to the captain with it, once. What is not answered here waits in Engineering. */
 export function HumPage(props: { card: Tale; answer: (choice: HumChoice) => void }) {
   let dialog!: HTMLDialogElement;
+  useDeckWord('page');
   onSettled(() => holdDialog(dialog));
   return (
     <dialog ref={dialog} class="uc-veil" aria-label={props.card.title} onCancel={(event) => event.preventDefault()}>

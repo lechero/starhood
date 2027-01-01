@@ -108,7 +108,7 @@
 }
 @media (max-width:650px) {
   /* Looking from one place to another takes the room under the header. */
-  .sd:has(> .lb) .uc-shine {display:none}
+  .sd[data-has-look] .uc-shine {display:none}
   .uc-shine {padding:3px 3px 3px 10px;gap:8px}
   .uc-town[data-street=true] .uc-town-title small {display:none}
   .uc-town[data-street=true] .uc-town-title h2 {font-size:16px}

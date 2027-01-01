@@ -68,13 +68,13 @@
 }
 .sd[data-hud] .uc-helm-approach footer button:disabled {opacity:.55}
 @media (max-width:950px) and (orientation:portrait) {
-  .sd[data-hud]:has(.uc-shortcuts) > .hh {bottom:calc(110px + env(safe-area-inset-bottom))}
-  .sd[data-hud][data-helm]:has(> .uc-helm-approach) {--sheet-size:min(370px,54dvh)}
+  .sd[data-hud][data-has-dock] > .hh {bottom:calc(110px + env(safe-area-inset-bottom))}
+  .sd[data-hud][data-helm][data-has-helm-approach] {--sheet-size:min(370px,54dvh)}
   .sd[data-hud] > .hh.uc-helm-approach {max-height:var(--sheet-size)}
-  .sd[data-hud]:has(> .uc-helm-approach) .uc-sensors {display:none}
+  .sd[data-hud][data-has-helm-approach] .uc-sensors {display:none}
 }
 @media (max-height:600px) and (orientation:landscape) {
-  .sd[data-hud][data-helm]:has(.uc-shortcuts) > .sb-hud:has(.uc-sensors) {display:none}
+  .sd[data-hud][data-helm][data-has-dock] > .sb-hud:has(.uc-sensors) {display:none}
   .sd[data-hud] > .hh.uc-helm-approach {gap:3px;padding-block:4px}
   .uc-helm-approach .uc-arrival-scope {grid-template-columns:32% auto}
   .uc-helm-approach .uc-conic {height:54px;grid-template-rows:54px}

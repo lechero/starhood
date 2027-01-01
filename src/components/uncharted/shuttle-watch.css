@@ -1,5 +1,5 @@
 @scope (:root) {
-.sd[data-hud]:has(> .uc-watch) > :is(.sd-time,.sd-modes,.am-zoom) {display:none}
+.sd[data-hud][data-has-watch] > :is(.sd-time,.sd-modes,.am-zoom) {display:none}
 .uc-watch-ashore {
   position:absolute;bottom:calc(100% + 8px);right:0;min-height:44px;padding:0 16px;
   background:#17191ef0;border:1px solid #d5d2ca55;border-radius:22px;color:#eae8e3;font:600 14px var(--font-sans);

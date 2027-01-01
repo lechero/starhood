@@ -54,14 +54,14 @@
 .uc-band-list {display:flex;flex-wrap:wrap;gap:6px}
 .uc-band-list span {background:#181a1f;padding:6px 9px;border-radius:9px}
 .uc-source {display:grid;gap:2px;padding:7px 10px;background:#0f1115;border-radius:9px;color:#d7d5d0;font-size:12px}
-.sd[data-hud]:has(> .am-pick) > .sb-hud:has(.uc-track,.uc-sensors) {display:none}
+.sd[data-hud][data-has-pick] > .sb-hud:has(.uc-track,.uc-sensors) {display:none}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud] .uc-sensors {padding:5px 9px;justify-self:center;gap:8px;font-size:12px}
   .uc-sensors small {font-size:10px}
   .uc-sensors .uc-net {padding-left:8px}
 }
 @media (max-height:600px) and (orientation:landscape) {
-  .sd[data-hud][data-navigation]:has(.uc-shortcuts) > .sb-hud:has(> .uc-sensors) {
+  .sd[data-hud][data-navigation][data-has-dock] > .sb-hud:has(> .uc-sensors) {
     inset:var(--am-top) auto auto var(--edge-x);translate:none;justify-items:start;
     width:max-content;max-width:min(310px,42vw);
   }
@@ -73,7 +73,7 @@
   .sd[data-hud] .sb-hud:has(.uc-sensors) .uc-track {display:none}
 }
 @media (max-width:490px) and (orientation:portrait) {
-  .sd[data-hud]:has(.am-pick) > .am-pick:has(.uc-source) {bottom:calc(var(--shelf) + 26px)}
+  .sd[data-hud][data-has-pick] > .am-pick:has(.uc-source) {bottom:calc(var(--shelf) + 26px)}
 }
 @media (max-width:360px) {
   .uc-receiver {padding:10px}

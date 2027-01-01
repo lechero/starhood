@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { shuttleFlight, watchSeconds } from '~/lib/uncharted/shuttle-flight';
 import { pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
 import { flightPlan, planFor } from '~/lib/uncharted/shuttle-plan';
@@ -101,6 +102,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     };
   });
 
+  useDeckWord('watch', stage);
   return (
     <Show when={stage()}>
       {(leg) => (

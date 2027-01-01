@@ -13,6 +13,7 @@ import {
   type RailStop,
   type SmartFit,
 } from '~/engine/admiral-zoom';
+import { Says } from './deck-words';
 import { DeckIcon } from './deck-icons';
 import { viewFace, type ViewKey, type ViewTools } from './view-tools';
 import { Glyph } from '~/components/ui/icons';
@@ -161,6 +162,7 @@ export function AdmiralRuler(props: {
         </Show>
         <div class="ad-presets">
           <Show when={props.back}>
+            <Says word="back" />
             <button
               class="ad-back"
               aria-label={props.back}

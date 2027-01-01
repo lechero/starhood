@@ -10,7 +10,7 @@
   & button {flex:1 0 43px}
 }
 /* The same stage colours on the route and on its seek controls. */
-.sd[data-hud]:has(> .uc-shortcuts) .am-leg .am-stages {
+.sd[data-hud][data-has-dock] .am-leg .am-stages {
   & button::after {background:var(--stage-ink);opacity:.64}
   & [data-past]::after {opacity:.28}
   & [aria-current] {color:var(--stage-ink);background:color-mix(in srgb,var(--stage-ink) 10%,transparent)}
@@ -19,19 +19,19 @@
   height:calc(100% + 10px);margin-block:-5px;padding-block:5px;
   & button::before {content:"";position:absolute;inset:-5px 0}
 }
-.sd[data-hud]:has(> .uc-shortcuts) .am-leg {padding-right:9px}
+.sd[data-hud][data-has-dock] .am-leg {padding-right:9px}
 /* Centred over the ship's key, it ends before the clock on the right. */
 @media (min-width:600px) and (max-width:820px) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-leg {width:min(580px,100vw - 236px)}
+  .sd[data-hud][data-has-dock] .am-leg {width:min(580px,100vw - 236px)}
 }
 /* Under way the course sheet says where we are bound and how long yet. On a small screen the line that repeats it gives up its room. */
 @media (max-width:820px),(max-height:510px) {
-  .sd[data-hud][data-sheet=course]:has(> .uc-shortcuts) > .sb-hud:has(> .uc-track) {display:none}
+  .sd[data-hud][data-sheet=course][data-has-dock] > .sb-hud:has(> .uc-track) {display:none}
 }
-.sd[data-hud]:has(> .uc-shortcuts) .am-orbits summary {padding:13px 0}
+.sd[data-hud][data-has-dock] .am-orbits summary {padding:13px 0}
 /* An open board lies over the strip. It waits until the board is closed. */
 @media (max-width:1400px) {
-  .sd:has(.uc-board) .am-leg {visibility:hidden}
+  .sd[data-has-board] .am-leg {visibility:hidden}
 }
 /* The helm tells the same phase and time. On a small screen the strip would lie over its last key. */
 @media (max-width:979px),(max-height:600px) {
@@ -57,7 +57,7 @@
 .sd[data-hud] > .uc-course[data-expanded] {
   display:flex;flex-flow:column nowrap;align-items:stretch;overflow:clip;
 }
-.sd[data-hud]:has(> .uc-course) {
+.sd[data-hud][data-has-course] {
   --review-width:min(312px,100% - var(--edge-x) * 2);
   & > .uc-course[data-expanded] {
     --disc:36px;
@@ -219,7 +219,7 @@
 @media (max-height:690px) {
   .uc-phases button > svg {height:15px}
   .uc-phases [data-phase] {padding:2px 0 4px;gap:2px}
-  .sd[data-hud]:has(> .uc-course) > .uc-course[data-expanded] {gap:3px;padding:5px}
+  .sd[data-hud][data-has-course] > .uc-course[data-expanded] {gap:3px;padding:5px}
   .uc-burn-plan {gap:3px}
 }
 /* The lowest phones have room for Pip's line or for the strip of burns. Whoever opens the details wants the numbers. */

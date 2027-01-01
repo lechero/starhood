@@ -4,6 +4,7 @@ import type { ShipSession } from '~/engine/ship-session';
 import { jobBrief } from '~/engine/voyage-job';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
+import { useDeckWord } from './deck-words';
 import { duration } from './FlightTime';
 
 const tank = (kg: number) => Math.round(100 * kg / TANK_CAPACITY) + '%';
@@ -57,6 +58,9 @@ export function CourierCue(props: {
       setNotice('');
     } else setNotice('Offer changed · reopen Jobs');
   };
+  const offered = () => job() && job()!.key !== props.hidden && props.status.berth && !props.preview;
+  useDeckWord('courier', offered);
+  useDeckWord('courier-open', () => offered() && expanded());
   return (
     <Show when={job() && job()!.key !== props.hidden && job()}>
       {item => (

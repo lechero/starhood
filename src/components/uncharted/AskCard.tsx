@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, onSettled } from 'solid-js';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import { holdDialog } from './held-dialog';
 import { Pip } from './Pip';
@@ -8,6 +9,7 @@ import { Pip } from './Pip';
     Where one answer changes nothing, `leave` gives it on Escape too. */
 export function AskCard(props: { label: string; topic: JSX.Element; title: string; alert?: boolean; leave?: () => void; children: JSX.Element }) {
   let dialog!: HTMLDialogElement;
+  useDeckWord('page');
   onSettled(() => holdDialog(dialog));
   return (
     <dialog ref={dialog} class="uc-veil" role={props.alert ? 'alertdialog' : undefined} aria-label={props.label}

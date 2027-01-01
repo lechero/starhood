@@ -27,7 +27,7 @@
 /* On an upright phone the opening card leaves the sky above it free, so the name stands there until the ship does. */
 @media (max-width:640px) and (min-height:640px) and (orientation:portrait) {
   .uc-boot .mogul-lockup > svg {visibility:visible}
-  :scope[data-command]:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > .mogul-lockup {animation:none}
+  :scope[data-command]:not([data-captain=back]) .sd[data-has-boot] > .uc-boot > .mogul-lockup {animation:none}
 }
 /* Over the opening card, in the room above it. The card stays in the middle. */
 .uc-veil > .mogul-lockup {display:none}
@@ -41,7 +41,7 @@
 /* The header of the deck. The star leads back to the title screen, and the letters stand over the name of the ship.
    All of it keeps within the 70px that --am-top leaves for it. These rules ask for the star: this sheet stays when the
    captain moves on to Admiral's deck, which has the same key with a mark of its own. */
-.sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:82px}
+.sd[data-hud][data-has-star][data-has-star] {--star:82px}
 .sd[data-hud] .sd-menu:has(.mogul-star) {
   left:calc(var(--edge-x) - 8px);top:calc(var(--edge-y) + 3px);width:var(--star);height:60px;
   border:0;border-radius:16px;background:radial-gradient(closest-side,#101217d9 30%,#10121700);box-shadow:none;
@@ -56,16 +56,16 @@
 .sd[data-hud] .vc-branded .am-registry {flex:none;padding:2px 5px 1px;border:1px solid #d3d0c84d;border-radius:4px;background:#10121799;color:#d9d7d3;font-size:10px;letter-spacing:.08em}
 .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:2px}
 /* The name stands once: the corner waits until the big one goes. A load that takes long gives the way out back. */
-.sd:has(> .sd-menu > .mogul-star) > :is(.sd-menu,.vc) {transition:opacity .5s ease-out}
+.sd[data-has-star][data-has-star] > :is(.sd-menu,.vc) {transition:opacity .5s ease-out}
 .sd > .uc-boot:not([data-seen]) ~ :is(.sd-menu:not(:focus-visible),.vc) {opacity:0;animation:mogul-late .4s 5s forwards}
 /* A lit station or a day side can lie right behind it. */
-.sd[data-hud]:has(> .sd-menu > .mogul-star):not([data-focus])::before {
+.sd[data-hud][data-has-star][data-has-star]:not([data-focus])::before {
   background:
     radial-gradient(ellipse 430px 168px at 130px 34px,#06070ad6,#06070a99 45%,transparent),
     linear-gradient(#050508a6,transparent 19%,transparent 75%,#050508c9);
 }
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:64px}
+  .sd[data-hud][data-has-star][data-has-star] {--star:64px}
   .sd[data-hud] .sd-menu:has(.mogul-star) {left:calc(var(--edge-x) - 7px);top:var(--edge-y);height:46px}
   /* The bar takes the last 135px of the row. The letters, her name and her number end before it. */
   .sd[data-hud] .vc-branded {--room:calc(100vw - 2 * var(--edge-x) - var(--star) - 142px);padding-left:calc(var(--star) - 2px)}
@@ -77,9 +77,9 @@
   .sd[data-hud] .vc-branded .am-registry {padding:1px 4px 0;font-size:9px;letter-spacing:.03em}
   .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:0;max-width:var(--room)}
 }
-@media (max-width:380px) {.sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:56px}}
+@media (max-width:380px) {.sd[data-hud][data-has-star][data-has-star] {--star:56px}}
 @media (max-width:350px) {
-  .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:44px}
+  .sd[data-hud][data-has-star][data-has-star] {--star:44px}
   .sd[data-hud] .vc-branded .vc-pick strong {font-size:17px}
   /* The first key hangs over the end of this line here. */
   .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:4px}

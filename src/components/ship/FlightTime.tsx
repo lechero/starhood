@@ -4,6 +4,7 @@ import type { ShipSession } from '~/engine/ship-session';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { DeckProfile } from '~/lib/flight/deck-profile';
 import { shipRates, stepRate } from '~/lib/flight/ship-playback';
+import { useDeckWord } from './deck-words';
 
 export { duration } from '~/lib/astro/format';
 
@@ -277,6 +278,7 @@ export function FlightTime(props: {
     slowed() && !props.status.slowedFrom
       ? 'A signal slowed the clock. Auto runs on at once.'
       : 'Auto shows any flight in half a minute, and runs in real time in port';
+  useDeckWord('speed-fan', () => props.compact && fan());
   const chrono = () => (
     <div
       class="sd-time"

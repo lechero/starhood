@@ -60,7 +60,7 @@
 @media (min-width:951px) and (max-width:1179px) and (min-height:601px) {
   .sd[data-hud] > .am-board.uc-settings {right:calc(var(--edge-x) + 60px)}
   /* It stands where the names of the rail do. */
-  .sd[data-hud]:has(> .uc-settings) .ad-views {visibility:hidden}
+  .sd[data-hud][data-has-settings] .ad-views {visibility:hidden}
 }
 @media (min-width:640px) and (max-height:480px) {
   .sd[data-hud][data-board] > .am-board.uc-settings {grid-template-columns:auto minmax(0,1fr) auto}

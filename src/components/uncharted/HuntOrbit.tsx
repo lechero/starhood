@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import { ShipKey } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { huntLook, huntPlot } from '~/engine/uncharted/hunt-chart';
@@ -113,6 +114,10 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
   const tank = () => fuel() * 100 / sheet(game()).tankKg;
   const seats = () => 3 + Number(!!game().equipment?.pulse) + Number(!!game().equipment?.drone);
 
+  const watching = () => { const r = look(); return r && !briefing(r); };
+  useDeckWord('raid');
+  useDeckWord('raid-watch', watching);
+  useDeckWord('berthed', watching);
   return (
     <dialog class="uc-raid uc-hunt" ref={panel} aria-label="A raider on our trail"
       onCancel={e => { if (e.target === panel) e.preventDefault(); }} onKeyDown={e => e.stopPropagation()}>

@@ -1,5 +1,6 @@
 import { Show, createEffect, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { PortBanner } from './PortBanner';
 import { ShuttleActivity } from './Earnings';
@@ -36,6 +37,7 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
     () => { scroll.scrollTo(0, 0); },
   );
 
+  useDeckWord('port-desk');
   return (
     <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch"
       onClick={e => { if (beside(dialog, e)) close(); }}>

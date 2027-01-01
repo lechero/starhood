@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { StationOrbits } from '~/components/ship/FlightLeg';
 import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { earthFrame, transferTimes, type Course, type Order } from '~/lib/flight/navigation';
@@ -110,6 +111,8 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
     setMore(false);
     props.deck.session().nav.schedule(leg, delay);
   };
+  useDeckWord('course');
+  useDeckWord('console');
   return (
     <section class="sd-console uc-course" aria-label="Course controls" data-route-editor data-expanded data-details={more()}>
       <Show when={scan()?.leg === course() && scan()} fallback={<>

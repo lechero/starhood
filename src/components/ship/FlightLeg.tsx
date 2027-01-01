@@ -9,6 +9,7 @@ import { dockingCue } from '~/engine/ship-transit';
 import { earthFrame } from '~/lib/flight/navigation';
 import { burnLabel } from '~/lib/flight/maneuvers';
 import { playhead } from '~/lib/flight/playback';
+import { useDeckWord } from './deck-words';
 import type { DeckFigures } from '~/lib/flight/deck-figures';
 import { duration } from './FlightTime';
 
@@ -58,6 +59,7 @@ export function FlightLeg(props: {
     if (left < 0 || left + step.offsetWidth > stages.clientWidth)
       stages.scrollLeft += left + (step.offsetWidth - stages.clientWidth) / 2;
   });
+  useDeckWord('leg');
   return (
     <div class="am-leg" role="group" aria-label="Flight phases">
       <Show when={props.toggleZoom}>

@@ -24,7 +24,7 @@
 .sd[data-hud]:not([data-focus]) .sd-radii {
   left:var(--edge-x);right:auto;top:calc(var(--am-top) + 10px);align-items:flex-start;
 }
-.sd[data-hud]:not([data-focus]):has(.vc[data-open]) .sd-radii {display:none}
+.sd[data-hud]:not([data-focus])[data-has-section][data-has-section] .sd-radii {display:none}
 
 /* Ship identity stays outside the instrument sheets. */
 .sd[data-hud] .sd-menu {
@@ -284,7 +284,7 @@
   .sd[data-hud] .sn-orbit {left:var(--edge-x);top:12px}
   .sd[data-hud] :is(.sn-contact,.sn-heading) {bottom:max(10px,var(--foot) + 62px - var(--frame-clearance))}
   .sd[data-hud] .am-zoom {--rail-top:calc(var(--edge-y) + 52px);height:75dvh}
-  .sd[data-hud]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 100px)}
+  .sd[data-hud][data-has-home] .am-zoom {--rail-top:calc(var(--edge-y) + 100px)}
 }
 
 /* A single open sheet, above the dock. */
@@ -315,7 +315,7 @@
   display:flex;inset:auto auto var(--shelf) var(--edge-x);width:min(415px,100% - 2 * var(--edge-x));
   background:var(--glass);z-index:5;max-height:calc(100% - var(--shelf) - var(--am-top));
 }
-.sd[data-hud]:has(.sd-nav[data-open]) .sd-console {display:none}
+.sd[data-hud][data-has-places][data-has-places] .sd-console {display:none}
 @media(min-width:951px) and (min-height:601px) {
   /* Reserve the same clear chart space for the review as for the picker. */
   .sd[data-hud=docked][data-sheet=course]:not([data-list],[data-focus]) .sd-window {
@@ -442,7 +442,7 @@
       background:var(--glass);border-radius:16px;
     }
     .sd[data-hud][data-orders] .ao-groups {display:flex}
-    .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .am-zoom {display:none}
+    .sd[data-hud][data-orders][data-has-orders][data-has-orders] .am-zoom {display:none}
   }
   .sd[data-hud] .vc-stations button {font-size:10.5px}
   .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
@@ -502,13 +502,13 @@
     left:var(--edge-x);right:auto;translate:none;width:var(--side-width);
   }
   .sd[data-hud] .am-overlays button {padding:0 6px}
-  .sd[data-hud=docked][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
+  .sd[data-hud=docked][data-sheet]:not([data-has-aiming][data-has-aiming]) .sd-window {
     --chart-left:calc(var(--side-width) + var(--edge-x));
   }
-  .sd[data-hud=docked]:is([data-helm],[data-orders]:has(.ad-orders[data-open])) .sd-window {
+  .sd[data-hud=docked]:is([data-helm],[data-orders][data-has-orders][data-has-orders]) .sd-window {
     --chart-left:calc(306px + var(--edge-x));
   }
-  .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .ad-sector,
+  .sd[data-hud][data-orders][data-has-orders][data-has-orders] .ad-sector,
   .sd[data-hud][data-helm] .sd-window .so-frame {display:none}
 }
 
@@ -552,7 +552,7 @@
   .sd[data-hud] > .am-pick {
     top:auto;bottom:calc(var(--shelf) + 60px);width:min(252px,100% - 2 * var(--edge-x));padding:10px;gap:8px;
   }
-  .sd[data-hud]:has(> .am-pick) .sn-vector {display:none}
+  .sd[data-hud][data-has-pick] .sn-vector {display:none}
 }
 @media(max-width:499px) and (max-height:730px),(max-height:600px) {
   .sd[data-hud] > .am-pick {gap:5px;padding-block:9px}
@@ -560,13 +560,13 @@
   .am-pick dd {margin:0;font-size:12px}
 }
 @media(max-width:379px) and (orientation:portrait) {
-  .sd[data-hud]:has(> .am-pick) .ad-views {display:none}
+  .sd[data-hud][data-has-pick] .ad-views {display:none}
   .sd[data-hud][data-vessel] .sd-window .so-frame:has(.vf-picker) {top:0}
 }
 @media(max-height:600px) and (orientation:landscape) {
   .sd[data-hud] > .am-pick {top:calc(var(--am-top) + 4px)}
   .sd[data-hud] > .am-pick:has(.am-pick-intercept) {width:min(252px,46vw);padding-inline:10px}
-  .sd[data-hud]:has(.am-pick-intercept) .vc-watch {display:none}
+  .sd[data-hud][data-has-intercept] .vc-watch {display:none}
 }
 
 /* A transfer uses the same dock and clock at every range. The phase
@@ -599,7 +599,7 @@
 .am-orbits p {margin:5px 0}
 .am-orbits strong {display:block;color:white}
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud]:has(.am-leg) {--shelf:calc(var(--foot) + var(--dock) + 52px)}
+  .sd[data-hud][data-has-leg] {--shelf:calc(var(--foot) + var(--dock) + 52px)}
   .am-leg {gap:5px;height:36px;margin-bottom:3px;padding:0 2px}
   .am-leg .am-bearings {display:none}
   .sd[data-hud] .am-leg button,.am-leg time {font-size:11px}
@@ -646,7 +646,7 @@
   position:absolute;right:-5px;top:-4px;min-width:16px;height:16px;padding:0 4px;
   border-radius:9px;background:#83f3c9;color:#06251b;font:650 11px/16px var(--font-mono);
 }
-.sd[data-hud]:is([data-sheet],[data-board],[data-orders],[data-helm],[data-submenu],:has(.am-pick)) > .am-fleet {display:none}
+.sd[data-hud]:is([data-sheet],[data-board],[data-orders],[data-helm],[data-submenu],[data-has-pick]) > .am-fleet {display:none}
 .sd[data-hud] [data-tool=tactical] {padding:0;width:var(--control);border-radius:50%}
 .sd[data-hud] [data-tool=tactical] span {display:none}
 .sd[data-hud] [data-tool=course] {padding-inline:15px 18px;gap:8px}
@@ -680,7 +680,7 @@
   }
   .sd[data-hud] .am-scale i {display:none}
   .sd[data-hud] .am-scale span {display:flex;align-items:center;gap:4px}
-  .sd[data-hud]:not([data-tray=zoom]) .am-zoom :is(.ad-views,.ad-presets > :not(.ad-back)) {display:none}
+  .sd[data-hud]:not([data-tray=zoom]) .am-zoom :is(.ad-views,.ad-presets > :where(button,label):not(.ad-back)) {display:none}
   .sd[data-hud]:not([data-tray=zoom]) .ad-presets {right:calc(100% + 87px);border:none;background:none}
   .sd[data-hud]:not([data-tray=zoom]) .am-zoom .ad-back {border:var(--rim);border-radius:50%;background:var(--key-glass)}
   .sd[data-hud][data-tray=zoom] .am-zoom {z-index:4}
@@ -694,12 +694,12 @@
   .sd[data-hud] [data-tool=course] {padding-inline:11px;gap:6px}
 }
 @media(max-width:660px) {
-  .sd[data-hud][data-tray=clock]:has(> .sd-time[data-speed-fan]) .am-dock {visibility:hidden}
+  .sd[data-hud][data-tray=clock][data-has-speed-fan][data-has-speed-fan] .am-dock {visibility:hidden}
 }
 @media(max-width:490px) {
   .sd[data-hud][data-tray=clock] .am-zoom,
-  .sd[data-hud]:has(.am-pick) :is(.ad-presets,.am-scale,.sn-legend,.sn-vector) {visibility:hidden}
-  .sd[data-hud]:has(.am-pick) .am-pick {bottom:var(--shelf);width:calc(100% - var(--edge-x) * 2 - 54px)}
+  .sd[data-hud][data-has-pick] :is(.ad-presets,.am-scale,.sn-legend,.sn-vector) {visibility:hidden}
+  .sd[data-hud][data-has-pick] .am-pick {bottom:var(--shelf);width:calc(100% - var(--edge-x) * 2 - 54px)}
   .sd[data-hud][data-vessel] .sd-window .so-frame > span {display:none}
 }
 @media(max-width:370px) {
@@ -741,7 +741,7 @@
   .sd[data-hud] .vc-board-head {justify-content:space-between}
 
   /* Keep picks and labels in the visible area above the sheet. */
-  .sd[data-hud=docked][data-admiral]:is([data-sheet],[data-board],[data-helm],[data-orders]:has(.ad-orders[data-open])):not([data-focus],[data-surface]) .sd-window {
+  .sd[data-hud=docked][data-admiral]:is([data-sheet],[data-board],[data-helm],[data-orders][data-has-orders][data-has-orders]):not([data-focus],[data-surface]) .sd-window {
     --chart-bottom:calc(var(--shelf) + var(--sheet-size,39dvh));
     --chart-inset:min(13dvh,100px);
   }
@@ -750,7 +750,7 @@
 }
 
 /* The contact card occupies the same strip as the optional orbit tools. */
-.sd[data-hud]:has(.am-pin) .sd-window .so-frame {display:none}
+.sd[data-hud][data-has-pin] .sd-window .so-frame {display:none}
 
 /* Inspection is independent of the command watch. */
 .sd[data-hud] :is(.am-watch,.am-pin) {
@@ -885,8 +885,8 @@
 .sd[data-hud] .am-pin small {letter-spacing:0;text-transform:none;max-width:175px;white-space:normal}
 .sd[data-hud] .am-pin button:nth-child(2) {grid-template-columns:minmax(0,1fr)}
 @media (max-width:950px) and (orientation:portrait) {
-  .sd[data-hud][data-sheet]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 105px)}
+  .sd[data-hud][data-sheet][data-has-home] .am-zoom {--rail-top:calc(var(--edge-y) + 105px)}
   .sd[data-hud][data-tray=ship] :is(.am-watch,.am-board,.hh,.vc-sheet,.vc-board,.sd-console,.am-pick,.sd-nav,.ad-orders,.vc-stations) {visibility:hidden}
-  .sd[data-hud]:has(.am-courier:not([data-flight])):not([data-tray=zoom]) .am-zoom {--rail-bottom:calc(var(--shelf) + 70px)}
-  .sd[data-hud]:has(.am-courier[data-expanded]:not([data-flight])) .am-zoom {--rail-bottom:calc(var(--shelf) + 156px)}
+  .sd[data-hud][data-has-courier][data-has-courier]:not([data-tray=zoom]) .am-zoom {--rail-bottom:calc(var(--shelf) + 70px)}
+  .sd[data-hud][data-has-courier][data-has-courier-open][data-has-courier-open] .am-zoom {--rail-bottom:calc(var(--shelf) + 156px)}
 }

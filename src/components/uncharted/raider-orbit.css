@@ -1,7 +1,7 @@
 @scope (:root) {
 /* Leave the flight renderer mounted. Reserve the same clear plot throughout
    the approach so the camera stays put when the orders change. */
-.sd[data-hud]:has(.uc-raid[open]) {
+.sd[data-hud][data-has-raid][data-has-raid] {
   --raid-top:50px;--raid-bottom:calc(302px + env(safe-area-inset-bottom));
   & > :not(.uc-raid,.sd-space,.sd-window), & > .sd-window > :not(.sd-scope) {visibility:hidden}
   & > .sd-space {visibility:visible}
@@ -227,7 +227,7 @@
 }
 
 @media (max-width:820px) {
-  .sd[data-hud]:has(.uc-raid[open]) {--raid-top:calc(124px + env(safe-area-inset-top))}
+  .sd[data-hud][data-has-raid][data-has-raid] {--raid-top:calc(124px + env(safe-area-inset-top))}
   .ur-head {gap:5px;grid-template-areas:'contact stats' 'signal signal' 'report report'}
   .ur-contact {gap:8px}
   .ur-contact h2 {font-size:18px}
@@ -246,7 +246,7 @@
 }
 
 @media (max-width:490px) {
-  .sd[data-hud]:has(.uc-raid[open]) {--raid-bottom:calc(42vw + 103px + env(safe-area-inset-bottom))}
+  .sd[data-hud][data-has-raid][data-has-raid] {--raid-bottom:calc(42vw + 103px + env(safe-area-inset-bottom))}
   .ur-inner {--reach:23.6cqw;--arc:126deg}
   .ur-vitals {bottom:calc(100% + 1.4cqw)}
   .ur-outer span {padding:2px 3px}
@@ -260,7 +260,7 @@
   .ur-inner {--arc:132deg;--reach:24.6cqw}
 }
 @media (max-height:620px) and (orientation:landscape) {
-  .sd[data-hud]:has(.uc-raid[open]) {
+  .sd[data-hud][data-has-raid][data-has-raid] {
     --rail:clamp(308px,46vw,390px);
     & > .sd-window {inset:4px 0 4px calc(var(--rail) + 18px + env(safe-area-inset-left)) !important}
   }

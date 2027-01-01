@@ -4,41 +4,41 @@
    and orders to a fleet bring their own instruments. A ship that is followed hangs her way back under
    Fullscreen, and the rail begins below that. */
 @media (min-width:951px) and (min-height:601px) {
-  .sd[data-hud][data-hud]:has(> :is(.uc-shortcuts,.uc-town)):not([data-orders],[data-helm]) .am-zoom {
+  .sd[data-hud][data-hud]:is([data-has-dock],[data-has-town]):not([data-orders],[data-helm]) .am-zoom {
     --rail-top:calc(var(--edge-y) + 56px);--rail-bottom:220px;
     &:has(.ad-ruler) {height:auto}
   }
-  .sd[data-hud][data-hud]:has(> :is(.uc-shortcuts,.uc-town)):has(.ad-home):not([data-orders],[data-helm]) .am-zoom {--rail-top:calc(var(--edge-y) + 104px)}
+  .sd[data-hud][data-hud]:is([data-has-dock],[data-has-town])[data-has-home]:not([data-orders],[data-helm]) .am-zoom {--rail-top:calc(var(--edge-y) + 104px)}
 }
 /* On a smaller screen the course, sheet and Pip layouts reserve their own clearances. */
-.sd[data-hud]:has(> .uc-shortcuts) {
+.sd[data-hud][data-has-dock] {
   /* The centred flight strip can run under the fan on smaller decks. */
   @media (max-width:1360px) {
-    &[data-tray=view] > .sb-hud > * {visibility:hidden}
+    &[data-tray=view] > .sb-hud {visibility:hidden}
   }
   .am-zoom:has(.ad-ruler) {height:auto}
   @media (max-width:950px),(max-height:600px) {
     &:not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
-    &:has(.ad-home):not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 104px)}
+    &[data-has-home]:not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 104px)}
   }
   @media (min-width:951px) and (min-height:601px) {
     --clock-space:136px;
-    &:has(> .uc-port-clock) {--clock-space:182px}
+    &[data-has-port-clock] {--clock-space:182px}
     .sd-window .sn-legend {bottom:max(12px,var(--clock-space) - var(--frame-clearance))}
   }
   /* Pip's card opens beside the rail, which always ends over the clock's readout. */
   @media (max-width:950px) and (min-height:601px) {
-    &:not([data-sheet],[data-board],[data-helm],[data-orders],:has(> .uc-port-clock > .uc-skip:not([data-idle]))) .am-zoom {
+    &:not([data-sheet],[data-board],[data-helm],[data-orders],[data-has-port-clock][data-has-skip-key][data-has-skip-key]) .am-zoom {
       --rail-bottom:calc(var(--foot) + var(--leg-clear,108px))
     }
   }
   /* And where the flight strip reaches across to it, over that. */
   @media (min-width:601px) and (max-width:800px),(max-width:800px) and (orientation:landscape) {
-    &:has(.am-leg) {--leg-clear:132px}
+    &[data-has-leg] {--leg-clear:132px}
   }
   /* Smaller than any phone, the card takes the place of the rail. View has the places and the angle. */
   @media (max-width:440px) and (max-height:500px) {
-    &:has(.uc-advisor[data-expanded]) .am-zoom {
+    &[data-has-dock][data-has-advice] .am-zoom {
       &::before,& > button,.ad-track,.ad-back {visibility:hidden}
     }
   }
@@ -47,15 +47,15 @@
 }
 /* While the captain chooses on the fan or a ring, the chart's own readings wait: Pip's card folds away then,
    and nothing takes its place. */
-.sd[data-hud][data-vessel]:has(> .uc-shortcuts) .sd-window :is(.sn-vector,.sn-legend) {transition:opacity var(--pace-lit),visibility 0s}
-.sd[data-hud][data-vessel]:is([data-tray=ship],[data-list]):has(> .uc-shortcuts) .sd-window :is(.sn-vector,.sn-legend) {opacity:0;visibility:hidden}
+.sd[data-hud][data-vessel][data-has-dock] .sd-window :is(.sn-vector,.sn-legend) {transition:opacity var(--pace-lit),visibility 0s}
+.sd[data-hud][data-vessel]:is([data-tray=ship],[data-list])[data-has-dock] .sd-window :is(.sn-vector,.sn-legend) {opacity:0;visibility:hidden}
 /* Upright, the way back of the rail has the row over the clock to itself, and how fast we close in stands over that. */
 @media (max-width:600px) and (orientation:portrait) {
-  .sd[data-hud][data-vessel]:has(> .uc-shortcuts) .sd-window .sn-legend {bottom:calc(max(8px,var(--shelf) + 52px - var(--frame-clearance,0px)) + 50px)}
+  .sd[data-hud][data-vessel][data-has-dock] .sd-window .sn-legend {bottom:calc(max(8px,var(--shelf) + 52px - var(--frame-clearance,0px)) + 50px)}
 }
 /* On a narrow phone the fan hangs over the line under the ship's name. */
 @media (max-width:490px) {
-  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .vc-id :is(.vc-where,.vc-word) {visibility:hidden}
+  .sd[data-hud][data-tray=view][data-has-dock] .vc-id :is(.vc-where,.vc-word) {visibility:hidden}
 }
 /* View opens the captain's own tools on one arc, up to five and the way to the
    rest. The places to go stand on the zoom rail, so the fan keeps clear of it
@@ -63,7 +63,7 @@
 .ad-camera {display:none}
 /* The same fan ashore, from the same key. */
 .sd[data-hud] .uc-view-key[data-tool] {anchor-name:--view-key}
-.sd[data-hud]:has(> :is(.uc-shortcuts,.uc-town)) .am-zoom .ad-options {
+.sd[data-hud]:is([data-has-dock],[data-has-town]) .am-zoom .ad-options {
   --size:54px;--reach:134px;--step:24deg;--sill:30px;--rim:12px;
   /* From the middle of View to the middle of the fan. */
   --aside:112px;
@@ -158,26 +158,26 @@
 /* The way back comes and goes while the scale is in use. The rail keeps its length, so nothing
    moves under a thumb. Pip's card leaves the key its place, or on the narrowest phones takes it. */
 @media (min-width:351px) and (max-width:600px) and (orientation:portrait) {
-  .sd[data-hud]:has(> .uc-shortcuts):has(.am-zoom .ad-back) .uc-ai-brief {max-width:calc(100vw - var(--edge-x) * 2 - 106px)}
+  .sd[data-hud][data-has-dock][data-has-back][data-has-back] .uc-ai-brief {max-width:calc(100vw - var(--edge-x) * 2 - 106px)}
 }
 @media (max-width:350px) and (orientation:portrait),(max-width:530px) and (orientation:landscape) {
-  .sd[data-hud]:has(> .uc-shortcuts):has(.uc-advisor[data-expanded]) .am-zoom .ad-options .ad-back {visibility:hidden}
+  .sd[data-hud][data-has-dock][data-has-dock][data-has-advice] .am-zoom .ad-options .ad-back {visibility:hidden}
 }
 /* The grid's own bar stands beside the rail and its names, not over its first key. */
 @media (min-width:951px) and (min-height:601px) {
-  .sd[data-hud][data-vessel][data-local-grid]:has(> .uc-shortcuts) .sd-window .am-local {right:calc(var(--edge-x) + 134px)}
+  .sd[data-hud][data-vessel][data-local-grid][data-has-dock] .sd-window .am-local {right:calc(var(--edge-x) + 134px)}
 }
 @media (max-width:350px) {
-  .sd[data-hud][data-vessel][data-local-grid]:has(> .uc-shortcuts) .sd-window .am-local {translate:-12px 0}
+  .sd[data-hud][data-vessel][data-local-grid][data-has-dock] .sd-window .am-local {translate:-12px 0}
 }
 /* A phone lying down needs the whole of the rail for its scale, so there the key under it stands beside it. */
 @media (max-height:365px),(max-height:400px) and (orientation:landscape) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
+  .sd[data-hud][data-has-dock] .am-zoom:has(.ad-ruler) {
     &::before {bottom:0}
     & > button:last-of-type {position:absolute;right:calc(100% + 8px);bottom:0}
     .ad-options .ad-back {right:calc(var(--edge-x) + var(--key) + 58px)}
   }
-  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
+  .sd[data-hud][data-tray=view][data-has-dock] .am-zoom:has(.ad-ruler) {
     & > button:last-of-type,.ad-options .ad-back {display:none}
   }
 }
