@@ -1,5 +1,5 @@
 import { wayStation } from './anchorages';
-import { balance, baseName, bays, canRest, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { balance, baseName, bays, canRest, deedAt, galleryFor, inStore, isTown, lacking, opened, peopleIn } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
@@ -266,12 +266,3 @@ export function wantedAt(game: Game, deed: Deed) {
 export const liesBy = (game: Game, site: string) => !!game.inPort && !!game.world && game.world === siteOf(site)?.near;
 /** What is ours in the hold and could be left there. */
 export const handOvers = (game: Game) => goodsIds.flatMap((goods) => { const pods = ownPods(game, goods); return pods ? [{ goods, pods }] : []; });
-/** The slip of a base: nothing where there is none. */
-export function slipAt(game: Game, deed: Deed) {
-  const hull = deed.gallery?.hull;
-  if (!hull && !hasBay(deed, 'slip', game.at)) return;
-  return {
-    hull, share: hull ? Math.max(0, Math.min(1, 1 - (hull.ready - game.at) / (HULL_DAYS * DAY))) : 0, hold: hullHold(game, deed.site),
-    parts: goodsIn(HULL_KIT).map((goods) => ({ goods, want: HULL_KIT[goods]!, have: Math.min(HULL_KIT[goods]!, Math.floor(inStore(deed.gallery, goods) + 1e-6)) })),
-  };
-}

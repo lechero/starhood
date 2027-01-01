@@ -1,11 +1,11 @@
 import { kitWords } from './bases';
 import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } from './company-types';
 import { leftIn, rockUnder, siteOf } from './claims';
-import { papersFor } from './company';
 import { freePods, goodsNames, listPrice, ownPods, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
 import { shareOf } from './rocks';
 import { goodsIn, hasRoom, kitPods, type Kit } from './rooms';
+import { HULL_KIT } from './slip';
 import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 
 // A gallery off the shaft of a base, and the bays along it: light, air and
@@ -53,9 +53,6 @@ export const SHELF_VAULT = 240;
 /** People it takes for a base to be a town, and what its dock then earns a day from ships that are not ours. */
 export const TOWN = 12;
 export const DOCKING = 35;
-/** A hull off our own slip: an Ox to the old drawings, with nothing worn. */
-export const HULL_KIT: Kit = { metals: 24, machinery: 12, electronics: 4 };
-export const HULL_DAYS = 40;
 /** Days of food, filters and cells a line brings where they are cheap, and where only an outfitter has them, and days of ore and metal for the plants. */
 export const STORES = 150, STORES_DEAR = 30;
 const STOCK = 40, OWN_STOCK = 8;
@@ -140,24 +137,6 @@ export function takeAt(game: Game, site: string, goods: GoodsId, pods: number): 
   const take = Math.min(Math.floor(pods), Math.floor(inStore(deed.gallery, goods) + 1e-6), freePods(game));
   if (take < 1) return no(freePods(game) < 1 ? 'The hold is full.' : 'There is none of it in store.');
   return did(swap({ ...game, hold: stow(game.hold, goods, take) }, { ...deed, gallery: { ...deed.gallery, store: put(deed.gallery.store, goods, -take) } }), podWords(goods, take) + ' aboard.');
-}
-/** Put a hull on the slip. */
-export function hullHold(game: Game, site: string): string | undefined {
-  const deed = deedAt(game, site);
-  if (!deed || !hasBay(deed, 'slip', game.at)) return 'A hull is built on a slip.';
-  if (deed.gallery!.hull) return deed.gallery!.hull.name + ' is on the slip.';
-  if ((game.oldShips ?? []).length + game.deeds.filter((d) => d.gallery?.hull).length >= papersFor(game)) return 'We have papers for no more ships. A higher rank brings more.';
-  const short = goodsIn(HULL_KIT).filter((goods) => inStore(deed.gallery, goods) < HULL_KIT[goods]!);
-  if (short.length) return 'The store lacks ' + kitWords(Object.fromEntries(short.map((goods) => [goods, Math.ceil(HULL_KIT[goods]! - inStore(deed.gallery, goods))]))) + '.';
-}
-export function layHull(game: Game, site: string, name: string): Did {
-  const hold = hullHold(game, site);
-  if (hold) return no(hold);
-  const deed = deedAt(game, site)!;
-  let store = deed.gallery!.store;
-  for (const goods of goodsIn(HULL_KIT)) store = put(store, goods, -HULL_KIT[goods]!);
-  const title = name.trim().slice(0, 24) || 'Firstborn';
-  return did(swap(game, { ...deed, gallery: { ...deed.gallery!, store, hull: { name: title, ready: game.at + HULL_DAYS * DAY } } }), 'The keel of ' + title + ' is down. She flies in ' + daysOf(HULL_DAYS) + '.');
 }
 export function nameBase(game: Game, site: string, name: string): Did {
   const deed = deedAt(game, site), title = name.trim().slice(0, 24);

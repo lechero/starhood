@@ -1,13 +1,12 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { bayHold, bayList, bayPrice, bays, canRest, dropBay, flows, HULL_DAYS, layHull, leaveAt, nameBase, orderBay, restBay, takeAt, TOWN } from '~/lib/uncharted/bays';
+import { bayHold, bayList, bayPrice, bays, canRest, dropBay, flows, leaveAt, nameBase, orderBay, restBay, takeAt, TOWN } from '~/lib/uncharted/bays';
 import { counted, kitWords } from '~/lib/uncharted/bases';
 import { alerts, basesOf } from '~/lib/uncharted/company';
 import type { BayId, Stock, Want } from '~/lib/uncharted/company-types';
-import { baseView, bayRows, callersAt, handOvers, liesBy, slipAt, wantedAt } from '~/lib/uncharted/company-views';
+import { baseView, bayRows, callersAt, handOvers, liesBy, wantedAt } from '~/lib/uncharted/company-views';
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
-import { spoken } from '~/lib/uncharted/readings';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
@@ -19,6 +18,7 @@ import { usePlay } from './play';
 import { RockFace } from './RockDrawing';
 import { showPart } from './RingMenu';
 import type { PageProps } from './ShipPages';
+import { Slip } from './Slip';
 import './company.css';
 
 /** A rate with one figure behind the point, and two where it is less than a tenth. */
@@ -256,34 +256,5 @@ function Store(props: PartProps & Pick<PageProps, 'run'>) {
         </Show>
       </Show>
     </section>
-  );
-}
-
-/** The slip: what a hull takes, her name, and how far she is. */
-function Slip(props: PartProps & Pick<PageProps, 'run'>) {
-  const slip = createMemo(() => slipAt(props.game(), props.deed));
-  const [name, setName] = createSignal('');
-  return (
-    <Show when={slip()}>{(slip) =>
-      <section class="uc-co-part uc-co-slip">
-        <h4>{slip().hull ? slip().hull!.name + ' is on the slip' : 'A hull of our own'}</h4>
-        <img src="/uncharted/way/hull-ox-freighter.webp" alt="" />
-        <Show when={slip().hull} fallback={<>
-          <p>An Ox to the old drawings, with nothing worn. She carries 200 pods, and takes {daysOf(HULL_DAYS)} to build.</p>
-          <ul class="uc-co-kit">
-            <For each={slip().parts} keyed={(part) => part.goods}>{(part) => <li data-done={part().have >= part().want}><span>{goodsNames[part().goods]}</span><b>{part().have} / {part().want}</b></li>}</For>
-          </ul>
-          <Show when={!slip().hold} fallback={<p class="uc-hint">{slip().hold}</p>}>
-            <form class="uc-co-name" onSubmit={(event) => { event.preventDefault(); const title = name(), at = props.deed.site; props.run((game) => layHull(game, at, title)); }}>
-              <label><span>What shall she be called?</span><input value={name()} maxlength="24" placeholder="Firstborn" autocomplete="off" enterkeyhint="done" onInput={(event) => setName(event.currentTarget.value)} /></label>
-              <button class="uc-go"><Icon name="hull" size={18} />Lay her keel</button>
-            </form>
-          </Show>
-        </>}>{(hull) => <>
-          <div class="uc-level" role="meter" aria-label={hull().name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * slip().share)}><i style={{ width: 100 * slip().share + '%' }} /></div>
-          <p>She flies in {spoken(hull().ready - props.game().at)}.</p>
-        </>}</Show>
-      </section>
-    }</Show>
   );
 }

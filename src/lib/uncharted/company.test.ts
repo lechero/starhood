@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { bays, balance, deedAt, galleryFor, HULL_DAYS, HULL_KIT, lacking, layHull, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, takeAt, TOWN } from './bays';
+import { bays, balance, deedAt, galleryFor, lacking, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, takeAt, TOWN } from './bays';
 import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lineHold, papersFor, register, startLine, stopsHold, transfer, VI, worth } from './company';
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
@@ -14,6 +14,7 @@ import { giveRing, ringClosed, ringLeft, ringRows, stages } from './ring-orders'
 import { regionIds, rockOf, rocksIn } from './rocks';
 import { kitPods } from './rooms';
 import { readGame } from './save';
+import { HULL_DAYS, HULL_KIT, layHull } from './slip';
 import { DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 
 const START = 200 * DAY;

@@ -6,7 +6,7 @@ import { enter, lineOf } from './company-books';
 import { settleCompany } from './company-clock';
 import { suggestLines } from './company-plans';
 import { BEST, bayIds, type Bay, type Stop } from './company-types';
-import { bayRows, bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesAt, liesBy, loadName, loadsFor, loadsWords, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, signed, signOf, slipAt, standing, wantedAt, weekBars, withLoad } from './company-views';
+import { bayRows, bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesAt, liesBy, loadName, loadsFor, loadsWords, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, signed, signOf, standing, wantedAt, weekBars, withLoad } from './company-views';
 import { forecast } from './company-plans';
 import { bayMarks, crown, CUTAWAY, groundAt, placed } from './gallery-look';
 import { newGame } from './game';
@@ -15,6 +15,7 @@ import { LOOP, onLoop, shipOn, stopsOn } from './loop-look';
 import { giveRing } from './ring-orders';
 import { regionIds, rockOf, rocksIn } from './rocks';
 import { ok } from './test-kit';
+import { slipAt } from './slip';
 import { DAY, type Deed, type Game } from './types';
 
 const START = 200 * DAY;
