@@ -14,6 +14,9 @@ import {
 } from 'three';
 import { stock, taken } from '../shelf';
 import { paneLights, StationKit, type P } from '../station-kit';
+import { navyWing } from './navy-ships';
+import { HARBOR, lap, patrols } from './navy-patrol';
+import { navyShapes } from './navy-yard';
 import {
   JOINT,
   JOINTS_A_BERTH,
@@ -49,22 +52,26 @@ const PANES = 512,
 const cells = PANE;
 /** How thick the Ring is drawn at the least, in pixels. */
 const LINE = 2.2;
+/** How thick it is when the line has taken the place of the band, in pixels. */
+const LINE_TAKES_OVER = 1.6;
 /** The glow of a tram line: trams run east on one and west on the other. */
 const TRAM = 10;
 /** Where on a great tower the bridge to its station begins, in metres from the middle of the band. */
-const BRIDGE = -2130;
+export const BRIDGE = -2130;
 const H = RING_TALL / 2,
   D = RING_DEEP / 2;
-/** Ribs to a joint, and how far off ribs, galleries and small hubs are still drawn, in joints. */
+/** Ribs to a joint, and how far off things are still drawn, in joints: what stands on the deck, ribs and
+ * saucers, small hubs, and the great tower in full. The band itself goes on until the line takes over. */
 const BAYS = 8,
+  HOUSES = 1.5,
   NEAR = 2,
-  GALLERIES = 6,
   FAR = 9,
-  /** In metres. */
-  BAND = 1_500_000;
-/** Of those, the ribs and the small hubs on either side that are drawn with all they carry. */
-const WHOLE_BAYS = 4,
-  WHOLE_HUBS = 2;
+  GREAT = 24,
+  BAND = 30;
+/** The small hubs on either side that are drawn with all they carry. */
+const WHOLE_HUBS = 1;
+/** How far off the harbor of the Navy is still drawn, in joints. */
+const HARBOR_FAR = 5;
 
 type Strip = [y0: number, z0: number, y1: number, z1: number, tone: number, glow?: number];
 /** One side of the band, from the roof down: a smooth wall, the windows in the shade of its edge, and a gallery below. */
@@ -104,17 +111,6 @@ const section: Strip[] = [
   [26, H + 14, 0, H + 14, dark, TRAM],
   [0, H + 14, -26, H + 14, dark, TRAM + 1],
 ];
-/** The same from afar. */
-const farSide: Strip[] = [
-  [0, H + 10, -D + 30, H, white],
-  [-D + 30, H, -D, H - 26, white],
-  [-D, H - 26, -D, 40, pale],
-  [-D + 12, 40, -D + 12, -36, shade, -1.15],
-  [-D + 6, -36, -D + 6, -86, pale],
-  [-D + 30, -86, -D + 62, -H + 30, shade, -0.8],
-];
-const plain: Strip[] = [...farSide, [-D + 62, -H + 30, D - 62, -H + 30, steel], ...across(farSide)];
-
 /** How far along the band and how far towards the Earth a place is that lies `s` metres round, and the turn to it. */
 export function arcAt(s: number): [along: number, inward: number, sin: number, cos: number] {
   const a = s / RING_RADIUS,
@@ -173,14 +169,10 @@ function places(from: number, to: number) {
   return all;
 }
 const back = (half: number[]) => half.map((s) => -s).reverse();
-/** As far as there are galleries, and from there to where the band is no more than a line. */
+/** As far as the band can be thicker than a line. */
 const about = () => {
-  const half = places(0, GALLERIES * JOINT);
+  const half = places(0, BAND * JOINT);
   return [...back(half.slice(1)), ...half];
-};
-const beyond = () => {
-  const half = places(GALLERIES * JOINT, BAND);
-  return [...half, ...back(half)];
 };
 
 /** A ribbon all the way round. Which way it is wide, the view decides. */
@@ -263,17 +255,17 @@ function gallery(k: StationKit, x: number, s: number, w: number, deep = 46) {
 }
 
 /** A seam of the band, as it is seen from some way off. */
-function rib(k = new StationKit(0.6)) {
+function rib() {
+  const k = new StationKit(0.6);
   frame(k, 0, 30, 9, pale);
   frame(k, 26, 10, 4, shade);
   return k.geometry();
 }
 
-/** A seam with what stands on the deck about it, an eighth of a joint long. */
+/** What stands on the deck about a seam, an eighth of a joint long. */
 function bay() {
   const k = new StationKit(0.6);
   const long = JOINT / BAYS;
-  rib(k);
   house(k, -long * 0.36, -96, H + 6, 190, 90, 26);
   house(k, -long * 0.45, 110, H + 6, 100, 110, 38, white);
   house(k, long * 0.13, -120, H + 2, 84, 70, 22, steel);
@@ -297,10 +289,34 @@ function bay() {
 const round = (k: StationKit, z: number, profile: number[][], steps: number) =>
   k.lathe([0, 0, z], 'z', profile, pale, { cells, steps });
 
+/** The same tower from some way off. */
+function farJoint() {
+  const k = new StationKit(0.4);
+  round(
+    k,
+    0,
+    [
+      [0, -700, pale, 0],
+      [88, -430],
+      [235, -340, pale, 0],
+      [172, -306, pale, -1],
+      [172, 300, white, 0],
+      [374, 360],
+      [360, 384],
+      [200, 400, pale, -1],
+      [110, 480, pale, 0],
+      [92, 572],
+      [12, 660],
+      [0, 930],
+    ],
+    12,
+  );
+  return k.geometry();
+}
+
 /** A tower through the band: a broad plate over it, a collar under it, and a mast. */
-function joint(detail = 1) {
-  const k = new StationKit(0.8 * detail);
-  const steps = detail < 1 ? 8 : 20;
+function joint() {
+  const k = new StationKit(0.8);
   round(
     k,
     0,
@@ -333,12 +349,11 @@ function joint(detail = 1) {
       [46, 660],
       [0, 664],
     ],
-    steps,
+    28,
   );
   k.tube([0, 0, 655], [0, 0, 930], 15, white, { r2: 6, sides: 5 });
   k.ball(0, 0, 936, 17, red, 2.4);
   k.ball(0, 0, -706, 15, red, 2.4);
-  if (detail < 1) return k.geometry();
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) * Math.PI) / 4,
       c = Math.cos(a),
@@ -374,7 +389,7 @@ function saucer() {
       [40, 244],
       [0, 248],
     ],
-    24,
+    30,
   );
   mast(k, 0, 0, H + 240, 210, 9);
   for (let i = 0; i < 6; i++) {
@@ -424,7 +439,7 @@ function post() {
 /** The great tower at a berth. The bridge to the station leaves it at `BRIDGE`. */
 function hub() {
   const k = new StationKit(1);
-  const steps = 40;
+  const steps = 56;
   // The shaft, with columns and lit wells between them.
   round(
     k,
@@ -563,17 +578,23 @@ function bead() {
     [0, 0, 0],
     'z',
     [
-      [0, -1500, pale, 0],
-      [320, -1300],
-      [340, 300, white, 0],
-      [1040, 450],
-      [1040, 500, white, 0],
-      [520, 640],
-      [240, 1000],
-      [0, 1500],
+      [0, -2560, pale, 0],
+      [235, -2330],
+      [420, -2210],
+      [420, BRIDGE + 90, pale, 0],
+      [345, BRIDGE + 110],
+      [345, 320, white, 0],
+      [1000, 450],
+      [1035, 500, white, 0],
+      [650, 590],
+      [500, 710],
+      [330, 800],
+      [180, 1060],
+      [90, 1290],
+      [0, 1960],
     ],
     pale,
-    { steps: 8 },
+    { steps: 12 },
   );
   return k.geometry();
 }
@@ -586,7 +607,7 @@ const standing = `
   uniform float nearScale, farScale, lid, deepest, pixel;
   varying vec3 paint, N, eye, sunlight, ground;
   varying vec2 grid;
-  varying float emissive, day, lit, slight, edge, wide;
+  varying float emissive, day, lit, slight, edge, wide, flood;
   vec3 down, on, middle;
   float off;
   void stand(){
@@ -608,10 +629,13 @@ const standing = `
     float noon=dot(site,sunward);
     day=noon>0.?1.:smoothstep(.985,1.025,length(site-noon*sunward));
     lit=smoothstep(-.25,.6,-dot(down,sunward));
+    flood=0.;
   }`;
 const vertexShader = `
   attribute float glow;
-  uniform float thin, reach, bridge;
+  // For a ship: where she is, how large, and her turn.
+  attribute vec4 spot, turn;
+  uniform float thin, reach, bridge, ship, grey;
   uniform vec2 foot;
   ${standing}
   void main(){
@@ -621,10 +645,18 @@ const vertexShader = `
     // out, and the band itself is gone where the line has taken its place.
     float tall=${RING_TALL.toFixed(1)}/(pixel*off);
     float thick=max(1.,thin/tall);
-    if(thin==0.&&reach==0.)thick=smoothstep(1.6,2.,tall);
-    float sunk=reach>0.?1.-.45*smoothstep(.45,1.,off/reach):1.;
+    if(thin==0.&&reach==0.)thick=smoothstep(${LINE_TAKES_OVER.toFixed(1)},2.,tall);
+    float sunk=reach>0.?1.-.9*smoothstep(.5,1.,off/reach):1.;
     vec3 shape=reach>0.?vec3(position.x,position.yz*sunk):position*thick;
     vec3 facing=normal;
+    // Paint on a deck: a few coats, each lifted by more than the view can tell two depths apart over there.
+    float coats=glow>0.&&glow<.01?floor(glow*1000.+.5):0.;
+    shape+=normal*coats*1.1e-7*off*off;
+    if(ship>0.){
+      vec3 p=(position*spot.w+normal*coats*1.1e-7*off*off)*sunk;
+      shape=p+2.*cross(turn.xyz,cross(turn.xyz,p)+turn.w*p)+vec3(spot.x,spot.yz*sunk);
+      facing=normal+2.*cross(turn.xyz,cross(turn.xyz,normal)+turn.w*normal);
+    }
     if(bridge>0.){
       // From the foot of the tower to the mast of the station, wherever that leans.
       vec2 from=vec2(0.,${BRIDGE.toFixed(1)}), way=normalize(foot-from), rise=vec2(way.y,-way.x);
@@ -638,8 +670,10 @@ const vertexShader = `
     eye=-v;
     N=mat3(viewMatrix)*(facing.x*on+facing.y*down+facing.z*pole);
     slight=thick>1.?1.-1./thick:0.; edge=0.; wide=-1.;
+    // At night the harbor of the Navy lies under its own lamps.
+    flood=grey*(1.-day);
     // Stripes of a pixel or two would crawl, so their tones run together before they get so thin.
-    paint=mix(color,vec3(.62,.67,.77),.85*(1.-smoothstep(8.,30.,tall))); emissive=glow;
+    paint=mix(color,mix(vec3(.62,.67,.77),vec3(.34,.37,.41),grey),.85*(1.-smoothstep(8.-5.*grey,30.-20.*grey,tall))); emissive=glow;
     grid=glow<0.||glow>5.?cell:vec2(arc.x+position.x,position.y+position.z);
   }`;
 /** The band from so far off that it is a line: a ribbon that faces the view, as thin as can be drawn, with edges of its own. */
@@ -666,7 +700,7 @@ const lineShader = `
 const fragmentShader = `
   varying vec3 paint, N, eye, sunlight, ground;
   varying vec2 grid;
-  varying float emissive, day, lit, slight, edge, wide;
+  varying float emissive, day, lit, slight, edge, wide, flood;
   uniform float opacity, clock;
   ${paneLights}
   // The windows of a station. Their pattern comes round again at every joint, and far off they run together.
@@ -697,7 +731,8 @@ const fragmentShader = `
     float highlight=pow(max(0.,dot(n,normalize(sunlight+v))),28.)*day;
     float fill=max(0.,dot(n,normalize(vec3(-.25,.72,.6))));
     vec3 light=vec3(.095,.135,.21)*mix(.45,1.,day)+vec3(1.06,.96,.84)*key+vec3(.31,.43,.58)*fill*mix(.22,1.,day)
-      +vec3(.16,.27,.46)*max(0.,dot(n,ground))*lit;
+      +vec3(.16,.27,.46)*max(0.,dot(n,ground))*lit
+      +vec3(.72,.7,.64)*flood*(.3+.7*max(0.,-dot(n,ground)));
     vec3 base=paint, lamps=paint*max(emissive,0.);
     float panel=1.;
     if(emissive<0.)lamps=windows(-emissive,base,panel);
@@ -765,7 +800,7 @@ export function makeEarthRing() {
   root.name = 'The Ring';
   function part(
     geometry: InstancedBufferGeometry,
-    own: { thin?: number; reach?: number; line?: boolean; bridge?: boolean } = {},
+    own: { thin?: number; reach?: number; line?: boolean; bridge?: boolean; grey?: boolean; ship?: boolean } = {},
   ) {
     const material = new ShaderMaterial({
       side: DoubleSide,
@@ -775,6 +810,9 @@ export function makeEarthRing() {
         thin: { value: own.thin ?? 0 },
         reach: { value: own.reach ?? 0 },
         bridge: { value: own.bridge ? 1 : 0 },
+        // The Navy's paint, which keeps its tones longer, and a hull that stands by itself.
+        grey: { value: own.grey ? 1 : 0 },
+        ship: { value: own.ship ? 1 : 0 },
       },
       vertexShader: own.line ? lineShader : vertexShader,
       fragmentShader,
@@ -800,9 +838,6 @@ export function makeEarthRing() {
     lean = new Vector3();
   let scale = 1;
 
-  const around = taken('Ring/around', buildAround) as InstancedBufferGeometry,
-    nearby = taken('Ring/about', buildAbout) as InstancedBufferGeometry,
-    close = taken('Ring/close', buildClose) as InstancedBufferGeometry;
   const bayShape = taken('Ring/bay', bay),
     jointShape = taken('Ring/joint', joint),
     hubShape = taken('Ring/hub', hub),
@@ -810,27 +845,27 @@ export function makeEarthRing() {
     postShape = post(),
     bridgeShape = bridge(),
     ribShape = rib(),
-    farShape = joint(0.5),
+    farShape = farJoint(),
     beadShape = bead();
   const line = part(ribbon(), { line: true });
-  const far = part(around);
-  const plainly = part(nearby);
-  const walls = part(close);
-  const bays = part(row(bayShape, 2 * WHOLE_BAYS), { reach: NEAR * JOINT });
+  const walls = part(taken('Ring/band', buildBand) as InstancedBufferGeometry);
+  const bays = part(row(bayShape, 2 * HOUSES * BAYS), { reach: HOUSES * JOINT });
   const ribs = part(row(ribShape, 2 * NEAR * BAYS), { reach: NEAR * JOINT });
   const joints = part(row(jointShape, 2 * WHOLE_HUBS + 1), { reach: FAR * JOINT });
   const farJoints = part(row(farShape, 2 * FAR), { reach: FAR * JOINT });
-  const beads = part(row(beadShape, 8), { thin: 1.4 });
+  const beads = part(row(beadShape, 8), { thin: 0.9 });
   /** Whole numbers from `-far` to `far`, without those nearer than `from`. */
   const both = (from: number, far: number) =>
     Array.from({ length: 2 * far + 1 }, (_, i) => i - far).filter((i) => Math.abs(i) >= from);
   stand(
     bays.geometry,
-    both(1, WHOLE_BAYS).map((i) => (i * JOINT) / BAYS),
+    both(1, HOUSES * BAYS)
+      .filter((i) => i % BAYS)
+      .map((i) => (i * JOINT) / BAYS),
   );
   stand(
     ribs.geometry,
-    both(WHOLE_BAYS + 1, NEAR * BAYS)
+    both(1, NEAR * BAYS)
       .filter((i) => i % BAYS)
       .map((i) => (i * JOINT) / BAYS),
   );
@@ -849,12 +884,37 @@ export function makeEarthRing() {
   const great = part(row(hubShape, 1));
   const span = part(row(bridgeShape, 1), { bridge: true });
   stand(span.geometry, [0]);
+  // The harbor of the Navy, and what goes round it.
+  const harborShape = taken('Navy/yard', shapeOf('Navy/yard'))
+    .rotateX(Math.PI / 2)
+    .translate(HARBOR.x, HARBOR.y, HARBOR.z);
+  const harbor = part(row(harborShape, 1), { reach: HARBOR_FAR * JOINT, grey: true });
+  const hulls = [taken('Navy/patrol', shapeOf('Navy/patrol')), navyWing()];
+  const fleets = patrols.map((patrol, i) => {
+    const mesh = part(row(hulls[i], patrol.ships.length), { reach: HARBOR_FAR * JOINT, grey: true, ship: true });
+    for (const name of ['spot', 'turn'])
+      mesh.geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(4 * patrol.ships.length), 4));
+    return mesh;
+  });
+  const navy = [harbor, ...fleets];
+  /** Seconds since she came to the Ring, for the ships on patrol. */
+  let watch = 0,
+    sailed = NaN;
+  function sail() {
+    if (sailed === watch) return;
+    sailed = watch;
+    fleets.forEach(({ geometry }, i) => {
+      const { spot, turn } = geometry.attributes as Record<string, InstancedBufferAttribute>;
+      patrols[i].ships.forEach((ship, n) => lap(patrols[i], ship, watch, spot, turn, n));
+      spot.needsUpdate = turn.needsUpdate = true;
+    });
+  }
   let hung = NaN,
     whole: boolean | undefined;
   function hang(place: RingPlace, range: number) {
     // The great tower it is nearest to, in joints from here.
     const ahead = place.joint > JOINTS_A_BERTH / 2 ? JOINTS_A_BERTH - place.joint : -place.joint;
-    great.visible = Math.abs(ahead) <= FAR && range < 12 * JOINT;
+    great.visible = Math.abs(ahead) <= GREAT && range < GREAT * JOINT;
     if (hung === ahead && whole === great.visible) return;
     hung = ahead;
     whole = great.visible;
@@ -870,6 +930,7 @@ export function makeEarthRing() {
     stand(joints.geometry, small(0, WHOLE_HUBS));
     stand(farJoints.geometry, small(WHOLE_HUBS + 1, FAR));
     if (whole) stand(great.geometry, [ahead * JOINT]);
+    for (const mesh of navy) stand(mesh.geometry, patrolled(mesh, ahead * JOINT));
   }
 
   root.visible = false;
@@ -909,13 +970,18 @@ export function makeEarthRing() {
       shared.clock.value += view.dt;
       const range = anchor.length();
       hang(place, range);
-      // Ribs, hubs and galleries only where they can be made out.
-      far.visible = range < BAND;
-      walls.visible = range < 4 * JOINT;
-      plainly.visible = far.visible && !walls.visible;
-      bays.visible = ribs.visible = saucers.visible = posts.visible = range < NEAR * JOINT;
+      // Each only where it can be made out. All of it has sunk into the band by then, so nothing jumps.
+      walls.visible = RING_TALL * view.focal > LINE_TAKES_OVER * range;
+      bays.visible = range < HOUSES * JOINT;
+      ribs.visible = saucers.visible = posts.visible = range < NEAR * JOINT;
       span.visible &&= range < 4 * JOINT;
       joints.visible = farJoints.visible = range < FAR * JOINT;
+      const manned = Math.abs(hung) < HARBOR_FAR && range < HARBOR_FAR * JOINT;
+      for (const mesh of navy) mesh.visible = manned;
+      if (manned) {
+        watch += view.dt;
+        sail();
+      }
       const clear = view.opacity < 1;
       for (const paint of paints)
         if (paint.transparent !== clear) {
@@ -939,6 +1005,8 @@ export function makeEarthRing() {
         saucerShape,
         postShape,
         bridgeShape,
+        harborShape,
+        ...hulls,
       ])
         shape.dispose();
       for (const paint of [...paints, line.material]) paint.dispose();
@@ -946,21 +1014,25 @@ export function makeEarthRing() {
   };
 }
 
-const buildAround = () => band(plain, beyond());
-const buildAbout = () => band(plain, about());
-const buildClose = () => band(section, about());
+const shapeOf = (name: string) => navyShapes.find(([n]) => n === name)![1];
+/** All the ships of a patrol are counted from the same great tower. */
+const patrolled = (mesh: Mesh, s: number) =>
+  Array.from({ length: (mesh.geometry.attributes.arc as InstancedBufferAttribute).count }, () => s);
+const buildBand = () => band(section, about());
 
 /** Makes its shapes ahead of the view, one at a time. */
 export function* ringParts(): Generator<void> {
   for (const [name, build] of [
-    ['around', buildAround],
-    ['about', buildAbout],
-    ['close', buildClose],
+    ['band', buildBand],
     ['bay', bay],
     ['joint', joint],
     ['hub', hub],
   ] as const) {
     stock('Ring/' + name, build);
+    yield;
+  }
+  for (const [name, build] of navyShapes) {
+    stock(name, build);
     yield;
   }
 }

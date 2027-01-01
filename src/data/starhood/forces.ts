@@ -26,7 +26,8 @@ export const forces: Organisation[] = [
       facts: [
         { label: 'Motto', value: 'Still here' },
         { label: 'Called', value: 'Anchors, by the Mars Navy' },
-        { label: 'Ship names', value: 'Virtues and birds, mostly' },
+        { label: 'Ship names', value: 'Virtues and birds. The new ones come from old ships of the sea' },
+        { label: 'Harbor', value: 'Norfolk, on the Ring' },
         { label: 'Commissions', value: 'Taken at Highport, by captains the Accord trusts' },
       ],
       sections: [
@@ -40,6 +41,13 @@ export const forces: Organisation[] = [
           title: 'The people',
           text: [
             'Watches are long and the coffee is famous. Officers are promoted for keeping a formation, and it shows: an Earth squadron on the plot looks as if it were drawn with a ruler. Mars calls them Anchors. They took it as a compliment and put one on the emblem.',
+          ],
+        },
+        {
+          title: 'Norfolk',
+          text: [
+            'The Navy has three kilometers of the Ring to itself, and painted them gray so that nobody would ask. Three piers hang off the quay: one for the carrier, one for the marines and one for two black boats that are not there. Next to them is a dry dock. It is the only part of the Ring where people still salute the furniture.',
+            'A destroyer walks up and down in front of it all day, and four fighters go round the two of them. You can watch from any berth at Highport. Lighters that come too close are asked, very politely, what they are for.',
           ],
         },
         {

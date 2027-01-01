@@ -227,7 +227,18 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 
 **Look.** Pale steel in smooth plates, amber windows in the shade under its edge, galleries below, and red lamps on the masts. No blue and no cyan: those belong to the stations at the berths.
 
-**Near and far.** Windows, galleries and houses stand within 21 km, small towers within 95 km, and from about 200 km it is a line with soft edges that never gets thinner than 2.2 pixels. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows are left.
+**Near and far.** The band is one shape from the berth to about 200 km, where it turns into a line with soft edges that never gets thinner than 2.2 pixels. What stands on it is drawn only as far as it can be seen: houses to 16 km, ribs and saucers to 21 km, small towers to 95 km. Each sinks into the band over the second half of that distance and is gone before it is left out, so nothing jumps. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows and the Navy's lamps are left.
+
+**Norfolk, the harbour of the Navy.** Three kilometres from the great tower the Earth Navy has a grey quay on the side of the band that faces the berths, with three piers, a dry dock under two cranes and a tower. Every berth has one, and it is drawn within 52 km.
+
+| What | Where |
+| --- | --- |
+| At the piers | The carrier Yorktown (10), the assault ship Tarawa (4), two destroyers (73 and 61) and two attack boats (21 and 24). A third destroyer (88) is in the dock |
+| Under way | A destroyer (105) at 46 m/s, and four Yellowjackets at 210 m/s. Both stay clear of the station, the bridge and the way in and out: of 489 flights to and from the Moon none came within 1 km |
+| Look | The US Navy of the sea: haze grey, red under the waterline, white numbers with a black shadow, yellow and white lines on dark decks, and the star on a blue disc |
+| Paint | Painted lines lie in coats (`coat(n)`), and the shader lifts each coat by just more than the depth buffer can tell apart at that distance. Without it the letters flicker into the deck |
+
+The five classes have pages in the encyclopedia. Nobody can buy or fly one yet.
 
 **The view.** At the Earth's berths, and within 120 km of the Ring on the way out and home, the camera looks up at it from below (`ringEye`). `/admiral` has neither the Ring nor that view.
 
@@ -243,6 +254,9 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | How a template is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
 | The shape, the windows and the line of the Ring | `src/engine/uncharted/earth-ring.ts` |
 | Where the Ring lies, and the view from below it | `src/engine/uncharted/ring-place.ts` |
+| The ships of the Navy | `src/engine/uncharted/navy-ships.ts`, their sizes in `src/lib/world/navy.ts`, their pages in `src/data/starhood/navy.ts` |
+| The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
+| Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
 | The Ring in Highport's arrival picture | `ring` in `src/engine/uncharted/port-scene.ts`, then `node --import tsx scripts/uncharted-pictures.ts --only=highport` |
 | A port's places, names and keepers | `src/lib/uncharted/towns.ts` |
 | Local freight and work on the quay | `src/lib/uncharted/street.ts` |
