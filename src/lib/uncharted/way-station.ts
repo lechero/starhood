@@ -1,4 +1,4 @@
-import { dateOf, towns, USUAL_JD } from './towns';
+import { dateOf, USUAL_JD } from './towns';
 import { fuelMoney, wayOn, type WayStation } from './anchorages';
 import { massOf } from './game';
 import { daysAboard, fillQuote, storesQuote } from './harbour';
@@ -16,7 +16,7 @@ import { fitLine, hullQuote, mendHull } from './yard';
 export function leaving(game: Game, stop: WayStation, fuelKg: number) {
   const on = wayOn(game, stop, massOf(game), dateOf(game) ?? USUAL_JD);
   const kept = fuelMoney(stop, on, fuelKg);
-  return { on, kept, spare: Math.max(0, game.purse - kept), port: on && towns[on.town].name };
+  return { on, kept, spare: Math.max(0, game.purse - kept), port: on?.name };
 }
 /** The purse as the counter sees it for everything but fuel. */
 const spending = (game: Game, stop: WayStation, fuelKg: number): Game => ({

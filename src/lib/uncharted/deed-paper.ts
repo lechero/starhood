@@ -2,7 +2,7 @@ import { siteOf, type Site } from './claims';
 import { circle, line, path, shape, text, type Drawing, type Part } from './drawing';
 import { goodsNames } from './goods';
 import { magpie } from './ship';
-import { regions, rockOf } from './rocks';
+import { nearName, regions, rockOf } from './rocks';
 import { cr, type Deed, type Game } from './types';
 
 // A deed of claim as a card, 640 by 400: one drawing for every site, filled
@@ -37,15 +37,15 @@ export interface DeedFacts {
 type DeedGame = Pick<Game, 'name' | 'assays'>;
 
 const degrees = (v: number, plus: string, minus: string) => Math.abs(v).toFixed(1) + '° ' + (v < 0 ? minus : plus);
-const worlds = { ceres: 'Ceres', vesta: 'Vesta', pallas: 'Pallas', psyche: 'Psyche' } as const;
 /** Where a site lies, in the words of its ring. */
 export function whereOf(s: Site): string {
   // A rock she found lies in a region with a name.
   const rock = rockOf(s.id);
+  if (rock && regions[rock.region].sign) return regions[rock.region].name + ' · by ' + nearName(s.near);
   if (rock) return regions[rock.region].name + ' · ' + regions[rock.region].far.toLocaleString('en-US') + ' km out';
   if (s.ring === 'ground') return 'Ceres ground · ' + degrees(s.at[0], 'N', 'S') + ' ' + s.at[1].toFixed(1) + '° E';
   if (s.ring === 'drift') return 'Ceres drift · ' + Math.round(s.at[1] * 1000) + ' km out';
-  return 'Deep belt · beside ' + worlds[s.near];
+  return 'Deep belt · beside ' + nearName(s.near);
 }
 const pods = ([low, high]: [number, number]) => low + ' to ' + high + ' pods';
 // The stamp is set a little aslant, as a hand sets it.

@@ -25,7 +25,11 @@ export function groundUp(form: Pick<RockForm, 'at'>, way: V3, out = new Vector3(
   out.crossVectors(across, up).normalize();
   if (out.dot(d) < 0) out.negate();
   // Leaning a little towards straight out, so none lies on its side.
-  return out.lerp(d, 0.35).normalize();
+  out.lerp(d, 0.35).normalize();
+  // On the steepest ground it digs its feet in on one side, and stands no flatter than this.
+  const away = a.set(...form.at(d.x, d.y, d.z)).normalize(), stands = out.dot(away), least = 0.56;
+  if (stands < least) out.addScaledVector(away, -stands).setLength(Math.sqrt(1 - least * least)).addScaledVector(away, least);
+  return out;
 }
 
 const pale = 0xe6edf4, slate = 0x33424f, steel = 0x94a9c2, amber = 0xffb347, orange = 0xe58a2c, ice = 0xbfeaff;

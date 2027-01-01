@@ -219,14 +219,20 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       shot = '';
     }
     const s = site, { form } = s, near = regions[look.rock.region];
-    if (host?.id !== near.near) {
+    // Out on the long belt there is no world beside a rock, only the dark.
+    const body = livingSol.bodies.find((b) => b.id === near.near);
+    if (host?.id !== body?.id) {
       host?.world.pole.removeFromParent();
       host?.world.dispose();
-      const world = planet(livingSol.bodies.find((b) => b.id === near.near)!, wake);
-      world.pole.rotation.x = Math.PI / 2;
-      heavens.add(world.pole);
-      host = { world, id: near.near };
+      host = undefined;
+      if (body) {
+        const world = planet(body, wake);
+        world.pole.rotation.x = Math.PI / 2;
+        heavens.add(world.pole);
+        host = { world, id: body.id };
+      }
     }
+    shine.visible = !!host;
     const beat = reduced ? 0 : Math.min(dt, 0.1);
     clock += beat;
 
@@ -239,9 +245,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     toWorld.copy(WORLD).applyQuaternion(heavens.quaternion);
     const day = ease(clamp(toSun.z * 2.4 + 0.5, 0, 1));
     // At the distance of the region, and the size it is there.
-    const body = livingSol.bodies.find((b) => b.id === near.near)!, far = 11_000;
-    host.world.pole.position.copy(WORLD).multiplyScalar(far);
-    host.world.pole.scale.setScalar((far * body.radiusKm) / (near.far * 1000));
+    const far = 11_000;
+    host?.world.pole.position.copy(WORLD).multiplyScalar(far);
+    if (body) host?.world.pole.scale.setScalar((far * body.radiusKm) / (near.far * 1000));
     sun.intensity = 4.6 * clamp(toSun.z * 5 + 0.6, 0, 1);
     shine.position.copy(toWorld).multiplyScalar(100);
 
@@ -408,7 +414,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     heavens.updateMatrixWorld();
     w.copy(toSun).negate();
     // It asks where the world is from the sun, and where Earth is. Nobody can tell from here.
-    host.world.rotate(2_451_545, true, [w.x, w.y, w.z], [0, 0, 0], camera, 0);
+    host?.world.rotate(2_451_545, true, [w.x, w.y, w.z], [0, 0, 0], camera, 0);
 
     // ── Light where one looks ──
     const reach = Math.round(picture.shot === 'rock' ? s.rock.metres * 0.62 : 74 + Math.max(0, s.rock.metres * 0.62 - 74) * back);

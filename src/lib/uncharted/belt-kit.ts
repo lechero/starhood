@@ -2,7 +2,7 @@ import { tick } from './game';
 import { payBerth } from './harbour';
 import { core } from './prospecting';
 import { groundOf } from './rock-veins';
-import { regionIds, regions, rockOf, rocksIn } from './rocks';
+import { homeIds, regions, rockOf, rocksIn } from './rocks';
 import { sound, SOUND_HOURS } from './soundings';
 import { facts, lying, ok } from './test-kit';
 import { HOUR, type Game } from './types';
@@ -31,7 +31,7 @@ export const cored = (game: Game, id: string) => {
 /** The first rock round Ceres that is what a test needs, and the save it is in. */
 export function findRock(want: (id: string) => boolean) {
   for (let seed = 1; seed < 400; seed++)
-    for (const region of regionIds.filter((r) => regions[r].near === 'ceres'))
+    for (const region of homeIds.filter((r) => regions[r].near === 'ceres'))
       for (const id of rocksIn({ seed }, region)) if (want(id)) return { seed, id };
   throw new Error('No such rock.');
 }

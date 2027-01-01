@@ -19,6 +19,7 @@ import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
+import { alongBelt, beltReach } from '../lib/flight/belt-reaches';
 import { isLagrange, solarHome } from '../lib/flight/lagrange';
 import { beltSite } from '../lib/flight/ship-belt';
 import type { ProspectPicture } from '../lib/flight/ship-industry';
@@ -237,6 +238,8 @@ export function solarFrame(
       if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
       if (!overview && body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
       // A point by a world is part of its dot. The others stand alone on its orbit.
+      // The reaches of the belt are for somebody who is there. The Belt view has them all.
+      if (beltReach(body.id) && body.id !== s.target && body.id !== s.reference && !alongBelt(s.reference, body.id)) return false;
       if (isLagrange(body)) return solarHome(body.id) === body.id;
       return colors[body.id] || (belt && beltSite(body.id));
     })

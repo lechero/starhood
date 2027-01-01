@@ -17,7 +17,8 @@ import { tugLine } from '~/lib/uncharted/rock-site';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { isRock } from '~/lib/uncharted/rocks';
 import { canMine } from '~/lib/uncharted/ship';
-import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { spotName } from '~/lib/uncharted/anchorages';
+import { placeName, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
 import { BeltMap } from './BeltMap';
@@ -36,7 +37,7 @@ const tabs = [
 ] as const;
 type View = typeof tabs[number]['id'];
 const risks = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' };
-const locationOf = (site: Site) => site.ring === 'deep' ? 'Near ' + townOn(site.near)!.worldName
+const locationOf = (site: Site) => site.ring === 'deep' ? 'Near ' + spotName(site.near)
   : site.ring === 'ground' ? 'Ceres ground' : 'Ceres drift';
 
 /** What a site can be given, the tug before the rest: she is what makes it earn. */

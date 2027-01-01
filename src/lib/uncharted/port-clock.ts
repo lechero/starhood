@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js';
+import { looking, looks } from './belt-scout';
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, leftIn, siteOf } from './claims';
@@ -49,6 +50,8 @@ function portStops(g: Game, past?: number) {
   }
   const drones = dronesOut(g);
   if (drones) stops.push({ until: drones.until, label: 'The drones report' });
+  const look = looking(g);
+  if (look) stops.push({ until: look.until, label: looks[look.kind].name + ' ends' });
   for (const deed of g.deeds) {
     // A rig going up, or the room under the drill.
     if (deed.outpost && deed.outpost.ready > g.at) stops.push({ until: deed.outpost.ready, label: isRock(deed.site) ? 'Rig on ' + siteOf(deed.site)?.name + ' stands' : siteOf(deed.site)?.name + ' opens' });

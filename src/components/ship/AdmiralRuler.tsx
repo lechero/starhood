@@ -22,6 +22,7 @@ const views = {
   Local: { icon: 'cube', zone: 'local', title: 'Center the heaviest body on a 3D grid' },
   Leg: { icon: 'route', zone: 'solar', title: 'Frame this leg on the solar chart' },
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
+  Belt: { icon: 'orbit', zone: 'solar', title: 'The long belt, both ways round from Ceres' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
 /** The icon the rail draws beside a view, for a key that has no room for its name. */
@@ -42,6 +43,8 @@ export function AdmiralRuler(props: {
     more: () => void;
   };
   canRoute: boolean;
+  /** Her game has a view of the belt of its own, and she is in the belt. */
+  belt?: () => void;
   toggleGrid?: () => void;
   gridHold?: string;
   route: boolean;
@@ -82,7 +85,14 @@ export function AdmiralRuler(props: {
     return () => observer.disconnect();
   });
   // Grid is an overlay and route length changes in flight. Neither is a distance stop.
-  const fits = createMemo(() => scale().fits.filter(fit => fit.name !== 'Route'));
+  const fits = createMemo(() => {
+    const own = scale().fits.filter(fit => fit.name !== 'Route');
+    const position = scale().levels.findIndex(item => item.name === 'Belt'), stop = scale().levels[position];
+    if (!props.belt || !stop) return own;
+    const belt: SmartFit = { name: 'Belt', position, log: stop.log, range: stop.range };
+    return [...own, belt].sort((a, b) => a.log - b.log);
+  });
+  const frame = (fit: SmartFit) => (fit.name === 'Belt' && props.belt ? props.belt() : props.frame(fit));
   const routeFit = () => props.canRoute && scale().fits.find(fit => fit.name === 'Route');
   const labels = createMemo(() => fitLabels(fits(), height(), scale().levels.at(-1)!.log));
   const index = () => scale().position;
@@ -128,7 +138,7 @@ export function AdmiralRuler(props: {
               <Glyph name="cube" size={16}/> Grid
             </button>
             <Show when={routeFit()}>{fit => (
-              <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
+              <button title="Fit departure and arrival" onClick={() => frame(fit())}>
                 <Glyph name="route" size={16}/> Fit route
               </button>
             )}</Show>
@@ -160,7 +170,7 @@ export function AdmiralRuler(props: {
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 const fit = value === 'Local' ? scale().localFit : value === 'Route' ? routeFit() : fits().find((item) => item.name === value);
-                if (fit) return props.frame(fit);
+                if (fit) return frame(fit);
                 props.leave?.();
                 if (value.startsWith('km:')) {
                   const km = Number(value.slice(3));
@@ -205,7 +215,7 @@ export function AdmiralRuler(props: {
             class="ad-advance"
             aria-label={advance()}
             title={advance()}
-            onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
+            onClick={() => (props.vertical ? frame(nextView()) : props.fit())}
           >
             <Glyph name="forward" size={16} />
           </button>
@@ -337,7 +347,7 @@ export function AdmiralRuler(props: {
                   aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
                   data-zone={views[fit().name].zone}
                   style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
-                  onClick={() => props.frame(fit())}
+                  onClick={() => frame(fit())}
                 >
                   <span>
                     {fit().name}

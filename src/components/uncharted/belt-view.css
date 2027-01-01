@@ -1,0 +1,67 @@
+@scope (:root) {
+/* The long belt in the main view. The deck hides the ship’s instruments; Pip, the clock and the boards stay. */
+.uc-bv {position:absolute;inset:0;z-index:1 !important;touch-action:none;cursor:grab;outline:none;opacity:0;transition:opacity .4s;overflow:hidden}
+.uc-bv[data-ready] {opacity:1}
+.uc-bv:active {cursor:grabbing}
+.uc-bv:focus-visible {box-shadow:inset 0 0 0 2px #8fe3ff88}
+.uc-bv-marks {position:absolute;inset:0}
+.uc-bv-mark {
+  --ink:#dcefff;position:absolute;left:0;top:0;width:0;height:0;padding:0;border:0;background:none;color:var(--ink);visibility:hidden;will-change:transform;
+  font:600 12.5px/1 var(--font-sans);letter-spacing:0;text-transform:none;
+}
+span.uc-bv-mark {pointer-events:none}
+/* A light is small to hit: the finger has a circle of its own round it. */
+button.uc-bv-mark::before {content:'';position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;cursor:pointer}
+.uc-bv-mark b {
+  position:absolute;left:9px;top:-13px;height:26px;display:flex;align-items:center;gap:5px;padding:0 8px;border-radius:9px;white-space:nowrap;font-weight:600;
+  background:#06121fb8;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);
+}
+button.uc-bv-mark b {cursor:pointer}
+.uc-bv-mark[data-side=left] b {left:auto;right:9px}
+.uc-bv-mark[data-bare=true]:not([data-picked]) b {display:none}
+.uc-bv-mark b i {display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#7ff5d2;color:#04221b;font:700 11px/1 var(--font-sans)}
+.uc-bv-mark[data-kind=far] {color:#9db4c8}
+.uc-bv-mark[data-kind=far] b {background:none;border:0;padding:0 4px;font-weight:500}
+.uc-bv-mark[data-kind=dark] b {border-style:dashed;color:color-mix(in srgb,var(--ink) 72%,#93a7b8)}
+.uc-bv-mark[data-picked] b {background:var(--ink);color:#05131d;border-color:transparent;border-style:solid}
+.uc-bv-mark[data-picked]::after {content:'';position:absolute;left:-13px;top:-13px;width:24px;height:24px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
+.uc-bv-mark[data-kind=ship] {--ink:#7ff5d2}
+.uc-bv-mark[data-kind=ship][data-off] b {display:none}
+.uc-bv-mark[data-kind=contact] {--ink:#ffcf7a}
+.uc-bv-mark[data-kind=chart] {--ink:#eafbff}
+.uc-bv-mark:focus-visible {outline:none}
+.uc-bv-mark:focus-visible b {outline:2px solid #8fe3ff;outline-offset:2px}
+
+.uc-bv-rail {position:absolute;z-index:6;right:12px;top:50%;translate:0 -50%;display:grid;gap:5px;padding:6px;border:1px solid #9edcfb33;border-radius:16px;background:#071522e0}
+.uc-bv-rail button {min-width:58px;min-height:44px;display:grid;justify-items:center;align-content:center;gap:2px;padding:4px 8px;border:1px solid transparent;border-radius:11px;background:#10273b;color:#b9cfe0;font:600 12.5px/1.1 var(--font-sans);cursor:pointer}
+.uc-bv-rail button[aria-pressed=true] {color:#b4ffea;background:#104139;border-color:#76dec3}
+.uc-bv-rail button:disabled {opacity:.4;cursor:default}
+.uc-bv-rail button:focus-visible,.uc-bv-panel button:focus-visible {outline:2px solid #8fe3ff;outline-offset:1px}
+
+.uc-bv-panel {
+  position:absolute;z-index:6;left:12px;top:96px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 96px - var(--under,119px));display:grid;grid-template-rows:auto minmax(0,1fr);
+  border:1px solid #9edcfb40;border-radius:16px;background:linear-gradient(160deg,#0d2436f0,#06101df0);color:#eefaff;font:500 14px/1.4 var(--font-sans);overflow:hidden;
+}
+.uc-bv-panel[data-under] {visibility:hidden}
+.uc-bv-panel header {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:8px}
+.uc-bv-panel header > div {display:grid;gap:2px;min-width:0;text-align:center}
+.uc-bv-panel strong {font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd .uc-bv-panel header small {color:#b4cadb;font:500 12.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none}
+.uc-bv-panel header button {min-height:44px;min-width:44px;display:grid;place-items:center;padding:0;border:0;border-radius:11px;background:#1a3347;color:#dff1ff;cursor:pointer}
+.uc-bv-panel header .uc-bv-fold {display:none}
+.uc-bv-body {overflow:auto;overscroll-behavior:contain;padding:2px 12px 14px;scrollbar-width:thin}
+
+/* Where the window is low the panel goes down to the keys, and Pip stands beside it. */
+@media (max-height:720px) and (min-width:761px) {.uc-bv-panel {max-height:calc(100% - 96px - 84px);z-index:8}}
+/* On a phone the panel stands where Pip speaks. What he would say is on its keys. */
+@media (max-width:760px) {
+  .sd[data-belt] .uc-bubble {display:none}
+  .uc-bv-panel {left:8px;right:8px;width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));max-height:46%}
+  .uc-bv-panel header {grid-template-columns:44px minmax(0,1fr) 44px 44px}
+  .uc-bv-panel header .uc-bv-fold {display:grid}
+  .uc-bv-panel[data-folded] .uc-bv-body {display:none}
+  .uc-bv-rail {right:8px;left:8px;top:max(8px,env(safe-area-inset-top));translate:none;grid-auto-flow:column;grid-auto-columns:1fr}
+  .uc-bv-rail button {min-width:0;grid-auto-flow:column;align-items:center;gap:5px}
+}
+@media (prefers-reduced-motion:reduce) {.uc-bv {transition:none}}
+}

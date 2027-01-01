@@ -41,6 +41,14 @@ function speed(id: string, jd: number): V {
 }
 const gap = (a: V, b: V) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+/** Where a place is on a date, from the Sun and in AU. */
+export const placeAu = (id: string, jd: number): V => place(id, jd).map((v) => v / AU_KM) as V;
+/** Where a place stands round the Sun on a date: degrees along the plane of the planets. */
+export function longitude(id: string, jd: number) {
+  const [x, y] = place(id, jd);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 /** Whether the chart knows a world of this name. */
 export function charted(world: string) {
   layout ??= new SystemLayout(voyageSol);

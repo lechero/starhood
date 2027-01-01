@@ -80,6 +80,8 @@ export interface DeckFrame {
   wake: () => void;
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
+  /** Put a stop for the belt on the zoom rail that opens a view of the game's own, or take it off again. */
+  beltStop: (open?: () => void) => void;
   session: () => ShipSession;
   berthing: { hold(): string | undefined; move(arm: Arm): void };
   /** What her game keeps, as of the deck's last reading. */

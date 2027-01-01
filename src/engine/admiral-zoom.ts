@@ -41,7 +41,7 @@ export const CHART_CLOSEUPS = [
 const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Sol';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Belt' | 'Sol';
 export type SmartFit = { name: SmartView; position: number; log: number; range: string };
 // Where a zoom stands, on any ruler: its range, and for a close-up the distance
 // of the hull lens, which is measured in lengths of the ship and not in km.

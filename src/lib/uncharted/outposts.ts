@@ -4,7 +4,7 @@ import { freePods, goodsNames, listPrice, stow, wantsHere } from './goods';
 import { loadHours } from './jobs';
 import { book, note, pay } from './money';
 import { abroad } from './raider-crews';
-import { PGM_SHARE, regionIds, regions, rockOf } from './rocks';
+import { homeIds, nearName, regions, rockOf, shareOf } from './rocks';
 import { cutting, hasRoom, QUARTERS_RATE, rooms, SPOIL, VAULT } from './rooms';
 import { towns, townOn } from './towns';
 import { cr, daysOf, did, no, roll, dayOf, DAY, HOUR, type Deed, type Did, type Game, type Jump, type Outpost, type OutpostWork, type RoomId } from './types';
@@ -56,7 +56,7 @@ export const works: Record<OutpostWork, { name: string; price: number; does: str
 export const outpostPrice = (s: Site) => OUTPOST_PRICE[s.grade];
 export const rateOf = (o: Pick<Outpost, 'works'>) => OUTPOST_RATE * (o.works.includes('drill') ? 2 : 1);
 export const bunkerOf = (o: Pick<Outpost, 'works'>) => (o.works.includes('bunker') ? BIG_BUNKER : BUNKER);
-export const worldName = (s: Site) => s.near[0].toUpperCase() + s.near.slice(1);
+export const worldName = (s: Site) => nearName(s.near);
 const deedOf = (game: Game, id: string) => game.deeds.find((d) => d.site === id);
 /** What the ground holds in store and digs in a day, with the rooms cut under it counted. */
 export const storeOf = (deed: Deed) => (deed.outpost ? bunkerOf(deed.outpost) + (hasRoom(deed, 'vault') ? VAULT : 0) : 0);
@@ -65,7 +65,7 @@ export const paceOf = (deed: Deed) => (deed.outpost ? rateOf(deed.outpost) + (ha
 export const isDeep = (game: Pick<Game, 'seed'>, deed: Deed) => hasRoom(deed, 'shaft') && leftIn(game, deed) <= 0;
 /** Pods a week from deep ore. */
 export const deepPace = (deed: Deed) =>
-  (deed.outpost ? (rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0)) * DEEP_RATE : 0) * (siteOf(deed.site)?.ore === 'pgm' ? PGM_SHARE : 1);
+  (deed.outpost ? (rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0)) * DEEP_RATE : 0) * shareOf(siteOf(deed.site)?.ore);
 /** Pods a week as the ground gives them today. */
 export const weekly = (game: Game, deed: Deed) => (isDeep(game, deed) ? deepPace(deed) : leftIn(game, deed) > 0 ? paceOf(deed) * 7 : 0);
 /** The pace in words: by the day, or by the week once it is deep ore. */
@@ -137,6 +137,7 @@ export function workHold(game: Game, id: string, work: OutpostWork) {
   const hold = officeHold(game, deed, 'Works are ordered');
   if (hold) return hold;
   if (deed.outpost.works.includes(work)) return s.name + ' has one already.';
+  if (work === 'tug' && tugless(s)) return 'No tug flies out to ' + worldName(s) + '. Carry the ore in yourself.';
   if (work === 'tug' && !tugPrice(s)) return 'Nobody at ' + marketOf(s).name + ' buys ' + goodsNames[s.ore].toLowerCase() + '.';
   // With the seam dug out and no shaft below it there is nothing for her to carry.
   if (work === 'tug' && !weekly(game, deed) && deed.outpost.pods < TUG_LOAD) return s.name + ' is worked out.' + (rockUnder(deed)?.solid ? ' Cut a shaft first: it reaches deep ore.' : '');
@@ -173,13 +174,16 @@ const tugNames = [
 export function tugName(id: string) {
   const rock = rockOf(id), count = tugNames.length;
   if (!rock) return tugNames[Math.floor(roll(id, 'tug') * count)];
-  const place = regionIds.slice(0, regionIds.indexOf(rock.region)).reduce((n, region) => n + regions[region].rocks, rock.n - 1);
+  // None flies out on the long belt, so the count ends with the regions near a port.
+  const place = homeIds.slice(0, Math.max(0, (homeIds as readonly string[]).indexOf(rock.region))).reduce((n, region) => n + regions[region].rocks, rock.n - 1);
   return tugNames[(Math.floor(roll(id.split('/')[2], 'tug') * count) + 7 * place) % count];
 }
 /** The port a tug sells at: the one her site goes round with. */
-export const marketOf = (s: Site) => townOn(s.near)!;
+export const marketOf = (s: Site) => townOn(s.near) ?? towns.occator;
+/** No tug works out on the long belt, weeks from any port. */
+const tugless = (s: Site) => !townOn(s.near);
 /** What her captain gets for a pod, or nothing where nobody buys it. */
-export const tugPrice = (s: Site) => (wantsHere(marketOf(s).id, s.ore) ? (listPrice(marketOf(s).id, s.ore) ?? 0) * (1 - TUG_KEEPS) : 0);
+export const tugPrice = (s: Site) => (!tugless(s) && wantsHere(marketOf(s).id, s.ore) ? (listPrice(marketOf(s).id, s.ore) ?? 0) * (1 - TUG_KEEPS) : 0);
 export const tugLoad = (deed: Deed) => (hasRoom(deed, 'dock') ? TUG_LOAD_DOCKED : TUG_LOAD);
 /** Credits a week from a tug, as the ground gives today. */
 export const tugWeek = (game: Game, deed: Deed) =>

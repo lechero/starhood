@@ -15,15 +15,16 @@ export const signKinds = ['water', 'metal', 'heavy', 'layers'] as const;
 export type SignKind = (typeof signKinds)[number];
 /** What each instrument of the scouts marks, what it may be, and what it was when it was nothing. */
 export const signs: Record<SignKind, { name: string; seen: string; maybe: string; nothing: string }> = {
-  water: { name: 'Water', seen: 'The neutron counter reads hydrogen in the ground.', maybe: 'Hydrated ore or ice', nothing: 'Frost in the dust, a hand deep' },
+  water: { name: 'Water', seen: 'The neutron counter reads hydrogen in the ground.', maybe: 'Hydrated ore, ice or salts', nothing: 'Frost in the dust, a hand deep' },
   metal: { name: 'Metal', seen: 'The radar comes back bright from here.', maybe: 'Iron-nickel, or something better', nothing: 'One loose boulder of metal' },
-  heavy: { name: 'Heavy ground', seen: 'A scout sinks a little every time she passes over.', maybe: 'Platinum group or iron-nickel', nothing: 'Packed gravel, and no ore in it' },
-  layers: { name: 'Layers', seen: 'The infrared shows bands, the way lava leaves them.', maybe: 'Basalt', nothing: 'Glass from an old impact' },
+  heavy: { name: 'Heavy ground', seen: 'A scout sinks a little every time she passes over.', maybe: 'Platinum group, pallasite or iron-nickel', nothing: 'Packed gravel, and no ore in it' },
+  layers: { name: 'Layers', seen: 'The infrared shows bands, the way lava leaves them.', maybe: 'Basalt or carbon tar', nothing: 'Glass from an old impact' },
 };
 export const strengths = ['', 'Faint', 'Fair', 'Strong'] as const;
 /** What an ore looks like from above: most of the time the first, now and then the second. */
 const looksLike: Partial<Record<GoodsId, [SignKind, SignKind]>> = {
   hydrate: ['water', 'water'], ice: ['water', 'water'], 'iron-nickel': ['metal', 'heavy'], basalt: ['layers', 'layers'], pgm: ['heavy', 'metal'],
+  ammonia: ['water', 'layers'], tar: ['layers', 'water'], cobalt: ['metal', 'heavy'], pallasite: ['heavy', 'metal'], deuterium: ['water', 'heavy'],
 };
 /** What misleads the scouts, by the surface. */
 const misleads: Record<RockClass, [SignKind, number][]> = {
@@ -31,6 +32,8 @@ const misleads: Record<RockClass, [SignKind, number][]> = {
   S: [['metal', 0.5], ['layers', 0.3], ['heavy', 0.2]],
   M: [['metal', 0.65], ['heavy', 0.35]],
   V: [['layers', 0.65], ['metal', 0.35]],
+  D: [['water', 0.6], ['layers', 0.4]],
+  A: [['heavy', 0.6], ['metal', 0.4]],
 };
 
 export interface Sign {

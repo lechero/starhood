@@ -9,6 +9,9 @@ import {
   buyStopFuel, buyStopStores, lastFill, leaving, refitAtStop, repairAtStop, stopFuel, stopRefits, stopRepair, stopStores, takeLastFill,
 } from '~/lib/uncharted/way-station';
 import { CounterOrder } from './CounterTools';
+import { beltReach } from '~/lib/flight/belt-reaches';
+import { deskRows, ownerOfCamp, sellAtDesk } from '~/lib/uncharted/belt-trade';
+import { goodsNames } from '~/lib/uncharted/goods';
 import { Buy, Supply } from './Harbour';
 import { Icon } from './icons';
 import { tonnes, usePlay, type Ui } from './play';
@@ -107,6 +110,23 @@ export function WayServices(props: WayProps) {
           </Show>
         </section>
       }</Show>
+      <Show when={beltReach(props.stop.id)}>{(reach) => <>
+        <Show when={reach().camp}>
+          <section class="uc-supply uc-way-desk">
+            <header>
+              <Icon name="claim" size={26} />
+              <div><h3>Ore desk</h3><small>{ownerOfCamp(reach().id).name}. It pays less than Occator, and it is here</small></div>
+            </header>
+            <For each={deskRows(game())} keyed={(row) => row.goods} fallback={<p class="uc-hint">Nothing in the hold that they buy here.</p>}>{(row) =>
+              <CounterOrder icon="paid" label={'Sell ' + row().pods + (row().pods === 1 ? ' pod of ' : ' pods of ') + goodsNames[row().goods].toLowerCase()} note={cr(row().price) + ' a pod'}
+                price={row().pods * row().price} onOrder={() => { const { goods } = row(); act((g) => sellAtDesk(g, goods)); }} />
+            }</For>
+          </section>
+        </Show>
+        <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.ui.showBelt(reach().id); }}>
+          <Glyph name="orbit" size={20} /> Look at the belt <span>Scout from here <Glyph name="right" /></span>
+        </button>
+      </>}</Show>
       <Show when={props.stop.yard}>
         <details class="uc-reports uc-way-refits">
           <summary>Refits · {refits().length || 'nothing'} to fit here</summary>
@@ -124,7 +144,7 @@ export function WayServices(props: WayProps) {
       <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.deck.destinations(); }}>
         <Glyph name="compass" size={20} /> Navigation <span>Plot a course <Glyph name="right" /></span>
       </button>
-      <p class="uc-hint">A buoy costs nothing, for as long as you like. There is no market and no work here. The way to {on().port ?? 'a port'} takes the least fuel.</p>
+      <p class="uc-hint">A buoy costs nothing, for as long as you like. {beltReach(props.stop.id) ? 'There is no harbour and no job board here.' : 'There is no market and no work here.'} The way to {on().port ?? 'a port'} takes the least fuel.</p>
     </div>
   );
 }

@@ -65,6 +65,14 @@ export function createUi() {
   const [site, visit] = createSignal<string>();
   // A rock on the prospecting desk, over everything else.
   const [prospect, setProspect] = createSignal<string>();
+  // The place on the long belt that the Belt view is about, while it is open.
+  const [belt, setBelt] = createSignal<string>();
+  // Whether it opens close to the rocks, as it does when she comes in.
+  const [beltClose, setBeltClose] = createSignal(false);
+  const showBelt = (place?: string, close = false) => {
+    setBeltClose(close);
+    setBelt(place);
+  };
   const [openSystems, setOpenSystems] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
@@ -215,6 +223,9 @@ export function createUi() {
     visit,
     prospect,
     setProspect,
+    belt,
+    beltClose,
+    showBelt,
     posting,
     setPosting,
     jobView,

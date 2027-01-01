@@ -5,6 +5,7 @@ import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
 import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
+import { alongBelt, beltReach } from '../lib/flight/belt-reaches';
 import { voyageSol } from '../lib/flight/lagrange';
 import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Course, type Order, type Result, type TransferTimes, canSchedule, norm, sampleCourse, transferTimes } from '../lib/flight/navigation';
@@ -433,7 +434,9 @@ export class Navigation {
     if (this.bound && !offered.some((offer) => offer.to === this.bound))
       this.flights = { ...this.flights, [this.bound]: { error: 'Nothing there to fly to.' } };
     const busy = (id: string) => [...this.workers.values()].includes(id);
-    const open = (id: string) => id !== origin && !this.routes[id] && !busy(id);
+    // The belt goes all the way round the Sun. Only the stretch she is in is compared, and whatever she picks.
+    const far = (id: string) => !!beltReach(id) && id !== (this.bound || this.target) && !alongBelt(origin, id);
+    const open = (id: string) => id !== origin && !this.routes[id] && !busy(id) && !far(id);
     const unflown = (to: string) => !this.flights[to] && !busy(to);
     // A berth picked at another world is solved on its own, beside the
     // transfer to that world. The pick can change while a worker runs.

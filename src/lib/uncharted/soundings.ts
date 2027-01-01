@@ -3,7 +3,7 @@ import { credit, mateAt } from './crew';
 import { goodsNames } from './goods';
 import { note } from './money';
 import { groundOf, type Sign } from './rock-veins';
-import { regions, rockOf, surelySolid, type Rock } from './rocks';
+import { nearName, regions, rockOf, surelySolid, type Rock } from './rocks';
 import { dayOf, did, no, HOUR, type Did, type Find, type Game, type GoodsId, type Sounding } from './types';
 
 // Her three prospector drones. They fly out from the ship by themselves, so no
@@ -108,11 +108,12 @@ export function bestSpots(game: Pick<Game, 'prospects'>, id: string): number[] {
 export function soundHold(game: Game, id: string, spots?: number[]): string | undefined {
   const rock = rockOf(id);
   if (!rock || !findOf(game, id)) return 'That rock is not on the plot.';
+  if (game.belt?.look?.kind === 'climb') return 'The drones are up over the plane, looking down.';
   const out = dronesOut(game);
   if (out) return out.rock === id ? 'The drones are down there now.' : 'The drones are on ' + (rockOf(out.rock)?.name ?? 'another rock') + '.';
   if (!bestSpots(game, id).length) return 'The drones have listened at every sign on ' + rock.name + '.';
   const { near } = regions[rock.region];
-  if (!game.inPort || game.world !== near) return 'She must lie at ' + near[0].toUpperCase() + near.slice(1) + ' to send the drones there.';
+  if (!game.inPort || game.world !== near) return 'She must lie at ' + nearName(near) + ' to send the drones there.';
   if (!spots) return;
   if (!spots.length) return 'Pick a sign for them to land on.';
   if (spots.length > DRONES) return 'She carries three drones.';

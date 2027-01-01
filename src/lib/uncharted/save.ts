@@ -7,7 +7,7 @@ import { tradeCap } from './reputation';
 import { craftKinds, isShuttle } from './ship';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
+import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -17,6 +17,7 @@ const n = v.pipe(v.number(), v.finite());
 const count = v.pipe(n, v.minValue(0));
 const text = v.pipe(v.string(), v.maxLength(400));
 const id = v.pipe(v.string(), v.maxLength(80));
+const plates = v.pipe(count, v.integer(), v.maxValue(99));
 /** Signs on a rock, by their place in its list. */
 const signs = v.pipe(v.array(v.pipe(count, v.integer(), v.maxValue(20))), v.maxLength(20));
 const town = v.picklist(townIds);
@@ -193,6 +194,15 @@ export const gameSchema = v.object({
     seen: v.record(id, v.pipe(count, v.integer(), v.maxValue(99))),
     finds: v.pipe(v.array(v.object({ id, day: n, cored: v.optional(v.boolean()), sounded: v.optional(signs) })), v.maxLength(200)),
     drones: v.optional(v.object({ rock: id, spots: signs, since: n, until: n })),
+  })),
+  belt: v.optional(v.object({
+    looks: v.record(id, v.object({ heat: v.optional(plates), radar: v.optional(plates), climb: v.optional(plates), pass: v.optional(plates) })),
+    look: v.optional(v.object({ kind: v.picklist(lookKinds), reach: id, since: n, until: n })),
+    found: v.pipe(v.array(id), v.maxLength(80)),
+    tips: v.pipe(v.array(id), v.maxLength(80)),
+    sold: v.record(id, v.object({ to: v.picklist([...ownerIds, 'register']), day: n, cr: count })),
+    tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n })),
+    from: v.optional(id),
   })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(meeting),

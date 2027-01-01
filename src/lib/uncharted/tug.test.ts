@@ -5,7 +5,7 @@ import { payBerth } from './harbour';
 import { addWork, collectPay, deepPace, earnings, firstLoad, isDeep, paceWords, restTug, roomDoes, settleOutposts, storeOf, TUG_FIRST, TUG_LOAD, TUG_LOAD_DOCKED, TUG_MOVES, tugName, tugPrice, tugWeek, weekly, workDoes, workHold, works } from './outposts';
 import { portStop } from './port-clock';
 import { tugAt } from './rock-site';
-import { regionIds, rockOf, rocksIn } from './rocks';
+import { homeIds, rockOf, rocksIn } from './rocks';
 import { rooms } from './rooms';
 import { readGame } from './save';
 import { facts, lying, ok, refusal } from './test-kit';
@@ -148,7 +148,7 @@ describe('a tug on the ore run', () => {
   });
   it('has a name no other rock of the save has', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const all = regionIds.flatMap((region) => rocksIn({ seed }, region)).map(tugName);
+      const all = homeIds.flatMap((region) => rocksIn({ seed }, region)).map(tugName);
       expect(new Set(all).size).toBe(all.length);
     }
   });

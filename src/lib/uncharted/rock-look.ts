@@ -10,9 +10,13 @@ export const rockInks: Record<RockClass, { rock: string; edge: string; inside: s
   S: { rock: '#6b6358', edge: '#c9b9a2', inside: '#2c2824' },
   M: { rock: '#566a7c', edge: '#c4dcf0', inside: '#1f2d3a' },
   V: { rock: '#6a4f4c', edge: '#d0a59b', inside: '#2d2120' },
+  D: { rock: '#40302f', edge: '#a97a68', inside: '#1e1617' },
+  A: { rock: '#67704a', edge: '#d3dc9c', inside: '#282c1c' },
 };
 /** What a vein of each ore is drawn in, on the map of what lies under the ground. */
-export const oreInks: Partial<Record<GoodsId, string>> = { hydrate: '#48e0c2', ice: '#c3c8ff', 'iron-nickel': '#ff9c50', basalt: '#f58fb0', pgm: '#ffd861' };
+export const oreInks: Partial<Record<GoodsId, string>> = { hydrate: '#48e0c2', ice: '#c3c8ff', 'iron-nickel': '#ff9c50', basalt: '#f58fb0', pgm: '#ffd861',
+  ammonia: '#dff08a', tar: '#b08cff', cobalt: '#5d9bff', pallasite: '#8fe05a', deuterium: '#ff8df0',
+};
 export const oreInk = (ore: GoodsId) => oreInks[ore] ?? '#9fd8ff';
 export type Point = [number, number];
 const round = (v: number) => Math.round(v * 10) / 10;

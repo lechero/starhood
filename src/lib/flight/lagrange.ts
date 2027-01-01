@@ -1,5 +1,6 @@
 import type { Body, Orbit, StarSystem } from '../astro/types';
 import { livingSol } from '../world/system';
+import { beltReach, beltReaches, type BeltReach } from './belt-reaches';
 
 // The places where a world's pull and its primary's balance, so that what is
 // left there keeps its place beside them. Nothing is there but what people
@@ -172,14 +173,17 @@ function pointBody(site: Site): Body {
 export const lagrangePoints = sites.map((site) => ({ ...site, body: pointBody(site) }));
 export type LagrangePoint = (typeof lagrangePoints)[number];
 const byId = new Map(lagrangePoints.map((p) => [p.id, p]));
-export const lagrangePoint = (id: string | undefined) => (id === undefined ? undefined : byId.get(id));
+/** A buoyed place with no world in it: a balance point, or a reach of the belt (`belt-reaches.ts`). */
+export type BuoyedPoint = LagrangePoint | BeltReach;
+export const lagrangePoint = (id: string | undefined): BuoyedPoint | undefined =>
+  id === undefined ? undefined : (byId.get(id) ?? beltReach(id));
 export const isLagrange = (body: Pick<Body, 'kind'>) => body.kind === 'lagrange';
 
-/** The living Sol with the balance points in it. Only Uncharted flies here:
+/** The living Sol with the balance points and the reaches of the belt in it. Only Uncharted flies here:
  * every other page keeps the system it has. */
 export const voyageSol: StarSystem = {
   ...livingSol,
-  bodies: [...livingSol.bodies, ...lagrangePoints.map((p) => p.body)],
+  bodies: [...livingSol.bodies, ...lagrangePoints.map((p) => p.body), ...beltReaches.map((r) => r.body)],
 };
 
 /** The worlds a balance point belongs to: the one it keeps its place beside, and what both circle. */
@@ -197,11 +201,13 @@ export function balanced(id: string): string[] {
   );
   return [...(here ? pointWorlds(here).filter((w) => w !== 'sun') : []), ...near.map((p) => p.id)];
 }
+/** L1 and L2, which lie beside their world and on the line through it. */
+const beside = (p: BuoyedPoint) => p.point === 1 || p.point === 2;
 /** On a chart of the whole system a point by a world is part of its dot. Only the
  * ones that share an orbit round the Sun stand alone. */
 export const solarHome = (id: string) => {
   const point = byId.get(id);
-  return point && (point.body.parentId !== 'sun' || point.point < 3)
+  return point && (point.body.parentId !== 'sun' || beside(point))
     ? point.body.parentId === 'sun'
       ? point.world
       : point.body.parentId!
@@ -210,5 +216,5 @@ export const solarHome = (id: string) => {
 /** Why no straight course joins two points: L1 and L2 have their world between them. */
 export function worldBetween(from: string, to: string) {
   const [a, b] = [byId.get(from), byId.get(to)];
-  return a && b && a.world === b.world && a.point < 3 && b.point < 3 && a.point !== b.point ? a.world : undefined;
+  return a && b && a.world === b.world && beside(a) && beside(b) && a.point !== b.point ? a.world : undefined;
 }

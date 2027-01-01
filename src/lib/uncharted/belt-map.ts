@@ -183,11 +183,12 @@ export function beltMap(pins: PinFact[], jd: number, day?: number): Drawing {
         return [circle(x, y, 5, 'body'), text(x - ((x - belt.x) / far) * 26, y - ((y - belt.y) / far) * 20 + 5, worldNames[w], 'place', 'middle')];
       }),
       // The deep sites are numbered on the map and named under it.
-      ...deep.map((s, i) => text(belt.x - 150, 362 + i * 19, i + 1 + '  ' + s.name + ' · ' + worldNames[s.near], 'name')),
+      ...deep.map((s, i) => text(belt.x - 150, 362 + i * 19, i + 1 + '  ' + s.name + ' · ' + worldNames[s.near as World], 'name')),
     ],
   });
   deep.forEach((s, i) => {
-    const [wx, wy] = at[s.near];
+    // The cabinet holds nothing out on the long belt: every site in it lies by a world.
+    const [wx, wy] = at[s.near as World];
     const far = Math.hypot(wx - belt.x, wy - belt.y) || 1;
     const [ux, uy] = [(wx - belt.x) / far, (wy - belt.y) / far];
     const beside = deep.filter((d) => d.near === s.near);
