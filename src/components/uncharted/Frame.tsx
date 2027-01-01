@@ -76,6 +76,7 @@ import { focusNext, lostFocus } from './focus';
 import { BeltBoard } from './BeltBoard';
 import { BasesPage } from './BasesPage';
 import { CompanyPage } from './CompanyPage';
+import { openAt } from './company-open';
 import { LinesPage } from './LinesPage';
 import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
@@ -150,7 +151,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       return target ? deck().course(target) : deck().change('course');
     }
     if (order.go === 'ship' || order.go === 'engine' || order.go === 'belt') return ui().setBoard(order.go);
-    if (order.go === 'company' || order.go === 'lines' || order.go === 'bases') return ui().setBoard(order.go as 'belt');
+    if (order.go === 'company' || order.go === 'lines' || order.go === 'bases') return ui().setBoard(order.go);
     if (!order.go) return deck().tell(order.hint);
     if (order.at && order.at !== town()) return deck().tell(order.hint + ' That is at ' + towns[order.at].name + '.');
     ashore(order.go === 'town' ? undefined : order.go);
@@ -330,7 +331,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
-        if (ask.company) return ui().setBoard(ask.company.page as 'belt');
+        if (ask.company) return openAt(ui(), ask.company.page, ask.company.about);
         // The drones are sent from the desk, and heard there.
         if (ask.move === 'sound') return void ui().setProspect(ask.pick);
         if (!ask.move && dronesOut(g)?.rock === ask.pick && listen()) return;
@@ -396,7 +397,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
     // On her own account the next job comes first. The wishes in the log wait for a day with nothing else to do.
     const own = (g.story?.chapter ?? 0) >= 8, company = companyStep(g);
-    if (company) return { label: company.page === 'company' ? 'Company' : company.page === 'lines' ? 'Lines' : 'Bases', title: company.label, hint: company.text, run: () => ui().setBoard(company.page as 'belt') };
+    if (company) return { label: company.page === 'company' ? 'Company' : company.page === 'lines' ? 'Lines' : 'Bases', title: company.label, hint: company.text, run: () => openAt(ui(), company.page, company.about) };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
@@ -1011,7 +1012,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.marks((id) => {
       ui().setAim(undefined);
       // A ship of ours on her line: her page is the one about the lines.
-      if (id.startsWith('line/')) return ui().setBoard('lines' as 'belt');
+      if (id.startsWith('line/')) return openAt(ui(), 'lines', id.slice('line/'.length));
       ui().setBoard('belt');
       flush();
       ui().setAim(id.replace(/^region\//, ''));
