@@ -189,6 +189,8 @@
   .uc-ring-host {
     left:50%;top:7%;translate:-50% 0;height:104%;width:auto;filter:drop-shadow(0 0 12px #000a);
     &[data-standing] {height:230%;top:5%}
+    /* Cut out from the shoulders up, so the chin stays clear of the name. */
+    &[data-officer] {height:80%;top:3%;mask:linear-gradient(black 78%,transparent)}
   }
   .uc-ring-company {
     position:absolute;inset:0 0 28%;
@@ -199,9 +201,6 @@
       &:last-child {left:70%;top:5%;mask:linear-gradient(90deg,transparent 8%,black 34%)}
     }
   }
-  .uc-ring-thing {left:50%;top:7%;translate:-50% 0;width:56%;height:52%;object-fit:contain;filter:drop-shadow(0 5px 12px #000b)}
-  /* The whole ship across the glass, with the Earth below her. */
-  .uc-ring-ship {left:50%;top:6%;translate:-48% 0;height:62%;width:auto;mask:linear-gradient(black 72%,transparent)}
 }
 .uc-ring-say {
   position:absolute;inset:auto 8% 8%;display:grid;justify-items:center;gap:4px;text-align:center;
@@ -209,7 +208,6 @@
   p {margin:0 0 5px;font:520 12.5px/1.2 var(--font-sans);color:#d6d3cb;text-shadow:0 1px 5px #000c;text-wrap:balance}
 }
 
-.uc-ring-head[data-page=ledger] h2 {font:680 25px/1.05 var(--font-mono);letter-spacing:-.06em;color:#ffe0a0}
 .uc-ring-head:not(:has(.uc-ring-crown > *)) .uc-ring-say {inset-block:0;align-content:center}
 
 /* The ship's key leads back: to the fan, and from the fan to the deck. */

@@ -12,6 +12,9 @@ import { keepers, type KeeperId } from './towns';
 /** The ship’s advisor has a transparent bust, separate from the human crew. */
 export const pipPortrait = '/uncharted/pip.webp';
 
+/** Somebody aboard without the ground behind them, to stand in front of a room: 512 × 640, and 240 × 300 for the ring. */
+export const cutOut = (id: string, small = false) => id === 'pip' ? pipPortrait : '/uncharted/crew/' + id + (small ? '-small' : '') + '.webp';
+
 export interface Face {
   /** The large picture, 512 × 640. */
   file: string;

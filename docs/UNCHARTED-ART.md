@@ -160,6 +160,8 @@ Each plan uses three or four floors with a central lift, one bay for each local 
 | `captains` | 28 transparent portraits, one for each visiting captain across nine ports |
 | `visitors` | 84 captains for the Lounge, each with a `-small` face. `node --import tsx scripts/uncharted-visitors.ts` makes them from `captains` in other clothes and hair: three people from each painting, none drawn anew |
 | `bridges` | 16 interiors shared by ship role, including a common repair gantry for the seven regional repair crews. The same viewer enlarges a bridge or a station counter |
+| `crew` | The sixteen who can serve aboard, without the ground behind them: 512 × 640 for the head of a desk, and `-small` at 240 × 300 for the inner ring of the ship's key. Cut from `people/` with two scripts, so a new portrait needs both: `scripts/uncharted-lift.swift` finds the person (macOS only, it uses Vision), and `scripts/uncharted-ship-desks.ts` makes the pictures from its masks |
+| `desks` | Six rooms of Windfall as pods for that ring, one for each seat, in grey metal where a station's are ivory. The same second script cuts them from `bridges/`; the room behind an open desk is the bridge picture itself (`roomAt` in `src/lib/uncharted/ship-desks.ts`) |
 
 Run `node --import tsx scripts/uncharted-stations.ts > /tmp/stations.json` for the registry, floor numbers, layer paths and connector positions. The deck assets are separate from the 123 street paintings. The two views use one set of room actions in `Town.tsx`. Test a change from each view, including a reload with a floor selected, a rotation and a purchase.
 

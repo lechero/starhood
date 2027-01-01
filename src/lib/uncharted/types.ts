@@ -416,7 +416,45 @@ export interface ShuttleTrip {
   gross: number;
   fuel: number;
   /** Older postings only saved the two names in route. */
-  manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
+  manifest?: Manifest;
+  /** It began where the boat had just unloaded, without a stop in the cradle. */
+  linked?: boolean;
+  /** The boat went straight on to another load, and never came home from this one. */
+  onward?: boolean;
+}
+/** Who and what a shuttle carries. `captain` is whoever asked for the run: a captain in orbit, one at a berth, or a station. */
+export interface Manifest {
+  captain: string;
+  /** Out of the captain's ship, or out to her. */
+  inbound: boolean;
+  heads: number;
+  pods: number;
+  /** The two places the boat calls at, by their chart keys. A port's own runs leave them out: they go between the captain and our berth. */
+  from?: string;
+  to?: string;
+  /** A lot flown in parts: this flight, and how many there are. The client thanks us for the last one. */
+  part?: number;
+  parts?: number;
+}
+/** A run that is booked and not yet sent. It leaves by itself as soon as a boat and a pilot are free. */
+export interface PlannedRun {
+  /** The posting: one daily run of a port, or one lift of an orbit. */
+  slot: string;
+  /** The game day whose board it stands on. */
+  posted: number;
+  town: TownId;
+  kind: ShuttleTrip['kind'];
+  route: string;
+  load: string;
+  gross: number;
+  fuel: number;
+  /** Hours there and back for a Wren with the watch at the stick. */
+  hours: number;
+  manifest: Manifest;
+  /** The captain's order that the pods count against. */
+  order?: string;
+  /** Nobody keeps it for us after this second. */
+  by: number;
 }
 
 /** A line of the watch strip: from this moment on, what each side was doing. */
@@ -500,6 +538,12 @@ export interface Game {
     runs: ShuttleTrip[];
     receipts: string[];
   };
+  /** Shuttle runs booked ahead, in the order they are to be flown. */
+  plan?: PlannedRun[];
+  /** The lifts we flew for the ships and stations of an orbit: one entry a flight. */
+  lifts?: string[];
+  /** While she waits in orbit for the burn of a course under way: the second it begins. */
+  leaves?: number;
   convoy?: Reservation;
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */

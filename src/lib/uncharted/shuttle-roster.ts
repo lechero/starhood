@@ -1,10 +1,17 @@
-import { isShuttle } from './ship';
-import type { Game, ShuttleTrip } from './types';
+import { isShuttle, shuttles, wren } from './ship';
+import { HOUR, type Game, type ShuttleTrip } from './types';
 
 type Book = Pick<Game, 'shuttle'>;
 const empty: readonly ShuttleTrip[] = [];
+/** Every boat is in her cradle this long before the ship burns. */
+export const BURN_MARGIN = 15 * 60;
+/** As many booked runs as anybody can keep an eye on. */
+export const MAX_PLAN = 12;
 export const runsOf = (game: Book) => game.shuttle?.runs ?? empty;
 export const flying = (game: Book, cradle: number) => runsOf(game).some((run) => run.cradle === cradle);
+
+/** When the last boat in flight is back, or nothing with all of them in. */
+export const lastHome = (game: Book) => runsOf(game).length ? Math.max(...runsOf(game).map((run) => run.until)) : undefined;
 
 /** The cradle of the boat that takes the captain ashore: the Lark where there is one, or else the first Wren. */
 export function shoreBoat(game: Pick<Game, 'craft'>) {
@@ -43,6 +50,12 @@ export function cradleFor(game: Pick<Game, 'shuttle' | 'crew' | 'craft'>, pods: 
 export function pilotSkill(game: Pick<Game, 'crew' | 'short'>, id?: string) {
   const skill = game.crew.find((m) => m.id === id && m.station === 'pilot')?.skill ?? 0;
   return Math.max(0, skill - (game.short && !game.crew.some((m) => m.station === 'steward') ? 1 : 0));
+}
+
+/** How long a boat takes for a run of so many hours. A Lark is quicker than a Wren, and a good pilot than the watch. */
+export function shuttleSeconds(game: Pick<Game, 'crew' | 'short' | 'craft'>, cradle: number, pilot?: string, hours = 1) {
+  const kind = game.craft[cradle]?.kind;
+  return Math.round(((kind === 'lark' ? shuttles.lark : wren).runHours * hours * HOUR) / (1 + 0.1 * pilotSkill(game, pilot)));
 }
 
 export function pilotName(game: Pick<Game, 'crew'>, pilot?: string) {

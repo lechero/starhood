@@ -10,6 +10,7 @@ import { portPictures } from './pictures';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
 import { decorations, exchangeNotice, marketCargo, serviceDetail } from './street';
 import { stationFiles } from './stations';
+import { deskPictures } from './ship-desks';
 import { lying, ok } from './test-kit';
 import { towns } from './towns';
 import { cr, townIds, type Job } from './types';
@@ -24,6 +25,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...captainPictures,
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
+    ...deskPictures(),
   ];
   const actual = readdirSync('public/uncharted', { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.webp'))

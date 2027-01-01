@@ -5,7 +5,7 @@ import { Glyph } from '~/components/ui/icons';
 import { openingCall } from '~/lib/uncharted/highport';
 import { MAX_JOBS, WINDOW_DAYS, accept, cancel, dockHours, forHere, handOverAll, load, loadAll, loadHours, nextStep, onDock, together } from '~/lib/uncharted/jobs';
 import { jobTrip, type Trip } from '~/lib/uncharted/job-route';
-import { shuttleOffers } from '~/lib/uncharted/shuttle';
+import { localRuns } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
@@ -38,7 +38,7 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
     if (!props.pick && props.offers.some(o => o.id === props.ui.posting())) return 'postings';
     return jobTab(props.game.jobs, props.town, props.pick);
   });
-  const local = createMemo(() => shuttleOffers(props.game).filter((run) => run.cradle >= 0).length);
+  const local = createMemo(() => localRuns(props.game).filter((run) => run.cradle >= 0).length);
   const postings = () => view() === 'postings';
   /** What all of it brings in. One job can teach Operations enough to be paid better for the next. */
   const pay = createMemo(() => {

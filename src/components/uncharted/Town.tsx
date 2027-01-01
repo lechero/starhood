@@ -24,7 +24,7 @@ import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
 import { OfficeDoor, OwnerOffice } from './OwnerOffice';
 import { exchangeNotice } from '~/lib/uncharted/street';
-import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
+import { localRuns, shuttleHold } from '~/lib/uncharted/shuttle';
 import { runsOf, shoreBoat } from '~/lib/uncharted/shuttle-roster';
 import { painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
@@ -183,7 +183,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
     if (!localJobs()) return asked(counter());
     if (runsOf(game()).length) return { text: 'We get paid when the shuttle docks. Until then it’s the pilot’s problem.', skip: true };
-    const runs = shuttleHold(game()) ? [] : shuttleOffers(game()).filter((run) => run.cradle >= 0);
+    const runs = shuttleHold(game()) ? [] : localRuns(game()).filter((run) => run.cradle >= 0);
     if (runs.length) return { text: 'Local runs go by shuttle. They leave our hold and freight contracts untouched.', pick: runs.reduce((a, b) => b.net > a.net ? b : a).id };
   };
   const advice = createMemo((): ShoreAdvice | undefined => {
@@ -353,8 +353,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       <StationHub town={town()} station={props.station} owner={owner()} open={hub()} waits={waits} guests={captains()} enter={props.ui.setRing} turned={!!props.ui.ring()}
         hull={100 * game().hull / s().hullPoints} fuel={100 * fuel() / s().tankKg} toggle={toggleHub}
         street={() => props.ui.showStreet()} decks={() => select(0)} reserved={!!game().convoy} convoy={() => showConvoys(true)} dispatch={dispatch}>
-        <StationRing station={hub() ? props.ui.ring() : undefined} game={game()} fuel={fuel()} port={{ town: town(), station: props.station, owner: owner(), guests: guests() }}
-          offers={offers().length} work belt={false} ships={[]} turn={props.ui.setRing} enter={visit} board={() => {}} />
+        <StationRing station={hub() ? props.ui.ring() : undefined} game={game()} port={{ town: town(), station: props.station, owner: owner(), guests: guests() }}
+          aboard={{ fuel: fuel(), stick: false, work: true, belt: false, ships: [] }} offers={offers().length} turn={props.ui.setRing} enter={visit} board={() => {}} />
       </StationHub>
       <Show when={!hub()}>
         <div class="uc-port-panel" role="dialog" aria-label={label()}>

@@ -16,13 +16,16 @@ export const ranks = [
   { name: 'Confidant', points: 8, rate: 10, perk: '10% better prices and private leads' },
 ] as const;
 
+/** How well somebody knows us, by their trust: 0 for a new contact. */
+export const rankOf = (points: number) => ranks.findLastIndex((r) => points >= r.points);
+
 export const priorityTrust = ranks[2].points;
 export const privateTrust = ranks[3].points;
 
 export function standing(game: Game, captain: Captain) {
   const memory = game.contacts?.[captain.to];
   const points = memory?.trust ?? 0;
-  const index = ranks.findLastIndex((r) => points >= r.points);
+  const index = rankOf(points);
   const rank = ranks[index];
   const next = ranks[index + 1];
   const tradePoints = memory && memory.tradeUntil > game.at ? memory.tradePoints : 0;

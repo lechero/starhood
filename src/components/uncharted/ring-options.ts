@@ -1,25 +1,29 @@
 import { fresh, rumoursAt } from '~/lib/uncharted/bar';
 import { sellsParts } from '~/lib/uncharted/bases';
+import { metalKg } from '~/lib/uncharted/bench';
 import { captainOf } from '~/lib/uncharted/captains';
 import { listing } from '~/lib/uncharted/claims';
 import { looking, stationNames } from '~/lib/uncharted/crew';
-import { faces } from '~/lib/uncharted/faces';
+import { cutOut, faces, pipPortrait } from '~/lib/uncharted/faces';
 import { ownPods, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, daysAboard } from '~/lib/uncharted/harbour';
+import { forHere } from '~/lib/uncharted/jobs';
 import { postings } from '~/lib/uncharted/joint';
 import { relayHold, relayOf, type Guest } from '~/lib/uncharted/lounge';
+import { warnings } from '~/lib/uncharted/outposts';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { detailOf, fillerOf, freightOf, propOf } from '~/lib/uncharted/port-kit';
 import { WORN_HULL } from '~/lib/uncharted/port-step';
 import { procurement } from '~/lib/uncharted/procurement';
 import { findsAt } from '~/lib/uncharted/prospecting';
 import { rumourTarget } from '~/lib/uncharted/destinations';
+import { deskNames, pagesOf, roomAt, seatIds, speakerAt, waitsAt, type DeskId, type PageId } from '~/lib/uncharted/ship-desks';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { LOUNGE, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { chapterOf } from '~/lib/uncharted/story';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Game, type Job } from '~/lib/uncharted/types';
-import { sheet } from '~/lib/uncharted/upgrades';
+import { lines, sheet, tierOf, type Dept } from '~/lib/uncharted/upgrades';
 import { captainFace } from './captain-art';
 import { counterAction, type JobTab } from './job-board';
 import type { IconName } from './icons';
@@ -30,11 +34,10 @@ import { podSigns, type RingItem } from './PodArt';
 // one figure that tells whether it is worth the walk. A key is the tab or the
 // section it opens, so a pod and its counter can not drift apart.
 
-/** The ship's own stations with a ring, and the ships in the same orbit. */
-export const deskKeys = ['ship', 'crew', 'ledger', 'log', 'near'] as const;
-export type DeskKey = (typeof deskKeys)[number];
+/** The crew's desks, and the ships in the same orbit. */
+export type DeskKey = DeskId;
 export type RingKey = Door | DeskKey;
-export const isDesk = (key: string | undefined): key is DeskKey => deskKeys.some((one) => one === key);
+export const isDesk = (key: string | undefined): key is DeskKey => key !== undefined && Object.hasOwn(pagesOf, key);
 
 export interface RingPage {
   page: RingKey;
@@ -162,8 +165,14 @@ export function counterPage(game: Game, door: Door, port: Port): RingPage {
   };
 }
 
-interface Aboard {
-  /** Work is found at a port or beside another ship. */
+/** What only the deck knows of her. */
+export interface Aboard {
+  fuel: number;
+  /** The world on the other end of a course under way. */
+  bound?: string;
+  /** She can be taken in hand now. */
+  stick: boolean;
+  /** Work is found at a port or beside another ship, or waits at the next one. */
   work: boolean;
   /** Claims, rocks and bases. */
   belt: boolean;
@@ -173,64 +182,78 @@ interface Aboard {
   calling?: string;
 }
 
-const desks: Record<DeskKey, (game: Game, aboard: Aboard) => RingPage> = {
-  ship(game) {
-    const { pods, cradles } = sheet(game), fitted = Object.values(game.upgrades).reduce<number>((n, tier) => n + (tier ?? 0), 0);
-    return {
-      page: 'ship', title: game.name, sub: 'Hull ' + percent(game) + ' · ' + count(game.crew.length, 'hand'), word: 'Ship status', lamp: '#edece8', icon: 'hull',
-      items: [
-        { key: 'ship/status', label: 'Status', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture },
-        { key: 'ship/refits', label: 'Refits', note: fitted ? fitted + ' fitted' : 'As built', title: 'Refits · ' + (fitted ? fitted + ' fitted' : 'As she was built'), icon: 'yard', lamp: '#ffb170', thing: freightOf('machinery').small },
-        { key: 'ship/craft', label: 'Craft', note: game.craft.length + ' of ' + cradles, title: 'Shuttles and craft · ' + game.craft.length + ' of ' + cradles + ' cradles', icon: 'wren', lamp: '#d8d5cd', thing: detailOf('shackleton').small },
-        { key: 'ship/bench', label: 'Bench', note: game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Idle', title: 'Bench fabricator', icon: 'bench', lamp: '#ffd974', thing: detailOf('repairs').small },
-        { key: 'ship/hold', label: 'Hold', note: usedPods(game) + ' of ' + pods, title: 'In the hold · ' + usedPods(game) + ' of ' + pods + ' pods', icon: 'pod', lamp: '#6bffc1', thing: loadOf(game.jobs.find((job) => job.loaded)) },
-      ],
-    };
+// A pod of a desk is called by its page and the section on it: `hold/craft`.
+// Two of the helm's are orders in place of a page.
+export const orders = { course: 'go/course', stick: 'go/stick' } as const;
+
+/** Whoever has the desk, and the refits of the department at the foot of the page. */
+function officer(game: Game, page: PageId): RingItem {
+  const who = speakerAt(game, page);
+  return {
+    key: page + '/watch', label: who.id ? who.name.split(' ')[0] : 'Nobody', note: who.skill ? 'Skill ' + who.skill : 'Empty desk', title: who.id ? 'What ' + who.name + ' brings to the ship' : 'Nobody has this desk',
+    icon: 'crew', lamp: '#d9c8ff', faces: who.id ? [cutOut(who.id, true)] : [],
+  };
+}
+function refits(game: Game, page: PageId, dept: Dept): RingItem {
+  const n = Object.values(lines).reduce((sum, line) => sum + (line.dept === dept ? tierOf(game, line.id) : 0), 0);
+  return { key: page + '/refits', label: 'Refits', note: n ? n + ' fitted' : 'As built', title: 'Refits for ' + dept + ' · ' + (n ? n + ' fitted' : 'As she was built'), icon: 'yard', lamp: '#ffb170', thing: freightOf('machinery').small };
+}
+
+const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
+  helm: (game, { fuel, bound, stick }) => [
+    { key: orders.course, label: bound ? 'Our course' : 'Plot a course', note: bound ? 'Under way' : 'Every port', title: bound ? 'See our course' : 'Plot a course', icon: 'route', lamp: '#87f0c4', ...(bound ? { globe: bound } : { faces: [pipPortrait] }) },
+    { key: orders.stick, label: 'Take the helm', note: 'By hand', title: stick ? 'Take the helm and fly her by hand · H' : 'The helm is not free at this moment', icon: 'wheel', lamp: '#ffd98a', scene: roomAt('helm'), off: !stick },
+    { key: 'helm/fuel', label: 'Fuel', note: tonnes(fuel) + ' / ' + tonnes(sheet(game).tankKg) + ' t', title: 'Fuel, the drive and our mass · ' + tonnes(fuel) + ' of ' + tonnes(sheet(game).tankKg) + ' tonnes', icon: 'fuel', lamp: '#ffb170', thing: freightOf('propellant').small, waits: fuel < 0.25 * sheet(game).tankKg },
+    officer(game, 'helm'), refits(game, 'helm', 'Helm'),
+  ],
+  tactical: (game) => [
+    { key: 'tactical/hull', label: 'Hull', note: percent(game), title: 'Hull · ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: waitsAt(game, 'engineer') },
+    { key: 'tactical/fight', label: 'Arms', note: count(game.bench.belts, 'pack'), title: 'In a fight · ' + count(game.bench.belts, 'ammo pack') + ', ' + count(game.bench.decoys, 'decoy'), icon: 'rounds', lamp: '#ff8b76', thing: freightOf('cells').small },
+    { key: 'tactical/heat', label: 'Our heat', note: game.quiet ? 'Quiet' : 'Normal', title: 'How far off a stranger sees us' + (game.quiet ? ' · Running quiet' : ''), icon: 'unseen', lamp: '#ffa48e', scene: roomAt('tactical') },
+    officer(game, 'tactical'), refits(game, 'tactical', 'Tactical'),
+  ],
+  engineer: (game) => [
+    { key: 'ship/status', label: 'Our ship', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: waitsAt(game, 'engineer') },
+    { key: 'bench/bunker', label: 'Bunker', note: Math.round(metalKg(game)) + ' kg metal', title: 'The bunker · ' + Math.round(metalKg(game)) + ' kg of metal', icon: 'metal', lamp: '#d8d5cd', thing: freightOf('iron-nickel').small },
+    { key: 'bench/bench', label: 'Bench', note: game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free', title: 'The bench · ' + (game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free'), icon: 'bench', lamp: '#ffd974', thing: detailOf('repairs').small },
+    officer(game, 'ship'), refits(game, 'bench', 'Engineering'),
+  ],
+  operations(game, { work, belt }) {
+    const { pods: room, cradles } = sheet(game), here = forHere(game).length, out = runsOf(game).length;
+    return [
+      { key: 'ledger/', label: 'Purse', note: cr(game.purse), title: 'The purse · ' + cr(game.purse), icon: 'purse', lamp: '#ffe08a', thing: freightOf('pgm').small },
+      { key: 'jobs/', label: 'Jobs', note: here ? here + ' to hand over' : game.jobs.length + ' of 3', title: 'Jobs in hand · ' + game.jobs.length + ' of 3' + (here ? ' · ' + here + ' to hand over here' : ''), icon: 'jobs', lamp: '#ffd277', thing: loadOf(game.jobs[0]), waits: here > 0 },
+      { key: 'hold/hold', label: 'Hold', note: usedPods(game) + ' of ' + room, title: 'In the hold · ' + usedPods(game) + ' of ' + room + ' pods', icon: 'pod', lamp: '#6bffc1', thing: propOf('pods').small },
+      ...(work ? [{ key: 'earn/', label: 'Shuttles', note: out ? out + ' out' : 'Local work', title: 'Shuttle runs' + (out ? ' · ' + out + ' out' : ''), icon: 'wren', lamp: '#87f0c4', thing: propOf('cart').small } as const] : []),
+      { key: 'hold/craft', label: 'Cradles', note: game.craft.length + ' of ' + cradles, title: 'Cradles · ' + game.craft.length + ' of ' + cradles + ' taken', icon: 'cradle', lamp: '#d8d5cd', thing: detailOf('shackleton').small },
+      ...(belt ? [{ key: 'belt/', label: 'Belt', note: game.deeds.length ? count(game.deeds.length, 'claim') : 'Survey', title: 'Claims, rocks and bases' + (warnings(game).length ? ' · Jumpers are on their way' : ''), icon: 'claim', lamp: '#d3a2ff', thing: detailOf('psyche-deep').small, waits: warnings(game).length > 0 } as const] : []),
+      officer(game, 'hold'), refits(game, 'hold', 'Operations'),
+    ];
   },
   crew(game) {
-    return {
-      page: 'crew', title: 'The crew', sub: game.crew.length + ' of ' + sheet(game).bunks + ' bunks', word: 'Crew board', lamp: '#c3abff', icon: 'crew',
-      items: game.crew.map((mate) => ({
-        key: 'crew/' + mate.id, label: mate.name.split(' ')[0], note: stationNames[mate.station], title: mate.name + ' · ' + stationNames[mate.station], icon: 'crew', lamp: '#c3abff',
-        faces: faceOf(mate.id),
-      })),
-    };
-  },
-  ledger(game, { work, belt }) {
-    return {
-      page: 'ledger', title: cr(game.purse), sub: game.owed >= 1 ? 'We owe the crew ' + cr(Math.round(game.owed)) : 'Nothing owed', word: 'Open the ledger', lamp: '#ffe08a', icon: 'purse',
-      items: [
-        { key: 'ledger/', label: 'Ledger', note: 'In and out', title: 'The ledger: what came in and what went out', icon: 'ledger', lamp: '#ffe08a', thing: freightOf('pgm').small },
-        { key: 'jobs/', label: 'Jobs', note: game.jobs.length + ' of 3', title: 'Jobs in hand · ' + game.jobs.length + ' of 3', icon: 'jobs', lamp: '#ffd277', thing: loadOf(game.jobs[0]) },
-        ...(work ? [{ key: 'earn/', label: 'Earn', note: runsOf(game).length ? runsOf(game).length + ' out' : 'Local work', title: 'Work that pays today', icon: 'wren', lamp: '#87f0c4', thing: propOf('cart').small } as const] : []),
-        ...(belt ? [{ key: 'belt/', label: 'Claims', note: game.deeds.length ? count(game.deeds.length, 'deed') : 'Survey', title: 'Claims, rocks and bases', icon: 'claim', lamp: '#d3a2ff', thing: detailOf('psyche-deep').small } as const] : []),
-      ],
-    };
-  },
-  log(game) {
     const chapter = chapterOf(game), heard = game.rumours.filter((lead) => rumourTarget(lead, game.at)).length;
-    return {
-      page: 'log', title: chapter ? 'Chapter ' + chapter.n : 'Our own account', sub: chapter?.title ?? 'The flight is our own', word: chapter ? 'Our orders' : 'Open the log', lamp: '#ffb994', icon: 'story',
-      items: [
-        ...(chapter ? [{ key: 'log/orders', label: 'Orders', note: 'Chapter ' + chapter.n, title: 'Orders of chapter ' + chapter.n + ' · ' + chapter.title, icon: 'story', lamp: '#ffb994', thing: detailOf('mail').small } as const] : []),
-        ...(heard ? [{ key: 'log/heard', label: 'Heard', note: count(heard, 'report'), title: 'Heard on the way · ' + count(heard, 'report'), icon: 'echo', lamp: '#d3a2ff', thing: detailOf('pallas-freehold').small } as const] : []),
-        { key: 'log/log', label: 'Ship’s log', note: count(game.log.length, 'entry', 'entries'), title: 'The ship’s log', icon: 'ledger', lamp: '#d8d5cd', thing: propOf('notice-stand').small },
-      ],
-    };
+    return [
+      { key: 'log/', label: 'Story', note: chapter ? 'Chapter ' + chapter.n : 'Our own', title: chapter ? 'Chapter ' + chapter.n + ' · ' + chapter.title : 'The flight is our own', icon: 'story', lamp: '#ffb994', thing: detailOf('mail').small },
+      { key: 'news/' + (heard ? 'heard' : 'log'), label: 'News', note: heard ? count(heard, 'lead') : 'Ship’s log', title: 'What we heard, and the ship’s log' + (heard ? ' · ' + count(heard, 'lead') : ''), icon: 'news', lamp: '#d8d5cd', thing: propOf('notice-stand').small },
+      ...game.crew.map((mate): RingItem => ({
+        key: 'crew/' + mate.id, label: mate.name.split(' ')[0], note: stationNames[mate.station], title: mate.name + ' · ' + stationNames[mate.station], icon: 'crew', lamp: '#c3abff', bare: true, faces: [cutOut(mate.id, true)],
+      })),
+    ];
   },
-  near(_, { ships, calling }) {
-    return {
-      page: 'near', title: 'Nearby', sub: ships.length ? count(ships.length, 'ship') + ' in this orbit' : 'No other ship in this orbit', word: 'See them all', lamp: '#ddd9d2', icon: 'convoy',
-      items: ships.flatMap((to): RingItem[] => {
-        const captain = captainOf(to);
-        return captain ? [{
-          key: 'near/' + to, label: captain.ship.name, note: calling === to ? 'Calling' : undefined, title: captain.ship.name + ' · Captain ' + captain.name + (calling === to ? ' is calling' : ''),
-          icon: 'wren', lamp: '#ddd9d2', faces: [captain.portrait], waits: calling === to,
-        }] : [];
-      }),
-    };
-  },
+  near: (_, { ships, calling }) => ships.flatMap((to): RingItem[] => {
+    const captain = captainOf(to);
+    return captain ? [{
+      key: 'near/' + to, label: captain.ship.name, note: calling === to ? 'Calling' : undefined, title: captain.ship.name + ' · Captain ' + captain.name + (calling === to ? ' is calling' : ''),
+      icon: 'wren', lamp: '#ddd9d2', faces: [captain.portrait], waits: calling === to,
+    }] : [];
+  }),
 };
+/** The light of each desk and its sign, as on the fan. */
+export const deskSigns: Record<DeskKey, readonly [lamp: string, icon: IconName]> = {
+  helm: ['#ffd98a', 'wheel'], tactical: ['#ffa48e', 'shield'], engineer: ['#ffb170', 'bench'], operations: ['#ffe08a', 'purse'], crew: ['#d9c8ff', 'crew'], near: ['#ddd9d2', 'convoy'],
+};
+/** The desks beside each other on the fan. Pip's between them has the ring of the destinations. */
+export const deskRow = seatIds.filter((seat) => seat !== 'navigation');
 
 /** The counter opens at what the pod stood for: a captain in the lounge, a tab of the job board, or a tab or section by its name. */
 export function atPart(ui: Ui, door: Door, part?: string) {
@@ -240,5 +263,13 @@ export function atPart(ui: Ui, door: Door, part?: string) {
   if (door === 'jobs') ui.setJobView(part as JobTab);
 }
 
-/** What one of the ship's own stations has to show. */
-export const deskPage = (game: Game, key: DeskKey, aboard: Aboard): RingPage => desks[key](game, aboard);
+/** What one of the crew's desks has to show. */
+export function deskPage(game: Game, key: DeskKey, aboard: Aboard): RingPage {
+  const [lamp, icon] = deskSigns[key], who = speakerAt(game, pagesOf[key][0]);
+  return {
+    page: key, title: deskNames[key], lamp, icon, items: pods[key](game, aboard),
+    sub: key === 'near' ? (aboard.ships.length ? count(aboard.ships.length, 'ship') + ' in this orbit' : 'No other ship in this orbit')
+      : key === 'crew' ? game.crew.length + ' of ' + sheet(game).bunks + ' bunks' : who.name,
+    word: key === 'near' ? 'See them all' : key === 'crew' ? 'Go in' : 'To the desk',
+  };
+}

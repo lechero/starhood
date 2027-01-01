@@ -2,11 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { ownerAt } from '~/lib/uncharted/owners';
+import { pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { stations, type Door } from '~/lib/uncharted/stations';
 import { lying } from '~/lib/uncharted/test-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { townIds } from '~/lib/uncharted/types';
-import { counterPage, deskKeys, deskPage, isDesk, type RingPage } from './ring-options';
+import { counterPage, deskPage, deskRow, isDesk, orders, type DeskKey, type RingPage } from './ring-options';
 
 const read = (file: string) => readFileSync('src/components/uncharted/' + file + '.tsx', 'utf8');
 /** Where the pods of a ring lead to. */
@@ -48,18 +49,40 @@ it('sits every captain in port round the lounge, and the joint work beside them'
   }
 });
 
-it('opens a board of the ship at its own section', () => {
-  const game = lying(), frame = read('Frame') + read('ShipStatus');
-  for (const key of deskKeys) {
-    const page = deskPage(game, key, { work: true, belt: true, ships: ['fleet/escort'], calling: undefined });
+const aboard = { fuel: 4_000, stick: true, work: true, belt: true, ships: ['fleet/escort'] };
+
+it('leads every pod of a crew desk to a page, and to a section that is on it', () => {
+  const game = lying(), pages = read('ShipPages') + read('ShipStatus');
+  for (const desk of Object.keys(pagesOf) as DeskKey[]) {
+    const page = deskPage(game, desk, aboard);
     sound(page);
-    for (const item of page.items) {
-      const [board, part] = item.key.split('/');
-      expect(frame).toContain(`'${board}'`);
-      // A mate by name, and the status at the top of its board.
-      if (!part || key === 'crew' || key === 'near' || part === 'status') continue;
-      expect(frame, item.key).toMatch(new RegExp(`data-part="${part}"|'${part}'`));
+    for (const { key } of page.items) {
+      if (Object.values<string>(orders).includes(key)) continue;
+      const [to, part] = key.split('/') as [PageId, string];
+      expect(pagesOf[desk], key).toContain(to);
+      // A mate or a ship by name, and the status at the top of its page.
+      if (!part || to === 'crew' || to === 'near' || part === 'status') continue;
+      expect(pages, key).toMatch(new RegExp(`(data-)?part="${part}"`));
     }
   }
-  expect(isDesk('ship') && !isDesk('harbour') && !isDesk(undefined)).toBe(true);
+  expect(isDesk('engineer') && isDesk('near')).toBe(true);
+  expect(isDesk('harbour') || isDesk('navigation') || isDesk('toString') || isDesk(undefined)).toBe(false);
+});
+
+it('leaves no page of a desk without a pod', () => {
+  const game = lying();
+  for (const desk of deskRow) {
+    const led = new Set(deskPage(game, desk, aboard).items.map(({ key }) => key.split('/')[0]));
+    for (const page of pagesOf[desk]) expect(led.has(page), page).toBe(true);
+  }
+});
+
+it('shows an empty desk as empty, and what will not wait with a light', () => {
+  const game = lying(), alone = { ...game, crew: [], hull: 1 };
+  expect(deskPage(alone, 'helm', aboard).sub).toBe('Nobody here');
+  const waiting = (desk: DeskKey, more = {}) => deskPage(alone, desk, { ...aboard, ...more }).items.filter((item) => item.waits).map((item) => item.key);
+  expect(waiting('tactical')).toEqual(['tactical/hull']);
+  expect(waiting('helm', { fuel: 10 })).toEqual(['helm/fuel']);
+  const stick = (ready: boolean) => deskPage(game, 'helm', { ...aboard, stick: ready }).items.find((item) => item.key === orders.stick)!.off;
+  expect([stick(true), stick(false)]).toEqual([false, true]);
 });
