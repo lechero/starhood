@@ -77,6 +77,7 @@ import { BeltBoard } from './BeltBoard';
 import { BasesPage } from './BasesPage';
 import { CompanyPage } from './CompanyPage';
 import { openAt } from './company-open';
+import { pressing } from '~/lib/uncharted/company-views';
 import { LinesPage } from './LinesPage';
 import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
@@ -1259,7 +1260,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const paged = () => !!props.ui.board() && props.ui.board() !== 'settings' && props.ui.board() !== 'engine';
   /** What waits for an answer on each page of the company. */
   const calls = createMemo((): Partial<Record<PageId, number>> => {
-    const list = companyCalls(game()), of = (kind: string) => list.filter((call) => call.kind === kind).length;
+    const list = pressing(companyCalls(game())), of = (kind: string) => list.filter((call) => call.kind === kind).length;
     return { company: list.length, lines: of('ship'), bases: of('base') };
   });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */

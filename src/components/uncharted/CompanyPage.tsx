@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { alerts, basesOf, COMPANY_TOWN, transfer, type Alert } from '~/lib/uncharted/company';
-import { easySums, pageAbout, ringAboard, standing, weekBars, type WeekBar } from '~/lib/uncharted/company-views';
+import { easySums, pageAbout, pressing, ringAboard, signed, signOf, standing, weekBars, type WeekBar } from '~/lib/uncharted/company-views';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { dateAt } from '~/lib/uncharted/readings';
@@ -19,7 +19,6 @@ import { Pips } from './ShipDesk';
 import type { PageProps } from './ShipPages';
 import './company.css';
 
-const signed = (amount: number) => (amount < 0 ? '−' + cr(-amount) : '+' + cr(amount));
 const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases' };
 
 /** The company itself: how she stands, what waits for an answer, her account, the Ring and the news. */
@@ -48,8 +47,8 @@ export function CompanyPage(props: PageProps) {
         }>
           <ViCard game={game()} run={props.run} />
           <Show when={calls().length}>
-            <section class="uc-supply uc-co-calls" data-part="calls">
-              <header><Icon name="news" size={22} /><div><h3>Waiting for an answer</h3></div><strong>{calls().length}</strong></header>
+            <section class="uc-supply uc-co-calls" data-part="calls" data-soft={!pressing(calls()).length}>
+              <header><Icon name="news" size={22} /><div><h3>{pressing(calls()).length ? 'Waiting for an answer' : 'Worth a thought'}</h3></div><Show when={pressing(calls()).length}>{(n) => <strong>{n()}</strong>}</Show></header>
               <ul>
                 <For each={calls()} keyed={(call) => call.id}>{(call) =>
                   <li><button class="uc-co-call" data-kind={call().kind} data-soft={call().id.startsWith('free/')} onClick={() => open(call())}>
@@ -138,7 +137,7 @@ function Account(props: { game: Game; run: (move: (game: Game) => Did) => void }
       </header>
       <Weeks weeks={weeks()} picked={picked()} pick={(i) => setBack(weeks().length - 1 - i)} game={props.game} />
       <div class="uc-co-week" aria-live="polite">
-        <p><span>{title()}</span><b data-sign={week().net < 0 ? 'out' : 'in'}>{signed(week().net)}</b></p>
+        <p><span>{title()}</span><b data-sign={signOf(week().net)}>{signed(week().net)}</b></p>
         <Show when={week().rows.length} fallback={<small>{week().before ? 'The company was not there yet.' : 'Nothing came in and nothing went out.'}</small>}>
           <div>
             <ul aria-label="Came in"><For each={came()} keyed={(row) => row.sum} fallback={<li>Nothing came in</li>}>{(row) => <li>{row().name}<b data-sign="in">{signed(row().cr)}</b></li>}</For></ul>

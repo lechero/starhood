@@ -32,7 +32,7 @@ export interface RingSide {
 /** As long as the pods take to come in, and the fan before the first of them. */
 const FOLD = 190, LEAD = 120;
 const MORE = 'ring/more';
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A name hangs under its pod. On the way down the right side it lies over the next one, so those stack the other way round.
 const swing = ({ sweep, order }: Seat) => ({ '--sweep-to': sweep + 'deg', '--order': order, 'z-index': sweep > 0 && sweep < 179 ? 1 : 1 + Math.round(Math.abs(sweep) / 10) });

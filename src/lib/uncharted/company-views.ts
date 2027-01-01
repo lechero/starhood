@@ -1,10 +1,11 @@
-import { balance, baseName, bays, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { wayStation } from './anchorages';
+import { balance, baseName, bays, canRest, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
 import { lineOf, weekNet, weekOf } from './company-books';
 import { ideas, type Forecast, type Plan } from './company-plans';
-import { BEST, loadKinds, sums, type Bay, type Line, type Load, type Stop, type Sum } from './company-types';
+import { BEST, loadKinds, sums, type Bay, type BayId, type Line, type Load, type Stop, type Sum } from './company-types';
 import { goodsNames, ownPods, sellsHere } from './goods';
 import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
 import { working, type OldShip } from './old-hulls';
@@ -155,6 +156,8 @@ export function loopOf(game: Game, line: Line) {
     share, text,
   };
 }
+/** Where a ship lies that flies no line: at a world, or at the works that made her over. */
+export const liesAt = (game: Game, ship: OldShip) => { const at = ship.berth ?? ship.works; return wayStation(at)?.name ?? placeName(game, at); };
 /** The stops in words, as on a suggestion. */
 export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) => (s.at === BEST ? 'The best port' : placeName(game, s.at)));
 
@@ -162,6 +165,8 @@ export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) =
 
 const loadNames: Record<(typeof loadKinds)[number], string> = { needs: 'What our bases need', ring: 'For the Ring', makes: 'What the base can spare', trade: 'What pays more further on' };
 export const loadName = (load: Load) => loadNames[load as keyof typeof loadNames] ?? goodsNames[load as GoodsId];
+/** What a stop loads, in the middle of a sentence. */
+export const loadWords = (loads: readonly Load[]) => (loads.length ? 'Loads ' + loads.map((load) => loadName(load)).map((name) => name[0].toLowerCase() + name.slice(1)).join(', ') : 'Loads nothing');
 /** A stop as it is first put down: with what a line usually loads there. */
 export const newStop = (at: string): Stop => ({ at, loads: at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
 /** Where a stop can be: our bases, the ports we know, and the rest of them. */
@@ -225,6 +230,21 @@ export function bayWord(deed: Deed, bay: Bay, at: number): string {
       return bay.ran < 0.005 ? 'Open, with nothing to do' : 'Runs at ' + Math.round(100 * bay.ran) + '%';
   }
 }
+/** The bays as the list shows them. Those that only stand there and run alike are one row, and a row with an order of its own is one bay. */
+export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string }
+export function bayRows(deed: Deed, at: number): BayRow[] {
+  const rows: BayRow[] = [];
+  (deed.gallery?.bays ?? []).forEach((bay, index) => {
+    const state = bayState(bay, at), word = bayWord(deed, bay, at), alone = state === 'waits' || (canRest(bay.id) && state !== 'cutting');
+    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word);
+    if (like) like.n++;
+    else rows.push({ id: bay.id, index, n: 1, state, word });
+  });
+  return rows;
+}
+/** Money that came or went, with its sign, and which of the two it was. */
+export const signed = (amount: number) => (Math.round(amount) ? (amount < 0 ? '−' : '+') + cr(Math.abs(amount)) : cr(0));
+export const signOf = (amount: number) => (Math.round(amount) ? (amount < 0 ? 'out' : 'in') : 'none');
 /** What a base is, for the head of its card. */
 export function baseView(game: Game, deed: Deed) {
   const rock = rockUnder(deed), { light, lightWant, hands } = balance(deed, game.at);

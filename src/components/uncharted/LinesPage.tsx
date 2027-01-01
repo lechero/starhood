@@ -4,13 +4,13 @@ import { endLine, escortLine, hullName, lineHold, restLine, startLine, VI, viFor
 import { lineOf } from '~/lib/uncharted/company-books';
 import type { Plan } from '~/lib/uncharted/company-plans';
 import type { Line, Stop } from '~/lib/uncharted/company-types';
-import { bestPlans, firstLoop, fleetOf, loadName, loopOf, loopsToTry, shipState, standing, stopNames } from '~/lib/uncharted/company-views';
-import { aboard, cargoWords, carries, ESCORT, placeName, shipOf } from '~/lib/uncharted/lines';
+import { bestPlans, firstLoop, fleetOf, liesAt, loadWords, loopOf, loopsToTry, shipState, signed, signOf, standing, stopNames } from '~/lib/uncharted/company-views';
+import { aboard, cargoWords, carries, ESCORT, shipOf } from '~/lib/uncharted/lines';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
 import { cr, daysOf } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
-import { Sure } from './CompanyKeys';
+import { bringUp, Sure } from './CompanyKeys';
 import { Icon } from './icons';
 import { LineEditor } from './LineEditor';
 import { createPlanner } from './line-plans';
@@ -19,8 +19,6 @@ import { usePlay } from './play';
 import { showPart } from './RingMenu';
 import type { PageProps } from './ShipPages';
 import './company.css';
-
-const signed = (amount: number) => (amount < 0 ? '−' + cr(-amount) : '+' + cr(amount));
 
 /** Every old ship of ours, and the line she flies. */
 export function LinesPage(props: PageProps) {
@@ -54,7 +52,7 @@ export function LinesPage(props: PageProps) {
             </BoardBlank>
           }>
             <p class="uc-co-sum"><span><b>{game().company!.lines.length}</b> of {at().lines} lines flown</span><span><b>{ids().length}</b> of {at().papers} ships</span></p>
-            <For each={ids()}>{(id) => <ShipCard {...props} id={id} open={open() === id} turn={() => pick(open() === id ? '' : id)} go={props.open} />}</For>
+            <For each={ids()}>{(id) => <ShipCard {...props} id={id} open={open() === id} turn={() => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); }} go={props.open} />}</For>
           </Show>
         </Show>
       </div>
@@ -70,7 +68,7 @@ function ShipCard(props: Omit<PageProps, 'open'> & { id: string; open: boolean; 
   const can = () => state() === 'line' || state() === 'free';
   return (
     <Show when={ship()}>{(ship) => {
-      const word = createMemo(() => (line() ? loopOf(game(), line()!).text : shipWord(game(), ship())));
+      const word = createMemo(() => (line() ? loopOf(game(), line()!).text : state() === 'free' ? 'Flies for others' : shipWord(game(), ship())));
       const share = createMemo(() => (line() ? loopOf(game(), line()!) : undefined));
       const last = () => line()?.last;
       return (
@@ -83,9 +81,9 @@ function ShipCard(props: Omit<PageProps, 'open'> & { id: string; open: boolean; 
               <em>{word()}</em>
             </span>
             <Show when={can()}>
-              <b data-sign={last() && last()!.cr < 0 ? 'out' : 'in'}>
-                {line() ? (last() ? signed(Math.round(last()!.cr / last()!.days)) : 'First loop') : cr(perDay(ship()))}
-                <Show when={!line() || last()}><small>a day</small></Show>
+              <b data-sign={line() ? signOf(last()?.cr ?? 0) : 'none'}>
+                {line() ? (last() ? signed(last()!.cr) : 'First loop') : cr(perDay(ship()))}
+                <Show when={!line() || last()}><small>{last() ? 'in ' + daysOf(last()!.days) : 'a day'}</small></Show>
               </b>
               <Glyph name="down" size={16} />
             </Show>
@@ -119,12 +117,12 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
         <LineLoop stops={loop().stops} at={loop().at} state={loop().state} label={props.ship.name + '. ' + loop().text + '. Her stops: ' + stopNames(game(), props.line.stops).join(', ') + '.'} />
         <dl class="uc-co-facts">
           <div data-wide><dt>Aboard, {aboard(props.line)} of {carries(props.ship)} pods</dt><dd>{cargoWords(props.line)}</dd></div>
-          <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={last().cr < 0 ? 'out' : 'in'}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
-          <div><dt>This loop so far</dt><dd><b data-sign={props.line.sum < 0 ? 'out' : 'in'}>{signed(props.line.sum)}</b></dd></div>
+          <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={signOf(last().cr)}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
+          <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
         <ol class="uc-co-stops" aria-label="Her stops">
           <For each={props.line.stops} keyed={false}>{(stop, i) =>
-            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + stop().loads.map(loadName).join(', ').toLowerCase() : 'Loads nothing'}</small></span></li>
+            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{loadWords(stop().loads)}</small></span></li>
           }</For>
         </ol>
         <div class="uc-co-orders">
@@ -135,7 +133,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
           <button class="uc-counter-action" aria-pressed={props.line.escort ? 'true' : 'false'} onClick={() => { const ship = id(), on = !props.line.escort; props.run((game) => escortLine(game, ship, on)); }}>
             <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : cr(ESCORT) + ' a day, and nobody raids her'}</small></span>
           </button>
-          <Sure label="Take her off the line" icon="away" ask={aboard(props.line) ? 'Her cargo goes for half.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
+          <Sure label="Take her off the line" icon="docking" ask={aboard(props.line) ? 'Her cargo goes for half.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
         </div>
       </Show>
     </>
@@ -158,7 +156,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
   return (
     <Show when={!hold()} fallback={<p class="uc-hint">{hold()}</p>}>
       <Show when={!table()} fallback={<LineEditor game={game} ship={props.ship} from={table()!} run={props.run} done={(given) => { edit(undefined); if (given) props.ui.setAim(props.ship.id); }} />}>
-        <p class="uc-co-lead">For hire she earns <b>{cr(perDay(props.ship))} a day</b>, and lies at {placeName(game(), props.ship.berth ?? props.ship.works)}. On a line she could bring in:</p>
+        <p class="uc-co-lead">For hire she earns <b>{cr(perDay(props.ship))} a day</b>, and lies at {liesAt(game(), props.ship)}. On a line she could bring in:</p>
         <Show when={plans()} fallback={<div class="uc-co-wait" role="status"><i /><i /><i /><span class="uc-co-told">Looking for lines</span></div>}>{(plans) =>
           <div class="uc-co-plans">
             <For each={plans()} fallback={<p class="uc-hint">None of the ports we know makes a line that pays today. A base with something to sell would.</p>}>{(plan) =>
