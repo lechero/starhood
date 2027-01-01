@@ -2,6 +2,7 @@ import type { Object3D, PerspectiveCamera, Texture, Vector3 } from 'three';
 import type { makeAurora } from './aurora';
 import type { StationPier } from './orbital-station';
 import type { DeckStatus, Port } from './ship-ports';
+import type { EarthRing } from './uncharted/earth-ring';
 
 /** A small boat in the same foreground and metre scale as the player hull. */
 export interface TenderFrame {
@@ -63,4 +64,6 @@ export interface PlayerHullSpec {
   parts?: (moored?: Port) => Generator<void>;
   tender?: (dot: Texture) => Tender;
   pier?: StationPier;
+  /** The great station round the Earth, for a page that has one. */
+  ring?: () => EarthRing;
 }

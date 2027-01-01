@@ -153,6 +153,7 @@ import { facilityKey } from './facilities';
 import { makeStation } from './orbital-station';
 import { orbitStations } from './orbit-stations';
 import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
+import { RING_RADIUS, ringEye, ringPlace, underRing } from './uncharted/ring-place';
 import type { InteriorFrame } from './aurora/interior/view';
 import {
   flightCamera,
@@ -218,6 +219,9 @@ export type LookFit = 'near' | 'span';
 const LOOK_LIFT = 0.2;
 // The least the Sun is drawn at in the sky of the flight scene, in pixels.
 const SKY_SUN = 5;
+// How much further off the worlds and the stars are hung where a station as
+// large as the Ring stands before them. Each is as large to the eye as before.
+const ROOM = 4;
 
 /** What took the view off what it is about: a chart slid aside, a crossing that is
  * no longer watched from beside her, or a grid laid about something else than her. */
@@ -871,6 +875,11 @@ export function shipView(
   const aurora: PlayerHull = other ? other.make(dot) : makeAurora(dot);
   const tender = other?.tender?.(dot);
   if (tender) scene.add(tender.root);
+  const ring = other?.ring?.();
+  // Where it comes to lie another way, it is shown again by degrees.
+  let ringShown = 0,
+    ringLies: boolean | undefined;
+  if (ring) scene.add(ring.root);
   const { ship, engines, craft, drill } = aurora;
   // The deck adds a squadron's fighters to this list as it first draws them.
   const escorts = craft.tracked;
@@ -917,7 +926,8 @@ export function shipView(
   // metres on her own axes. A new formation is taken up at a walk.
   const consorts = new Map<string, { ship: Capital; model: ReturnType<typeof makeCapital>; at: Vector3 }>();
   const REFORM_SECONDS = 2.4;
-  let sightFar = 100;
+  const sightLeast = ring ? 80 * ROOM : 100;
+  let sightFar = sightLeast;
   scene.add(station.mesh, fleet.root, piers.root);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
@@ -960,6 +970,7 @@ export function shipView(
   }
 
   const navPoint = new Vector3();
+  const ringBerth = new Vector3();
   const anchor = new Vector3();
   // The docking arm is off centre. Reserve the projected yard itself,
   // including when it swings through the compass on a narrow phone.
@@ -1859,6 +1870,7 @@ export function shipView(
         const portraitTurn = admiral ? 0.34 * ramp(h / w, 1, 1.65) : 0;
         dockAzimuth = Math.atan2(y, x) - 2.1 + portraitTurn;
         dockPolar = Math.min(1.04, Math.max(0.76, 0.84 + Math.atan2(z, Math.hypot(x, y)) * 0.36));
+        if (ring && berth.port.id === 'earth') ({ azimuth: dockAzimuth, polar: dockPolar } = ringEye(berth.towardBody));
         shipOrbit(dockAzimuth, dockPolar, portView);
         hullPose(s.motion.berthYaw, s.motion.berthPitch, berthing);
       }
@@ -2118,6 +2130,7 @@ export function shipView(
           let goal: Eye | undefined;
           // The pier has a view of its own, with the planet behind it.
           if (berth && dockFit > (leaving ? 0.5 : 0)) goal = { azimuth: dockAzimuth, polar: dockPolar };
+          else if (ring && world?.body.id === 'earth' && underRing(s)) goal = ringEye(subtract(world.position, s.state.position));
           else if (world) {
             const eye = globeEye(subtract(world.position, s.state.position), world.body.radiusKm, s.state.position,
               { width: frame.clientWidth, height: Math.max(1, frame.clientHeight), focal: focalOf(h) }, voyageSide);
@@ -2877,7 +2890,9 @@ export function shipView(
         spectator?.id,
         dt,
       );
+      const room = ring ? ROOM + (1 - ROOM) * blend : 1;
       sky.group.position.copy(camera.position);
+      sky.group.scale.setScalar(0.9 * room + 0.1);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
       // Attach the orbit to the selected mesh even when the map is panned.
       const trackScale = ship.scale.x / metresPerUnit;
@@ -2933,6 +2948,7 @@ export function shipView(
           (1 - smooth(Math.max(0, Math.min(1, (sited.range - 4) / 2996))));
         const unit = 1 / (360 * metresPerUnit);
         station.mesh.scale.setScalar(scale * unit);
+        if (ring) ringBerth.set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0)).applyQuaternion(station.mesh.quaternion);
         const position = station.mesh.position
           .set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0))
           .applyQuaternion(station.mesh.quaternion)
@@ -2947,6 +2963,7 @@ export function shipView(
               .applyQuaternion(horizon.identity().slerp(turn, smooth(Math.max(0, (berth.range - 1) / 8))));
           }
           position.addScaledVector(direction, perspective.gap * unit);
+          ringBerth.addScaledVector(direction, metres);
         }
         if (berth && mooring && boats && working && berth.range < 12) {
           // The station's frame at true scale, whatever the model is drawn at.
@@ -2982,7 +2999,7 @@ export function shipView(
         beside.dispose();
         beside = undefined;
       }
-      sightFar = 100;
+      sightFar = sightLeast;
       if (company && blend < 1) {
         if (!beside) {
           beside = makeCapital(company.ship, dot);
@@ -2999,7 +3016,7 @@ export function shipView(
         if (beside.update('Hull', dt, reduced.matches)) wake();
         // A large hull a long way off still has to be inside the view.
         const reach = (company.range * 1000 + company.ship.span) * perMetre;
-        sightFar = Math.max(100, 1.5 * reach + camera.position.length());
+        sightFar = Math.max(sightLeast, 1.5 * reach + camera.position.length());
       }
       // A transfer has an inertial screen. Only a change of posting in
       // the local view needs wall-clock smoothing. Seeks must be exact.
@@ -3564,7 +3581,7 @@ export function shipView(
           if (openSky > 0) from.lerp(to.normalize(), blend).normalize();
           else from.copy(to);
         }
-        const beyond = sight || openSky > 0 ? 44 : 28;
+        const beyond = (sight || openSky > 0 ? 44 : 28) * room;
         sun.position.copy(camera.position).addScaledVector(from, beyond);
         sun.scale.setScalar((beyond * (chartSun + seen)) / focal);
       } else if (star) star.sun.visible = false;
@@ -3650,8 +3667,8 @@ export function shipView(
         }
         // On a chart in perspective a world can pass in front of another, or behind it.
         const order = sight && marker ? 1 + (orderOf(marker) - 1) * chart * sight.mix : 1;
-        world.pole.position.copy(camera.position).addScaledVector(from, 28 * order);
-        world.pole.scale.setScalar(size * order);
+        world.pole.position.copy(camera.position).addScaledVector(from, 28 * order * room);
+        world.pole.scale.setScalar(size * order * room);
         world.pole.visible = size > 1e-5;
         // A world can fill much more than its label's hit area. Keep chart
         // marks ahead of the backdrop and raycast only on an actual tap.
@@ -3669,11 +3686,35 @@ export function shipView(
           layers.voyage && blend < 1 && !distant ? nightEye(delta.toArray(), origin.toArray()) * (1 - blend) : 0,
         );
       }
+      let ringMoving = false;
+      if (ring) {
+        // It goes with the Earth of the view beside her. The charts have the orbit of its berths.
+        const site = s.bodies.find(({ body }) => body.id === 'earth')!;
+        const earthKm = delta.fromArray(site.position).sub(origin).length();
+        const wide = (RING_RADIUS * focal) / (1000 * earthKm);
+        const alight = (1 - smooth(Math.min(1, blend * 2.5))) * smooth(Math.max(0, Math.min(1, (wide - 3) / 6))) * (1 - detail);
+        if (alight > 0 && !battle && !watch && !layers.exercise && !layers.strike) {
+          const here = station.mesh.visible ? sited : undefined;
+          const place = ringPlace(s, here);
+          if (ringLies === undefined) ringShown = 1;
+          else if (ringLies !== place.yard) ringShown = 0;
+          ringLies = place.yard;
+          ringShown = reduced.matches ? 1 : Math.min(1, ringShown + dt / 1.2);
+          const working = ring.show({
+            place, berth: place.port && ringBerth, station: place.port && station.mesh.quaternion,
+            ship: ship.position, scale: sceneUnitsPerMetre, depth: 28 * room, earthKm, origin, focal,
+            opacity: alight * smooth(ringShown), dt: reduced.matches ? 0 : dt,
+          });
+          if (working) traffic = true;
+          ringMoving = ringShown < 1;
+        } else ring.hide();
+      }
       if (chartInk < 1) inkSeen = String(chartInk);
       write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
       const busy =
         route.moving ||
+        ringMoving ||
         inspectionMoving ||
         animatingHull ||
         framing?.moving ||
@@ -3725,6 +3766,7 @@ export function shipView(
       combat?.dispose();
       tangent.dispose();
       tender?.dispose();
+      ring?.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();

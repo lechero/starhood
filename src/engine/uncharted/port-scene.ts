@@ -33,6 +33,8 @@ import { Parts, disposeModel, type XYZ } from '../outposts/parts';
 import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
+import { makeEarthRing } from './earth-ring';
+import { RING_RADIUS } from './ring-place';
 import windfallHull from './windfall';
 import { showWindfall } from './windfall-look';
 
@@ -89,6 +91,12 @@ interface Spec {
   sky?: number;
   /** A raft of gas cells over the station, or a row of mirrors beside it. */
   extra?: 'cells' | 'mirrors';
+  /**
+   * The Ring goes by behind the station, round the first of the worlds: how far
+   * on that side of the berth, how far over it, how far along to its great tower,
+   * in metres, and how much its plane is turned from the picture's own level.
+   */
+  ring?: { behind: number; over: number; tower: number; roll: number };
 }
 
 const specs: Record<TownId, Spec> = {
@@ -104,6 +112,7 @@ const specs: Record<TownId, Spec> = {
       { hull: 'Cutter', at: [-330, 620, -60], turn: 0.5, pitch: -0.1 },
     ],
     pods: 14,
+    ring: { behind: 6800, over: 2700, tower: -1200, roll: 0.06 },
   },
   shackleton: {
     design: 'foundry',
@@ -500,7 +509,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
   const far = new Scene(),
     near = new Scene();
   const view = new PerspectiveCamera(spec.camera.fov, 16 / 9, 2, 60_000),
-    distant = new PerspectiveCamera(spec.camera.fov, 16 / 9, 5, 4e6);
+    distant = new PerspectiveCamera(spec.camera.fov, 16 / 9, spec.ring ? 0.3 : 5, 4e6);
   view.up.set(0, 0, 1);
   view.position.set(...spec.camera.at);
   view.lookAt(...spec.camera.look);
@@ -518,12 +527,40 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
   sky.group.scale.setScalar(20_000);
   if (spec.sky === undefined) far.add(sky.group);
 
+  let drawRing: ((height: number) => void) | undefined;
   const globes = spec.worlds.map((globe) => ({
     ...skyGlobe(globe, view, wake),
     sun: globe.sun ? new Vector3(...globe.sun).normalize().applyQuaternion(view.quaternion) : sunward,
   }));
   for (const globe of globes) far.add(globe.pole);
   if (spec.sky !== undefined) far.background = new Color(spec.sky);
+
+  // It stands in the far scene, behind everything at the berth, where the world hides the far side of it.
+  const ring = spec.ring && makeEarthRing();
+  if (ring && spec.ring) {
+    const middle = globes[0].pole.position,
+      inward = middle.clone().normalize(),
+      back = inward.clone().negate();
+    const up = new Vector3(0, 1, 0).applyQuaternion(view.quaternion);
+    const pole = up.addScaledVector(back, -up.dot(back)).normalize().applyAxisAngle(back, spec.ring.roll),
+      along = new Vector3().crossVectors(inward, pole);
+    const { behind, over, tower } = spec.ring;
+    const from = inward.clone().multiplyScalar(behind).addScaledVector(along, tower).addScaledVector(pole, over);
+    far.add(ring.root);
+    const km = RING_RADIUS / 1000;
+    drawRing = (height) =>
+      ring.show({
+        place: { from: from.toArray(), inward: inward.toArray(), along: along.toArray(), pole: pole.toArray(), joint: 0, yard: false },
+        ship: view.position.clone().multiplyScalar(-0.001),
+        scale: 0.001,
+        depth: km,
+        earthKm: km,
+        origin: sunward.clone().negate(),
+        focal: height / 2 / Math.tan((spec.camera.fov * Math.PI) / 360),
+        opacity: 1,
+        dt: 0,
+      });
+  }
 
   const station = makeStation({ twinArms: !!spec.twin });
   station.show(stationOf(spec.design, name, parseInt(ink.slice(1), 16)));
@@ -601,6 +638,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
     render(renderer: WebGLRenderer) {
       for (const globe of globes) globe.light(distant, globe.sun);
       if (rock) (rock.material as ShaderMaterial).uniforms.sun.value.copy(KEY);
+      drawRing?.(renderer.domElement.height);
       renderer.autoClear = false;
       renderer.clear();
       renderer.render(far, distant);
@@ -610,6 +648,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
     },
     dispose() {
       for (const globe of globes) globe.dispose();
+      ring?.dispose();
       sky.dispose();
       dot.dispose();
       station.dispose();
