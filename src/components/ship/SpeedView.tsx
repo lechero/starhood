@@ -7,7 +7,7 @@ import {
   isPort,
   motionAt,
   referenceName,
-  speedBodies,
+  speedBodiesOf,
   speedProfile,
   speedScale,
   speedReading,
@@ -164,7 +164,7 @@ export function SpeedView(props: {
                 <Show when={s().destination}>
                   <option value="station">{name('station')}</option>
                 </Show>
-                <For each={speedBodies}>{(b) => <option value={b.id}>{b.name}</option>}</For>
+                <For each={speedBodiesOf(props.status)}>{(b) => <option value={b.id}>{b.name}</option>}</For>
               </select>
             </label>
             <strong class="sp-magnitude">

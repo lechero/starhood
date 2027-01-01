@@ -1,3 +1,4 @@
+import { lagrangePoint } from '../lib/flight/lagrange';
 import { beltSite } from '../lib/flight/ship-belt';
 
 type Point = { x: number; y: number };
@@ -6,6 +7,8 @@ type Bounds = { left: number; right: number; top: number; bottom: number };
 
 // How close two marks at the edge can come before they share one, in pixels.
 const TOGETHER = 30;
+// The places that come after the planets.
+const minor = (id: string) => !!beltSite(id) || !!lagrangePoint(id);
 export type EdgeMark<T> = Point & { bearing: number; members: T[] };
 
 // A ship or a world off the view is marked where the line to her true place
@@ -90,7 +93,7 @@ export function worldMarks<T extends Point & { id: string; km: number }>(
     y: mark.y + centre.y,
     members: mark.members
       .map((p) => ({ ...p, x: p.x + centre.x, y: p.y + centre.y }))
-      .sort((a, b) => Number(!!beltSite(a.id)) - Number(!!beltSite(b.id))),
+      .sort((a, b) => Number(minor(a.id)) - Number(minor(b.id))),
   }));
 }
 

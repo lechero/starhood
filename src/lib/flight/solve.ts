@@ -2,6 +2,7 @@ import { livingSol } from '../world/system';
 import { NoCourseError, planCourse, type Order, type Result } from './navigation';
 import { planPassage, type PassageAsk, type PassagePlan } from './passage';
 import { Propagator } from './propagator';
+import { voyageSol } from './lagrange';
 import { flightSystem } from './ship-belt';
 
 export type Ask = Order | PassageAsk;
@@ -14,7 +15,8 @@ let cursor: Propagator | undefined;
 export function solve(ask: Ask): Result | PassagePlan {
   try {
     if ('passage' in ask) {
-      if (cursor?.epoch !== ask.epoch) cursor = new Propagator(livingSol, ask.epoch);
+      const system = ask.voyage ? voyageSol : livingSol;
+      if (cursor?.epoch !== ask.epoch || cursor.layout.system !== system) cursor = new Propagator(system, ask.epoch);
       return planPassage(cursor, ask.passage, ask.target);
     }
     return { course: planCourse(flightSystem(ask), ask) };

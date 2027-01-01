@@ -3,8 +3,9 @@ import { LOW_DRIVES } from '../flight/controls';
 import { propellant } from '../flight/fuel';
 import { companion, type BurnPlan } from '../flight/maneuvers';
 import { MAX_DELAY, norm, type Course, type Result } from '../flight/navigation';
+import { ratesAt } from './anchorages';
 import { heads, wagesPerDay } from './crew';
-import { passageExpenses } from './jobs';
+import { expensesAt } from './jobs';
 import { windowQuote, type Quote } from './launch-windows';
 import { leg as crossing, paced } from './legs';
 import { PATROLLED_AU } from './raiders';
@@ -59,7 +60,7 @@ function estimator({ game, course, epoch, due }: Question) {
   const { origin, target, samples, startFuel, mass } = course;
   const now = samples[0].elapsed;
   const jd = epoch + now / DAY;
-  const port = townOn(origin);
+  const rates = ratesAt(origin);
   const wages = wagesPerDay(game), people = heads(game);
   const usual = crossing(origin, target, jd).days * DAY;
   const limit = (sheet(game).provisionsDays / (townOn(target) ? 1 : 2)) * DAY;
@@ -69,8 +70,8 @@ function estimator({ game, course, epoch, due }: Question) {
   };
   const cost = (seconds: number, drive: number) => {
     const kg = fuel(seconds, drive, 0);
-    if (!port || !Number.isFinite(kg)) return kg;
-    const e = passageExpenses(port.id, seconds / DAY, kg, wages, people);
+    if (!rates || !Number.isFinite(kg)) return kg;
+    const e = expensesAt(rates, seconds / DAY, kg, wages, people);
     return e.fuel + e.wages + e.provisions;
   };
   const inTime = (seconds: number, delay: number) =>

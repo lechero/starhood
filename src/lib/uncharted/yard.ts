@@ -45,8 +45,17 @@ export function mendHull(game: Game, workshop: string, q: ReturnType<typeof hull
 export function upgrade(game: Game, town: TownId, id: LineId): Did {
   const offer = offerOf(game, town, id);
   if (offer.hold || !offer.next) return no(answer(game, town, 'yard', offer.next ? 'bigger' : 'done', offer.hold ?? 'Fitted as far as it goes.'));
-  const paid = pay(game, 'Refit', say.booking('refit', { part: offer.line.name, tier: offer.next, town: towns[town].name }), offer.price!);
-  if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
+  const fitted = fitLine(game, towns[town].name, offer);
+  if ('no' in fitted) return no(answer(game, town, 'yard', 'short', fitted.no));
+  return did(fitted.game, answer(game, town, 'yard', 'upgraded', fitted.say));
+}
+
+/** Pay for the next tier of a line and put her on the slip for it, whoever's slip it is. */
+export function fitLine(game: Game, workshop: string, offer: ReturnType<typeof offerOf>): Did {
+  const id = offer.line.id;
+  if (offer.hold || !offer.next) return no(offer.hold ?? 'Fitted as far as it goes.');
+  const paid = pay(game, 'Refit', say.booking('refit', { part: offer.line.name, tier: offer.next, town: workshop }), offer.price!);
+  if ('no' in paid) return paid;
   let next: Game = {
     ...paid.game,
     upgrades: { ...game.upgrades, [id]: offer.next },
@@ -59,8 +68,8 @@ export function upgrade(game: Game, town: TownId, id: LineId): Did {
   if (pleased && !game.upgrades[id]) next = note(next, wantedSay(next, pleased.id), pleased.name);
   return did(
     next,
-    answer(game, town, 'yard', 'upgraded', offer.line.name + ': ' + offer.from + ' to ' + figure(offer.line, offer.to!) + ' for ' + cr(offer.price!) +
-      '. She is on the slip for ' + offer.hours + ' h' + (offer.addsKg ? ' and ' + offer.addsKg + ' kg heavier.' : '.')),
+    offer.line.name + ': ' + offer.from + ' to ' + figure(offer.line, offer.to!) + ' for ' + cr(offer.price!) +
+      '. She is on the slip for ' + offer.hours + ' h' + (offer.addsKg ? ' and ' + offer.addsKg + ' kg heavier.' : '.'),
   );
 }
 

@@ -5,6 +5,7 @@ import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
 import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
+import { voyageSol } from '../lib/flight/lagrange';
 import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Course, type Order, type Result, type TransferTimes, canSchedule, norm, sampleCourse, transferTimes } from '../lib/flight/navigation';
 import type { BurnPlan } from '../lib/flight/maneuvers';
@@ -469,7 +470,8 @@ export class Navigation {
       this.workers.set(worker, id);
       const offer = offered.find((item) => item.to === id);
       if (offer && 'order' in offer) {
-        worker.postMessage({ passage: offer.order, target: offer.target, epoch: this.sim.epoch });
+        const voyage = this.sim.gravity.layout.system === voyageSol;
+        worker.postMessage({ passage: offer.order, target: offer.target, epoch: this.sim.epoch, voyage });
         return;
       }
       const world = atBerth(id) ? worldOf(id) : id;

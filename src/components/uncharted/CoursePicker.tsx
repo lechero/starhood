@@ -6,6 +6,7 @@ import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { placeCount } from '~/engine/places';
 import { duration } from '~/lib/astro/format';
 import { fuelFor } from '~/lib/flight/fuel';
+import { wayStation, type WayStation } from '~/lib/uncharted/anchorages';
 import { destination } from '~/lib/uncharted/destinations';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { massOf } from '~/lib/uncharted/game';
@@ -23,6 +24,8 @@ const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';
 /** The two figures that matter of a span of time. */
 const span = (seconds: number) => duration(seconds).split(' ').slice(0, 2).join(' ');
 const kinds = { All: 'All', Stations: 'Stations', Ships: 'Ships', Mining: 'Mining' } as const;
+/** The way stations at the balance points have a list of their own. */
+type Shown = CoursePickerProps['kind'] | 'Way';
 
 interface Row {
   id: string;
@@ -31,6 +34,8 @@ interface Row {
   world: string;
   /** The berth of that port. */
   port?: string;
+  /** What is sold there, where it is a balance point. */
+  way?: WayStation;
   job: boolean;
   here?: boolean;
   trip?: Trip;
@@ -63,6 +68,7 @@ export function CoursePicker(props: CoursePickerProps) {
       name: town?.name ?? name,
       world: town ? name : '',
       port: town && destination(town.id)?.stop,
+      way: wayStation(id),
       job: game().jobs.some((job) => !!town && job.to === town.id),
       here: solved.here,
       trip: solved.trip,
@@ -72,6 +78,8 @@ export function CoursePicker(props: CoursePickerProps) {
       stops: solved.stops ?? [],
     };
   };
+  const [ways, setWays] = createSignal(false);
+  const kind = (): Shown => (ways() ? 'Way' : props.kind);
   const rows = createMemo(() => {
     const want = (stop: Stop) =>
       props.kind === 'Stations' ? stop.kind === 'station' : props.kind === 'Ships' ? stop.kind === 'ship' : true;
@@ -82,9 +90,9 @@ export function CoursePicker(props: CoursePickerProps) {
         named(id!, name, needed ? { short: Math.ceil(fuelFor(needed, mass(), 1) / 100) * 100 } : { reason })),
     ].map((row) => ({ ...row, stops: row.stops.filter(want) }));
     // Work first, then the ports, then the worlds nobody trades at. Each by how far it is, which never changes as the planner fills in.
-    const rank = (row: Row) => (row.here ? 0 : row.job ? 1 : row.port ? 2 : 3);
+    const rank = (row: Row) => (row.here ? 0 : row.job ? 1 : row.port ? 2 : row.way ? 3 : 4);
     return all
-      .filter((row) => props.kind === 'All' || row.stops.length)
+      .filter((row) => kind() === 'Way' ? row.way : kind() === 'All' || row.stops.length)
       .sort((a, b) => rank(a) - rank(b) || (a.rough?.seconds ?? 0) - (b.rough?.seconds ?? 0));
   });
   // A row opens to its stations and ships where the pick is one of them, or on a second press.
@@ -126,10 +134,13 @@ export function CoursePicker(props: CoursePickerProps) {
       </header>
       <div class="uc-picker-kinds" role="group" aria-label="Show">
         <For each={props.kinds ?? []}>{(kind) => (
-          <button aria-pressed={props.kind === kind ? 'true' : 'false'} onClick={() => props.turn(kind)}>
+          <button aria-pressed={!ways() && props.kind === kind ? 'true' : 'false'} onClick={() => { setWays(false); props.turn(kind); }}>
             <Glyph name={kind === 'All' ? 'orbit' : kind === 'Stations' ? 'station' : 'ship'} size={16} />{kinds[kind]}
           </button>
         )}</For>
+        <button aria-pressed={ways() ? 'true' : 'false'} title="Way stations at the Lagrange points" onClick={() => { setWays(true); props.turn('All'); }}>
+          <DeckIcon name="fuel" size={15} />Lagrange
+        </button>
       </div>
       <ul class="uc-picker-rows">
         <For each={rows()} keyed={(row) => row.id}>{(row) => (
@@ -142,7 +153,7 @@ export function CoursePicker(props: CoursePickerProps) {
                 <b>{row().here ? 'Near us' : row().name}</b>
                 <small>
                   <Show when={row().job}><em><Icon name="jobs" size={13} />Job</em></Show>
-                  {row().here ? placeCount(row().stops) : row().world || (row().stops.length ? placeCount(row().stops) : 'No port')}
+                  <span>{row().here ? placeCount(row().stops) : row().way ? wayNote(row().way!) : row().world || (row().stops.length ? placeCount(row().stops) : 'No port')}</span>
                 </small>
               </span>
               <Show when={!row().here} fallback={<Glyph name={shown(row()) ? 'up' : 'down'} size={16} />}>
@@ -192,13 +203,17 @@ export function CoursePicker(props: CoursePickerProps) {
   );
 }
 
+/** What a way station is, and what its fuel costs. */
+const wayNote = ({ point, role, fuelPerTonne }: WayStation) =>
+  'L' + point.point + ' · ' + role + ' · ' + fuelPerTonne + ' cr/t';
+
 /** Days and tonnes, with the tank it comes out of. */
 function Cost(props: { row: Row; tank: number; aboard: number; stores: number }) {
   const trip = () => props.row.trip ?? props.row.rough;
   const pending = () => !props.row.trip && !props.row.short && !props.row.reason;
   const beyond = () => (trip()?.seconds ?? 0) / DAY > props.stores;
   return (
-    <span class="uc-cost" data-pending={pending()} data-beyond={beyond()}>
+    <span class="uc-cost" data-pending={pending()} data-beyond={beyond()} data-noway={!!props.row.reason}>
       <Show when={!props.row.reason} fallback={<><b>No way</b><small>{props.row.reason}</small></>}>
         <Show when={trip()}>{(t) => <b>{span(t().seconds)}</b>}</Show>
         <small>

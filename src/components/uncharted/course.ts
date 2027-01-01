@@ -1,7 +1,9 @@
 import { fileOf } from '~/components/encyclopedia/pictures';
 import type { CourseMark, DeckFrame } from '~/components/ship/deck-frame';
 import { duration, formatJd } from '~/lib/astro/format';
-import { facilityKey, type Port } from '~/lib/flight/ship-stations';
+import { lagrangePoint } from '~/lib/flight/lagrange';
+import { designFor, facilityKey, stationOf, type Design, type Port } from '~/lib/flight/ship-stations';
+import { spotName, wayPicture } from '~/lib/uncharted/anchorages';
 import { destination } from '~/lib/uncharted/destinations';
 import type { Order } from '~/lib/uncharted/story-script';
 import { townOn } from '~/lib/uncharted/towns';
@@ -35,7 +37,20 @@ export function plottedDelivery(deck: DeckFrame) {
   return deliveryTiming((deck.played() as Game).jobs, mark, arrival, status.voyage.epoch);
 }
 
+// What each design of a way station looks like.
+const drawnAt: Partial<Record<Design, string>> = {
+  roadstead: wayPicture('earth-moon-l4'),
+  bunker: wayPicture('earth-moon-l1'),
+  freeyard: wayPicture('earth-moon-l5'),
+  torus: wayPicture('torus'),
+  deepwatch: wayPicture('earth-moon-l2'),
+  raft: wayPicture('sun-jupiter-l5'),
+};
+
 export function stationPicture(stop?: string) {
+  // The places at the balance points are not in the encyclopedia. Each design has a picture of its own.
+  const port = stop?.startsWith('station/') ? stationOf(stop) : undefined;
+  if (port && lagrangePoint(port.id)) return drawnAt[designFor(port)] ?? wayPicture(port.id);
   return stop?.startsWith('station/') ? `/encyclopedia/index/${fileOf(stop)}.webp` : undefined;
 }
 
@@ -49,7 +64,7 @@ export function voyageMark(mark: CourseMark | undefined, planning: boolean, port
 export function previewDestination(mark: CourseMark) {
   const town = townOn(mark.world);
   if (town && mark.stop && destination(town.id)?.stop === mark.stop) return town.name;
-  return mark.name ?? mark.world;
+  return mark.name ?? spotName(mark.world);
 }
 
 /** Another station on the same world still needs the shortcut to the job's port. */
