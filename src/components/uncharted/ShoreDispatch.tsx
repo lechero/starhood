@@ -3,6 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { PortBanner } from './PortBanner';
 import { ShuttleWork } from './Earnings';
+import { beside } from './held-dialog';
 import { Icon } from './icons';
 import { day, usePlay, type Ui } from './play';
 import './dispatch.css';
@@ -34,7 +35,8 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
   );
 
   return (
-    <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch">
+    <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch"
+      onClick={e => { if (beside(dialog, e)) close(); }}>
       <PortBanner title="Shuttles" town={game().call!.town} when={day(now())} credits={game().purse}
         closeLabel="Close shuttle dispatch" onClose={close} />
       <div class="uc-office">

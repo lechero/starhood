@@ -1,7 +1,7 @@
 import { approachNames } from '../lib/flight/approach';
 import { flagGold, pennant, type ChartFlags } from './chart-flags';
 import { AU_KM, TAU } from '../lib/astro/constants';
-import { duration, formatDistance, formatJd } from '../lib/astro/format';
+import { duration, formatDistance, formatMoment } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
@@ -596,10 +596,10 @@ export function drawCourse(
   }
   const berth = port ? port.name + ' · ' + berthNames[assignedDock(port, s.docks, s.merchantFleet)] : '';
   if (forecast) {
-    const eta = formatJd(f.arrivalJd).slice(5, 16);
+    const eta = formatMoment(f.arrivalJd);
     const label = course.approach ? approachNames[course.approach.kind] : 'Arrival';
     if (!caption(forecast, label + ' · ' + eta + ' UTC', silver, arrivalId) &&
-      !caption(forecast, 'Arrival · ' + eta.slice(0, 5), silver, arrivalId, true))
+      !caption(forecast, 'Arrival · ' + eta.replace(/ \d\d:\d\d$/, ''), silver, arrivalId, true))
       caption(forecast, 'Arrival', silver, arrivalId, true);
   }
   if (port && !f.combined && !caption(station, berth, amber, arrivalId) && options.route)

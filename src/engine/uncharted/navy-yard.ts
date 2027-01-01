@@ -3,14 +3,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { navy, type NavyId } from '../../lib/world/navy';
 import { taken } from '../shelf';
 import { StationKit, type P } from '../station-kit';
-import { coat, heading, navyGeometry } from './navy-ships';
+import { blink, coat, heading, lamp, navyGeometry, weld } from './navy-ships';
 
 // Norfolk, the harbor of the Earth Navy on the Ring: a grey quay along the side of
-// the band, three piers that stand out from it, a dry dock under two cranes and a
+// the band, three piers that stand out from it, a dry dock for one ship and a
 // tower with the Navy's flat radars. Away from the Earth is up, as on the ground.
 //
 // Metres, in a frame of its own: x along the band, y north, z up. The quay lies on
-// z 0 and the piers run south. `earth-ring.ts` hangs it on the band.
+// z 0 and the piers run south. `earth-ring.ts` hangs it on the band, and what moves
+// about in it is in `navy-work.ts`.
 
 const haze = 0x929ca3,
   pale = 0xb4bdc2,
@@ -26,15 +27,15 @@ const haze = 0x929ca3,
 
 /** How far along the band it reaches from its own middle, how far south, and how wide its quay is. */
 export const YARD = { half: 1700, quay: 300, south: 1500 };
-const EDGE = -YARD.quay;
+export const EDGE = -YARD.quay;
 /** The piers: where each stands along the quay, how long and how wide it is. */
-const piers = [
+export const piers = [
   { x: -1010, long: 1130, wide: 96 },
   { x: -60, long: 800, wide: 84 },
   { x: 640, long: 620, wide: 76 },
 ];
 /** The dry dock. */
-const DOCK = { x0: 1010, x1: 1230, long: 560 };
+export const DOCK = { x0: 1010, x1: 1230, long: 560 };
 
 /** Where a ship lies, and whether she lies with her bow to the quay. Then the number on her deck stands upright for
  * whoever looks up from the berths. */
@@ -49,6 +50,15 @@ export const moorings: Mooring[] = [
   // In the dry dock, on blocks.
   { ship: 'decatur', number: '88', at: [(DOCK.x0 + DOCK.x1) / 2, EDGE - 300, 0], inward: true },
 ];
+
+/** The spot on the quay where the landers come down. */
+export const PAD: P = [640, -150, 1.6];
+/** A place on a ship that lies here: so far from her stern and to port of her keel, and so high, each in parts of 240 to her length. */
+export function aboard(ship: NavyId, s: number, y: number, z: number): P {
+  const { at, inward } = moorings.find((m) => m.ship === ship)!,
+    k = (navy[ship].metres / 240) * (inward ? 1 : -1);
+  return [at[0] - k * y, at[1] + k * (s - 120), at[2] + Math.abs(k) * z];
+}
 
 type Flat = [x: number, y: number];
 /** Paint on a floor. */
@@ -218,7 +228,14 @@ function crane(k: StationKit, x0: number, x1: number, y: number, tall: number) {
     k.tube([x0 + (x1 - x0) * 0.62, y + s * 6, tall - 6], [x0 + (x1 - x0) * 0.62, y + s * 6, 66], 0.9, tar, {
       sides: 4,
     });
-  for (const x of [x0 - 40, x1 + 40]) k.box(x, y, tall + 18, 8, 8, 8, red, 0, 2.2);
+  for (const x of [x0 - 40, x1 + 40]) k.patch(lamp(x, y, tall + 18, 4), red, blink(0), true);
+}
+/** One of the two over the dry dock, about the middle of it. They go to and fro. */
+export function navyCrane() {
+  const k = new StationKit(0.7),
+    half = (DOCK.x1 - DOCK.x0) / 2 + 14;
+  crane(k, -half, half, 0, 168);
+  return k.geometry();
 }
 
 /** The harbor without its ships. */
@@ -257,6 +274,24 @@ export function navyQuay() {
   }
   lettering(k, 'NORFOLK', -430, -140, 1, 118);
   star(k, 110, -140, 1.4, 66);
+  // Where the landers come down.
+  const disc = (r: number): P[] =>
+    Array.from({ length: 28 }, (_, i) => [
+      PAD[0] + r * Math.cos((i * Math.PI) / 14),
+      PAD[1] + r * Math.sin((i * Math.PI) / 14),
+      1.4,
+    ]);
+  k.fan(disc(42), white, coat(1));
+  k.fan(disc(38), tar, coat(2));
+  for (const s of [-1, 1]) line(k, [PAD[0] + s * 11, PAD[1] - 18], [PAD[0] + s * 11, PAD[1] + 18], 6, 1.8, white, 3);
+  line(k, [PAD[0] - 11, PAD[1]], [PAD[0] + 11, PAD[1]], 6, 1.8, white, 3);
+  for (let i = 0; i < 8; i++)
+    k.patch(
+      lamp(PAD[0] + 45 * Math.cos((i * Math.PI) / 4), PAD[1] + 45 * Math.sin((i * Math.PI) / 4), 3, 1),
+      0x35e08a,
+      1.8,
+      true,
+    );
 
   for (const [n, { x, long, wide }] of piers.entries()) {
     const y = EDGE - long / 2;
@@ -274,7 +309,7 @@ export function navyQuay() {
     // Its number at the end, a lamp mast, and gangways and pipes to what lies beside it.
     k.box(x, EDGE - long + 24, 8, 30, 20, 22, pale);
     k.tube([x, EDGE - long + 24, 18], [x, EDGE - long + 24, 88], 3, white, { sides: 5, r2: 1.8 });
-    k.box(x, EDGE - long + 24, 91, 8, 8, 8, n % 2 ? 0x35e08a : red, 0, 2.4);
+    k.patch(lamp(x, EDGE - long + 24, 91, 4), n % 2 ? 0x35e08a : red, blink(n / 3), true);
     k.tube([x - 10, EDGE, 2], [x - 10, EDGE - long * 0.9, 2], 4, pale, { sides: 5 });
     k.tube([x + 2, EDGE, 2], [x + 2, EDGE - long * 0.86, 2], 3, orange, { sides: 5 });
     for (let i = 0; i < 3; i++) {
@@ -297,7 +332,7 @@ export function navyQuay() {
     }
   }
 
-  // The dry dock: a trough with lit walls, blocks under the keel and two cranes over it.
+  // The dry dock: a trough with lit walls and blocks under the keel. Its two cranes move.
   const { x0, x1, long } = DOCK,
     mid = (x0 + x1) / 2;
   k.box(mid, EDGE - long / 2, -66, x1 - x0 + 60, long, 14, shaded);
@@ -321,8 +356,6 @@ export function navyQuay() {
     }
   }
   for (let i = 0; i < 9; i++) k.box(mid, EDGE - 70 - i * 54, -46, 40, 12, 30, orange);
-  crane(k, x0 - 14, x1 + 14, EDGE - 150, 168);
-  crane(k, x0 - 14, x1 + 14, EDGE - 430, 168);
 
   // The tower of the harbor master, with the radars of the whole base.
   const base = tower(
@@ -345,7 +378,7 @@ export function navyQuay() {
   for (const i of [0, 2, 6]) for (const u of [0.24, 0.5]) glazing(k, base, 0, [i], u, u + 0.12, amber, 1);
   glazing(k, base, 2, [0, 2, 6], 0.16, 0.22, amber, 1);
   k.tube([800, -150, 220], [800, -150, 330], 5, pale, { r2: 2.4, sides: 6 });
-  k.box(800, -150, 334, 9, 9, 9, red, 0, 2.6);
+  k.patch(lamp(800, -150, 334, 5), red, blink(0.5), true);
   for (const s of [-1, 1])
     k.tube([800 - 22, -150 + s * 2, 270], [800 + 22, -150 + s * 2, 270], 1.8, pale, { sides: 4 });
   k.ball(900, -70, 86, 26, white);
@@ -379,7 +412,25 @@ export function navyYard(): BufferGeometry {
     size = new Vector3(1, 1, 1),
     place = new Matrix4(),
     turned = new Quaternion();
-  const pieces = [quay];
+  const pieces = [quay],
+    lamps = new StationKit();
+  // Down both sides of the carrier's landing lane, one after the other towards her bow.
+  for (let i = 0; i < 9; i++)
+    for (const side of [-10.2, 10.2])
+      lamps.patch(
+        lamp(...aboard('yorktown', 12 + i * 15 - side * 0.19, -4.4 + i * 2.9 + side, 15.5), 1),
+        white,
+        blink(-0.08 * i),
+        true,
+      );
+  // And somebody at work on the one in the dock.
+  for (const [n, x, y, z] of [
+    [1, 1093, -500, 15],
+    [2, 1094, -668, 13],
+    [3, 1121, -735, 24],
+    [4, 1146, -590, 20],
+  ])
+    lamps.patch(lamp(x, y, z, 1.2), 0xbfe2ff, weld(n), true);
   for (const mooring of moorings) {
     const { at, inward } = mooring,
       hull = taken(nameOf(mooring), () => shape(mooring));
@@ -387,7 +438,18 @@ export function navyYard(): BufferGeometry {
     hull.applyMatrix4(place.compose(new Vector3(...at), turned, size));
     hull.setAttribute('cell', new Float32BufferAttribute(new Float32Array(hull.attributes.position.count * 2), 2));
     pieces.push(hull);
+    // A lamp at the head of her mast.
+    const spots = hull.attributes.position;
+    let top = 0;
+    for (let i = 0; i < spots.count; i++) if (spots.getZ(i) > spots.getZ(top)) top = i;
+    lamps.patch(
+      lamp(spots.getX(top), spots.getY(top), spots.getZ(top) + 2, 1.5),
+      red,
+      blink(pieces.length * 0.37),
+      true,
+    );
   }
+  pieces.push(lamps.geometry());
   const whole = mergeGeometries(pieces)!;
   for (const piece of pieces) piece.dispose();
   return whole;
@@ -396,6 +458,4 @@ export function navyYard(): BufferGeometry {
 export const navyShapes: [name: string, build: () => BufferGeometry][] = [
   ...moorings.map((m): [string, () => BufferGeometry] => [nameOf(m), () => shape(m)]),
   ['Navy/yard', navyYard],
-  // One more, which goes on patrol.
-  ['Navy/patrol', () => shape({ ship: 'decatur', number: '105' })],
 ];

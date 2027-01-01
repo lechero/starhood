@@ -102,6 +102,10 @@
 @media (max-width:650px),(max-height:510px) {
   .uc-shine[data-safe] {display:none}
 }
+/* On a low window the line with the purse ends just above it. */
+@media (max-height:600px) and (orientation:landscape) {
+  .uc-shine {margin-top:8px}
+}
 @media (max-width:650px) {
   /* Looking from one place to another takes the room under the header. */
   .sd:has(> .lb) .uc-shine {display:none}

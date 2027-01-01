@@ -2,7 +2,7 @@ import { LEAVING } from '../launch';
 import type { Arrival } from '../arrival';
 import type { Film } from './film-scene';
 import { beatAt, follow, homeward, LAST, paced, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
-import { chapters, labels } from './chapters';
+import { chapters, finds, labels, stops as worlds } from './chapters';
 import { fetchStores } from './stores';
 
 /** The outer world of the badge, from its star, in units of the artwork. */
@@ -16,6 +16,8 @@ const LEGS = [
   [6.15, 2],
   [7, 2],
   [8.1, 3],
+  [9, 3],
+  [10.1, 4],
 ] as const;
 
 /** How stiff the spring between the scrollbar and the film is. The film is about 2 / STIFF seconds behind. */
@@ -107,7 +109,7 @@ export function wind(reel: Reel) {
     });
     const end = top(reel.finale) + reel.finale.offsetHeight - view;
     // First the badge comes together, then she comes in. She lies still for a moment before the page ends.
-    next.push([top(reel.finale) + (end - top(reel.finale)) * 0.44, 10], [end - view * 0.3, LAST]);
+    next.push([top(reel.finale) + (end - top(reel.finale)) * 0.44, 16], [end - view * 0.3, LAST]);
     boxed = -1;
     anchors = paced(next);
     film?.resize();
@@ -139,11 +141,11 @@ export function wind(reel: Reel) {
       }
     });
     const at = follow(LEGS, beat);
-    put(sailed, 'transform', `scaleX(${(at / 3).toFixed(4)})`);
+    put(sailed, 'transform', `scaleX(${(at / (worlds.length - 1)).toFixed(4)})`);
     put(courier, 'transform', `translateX(${(at * 100).toFixed(2)}%)`);
     put(plume, '--burn', Math.min(1, 4 * Math.abs(at - Math.round(at))));
     reel.bar.classList.toggle('vm-turned', at % 1 > 0.5);
-    reel.bar.classList.toggle('vm-shown', beat > 1.66 && beat < 9.3);
+    reel.bar.classList.toggle('vm-shown', beat > 1.66 && beat < 15.3);
     const km = homeward(beat);
     const said = sayDistance(km),
       late = sayDelay(km);
@@ -156,7 +158,7 @@ export function wind(reel: Reel) {
         i === now ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current'),
       );
     }
-    reel.finale.classList.toggle('vm-landed', beat > 9.8);
+    reel.finale.classList.toggle('vm-landed', beat > 15.8);
   }
 
   /** Where the last picture has its badge, and room for the ship. */
@@ -182,30 +184,34 @@ export function wind(reel: Reel) {
 
   function badge() {
     if (!film) return;
-    if (beat > 9.4 && boxed !== window.scrollY) {
+    if (beat > 15.4 && boxed !== window.scrollY) {
       boxed = window.scrollY;
       setStage();
     }
-    const show = smooth(9.04, 9.26, beat) * (1 - smooth(9.93, 9.99, beat));
+    const show = smooth(15.04, 15.26, beat) * (1 - smooth(15.93, 15.99, beat));
     if (!show) return film.orbits(0, 0, 1, 0, 1);
     // From one grain of the Belt back to the whole badge.
     const box = star.getBoundingClientRect(),
       small = box.width / 244,
-      e = smooth(9, 9.9, beat),
+      e = smooth(15, 15.9, beat),
       scale = small * 90 ** (1 - e);
     const rock = film.claim();
     const home = { x: box.left + box.width * STAR.x, y: box.top + box.height * STAR.y };
     const x = rock.x + (home.x + GRAIN.x * small - rock.x) * e * e,
       y = rock.y + (home.y + GRAIN.y * small - rock.y) * e * e;
-    film.orbits(x - GRAIN.x * scale, y - GRAIN.y * scale, scale, show, smooth(9.02, 9.72, beat));
+    film.orbits(x - GRAIN.x * scale, y - GRAIN.y * scale, scale, show, smooth(15.02, 15.72, beat));
   }
 
   function pointAt() {
-    const on = smooth(2.36, 2.48, beat) * (1 - smooth(2.86, 2.96, beat));
+    const onHer = smooth(2.36, 2.48, beat) * (1 - smooth(2.86, 2.96, beat));
     reel.labels.forEach((label, i) => {
-      put(label, '--seen', film ? smooth(i * 0.16, i * 0.16 + 0.5, on) : 0);
+      const find = finds[i - labels.length];
+      const on = find
+        ? smooth(find.from, find.from + 0.09, beat) * (1 - smooth(find.to - 0.06, find.to, beat))
+        : smooth(i * 0.16, i * 0.16 + 0.5, onHer);
+      put(label, '--seen', film ? on : 0);
       if (!film || !on) return;
-      const at = film.point(film.points[labels[i].at]);
+      const at = find ? film.spot(find.at) : film.point(film.points[labels[i].at]);
       if (!at) return;
       label.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
       put(label, '--over', Math.round(Math.max(0, at.x + 206 - reel.canvas.clientWidth)).toString());

@@ -40,6 +40,8 @@ The round key below the zoom rail switches between top down and perspective. Its
 
 On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. The boards aboard open as a low sheet too, with the ship in view above them. Pip’s advice stands under every counter, with a key when the next step is somewhere else. The bottom strip shows your credits, fuel and days of food. Tap the corners icon for a closer look at the room.
 
+The ship button stays at the bottom center on every screen, aboard, ashore and over an open counter, and its menu opens around it. While a desk is open the button shows a **×** that closes the desk. A list fades out at its edge while there is more to scroll to.
+
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
 Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Aboard, **Esc** closes the open board. **Enter** is Pip’s key there as well. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
@@ -128,7 +130,7 @@ Drag the left rail from **0%** at the bottom to **100%** at the top to inspect t
 
 On the chart a dotted orbit around the departure world means the ring is enlarged. Silver traces the remaining wait up to one revolution. Amber marks the release point. A dashed amber guide connects that enlarged orbit to the flight line at chart scale. A thin dotted line links the close-up to the encounter.
 
-**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Silver follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. Below 1 G, and whenever you set the burns yourself, it flies all eight and takes the one that needs least fuel. The best side depends on the destination and departure time.
+**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Silver follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. Below 1 G, and whenever you set the burns yourself, it flies all eight and takes the one that needs least fuel. The best side depends on the destination and departure time. From a berth of the Earth it passes over an exit that leads through the Ring. Pick an exit yourself and it stays as you set it.
 
 - On **Profile** or **Exit**, choose **Slingshot via Moon** from Earth or **Slingshot via Earth** from the Moon for transfers beyond the pair. Navigation calculates the injection burn, coasts through closest approach and lights the drive again for the boost. Tap **Preview pass** to inspect the encounter. Compare turn angle, altitude, arrival and fuel with **Direct**. A detour can cost more than it saves. Switching straight back to Direct restores your original timing. If a safe pass is unavailable, try another exit or return to Direct.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
@@ -165,7 +167,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 ## Earning in orbit
 
-Tap **Purse** (**E**) for what came in and what went out. Use **Navigation** beside **Helm** to compare ports. Job destinations appear first.
+Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Navigation** beside **Helm** to compare ports. Job destinations appear first.
 
 There is no separate status page. What belongs to the ship is on the inner ring of the ship’s key, and each key opens its board: **Ship** for supplies, hull, space aboard and refits, **Crew**, **Purse** and **Log**, with **Helm** and **Navigation** beside them. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The tabs over each board stand in the same two groups. The line under the ship’s name shows your credits.
 

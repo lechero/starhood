@@ -56,3 +56,9 @@ it.each(sheets)('%s names nothing a scoped rule cannot reach', (name) => {
   expect(inside).not.toMatch(/(^|[\s,>+~{}(])(:root|html)(?![\w-])/);
   expect(inside, 'names for the whole page stand above the scope').not.toMatch(/@(keyframes|font-face|property|import)\b/);
 });
+
+it.each(sheets)('%s names a scroll-driven animation in full', (name) => {
+  // The build folds `animation` and `animation-timeline` into one line that no browser reads, and the animation is gone.
+  const blocks = bare(name).match(/[^{}]*(?=[{}])/g) ?? [];
+  expect(blocks.filter((block) => /animation-timeline\s*:/.test(block) && /(^|[\s;])animation\s*:/.test(block))).toEqual([]);
+});

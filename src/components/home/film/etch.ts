@@ -346,8 +346,8 @@ export function etcher() {
     done = 0;
   return {
     step(dt: number, beat: number) {
-      const may = smooth(8.02, 8.14, beat) * WHOLE,
-        must = smooth(8.5, 8.9, beat) * WHOLE;
+      const may = smooth(14.02, 14.14, beat) * WHOLE,
+        must = smooth(14.5, 14.9, beat) * WHOLE;
       const before = now;
       now = Math.min(may, Math.max(must, now + dt / SECONDS));
       const cuts = now > before && now < 1;
