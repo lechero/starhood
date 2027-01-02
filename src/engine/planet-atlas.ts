@@ -1,6 +1,19 @@
-import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type SphereGeometry } from 'three';
+import { RepeatWrapping, SRGBColorSpace, Texture, type SphereGeometry } from 'three';
 import type { Body } from '../lib/astro/types';
 import { globeMap, planetMap } from '../lib/astro/planet-map';
+import { unpack, type Picture } from './picture';
+
+/** An unpacked picture as a texture. It is let go with the texture. */
+function textureOf(picture: Picture) {
+  const texture = new Texture(picture);
+  if ('close' in picture) {
+    // It was turned while it was unpacked.
+    texture.flipY = false;
+    texture.addEventListener('dispose', () => picture.close());
+  }
+  texture.needsUpdate = true;
+  return texture;
+}
 
 export function prepareMap(texture: Texture, color = true) {
   if (color) texture.colorSpace = SRGBColorSpace;
@@ -22,7 +35,8 @@ export function surfaceMaps(id: string, fallback: Texture, wake: () => void, ter
       : ['mars', 'psyche', 'pallas', 'callisto', 'titania', 'triton', 'pluto', 'charon'].includes(id)
         ? '/worlds/' + id + '-slopes.webp'
         : null;
-  const loader = new TextureLoader();
+  // A map that does not come leaves the one before it in place.
+  const load = (url: string, come: (texture: Texture) => void) => void unpack(url).then((picture) => come(textureOf(picture)), () => {});
   const surface = { value: prepareMap(fallback) };
   const slopeMap = { value: null as Texture | null };
   const relief = { value: false };
@@ -31,7 +45,7 @@ export function surfaceMaps(id: string, fallback: Texture, wake: () => void, ter
     version = 0;
   let base = fallback;
   if (overview)
-    loader.load(overview, (texture) => {
+    load(overview, (texture) => {
       if (disposed) return texture.dispose();
       if (surface.value === base) surface.value = texture;
       base.dispose();
@@ -55,13 +69,13 @@ export function surfaceMaps(id: string, fallback: Texture, wake: () => void, ter
       detail = visible;
       if (!visible) return release();
       const request = ++version;
-      loader.load(large, (texture) => {
+      load(large, (texture) => {
         if (disposed || request !== version) return texture.dispose();
         surface.value = prepareMap(texture);
         wake();
       });
       if (slopes)
-        loader.load(slopes, (texture) => {
+        load(slopes, (texture) => {
           if (disposed || request !== version) return texture.dispose();
           slopeMap.value = prepareMap(texture, false);
           relief.value = true;

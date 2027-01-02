@@ -1,3 +1,4 @@
+import { unpack, type Picture } from '~/engine/picture';
 import { nextTurn } from '~/engine/turns';
 import { inWorker } from '../plain-shape';
 import type { ShipParts } from '../windfall/build';
@@ -9,43 +10,11 @@ import type { Built } from './shapes';
 // the shapes of everything that is built. None of it needs the page, so it can
 // come in while the first screen gets going.
 
-export type Picture = ImageBitmap | HTMLImageElement;
 export interface Stores {
   ship: Promise<ShipParts>;
   built: Promise<Built>;
   /** In the order of WORLDS. */
   maps: Promise<Picture>[];
-}
-
-/** Upside down, as the graphics card wants it, and with its colours as they are. */
-const TURNED: ImageBitmapOptions = {
-  imageOrientation: 'flipY',
-  premultiplyAlpha: 'none',
-  colorSpaceConversion: 'none',
-};
-/** Whether this browser can turn a picture while it unpacks it. Some say they can, and do not. */
-const turns = async () => {
-  try {
-    const dots = new ImageData(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 255]), 1, 2);
-    const ctx = document.createElement('canvas').getContext('2d')!;
-    ctx.drawImage(await createImageBitmap(dots, TURNED), 0, 0);
-    return ctx.getImageData(0, 0, 1, 2).data[4] > 200;
-  } catch {
-    return false;
-  }
-};
-let turning: Promise<boolean> | undefined;
-/** A picture, unpacked away from the page. That takes a phone longer than a whole picture of the film may. */
-async function image(src: string): Promise<Picture> {
-  if (await (turning ??= turns())) {
-    const answer = await fetch(src);
-    if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
-    return createImageBitmap(await answer.blob(), TURNED);
-  }
-  const picture = new Image();
-  picture.src = src;
-  await picture.decode();
-  return picture;
 }
 
 /** Everything in the film that has to be built, apart from the ship. */
@@ -68,6 +37,6 @@ export function fetchStores(light: boolean, came: (name: 'shapes' | (typeof WORL
   return {
     ship: windfall(),
     built: told(shapesFor(light), 'shapes'),
-    maps: WORLDS.map((world) => told(image(world.map), world.name)),
+    maps: WORLDS.map((world) => told(unpack(world.map), world.name)),
   };
 }

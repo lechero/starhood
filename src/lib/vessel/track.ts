@@ -85,6 +85,27 @@ export function phasing(from: Circle, shift: number, laps: number, depart: numbe
     { kind: 'circle', from: until, radius: from.radius, angle },
   ];
 }
+// Of the phasing ellipses that end one of `shifts` ahead, the one that is
+// back first and keeps within the limits. `rate` is the `turnRate` of the
+// orbit. It gives what `phasing` needs to draw the leg.
+export function soonestPhasing(
+  from: Circle,
+  shifts: readonly number[],
+  limits: { min: number; max: number; laps: number },
+  depart: number,
+  rate: number,
+) {
+  let best: { until: number; shift: number; laps: number } | undefined;
+  for (const shift of shifts)
+    for (let laps = 1; laps <= limits.laps; laps++) {
+      const scale = 1 - shift / (TAU * laps);
+      const until = depart + (laps * scale * TAU) / rate;
+      if (best && until >= best.until) continue;
+      const r2 = from.radius * (2 * scale ** (2 / 3) - 1);
+      if (r2 >= limits.min && r2 <= limits.max) best = { until, shift, laps };
+    }
+  return best;
+}
 // How many laps a leg flies when it ends on the orbit it left. Zero for the
 // half ellipse between two orbits.
 export const lapsOf = (legs: Leg[], ring: number) => {

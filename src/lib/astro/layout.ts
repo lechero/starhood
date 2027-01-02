@@ -84,6 +84,8 @@ export class SystemLayout {
   private readonly P: Vec3[];
   private readonly Q: Vec3[];
   private fitCache = { blend: -1, value: 0 };
+  /** Room to work in for `positionOf`. */
+  private readonly alone: { el: Elements; P: Vec3; Q: Vec3 } = { el: { a: 0, e: 0, i: 0, node: 0, peri: 0, M: 0 }, P: [1, 0, 0], Q: [0, 1, 0] };
 
   constructor(readonly system: StarSystem) {
     // Parents before children, so one forward pass resolves the hierarchy.
@@ -193,6 +195,26 @@ export class SystemLayout {
       abs[o + 1] = (node.parent >= 0 ? abs[p + 1] : 0) + rel[o + 1];
       abs[o + 2] = (node.parent >= 0 ? abs[p + 2] : 0) + rel[o + 2];
     }
+  }
+
+  /**
+   * Where one body is at `jd`, AU from the primary: what `updatePositions` writes to `abs` for it, to the last bit.
+   * It works out that body and what it goes round, and leaves the layout as it stands.
+   */
+  positionOf(index: number, jd: number): Vec3 {
+    const node = this.nodes[index];
+    const at: Vec3 = [0, 0, 0];
+    if (node.parent < 0) return at;
+    const orbit = node.body.orbit;
+    if (orbit) {
+      const { el, P, Q } = this.alone;
+      elementsAt(orbit, jd, el);
+      perifocalBasis(el, P, Q);
+      pointAtE(el, P, Q, solveKepler(el.M, el.e), at);
+      if (node.basis) fromBasis(node.basis, at);
+    }
+    const about = this.positionOf(node.parent, jd);
+    return [about[0] + at[0], about[1] + at[1], about[2] + at[2]];
   }
 
   update(jd: number, blend: ScaleBlend): void {

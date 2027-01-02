@@ -12,7 +12,7 @@ import type { Vec3 } from '../astro/kepler';
 import { burnSeconds, flightSeconds } from '../world/forces';
 import type { PointShipId } from '../world/point-ships';
 import { random } from '../world/random';
-import { fix, phasing, phasingWait, transfer, turnRate, type Circle, type Leg } from './track';
+import { fix, phasing, phasingWait, soonestPhasing, transfer, transferTime, turnRate, type Circle, type Leg } from './track';
 
 // A police cutter keeps a beat. A pirate is a raider, and works only where
 // `security.ts` lets her. A capital is a ship of the fleet on a run of her own.
@@ -174,6 +174,13 @@ interface Transit {
   ends: [{ angle: number; rate: number; radius: number }, { angle: number; rate: number; radius: number }];
 }
 export type Segment = Visit | Hop | Transit;
+// A transfer she could take, with its leg still to draw.
+interface Way {
+  from: number;
+  until: number;
+  target: string;
+  leg(): Leg;
+}
 
 export interface Sighting {
   id: string;
@@ -239,8 +246,11 @@ export function runShare(u: number, burn: number) {
 
 export class TrafficSchedule {
   private readonly hosts = new Map<string, Host>();
-  private readonly places = new Map<string, Place>();
+  private readonly places = new Map<string, Map<string, Place>>();
+  // Radians a second that each place turns about its world.
+  private readonly rates = new Map<Place, number>();
   private readonly byId = new Map<string, Runner>();
+  private readonly worlds = new Map<Runner, string[]>();
   private readonly chains = new Map<string, Segment[]>();
   private readonly berths = new Map<string, number>();
 
@@ -250,15 +260,18 @@ export class TrafficSchedule {
   ) {
     for (const host of world.hosts) {
       this.hosts.set(host.id, host);
-      for (const place of host.places) this.places.set(host.id + '|' + place.id, place);
+      this.places.set(host.id, new Map(host.places.map((place) => [place.id, place])));
+      for (const place of host.places) this.rates.set(place, turnRate(place.circle.radius, host.period));
     }
     // Every ship that calls at a world has a berth of her own on each rim
     // there, so no two ever lie in the same one.
     const taken = new Map<string, number>();
     for (const runner of runners) {
+      const worlds = Object.keys(runner.calls);
       this.byId.set(runner.id, runner);
+      this.worlds.set(runner, worlds);
       if (runner.lead) continue;
-      for (const host of Object.keys(runner.calls)) {
+      for (const host of worlds) {
         const n = taken.get(host) ?? 0;
         taken.set(host, n + 1);
         this.berths.set(runner.id + '|' + host, n);
@@ -273,9 +286,14 @@ export class TrafficSchedule {
   }
 
   private place(host: string, id: string) {
-    const place = this.places.get(host + '|' + id);
+    const place = this.places.get(host)?.get(id);
     if (!place) throw new Error('No berth ' + id + ' at ' + host);
     return place;
+  }
+
+  // The angle of a place at a clock time: that of its `fix`, and no more of it.
+  private angleAt({ circle }: Place, rate: number, time: number) {
+    return circle.angle + rate * (time - circle.from);
   }
 
   // A place at a clock time: its fix on its circle and its point in km.
@@ -327,7 +345,7 @@ export class TrafficSchedule {
     const here = this.place(hostId, placeId);
     const [least, most] = runner.dwell;
     const ready = arrive + arrivalOps + mix(least, most, this.roll(runner, call, 'dwell')) + departOps;
-    const worlds = Object.keys(runner.calls);
+    const worlds = this.worlds.get(runner)!;
     let move: Hop | Transit;
     if (runner.sweep) {
       // Out and back to her own berth: a longer lap loses exactly one turn.
@@ -346,40 +364,45 @@ export class TrafficSchedule {
     } else if (worlds.length > 1) {
       move = this.cross(runner, ready, hostId, here, worlds[(worlds.indexOf(hostId) + 1) % worlds.length]);
     } else {
-      const others = runner.calls[hostId].filter((id) => id !== placeId);
-      const fresh = others.filter((id) => id !== came);
-      const ways = (fresh.length ? fresh : others)
-        .map((id) => this.hop(host, here, this.place(hostId, id), ready))
-        .filter((way) => !!way)
-        .sort((a, b) => a.until - b.until);
-      const way = ways[0];
+      // The soonest in of the berths she did not just come from. Where there is no other, she goes back.
+      const calls = runner.calls[hostId];
+      const back = !calls.some((id) => id !== placeId && id !== came);
+      let way: Way | undefined;
+      for (const id of calls) {
+        if (id === placeId || (id === came && !back)) continue;
+        const next = this.hop(host, here, this.place(hostId, id), ready);
+        if (next && (!way || next.until < way.until)) way = next;
+      }
       if (!way) throw new Error(runner.id + ' has nowhere to go from ' + placeId);
-      move = { kind: 'hop', host: hostId, origin: placeId, sweep: false, ...way };
+      const { from, until, target } = way;
+      move = { kind: 'hop', host: hostId, origin: placeId, sweep: false, from, until, target, leg: way.leg() };
     }
     const visit: Visit = { kind: 'visit', from: arrive, until: move.from, host: hostId, place: placeId, call, came };
     return [visit, move] as const;
   }
 
   // The transfer from one berth to another round one world, leaving at the
-  // first window from `ready`.
-  private hop(host: Host, here: Place, there: Place, ready: number) {
-    const ring = host.period;
-    const from: Circle = { ...here.circle, from: ready, angle: fix(here.circle, ready, ring).angle };
+  // first window from `ready`. A chain is hundreds of these a month, and most
+  // are looked at and passed over: only the one she takes gets its leg drawn.
+  private hop(host: Host, here: Place, there: Place, ready: number): Way | undefined {
+    const ring = host.period,
+      rate = this.rates.get(here)!;
+    const from: Circle = { ...here.circle, from: ready, angle: this.angleAt(here, rate, ready) };
     if (Math.abs(here.circle.radius - there.circle.radius) < 1e-6) {
       // One orbit: gain the gap on a shorter lap, or lose the rest of the turn on a longer one.
-      const gap = wrap(fix(there.circle, ready, ring).angle - from.angle);
-      const laps = [gap, gap - TAU]
-        .flatMap((shift) =>
-          Array.from({ length: phasingLimits.laps }, (_, i) => phasing(from, shift, i + 1, ready, ring)),
-        )
-        .filter(([leg]) => leg.r2 >= phasingLimits.min && leg.r2 <= phasingLimits.max)
-        .sort((a, b) => a[0].until - b[0].until)[0];
-      return laps && { from: ready, until: laps[0].until, target: there.id, leg: laps[0] as Leg };
+      const gap = wrap(this.angleAt(there, this.rates.get(there)!, ready) - from.angle);
+      const best = soonestPhasing(from, [gap, gap - TAU], phasingLimits, ready, rate);
+      return best && { from: ready, until: best.until, target: there.id, leg: () => phasing(from, best.shift, best.laps, ready, ring)[0] };
     }
     const wait = phasingWait(here.circle, there.circle, ready, ring);
     if (wait === undefined) return;
-    const [leg] = transfer(from, there.circle.radius, ready + wait, ring);
-    return { from: ready + wait, until: leg.until, target: there.id, leg: leg as Leg };
+    const depart = ready + wait;
+    return {
+      from: depart,
+      until: depart + transferTime(from.radius, there.circle.radius, ring),
+      target: there.id,
+      leg: () => transfer(from, there.circle.radius, depart, ring)[0],
+    };
   }
 
   // A run to another world. She leaves when her berth faces it and makes for
@@ -430,6 +453,13 @@ export class TrafficSchedule {
   segment(id: string, time: number): Segment {
     const runner = this.byId.get(id);
     if (!runner) throw new Error('No runner ' + id);
+    const chain = this.follow(runner, time);
+    return chain.find((leg) => time < leg.until) ?? chain[0];
+  }
+
+  // Her chain, planned on to a clock time, or as far as she gets before `enough` says to stop.
+  private follow(runner: Runner, time: number, enough?: () => boolean) {
+    const { id } = runner;
     let chain = this.chains.get(id);
     if (!chain || time < chain[0].from) {
       const [host, place] = runner.home;
@@ -443,8 +473,32 @@ export class TrafficSchedule {
       chain.push(...this.plan(runner, move.until, host, place, visit.call + 1, visit.place));
       // A long watch keeps only the recent calls. An earlier time plans again from the start.
       if (chain.length > 48 && time > 0) chain.splice(0, 24);
+      if (enough?.()) break;
     }
-    return chain.find((leg) => time < leg.until) ?? chain[0];
+    return chain;
+  }
+
+  // Who is next to be planned ahead, and the clock time the last round went up to.
+  private round = { next: 0, time: -Infinity };
+  /**
+   * Plan for a few milliseconds, so that the first look at the ships does not wait for two years of their calls.
+   * It changes nothing anybody sees. True when every ship is planned up to `time`, give or take a day.
+   */
+  ahead(time: number, ms: number): boolean {
+    const { round, runners } = this;
+    if (round.next === runners.length && time > round.time + 86_400) round.next = 0;
+    if (round.next === 0) round.time = time;
+    if (round.next === runners.length) return true;
+    const end = performance.now() + ms;
+    let calls = 0;
+    const late = () => ++calls % 16 === 0 && performance.now() >= end;
+    while (round.next < runners.length) {
+      const runner = runners[round.next];
+      if (!runner.lead && this.follow(runner, time, late).at(-1)!.until <= time) return false;
+      round.next++;
+      if (performance.now() >= end) break;
+    }
+    return round.next === runners.length;
   }
 
   // Where a call puts her about the station, and what she is doing there.

@@ -5,7 +5,7 @@ import {
 import { beltReach, beltReaches, inRing } from '~/lib/flight/belt-reaches';
 import { cometOf, skyParts, type SkyPart } from '~/lib/flight/comets';
 import { farReaches } from '~/lib/flight/far-reaches';
-import { BELT_EPOCH, beltSwarm, beltTones, farSwarm, farTones, farWorlds, isFarPlace, levelAt, postSpots, reachSpan, seenKm, standAt, standFor, type BeltLevel, type ClusterMark, type Spot } from '~/lib/uncharted/belt-chart';
+import { BELT_EPOCH, beltSwarm, beltTones, farPorts, farSwarm, farTones, farWorlds, isFarPlace, isFarPort, levelAt, partOf, postSpots, reachSpan, seenKm, standAt, standFor, type BeltLevel, type ClusterMark, type Spot } from '~/lib/uncharted/belt-chart';
 import { daysFrom } from '~/lib/uncharted/comet-path';
 import { placeAu } from '~/lib/uncharted/legs';
 import type { LookKind } from '~/lib/uncharted/types';
@@ -113,12 +113,13 @@ function ringTexture() {
   return new CanvasTexture(canvas);
 }
 
-export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, marks: Map<string, HTMLElement>, wake: () => void, closest: () => void): BeltStage {
+export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, marks: Map<string, HTMLElement>, wake: () => void, closest: () => void, farthest: () => void): BeltStage {
   const light = handheld();
   const scene = new Scene(), camera = new PerspectiveCamera(FOV, 1, 0.01, 200);
   const input = new OrbitInput(el, wake, closest), resize = new ResizeObserver(wake);
   resize.observe(el);
   input.minPolar = 0.02;
+  input.onFarZoom = farthest;
   input.maxDistance = 21;
   input.maxPolar = Math.PI - 0.1;
   input.zoomFrequency = 4.4;
@@ -436,6 +437,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     if (Math.abs(jd - skyDay) < 2e-4) return;
     skyDay = jd;
     for (const id of lanterns.keys()) sites.set(id, id.startsWith('post/') ? postSpots[id.slice(5) as SkyPart] : placeAu(id, jd));
+    for (const [port, world] of Object.entries(farPorts)) sites.set(port, sites.get(world)!);
   }
   /** The comets of this moment: new ones are made, and those nobody sees any more are let go. */
   function follow(p: BeltPicture) {
@@ -450,7 +452,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       sites.set(id, one.at);
     }
   }
-  const spotOf = (p: BeltPicture): Spot => ({ arm: beltReach(p.pick)?.arm, au: Math.hypot(...(sites.get(p.pick) ?? [0, 0, 0])) });
+  const spotOf = (p: BeltPicture): Spot => ({ arm: partOf(p.pick), au: Math.hypot(...(sites.get(p.pick) ?? [0, 0, 0])) });
   /** A place on the circle the reaches lie on, so many degrees ahead of Ceres. */
   const ringOrder = ['ceres', ...[...beltReaches].sort((a, b) => ((a.turn + 360) % 360) - ((b.turn + 360) % 360)).map((r) => r.id)];
   function onRing(turn: number): V3 {
@@ -471,7 +473,8 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   /** What the picture turns about when the eye is this far off: the Sun, then the middle of the way round, then the
    * place itself. What is left of the way shrinks with the distance, so the place never leaves the picture. */
   function middle(p: BeltPicture, far: number, out: Vector3) {
-    const at = sites.get(p.pick) ?? sites.get('ceres')!, reach = beltReach(p.pick);
+    // A port out there is seen with the whole of it round the Sun.
+    const at = (isFarPort(p.pick) ? undefined : sites.get(p.pick)) ?? sites.get('ceres')!, reach = beltReach(p.pick);
     if (reach && !inRing(reach)) {
       // Out there the Sun stays in the picture as well, at the far end of the way.
       const comet = reach.arm === 'comet', arm = standAt('arm', [], spotOf(p)), close = comet ? arm * 0.2 : standAt('reach', p.clusters) * 1.6;
@@ -539,7 +542,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
 
     // ── The camera ──
     // A world has no buoys to come down to.
-    input.minDistance = reach ? Math.min(0.0002, span * 0.5) : 0.5;
+    input.minDistance = reach ? Math.min(0.0002, span * 0.5) : isFarPort(p.pick) ? 6 : 0.5;
     input.maxDistance = p.far ? 190 : 21;
     const want = p.level + '/' + p.pick + '/' + p.asked;
     if (!ready) {
@@ -637,14 +640,15 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     // ── Lights: as large on the screen from everywhere ──
     sun.scale.setScalar(Math.min(1.7, 0.5 + distance * 0.13));
     core.scale.setScalar(Math.max(0.12, pixel * 46));
+    const lit = isFarPort(p.pick) ? farPorts[p.pick] : p.pick;
     for (const [id, lamp] of lanterns) {
       lamp.position.set(...sites.get(id)!);
       const big = id === 'jupiter' ? 30 : id === 'ceres' ? 26 : lanterns.size && id.includes('-') ? 15 : 17;
       // Far from what is looked at a light is farther off, and smaller for it.
       const off = w.copy(lamp.position).sub(pivot).sub(camera.position).length() / (distance * fit);
-      lamp.scale.setScalar(pixel * big * (id === p.pick ? 1.25 : 1) * Math.max(1, off * 0.92));
+      lamp.scale.setScalar(pixel * big * (id === lit ? 1.25 : 1) * Math.max(1, off * 0.92));
       const shows = isFarPlace(id) ? (p.far && (!id.startsWith('post/') || p.posts.includes(id.slice(5) as SkyPart)) ? outer : 0) : id === 'jupiter' ? 1 : inner;
-      lamp.material.opacity = id === p.pick && reach ? wide : id === p.pick ? 1 : shows;
+      lamp.material.opacity = id === p.pick && reach ? wide : id === lit ? 1 : shows;
       lamp.visible = lamp.material.opacity > 0.01;
     }
     for (const rail of rails) rail.visible = p.layers.orbits;
@@ -754,20 +758,25 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       const ring = id.startsWith('ring') && beltReach(p.pick) && !fallers.has(p.pick) ? Number(id.slice(5)) : 0;
       const at: V3 | undefined = ring ? onScale(sites.get(p.pick)!, ring) : id === 'ship' ? p.ship : cluster ? sites.get(p.pick) && add(sites.get(p.pick)!, cluster.off) : sites.get(id);
       const spot = at && project(...at, rect);
-      const shows = id === p.pick || id === 'ship' || cluster || ring || fallers.has(id) ? 1 : isFarPlace(id) ? (!id.startsWith('post/') || p.posts.includes(id.slice(5) as SkyPart) ? shine.outer : 0) : id === 'jupiter' ? 1 : shine.inner;
-      const seen = !!spot?.on && shows > 0.5 && (id === p.pick || !behindSun(at!, spot.x, spot.y)) && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
+      const shows = id === p.pick || id === 'ship' || cluster || ring || fallers.has(id) ? 1 : isFarPlace(id) ? (!id.startsWith('post/') || p.posts.includes(id.slice(5) as SkyPart) ? shine.outer : 0) : id === 'jupiter' || id === 'callisto' ? 1 : shine.inner;
+      const seen = !!spot?.on && shows > 0.5 && (id === p.pick || !behindSun(at!, spot.x, spot.y)) && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 4 && spot.y < rect.height - p.clear.bottom + 10;
       mark.style.visibility = seen ? 'visible' : 'hidden';
       if (!seen || mark.dataset.off === 'true' || mark.dataset.off === '') {
         if (seen) mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
         continue;
       }
       mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
-      const wide = (Number(mark.dataset.long) || 9) * 7.1 + 22, box = { x: spot.x + 6, y: spot.y - 13, w: wide, h: 26 };
-      const left = box.x + wide > rect.width - p.clear.right - 4;
-      if (left) box.x = spot.x - 6 - wide;
-      const hit = taken.some((o) => o.x < box.x + box.w && o.x + o.w > box.x && o.y < box.y + box.h && o.y + o.h > box.y);
-      mark.dataset.side = left ? 'left' : 'right';
+      const wide = (Number(mark.dataset.long) || 9) * 7.1 + 22;
+      const beside = (side: string) => ({ side, x: side === 'left' ? spot.x - 6 - wide : spot.x + 6, y: spot.y - 13, w: wide, h: 26 });
+      const fits = (b: { x: number }) => b.x >= p.clear.left + 2 && b.x + wide <= rect.width - p.clear.right - 4;
+      const free = (b: { x: number; y: number }) => !taken.some((o) => o.x < b.x + wide && o.x + o.w > b.x && o.y < b.y + 26 && o.y + o.h > b.y);
+      // It stays on the side it is on for as long as there is room, then tries the other.
+      const held = beside(mark.dataset.side ?? 'right'), other = beside(held.side === 'left' ? 'right' : 'left');
+      const box = [held, other].find((b) => fits(b) && free(b)) ?? [beside('right'), beside('left')].find(fits) ?? beside('right'), hit = !free(box);
+      mark.dataset.side = box.side;
       mark.dataset.bare = hit ? 'true' : 'false';
+      // Of two lights on top of each other, a tap is for the one that has its name.
+      mark.style.zIndex = hit ? '' : '1';
       taken.push(hit ? { x: spot.x - 7, y: spot.y - 7, w: 14, h: 14 } : box);
     }
   }

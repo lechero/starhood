@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reachIds } from '../flight/belt-reaches';
-import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, farSwarm, gapAt, gaps, isBeltPlace, levelsFor, seenKm, standAt, standFor, surveyed, swarmAt } from './belt-chart';
+import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, farPorts, farSwarm, gapAt, gaps, isBeltPlace, isFarPlace, levelsFor, partOf, seenKm, standAt, standFor, surveyed, swarmAt } from './belt-chart';
+import { farTownIds } from './types';
 import { clustersAt } from './belt-scout';
 import { newGame } from './game';
 import { longitude, placeAu } from './legs';
@@ -112,5 +113,18 @@ describe('the picture past Neptune', () => {
     expect(levelsFor('ahead', true)).toEqual(['reach', 'arm', 'belt', 'far']);
     expect(levelsFor('kuiper', true)).toEqual(['reach', 'arm', 'far']);
     expect(levelsFor('comet', false)).toEqual(['arm', 'belt']);
+    expect(levelsFor('port', true)).toEqual(['belt', 'far']);
+  });
+  it('has every port past the belt on it, beside the light of its planet', () => {
+    expect(Object.keys(farPorts).sort()).toEqual([...farTownIds].sort());
+    for (const id of farTownIds) {
+      const [x, y, z] = placeAu(id, USUAL_JD), [u, v, w] = placeAu(farPorts[id], USUAL_JD);
+      // A hundredth of the picture at most.
+      expect(Math.hypot(x - u, y - v, z - w), id).toBeLessThan(0.05);
+      expect(partOf(id)).toBe('port');
+      // Jupiter is in the picture of the belt already.
+      expect(isFarPlace(id), id).toBe(id !== 'callisto');
+    }
+    expect(partOf('ceres')).toBeUndefined();
   });
 });

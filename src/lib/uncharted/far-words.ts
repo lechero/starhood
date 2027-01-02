@@ -12,7 +12,7 @@ type Dock = Keeper<'yard', 'craft' | 'craftSold' | 'cradles'>;
 const solveig: Keeper<'harbour'> = {
   greet: [
     'Badge on the counter, Captain. First the dose, then the ship.',
-    'Low dose. So you came in from the right side. Most people find out which side that is.',
+    'A dose, and a small one. So you came in from the right side. Most people find out which side that is.',
     'Welcome to the one big moon with a dose you can live with. We put the harbour here for a reason.',
   ],
   harbour: {
@@ -22,7 +22,7 @@ const solveig: Keeper<'harbour'> = {
     wages: ['Good. People who work at this dose like to be paid on the day.'],
     renamed: ['New name, same badge. The dose stays with the crew, not with the name.'],
     full: ['She is full. That is the only thing here you cannot overdose on.'],
-    short: ['Your dose is low and so is your purse. I can only be pleased about one.'],
+    short: ['Your dose is small and so is your purse. I can only be pleased about one.'],
     unpaid: ['Docking fees first. I do not let a ship out with an open fee or an unread dose.'],
   },
 };
