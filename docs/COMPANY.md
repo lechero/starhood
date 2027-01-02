@@ -53,8 +53,42 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 | Centipede | 520 pods | × 0.7 | 20 cr | × 1.9 | × 0.5 | Ore, by the hill. Nothing that minds the cold. |
 | Abacus | 270 pods | × 1.25 | 18 cr | × 2.8 | × 0.5 | Long loops with many stops. She counts, and never rounds. |
 | Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
+| Albatross | 420 pods | × 0.8 | 52 cr | × 3.4 | × 2 | Freight to where the Sun is a star. |
+| Scarab | 60 pods | × 1.25 | 26 cr | × 2.6 | × 1.5 | A piece of our own rock, and the way home. |
+| Samovar | 420 pods | × 1 | 18 cr | × 2 | × 1 | Ice at one end, propellant at the other. |
+| Dormouse | 180 berths | × 1 | 24 cr | × 2.2 | × 3 | People with a long way to go and a book they have read. |
 
 A Centipede carries ore, metals, hard alloy, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
+
+### The far lanes
+
+To Jupiter and back takes a Mule most of a year, and to Neptune and back more than four. Four classes do something on such a way that is worth little on a short one. It stands under her figures at the dealer's, on the slip and on her line. The rules are in `far-lanes.ts`.
+
+- **Albatross** burns for the first thirty days of a Mule and coasts the rest, 1.9 times as fast as her speed says. Coasting takes no fuel, and most of her crew sleeps: wages are 30%. On a short way she never gets past the slow part.
+- **Scarab** ropes a piece of the rock itself when she casts off from a base of ours with a shaft, if that stop loads what the base makes: 5 pods for every day a Mule would take, up to 800. It hangs in her net and takes no room in her hold. Only what melts or crumbles can be roped: ice, hydrated ore, basalt, ammonia salts, tar, and what the far rocks have of that kind. Of goods over 200 cr a pod the piece is smaller, by as much as they are dearer. With a full net she flies at 55% of her speed. The rock has no less for it, and the bunker stays as it is.
+- **Samovar** makes propellant of the ice aboard, 5 pods a day, and 95 come out of 100. She does it where the port she calls at pays more for propellant. Her own engine runs on the ice too: with enough of it aboard she buys no fuel.
+- **Dormouse** puts her passengers to sleep on a way of 40 Mule days or more. They pay four fifths of a ticket, and wait up to 300 days for a berth where others give up after 60. On a shorter way nobody lies down, and she has room for 16.
+
+What each class brings in a day on the best line for her, near by, farther off and to Jupiter, and the days until ship and works are paid for. All have the same rock near Ceres and the same purse. The table comes from `scripts/uncharted-company.ts --only=classes`.
+
+| Class | Ship and works | Near | Paid after | Middle | Paid after | Far | Paid after | Hired out |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mule | 7,400 cr | 303 cr | 24 days | 132 cr | 56 days | 214 cr | 35 days | 80 cr |
+| Pelican | 9,770 cr | 41 cr | 241 days | 98 cr | 100 days | 43 cr | 226 days | 81 cr |
+| Starling | 10,260 cr | 67 cr | 152 days | 179 cr | 57 days | 131 cr | 78 days | 99 cr |
+| Ox | 15,900 cr | 287 cr | 55 days | 182 cr | 87 days | 284 cr | 56 days | 160 cr |
+| Whippet | 5,840 cr | 256 cr | 23 days | 174 cr | 34 days | 313 cr | 19 days | 56 cr |
+| Whippet, liner | 6,680 cr | 79 cr | 84 days | 113 cr | 59 days | 104 cr | 64 days | 60 cr |
+| Parasol | 16,180 cr | 24 cr | 680 days | 70 cr | 233 days | 31 cr | 523 days | 136 cr |
+| Centipede | 19,820 cr | 102 cr | 195 days | 102 cr | 194 days | 107 cr | 186 days | 208 cr |
+| Abacus | 29,320 cr | 275 cr | 106 days | 242 cr | 121 days | 375 cr | 78 days | 208 cr |
+| Windjammer | 74,000 cr | 97 cr | 765 days | 205 cr | 361 days | 487 cr | 152 days | 400 cr |
+| Albatross | 43,520 cr | 201 cr | 217 days | 212 cr | 205 days | 531 cr | 82 days | 288 cr |
+| Scarab | 25,180 cr | 241 cr | 104 days | 346 cr | 73 days | 201 cr | 126 days | 192 cr |
+| Samovar | 25,330 cr | 29 cr | 862 days | 178 cr | 142 days | 93 cr | 271 days | 167 cr |
+| Dormouse | 39,200 cr | 10 cr | never | 315 cr | 125 days | 294 cr | 133 days | 258 cr |
+
+Near is Ceres to a rock beside it, or Highport to the Moon. Middle is Highport to Mars, Ceres or the rock, or Ceres to Vesta. Far is a port at Jupiter that pays 1.8 times what Pallas does: a stand-in, until the script finds a real one. A cheap ship is paid for first wherever she flies, but there are papers for only so many ships. So a small company wants a Whippet and a Mule, and a large one wants what brings in most on each paper: near by a Mule, in the middle a Scarab with ice or a Dormouse, far out an Albatross.
 
 ## Passengers
 
@@ -185,6 +219,10 @@ The **slip** builds ships to the old drawings, with nothing worn. You choose the
 | Parasol | fuel tender | 14 machinery, 24 metals, 4 electronics | 40 days | A shipper |
 | Centipede | freighter | 8 machinery, 48 metals, 4 electronics | 45 days | A shipper |
 | Abacus | freighter | 20 machinery, 40 metals, 12 electronics | 65 days | A house |
+| Scarab | freighter | 14 machinery, 30 metals, 4 electronics, 16 hard alloy, 8 drill heads | 55 days | A house |
+| Samovar | fuel tender | 18 machinery, 34 metals, 6 electronics, 8 glass, 10 hard alloy | 60 days | A house |
+| Dormouse | excursion liner | 16 machinery, 36 metals, 12 electronics, 12 air filters, 10 glass, 6 medicine | 75 days | A house |
+| Albatross | freighter | 24 machinery, 60 metals, 10 electronics, 12 solar sheet, 16 hull sections | 90 days | A house |
 | Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.

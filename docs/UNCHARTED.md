@@ -683,6 +683,8 @@ Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has th
 
 To a captain with a [company](COMPANY.md) they also show what stands at the back: Ozan one more, a Whippet or a Parasol, and The Receivers two, a Centipede among them as a rule. Nobody sells an Abacus or a Windjammer. Those come off a slip of your own.
 
+The last four classes below are ships of [the far lanes](COMPANY.md#the-far-lanes). A company that is a house or more finds one of them at The Receivers. The two camps at Jupiter show a shipper two each, a fifth off: Widow Achterberg at Greek Camp has the Albatross and the Scarab, The Night Shift at Trojan Camp the Dormouse and the Samovar. Any captain who gets that far can buy an old hull there as well.
+
 | Class | What she was | Length | As good as new | What can be made of her |
 | --- | --- | --- | --- | --- |
 | Mule | short-haul freighter | 90 m | 4,200 cr | freighter, laboratory |
@@ -695,6 +697,10 @@ To a captain with a [company](COMPANY.md) they also show what stands at the back
 | Centipede | ore train | 330 m | 11,500 cr | freighter, greenhouse |
 | Abacus | container ship | 250 m | 21,000 cr | freighter |
 | Windjammer | flagship | 520 m | 58,000 cr | freighter |
+| Albatross | long hauler | 300 m | 32,000 cr | freighter |
+| Scarab | comet tug | 140 m | 17,500 cr | freighter |
+| Samovar | ice breaker | 200 m | 17,500 cr | fuel tender |
+| Dormouse | sleeper liner | 230 m | 26,000 cr | excursion liner |
 
 None is as good as new. **Sound** says how much of her is. A low number makes her cheaper to buy and dearer to rebuild.
 

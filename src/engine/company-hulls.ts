@@ -8,11 +8,11 @@ import { roundRect, type P, type StationKit } from './station-kit';
 // finds at a dealer's is drawn without a use as she stands on the slip.
 
 const { white, cream, alloy, steel, iron, dark, soot, rust, bare, primer, cloth, gold, amber, warm, red, green, leaf, lime, flame } = paints;
-const around = (n: number, r: number, y: number, turn = 0): P[] =>
+export const around = (n: number, r: number, y: number, turn = 0): P[] =>
   Array.from({ length: n }, (_, i) => { const a = turn + (TAU * i) / n; return [r * Math.cos(a), y, r * Math.sin(a)]; });
 
 /** A skin over sections of a hull: where each is, how wide, how high, and how far it is lifted. */
-function loft(k: StationKit, sections: [y: number, w: number, h: number, z: number, round?: number][], tone: number, glow = 0) {
+export function loft(k: StationKit, sections: [y: number, w: number, h: number, z: number, round?: number][], tone: number, glow = 0) {
   const rings = sections.map(([y, w, h, z, round = 0.6]) => roundRect(0, y, z, w, h, Math.min(w, h) * round, k.seg(5, 3)));
   k.patch(rings, tone, glow, true);
   for (const end of [rings[0], rings.at(-1)!]) k.fan(end, tone, glow);

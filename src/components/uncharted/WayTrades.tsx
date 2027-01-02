@@ -230,7 +230,7 @@ export function WayWorks(props: TradeProps) {
     <div class="uc-way-page">
       <Show when={!waiting().length}>
         <p class="uc-way-lead"><Icon name="bench" size={18} />
-          {busy().length ? 'Nothing here waits for an order.' : 'Bring them an old ship, and they make something of her. The dealers at Dust Roads and Mothball Row have plenty.'}</p>
+          {busy().length ? 'Nothing here waits for an order.' : 'Bring them an old ship, and they make something of her. The dealers at Dust Roads and Mothball Row have plenty, and so have the camps at Jupiter.'}</p>
       </Show>
       <For each={waiting()} keyed={(ship) => ship.id}>{(ship) =>
         <article class="uc-oldship" data-open>

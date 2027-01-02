@@ -1,8 +1,10 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,classes,bases,chains,ships,refits,plants,makers]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
-// earns when she is hired out. `bases`: what a base adds once it has plants,
+// earns when she is hired out. `classes`: the same for every class, on her best
+// line near by, farther off and to Jupiter, and the days until she is paid for;
+// `--each=1` names the line. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
 // what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
 // enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
@@ -18,14 +20,15 @@ import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
-import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { hullClasses, hullIds, uses } from '../src/lib/uncharted/old-hulls';
 import { orderRefit, refitOffer } from '../src/lib/uncharted/refit-orders';
 import { slotIds, withStep } from '../src/lib/uncharted/refits';
-import { storePrice } from '../src/lib/uncharted/goods';
+import { prices, storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
-import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
+import { towns } from '../src/lib/uncharted/towns';
+import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
 const DAYS = Number(flag('days') ?? 1_000), SEEDS = Number(flag('seeds') ?? 7);
@@ -71,6 +74,39 @@ if (!only || only.includes('lines')) {
       return { day: (total(end) - total(game)) / DAYS, loops: end.company!.lines[0].loops };
     });
     console.log('  ' + (ore + ', ').padEnd(13) + name.padEnd(24) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
+  }
+}
+if (!only || only.includes('classes')) {
+  // The far port is the one at Jupiter, once it is charted. Until then Pallas Freehold is moved there for this run, with the shelves such a place would have.
+  const jupiter = (townIds as readonly string[]).includes('callisto') ? ('callisto' as TownId) : 'pallas-freehold';
+  if (jupiter === 'pallas-freehold') {
+    Object.assign(towns[jupiter], { world: 'callisto', au: 5.2, sells: ['ice', 'ammonia', 'hydrate'], wants: ['food', 'machinery', 'propellant', 'metals', 'electronics', 'cells', 'filters', 'ceramics', 'optics', 'medicine', 'glass', 'plastics', 'alloy', 'sheet', 'iron-nickel', 'basalt', 'tar', 'cobalt'] });
+    for (const goods of Object.keys(prices[jupiter]) as GoodsId[]) prices[jupiter][goods]![0] *= towns[jupiter].sells.includes(goods) ? 0.6 : 1.8;
+  }
+  const trade = (at: string): Stop => ({ at, loads: ['needs', 'trade'] }), own = (at: string): Stop => ({ at, loads: ['makes'] });
+  const ways: [string, ((site: string) => Stop[])[]][] = [
+    ['near', [(s) => [trade('occator'), own(s)], () => [trade('highport'), trade('shackleton')]]],
+    ['middle', [(s) => [trade('highport'), own(s)], () => [trade('highport'), trade('occator')], () => [trade('highport'), trade('phobos-yard')], () => [trade('occator'), trade('rheasilvia')]]],
+    ['far', [(s) => [trade(jupiter), own(s)], () => [trade('highport'), trade(jupiter)], () => [trade('occator'), trade(jupiter)], (s) => [trade('highport'), own(s), trade(jupiter)]]],
+  ];
+  const games = (['iron-nickel', 'ice'] as GoodsId[]).map((ore) => [ore, Array.from({ length: Math.min(SEEDS, 5) }, (_, i) => begin(i + 1, ore, 90_000, 60_000))] as const);
+  const stops = (list: Stop[], site: string) => list.map((s) => (s.at === site ? 'rock' : s.at)).join('–');
+  console.log('\nEvery class on her best line, credits a day over ' + DAYS + ' days, the middle of ' + Math.min(SEEDS, 5) + ' saves, and the days until she has paid for herself, freighter works and all.');
+  console.log('  ' + 'class'.padEnd(13) + 'price'.padStart(7) + ways.map(([name]) => name.padStart(8) + 'days'.padStart(6)).join('') + '   hired');
+  for (const id of hullIds) for (const use of (['freighter', 'tanker', 'liner'] as const).filter((u) => hullClasses[id].trim && hullClasses[id].uses.includes(u))) {
+    const kind = hullClasses[id], price = kind.price + uses[use].price * kind.size;
+    // A far loop is most of a year, so it gets three times the days: else half of what she earns is still under way at the end.
+    const best = ways.map(([name, lines]) => lines.flatMap((stopsOf) => games.flatMap(([ore, saves]) => {
+      // A line without the rock is the same line with the other rock.
+      if (ore === 'ice' && !stopsOf('rock').some((s) => s.at === 'rock')) return [];
+      const rows = saves.map(({ game, site }) => {
+        const known: Game = { ...game, tally: { ...game.tally, visited: [...new Set([...game.tally.visited, 'rheasilvia' as TownId, jupiter])] }, oldShips: game.oldShips!.map((s) => (s.id === VI.id ? { ...s, hull: id, use } : s)) };
+        const begun = startLine(known, VI.id, stopsOf(site));
+        return 'no' in begun ? -Infinity : (total(run(begun.game, name === 'far' ? 3 * DAYS : DAYS)) - total(known)) / (name === 'far' ? 3 * DAYS : DAYS);
+      });
+      return [{ day: mid(rows), line: ore + ' ' + stops(stopsOf('rock'), 'rock') }];
+    })).sort((a, b) => b.day - a.day)[0]);
+    console.log('  ' + (kind.name + (kind.uses.length > 1 && use !== 'freighter' ? ', ' + use : '')).padEnd(20) + String(price).padStart(0) + best.map((b) => String(Math.round(b.day)).padStart(8) + (b.day > 0 ? String(Math.round(price / b.day)) : '-').padStart(6)).join('') + String(Math.round(uses[use].earns * kind.size)).padStart(8) + (flag('each') ? '   ' + best.map((b) => b.line).join(' | ') : ''));
   }
 }
 /** One more Mule, paid for. */

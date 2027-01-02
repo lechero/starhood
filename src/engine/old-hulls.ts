@@ -1,6 +1,7 @@
 import { TAU } from '../lib/astro/constants';
 import type { HullId } from '../lib/uncharted/old-hulls';
 import { companyHull, companyShapes, isCompanyHull } from './company-hulls';
+import { deepHull, deepShapes, isDeepHull } from './deep-hulls';
 import { refits } from './hull-refits';
 import { hullTools, paints, sides, type HullLook, type Shape } from './hull-tools';
 import { StationKit, type P } from './station-kit';
@@ -21,6 +22,7 @@ export const hullShapes: Record<HullId, Shape> = {
   ox: { w: 30, h: 24, stern: -104, bow: 106, paint: 0x84503b, fresh: 0xd76a3a },
   cathedral: { w: 44, h: 44, stern: -205, bow: 214, paint: 0x8d8674, fresh: 0xd9c184 },
   ...companyShapes,
+  ...deepShapes,
 };
 
 export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}) {
@@ -28,6 +30,7 @@ export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}) {
   const t = hullTools(k, shape, look);
   if (look.fit) refits(k, hull, t, look.fit, shape.fresh);
   if (isCompanyHull(hull)) return companyHull(k, hull, t);
+  if (isDeepHull(hull)) return deepHull(k, hull, t);
   const { use, old, flies, sheeted, sketched, wear, coat, plain, trim, r, steps, girder, barrel, patches, lamp, lit, bell, dock, mast, wing, garden, science, sheet } = t;
 
   if (hull === 'mule') {

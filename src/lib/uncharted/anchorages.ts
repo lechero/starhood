@@ -26,6 +26,8 @@ export interface Dealer {
   asks: number;
   /** What is brought out from the back for a captain with a company: ships a month, and the classes among them. */
   also?: { ships: number; hulls: readonly HullId[] };
+  /** What lies farther back: ships of the far lanes, for a company of this rank. */
+  deep?: { ships: number; hulls: readonly HullId[]; rank: number };
 }
 
 export interface Anchorage {
@@ -153,6 +155,7 @@ const table: Record<string, Anchorage> = {
       hulls: ['cathedral', 'ox', 'pelican', 'starling', 'mule', 'ox', 'cathedral'],
       asks: 0.8,
       also: { ships: 2, hulls: ['centipede', 'parasol', 'whippet', 'centipede'] },
+      deep: { ships: 1, hulls: ['dormouse', 'scarab', 'samovar', 'albatross'], rank: 2 },
     },
   },
   'sun-earth-l5': {
@@ -205,6 +208,14 @@ const table: Record<string, Anchorage> = {
     repair: 11,
     yard: 0,
     ports: everywhere,
+    dealer: {
+      name: 'Widow Achterberg',
+      word: 'Far-lane ships, Captain. They come in slowly, and I am in no hurry either. Sit down.',
+      ships: 1,
+      hulls: ['ox', 'cathedral', 'pelican'],
+      asks: 0.8,
+      deep: { ships: 2, hulls: ['albatross', 'scarab'], rank: 1 },
+    },
   },
   'sun-jupiter-l5': {
     role: 'Raft town',
@@ -214,6 +225,14 @@ const table: Record<string, Anchorage> = {
     repair: 11,
     yard: 0,
     ports: everywhere,
+    dealer: {
+      name: 'The Night Shift',
+      word: 'Whoever sleeps past their stop leaves us the ship. That is the rule here. We made it.',
+      ships: 1,
+      hulls: ['pelican', 'mule', 'starling'],
+      asks: 0.8,
+      deep: { ships: 2, hulls: ['dormouse', 'samovar'], rank: 1 },
+    },
   },
   // The camps of the long belt, a sixth and a third of the way round from Ceres.
   'ahead-60': {

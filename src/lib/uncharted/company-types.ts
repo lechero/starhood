@@ -31,6 +31,8 @@ export interface Cargo {
   for?: string;
   /** The port it was bought at, which does not get it back. */
   from?: string;
+  /** It hangs in the net of a tug, and not in her hold. */
+  net?: boolean;
 }
 /** Who is aboard a liner, and what each of them pays at the end of the trip. */
 export interface Guests { n: number; fare: number }
@@ -47,8 +49,8 @@ export interface Line {
   left: number;
   cargo: Cargo[];
   guests?: Guests;
-  /** What this trip costs. Her crew and the fuel are paid when she comes in. */
-  bill?: { wages: number; fuel: number };
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. */
+  bill?: { wages: number; fuel: number; ice?: number };
   since: number;
   /** Times round the loop, what this one has brought in so far, and when it began. */
   loops: number;

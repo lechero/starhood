@@ -5,7 +5,7 @@ import { lineOf } from '~/lib/uncharted/company-books';
 import type { Plan } from '~/lib/uncharted/company-plans';
 import type { Line, Stop } from '~/lib/uncharted/company-types';
 import { bestPlans, firstLoop, fleetOf, liesAt, loadsWords, loopOf, loopsToTry, shipState, signed, signOf, standing, stopNames } from '~/lib/uncharted/company-views';
-import { aboard, cargoWords, carries, ESCORT, shipOf } from '~/lib/uncharted/lines';
+import { aboard, cargoWords, carries, inNet, ESCORT, shipOf } from '~/lib/uncharted/lines';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
@@ -119,7 +119,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
       <Show when={!table()} fallback={<LineEditor game={game} ship={props.ship} from={table()!} run={props.run} done={() => edit(undefined)} />}>
         <LineLoop stops={loop().stops} at={loop().at} state={loop().state} label={props.ship.name + '. ' + loop().text + '. Her stops: ' + stopNames(game(), props.line.stops).join(', ') + '.'} />
         <dl class="uc-co-facts">
-          <div data-wide><dt>Aboard, {isLiner(props.ship) ? (props.line.guests?.n ?? 0) + ' of ' + carries(props.ship) + ' berths' : aboard(props.line) + ' of ' + carries(props.ship) + ' pods'}</dt><dd>{cargoWords(props.line)}</dd></div>
+          <div data-wide><dt>Aboard, {isLiner(props.ship) ? (props.line.guests?.n ?? 0) + ' of ' + carries(props.ship) + ' berths' : aboard(props.line) - inNet(props.ship, props.line) + ' of ' + carries(props.ship) + ' pods' + (inNet(props.ship, props.line) ? ', and her net' : '')}</dt><dd>{cargoWords(props.line)}</dd></div>
           <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={signOf(last().cr)}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
           <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
