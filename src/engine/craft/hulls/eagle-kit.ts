@@ -317,6 +317,8 @@ export type WingSkin = {
   slot: { fore: Flat; aft: Flat; hinge: number; level: (s: number) => number; climb: number };
   /** The level of the chine ahead of the slot. */
   chine: readonly Flat[];
+  /** How far the outer bottom, the bilge and the root of the wing are rounded, as trace() counts it. */
+  round?: readonly [number, number, number];
   step: number;
 };
 export type Zone = 'belly' | 'cheek' | 'under' | 'slot' | 'top' | 'inside';
@@ -324,7 +326,7 @@ export type Zone = 'belly' | 'cheek' | 'under' | 'slot' | 'top' | 'inside';
  * One thin skin from the lip of an intake round the cheek and out into the
  * wing, with a slot along its edge that the outer panel comes out of.
  */
-export function wingSkin({ sheet, edge, cheek, thick, rake, slot, chine, step }: WingSkin) {
+export function wingSkin({ sheet, edge, cheek, thick, rake, slot, chine, round = [0.42, 0.42, 0.3], step }: WingSkin) {
   const at = onSheet(sheet),
     first = cheek[0][0],
     last = cheek.at(-1)![0],
@@ -358,7 +360,7 @@ export function wingSkin({ sheet, edge, cheek, thick, rake, slot, chine, step }:
         [iy + (ey - iy) * 0.45, iz + (top - iz) * 0.45 + 3.2],
         [iy, iz],
       ],
-      [-1, 0.42, 0.42, 0.3, 0, -1, -1, 0, 0.42, -1],
+      [-1, ...round, 0, -1, -1, 0, 0.42, -1],
       5,
     );
   };
@@ -707,7 +709,27 @@ export function letters(on: Pen, text: string, [s, v]: Flat, height: number, way
   });
 }
 
-// Engines and intakes
+// Guns, engines and intakes
+
+/** The mouth of a railgun, with its coils lit from the breech. */
+export function bore(b: HullBuilder, muzzle: Vec3, size = 1) {
+  spin(
+    b,
+    muzzle,
+    [
+      [0.066, -0.16],
+      [0.066, -0.01],
+      [0.062, 0.02],
+      [0.05, 0.03],
+      [0.04, 0.02],
+      [0.036, -0.02],
+      [0.034, -0.3],
+      [0, -0.3],
+    ].map(([r, d]) => [r * size, d * size]),
+    (k) => (k < 3 ? steel : k < 5 ? gold : ice),
+    { n: 16, glow: (k) => (k > 5 ? 1.6 : 0) },
+  );
+}
 
 /**
  * A round nozzle in layers: the cowl lip, two rows of petals that lie over

@@ -44,7 +44,7 @@ export const eagle: CraftPlan = {
       width: 1.016,
       depth: 0.847,
       doors: 'split',
-      stations: 2,
+      stations: 1,
       size: 'XS',
     },
   ],

@@ -5,6 +5,7 @@ import { shutDoors } from '../craft/bay-kit';
 import {
   bendsOf,
   between,
+  bore,
   circle,
   close,
   flowing,
@@ -536,23 +537,7 @@ function guns(b: HullBuilder) {
       rows[0].map(([a, c, d]): Vec3 => [a, s * c, d]),
       navy,
     );
-    // The bore, with its coils lit from the breech.
-    spin(
-      b,
-      [muzzle, y, z],
-      [
-        [0.066, -0.16],
-        [0.066, -0.01],
-        [0.062, 0.02],
-        [0.05, 0.03],
-        [0.04, 0.02],
-        [0.036, -0.02],
-        [0.034, -0.3],
-        [0, -0.3],
-      ],
-      (k) => (k < 3 ? steel : k < 5 ? gold : ice),
-      { n: 16, glow: (k) => (k > 5 ? 1.6 : 0) },
-    );
+    bore(b, [muzzle, y, z]);
     if (!close()) continue;
     for (let k = 0; k < 4; k++) {
       const v = 118 + k * 8,
