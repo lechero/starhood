@@ -1,8 +1,9 @@
 import { G } from '../flight/controls';
 import { heads, jobBonus, wagesPerDay } from './crew';
-import { engineIn, engines, shedOf } from './engines';
+import { engineIn, engines, lit, shedOf } from './engines';
 import { fares } from './fares';
 import { massOf } from './game';
+import { prices } from './goods';
 import { expensesAt, headRate, loadHours, podRate } from './jobs';
 import { burnOf, leg } from './legs';
 import { answers } from './raiders';
@@ -31,6 +32,8 @@ export interface Outlook {
   /** The trip in a sentence. Nothing: neither its days nor its fuel change. */
   line?: string;
   changes: Change[];
+  /** Credits more that she clears on such a trip with every pod and every cabin taken, for the days it would take her. */
+  gain: number;
 }
 
 /** Where she goes next, as far as anybody knows: with what is aboard, then with what she has agreed to carry, or else on the long haul to the belt. */
@@ -57,7 +60,9 @@ export function tripOf(game: Game, from: TownId, to: TownId) {
     const fast = leg(...worlds, jd, g, mass.pace);
     if (fast.days < soonest && burnOf(fast.deltaV, mass, mass.tankKg, g) * 1.1 <= mass.tankKg) soonest = fast.days;
   }
-  return { days: way.days, fuelKg, cost: fuel + wages + provisions, hot, soonest };
+  // The torch takes its heavy ice out of the hold, and it is money too: what Ceres asks for it.
+  const ice = lit(game) && engineIn(game).ice, fed = ice ? (fuelKg / ice.kg) * prices.occator.deuterium![0] : 0;
+  return { days: way.days, fuelKg, cost: fuel + wages + provisions + fed, hot, soonest };
 }
 
 /** A port is where its world is: the days are to Ceres, whoever keeps the dock there. */
@@ -128,10 +133,21 @@ export function outlook(now: Game, then: Game, town: TownId): Outlook {
   if (a.provisionsDays !== b.provisionsDays)
     change('Stores left after ' + way + ' and back', spare(a) > 0 ? days(spare(a)) : 'none', spare(b) > 0 ? days(spare(b)) : 'none', true);
 
+  // A day saved is a day sooner on the next one: what she clears by the day, full, is what an engine is judged by.
+  const clears = (g: Game, s: Sheet, t: typeof before) => (room(s) + cabins(g, s) - t.cost) / t.days;
+  const [daily, later] = [clears(now, a, before), clears(then, b, after)];
+  if (days(after.days) !== days(before.days)) change('Full, she clears a day', cr(Math.round(daily)), cr(Math.round(later)), later > daily);
+
   const [was, is] = [odds(now), odds(then)];
   change('Odds to outrun a raider', percent(was.run), percent(is.run), is.run > was.run);
   change('Odds in a fight', percent(was.fight), percent(is.fight), is.fight > was.fight);
-  return { to, way, line: sentence(to, before, after), changes };
+  return { to, way, line: sentence(to, before, after), changes, gain: (later - daily) * after.days };
 }
 export const lineOutlook = (game: Game, town: TownId, id: LineId, tier: number) => outlook(game, withLine(game, id, tier), town);
 export const engineOutlook = (game: Game, town: TownId, id: EngineId) => outlook(game, withEngine(game, engines[id].id), town);
+
+/** In how many such trips a refit has earned its price. Nothing: it is not bought for the money. */
+export function paysBack({ gain }: Pick<Outlook, 'gain'>, price: number) {
+  const trips = gain > 1 && price > 0 ? Math.ceil(price / gain) : Infinity;
+  return trips <= 40 ? trips : undefined;
+}

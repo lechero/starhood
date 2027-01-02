@@ -4,9 +4,11 @@ import { span } from '~/lib/uncharted/readings';
 import { towns } from '~/lib/uncharted/towns';
 import { HOUR, cr, type EngineId, type Game, type TownId } from '~/lib/uncharted/types';
 import { engineOffer } from '~/lib/uncharted/yard';
+import { wordOn } from '~/lib/uncharted/engine-words';
 import { engineOutlook } from '~/lib/uncharted/forecast';
 import { Icon } from './icons';
 import { RefitOutlook } from './RefitOutlook';
+import { YardCounsel } from './YardCounsel';
 import { YardModel } from './YardModel';
 
 // The engines a yard hangs on her two drive mounts. Not a step up but a
@@ -24,18 +26,21 @@ export function EngineShelf(props: { game: Game; town: TownId; pick?: string; se
 
 function EngineCard(props: { game: Game; town: TownId; engine: Engine; pick?: boolean; seen: boolean; onSee: () => void; onFit: () => void }) {
   const look = createMemo(() => engineOutlook(props.game, props.town, props.engine.id));
+  const word = createMemo(() => wordOn(props.game, props.engine.id));
   const offer = createMemo(() => engineOffer(props.game, towns[props.town], props.engine.id));
   const missing = () => offer().price - props.game.purse;
   return (
-    <article class="uc-office-card uc-refit uc-engine" data-pick={props.pick} data-seen={props.seen} data-fitted={offer().fitted} aria-label={props.engine.name}>
+    <article class="uc-office-card uc-refit uc-engine" data-refit={props.engine.id} data-pick={props.pick} data-seen={props.seen} data-fitted={offer().fitted} aria-label={props.engine.name}>
       <header><Icon name="drive" size={23} /><strong>{props.engine.name}</strong><em>{props.engine.kind}</em></header>
       <ul class="uc-trade">
         <li data-good>{props.engine.good}</li>
         <Show when={props.engine.price}><li>{props.engine.bad}</li></Show>
       </ul>
-      <Show when={props.seen}><YardModel game={props.game} part={{ engine: props.engine.id }} seen={props.engine.seen} /></Show>
+      <Show when={props.seen}><YardModel game={props.game} part={{ engine: props.engine.id }} seen={props.engine.seen} />
+        <YardCounsel mate={word().mate} text={word().text} />
+      </Show>
       <p>{props.engine.word}</p>
-      <Show when={!offer().fitted}><RefitOutlook look={look()} /></Show>
+      <Show when={!offer().fitted}><RefitOutlook look={look()} price={offer().price} /></Show>
       <Show when={!offer().fitted} fallback={<span class="uc-sound"><Icon name="paid" /> On her mounts</span>}>
         <small><Icon name="clock" size={16} /> {span(offer().hours * HOUR)}
           <Show when={offer().owned} fallback={<> · +{props.engine.mass} kg</>}> · in the yard’s store for us</Show></small>

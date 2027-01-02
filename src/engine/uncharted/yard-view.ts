@@ -1,4 +1,4 @@
-import { AdditiveBlending, Box3, Color, DoubleSide, Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Box3, Color, DoubleSide, Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
 import type { EngineId } from '../../lib/uncharted/types';
@@ -25,17 +25,18 @@ export interface YardPicture {
 const FOV = 30;
 const teal = parseInt(registry.Magpie.paint.slice(1), 16);
 
-/** A gold light that runs over what is new, where it turns away from the eye. */
+/** What is new, as if in gold leaf: its own shape in one colour, with a light that runs along it. */
 function gold() {
   return new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     uniforms: { time: { value: 0 } },
     vertexShader: 'varying vec3 N,eye; varying float s; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); N=normalMatrix*normal; eye=-p.xyz; s=position.x; gl_Position=projectionMatrix*p; }',
     fragmentShader: `
       uniform float time; varying vec3 N,eye; varying float s;
       void main(){
-        float rim=pow(1.-abs(dot(normalize(N),normalize(eye))),1.6), run=.5+.5*sin(time*2.4-s*.09);
-        gl_FragColor=vec4(vec3(1.,.66,.24)*(.16+.3*run+rim*(.5+.5*run)),1.);
+        vec3 v=normalize(eye), n=normalize(N); if(dot(n,v)<0.)n=-n;
+        float sun=max(0.,dot(n,normalize(vec3(.62,.74,.26)))), rim=pow(1.-dot(n,v),2.2), run=.5+.5*sin(time*2.4-s*.09);
+        gl_FragColor=vec4(vec3(1.,.58,.13)*(.22+.85*sun)+vec3(1.,.74,.36)*(rim*.5+.2*run),.72+.14*run);
         #include <colorspace_fragment>
       }`,
   });
@@ -117,8 +118,9 @@ export function yardView(canvas: HTMLCanvasElement, el: HTMLElement, read: () =>
       box.getCenter(aim);
       box.getSize(span);
       want = Math.max(95, span.length() * 1.35);
-      const low = aim.z < -3 && span.z < 30, astern = aim.x < -40;
-      input[first ? 'setAngles' : 'turnTo']((aim.y < -3 ? -1 : 1) * (astern ? 2.3 : 0.85), low ? 1.95 : 1.12);
+      // From her port side unless it hangs to starboard, and from astern for what stands on her stern.
+      const low = aim.z < -3 && span.z < 30, lean = aim.x < -40 ? -1 : 1;
+      input[first ? 'setAngles' : 'turnTo'](lean * (aim.y < -1 ? 0.85 : 2.3), low ? 1.95 : 1.12);
     }
     if (first) {
       focus.copy(aim);

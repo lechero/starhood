@@ -3,6 +3,9 @@ import { skill } from './crew';
 import { built, conditionOf, engineOf, systems, wearOf, works, WORN, type Condition, type System } from './engine-room';
 import { engineer, jobName, list, rounds, serviceHold, serviceQuote, workHold, workHours } from './engineering';
 
+import { engineIn, lit } from './engines';
+import { livesWith, voiceOf, type Voice } from './engine-words';
+import { ownPods } from './goods';
 import { humCard, type HumCard } from './hum';
 import { portStop } from './port-clock';
 import { DAY, HOUR, systemIds, type Game, type HumPart, type SystemId, type WorkId } from './types';
@@ -46,6 +49,23 @@ export function conditionWord(game: Game, id: SystemId) {
   if (state === 'worn') return 'Worn';
   return wear < 2 ? 'As new' : wear < WORN / 2 ? 'Sound' : 'Used';
 }
+/** What the drives are today: the engine on her mounts, and what it does to the wear. */
+export function driveWords(game: Game) {
+  const engine = engineIn(game), { wear } = engine;
+  return {
+    name: engine.name + ', ' + low(engine.kind),
+    does: engine.id === 'torch' ? 'One chamber, on a cage across the two couplings that held the pair.' : systems.drive.does,
+    wears: systems.drive.wears + (wear < 1 ? ', at half the rate of the pair she was built with' : wear > 1 ? ', ' + (wear === 2 ? 'twice' : Math.round((wear - 1) * 100) + '%') + (wear === 2 ? ' as fast as' : ' faster than') + ' the pair she was built with' : ''),
+  };
+}
+/** What the torch has to burn. Nothing: it is not on her mounts. */
+export function torchWord(game: Game) {
+  const { ice } = engineIn(game), pods = ownPods(game, 'deuterium');
+  if (!ice) return;
+  const some = pods === 1 ? '1 pod' : pods + ' pods', lasts = 'A pod lasts for ' + ice.kg / 1000 + ' t of fuel.';
+  if (game.engines?.plain) return 'It runs plain: slower, on more fuel, and harder to see. ' + (pods ? some + ' of heavy ice stay in the hold.' : 'There is no heavy ice aboard.');
+  return lit(game) ? 'It burns heavy ice. ' + (pods ? some + ' aboard. ' : 'The last pod is in the burner. ') + lasts : 'There is no heavy ice aboard, so it runs plain. Occator sells it. ' + lasts;
+}
 /** The list: what can be built first, then what asks for more, then what is built. */
 export const readList = (game: Game) => {
   const rank = (id: WorkId) => (built(game, id) ? 2 : workHold({ ...game, engineering: { ...engineOf(game), job: undefined } }, id) ? 1 : 0);
@@ -64,7 +84,6 @@ export function firstPick(game: Game, tab: 'systems' | 'build'): EnginePick | un
 /** How long a work takes here. */
 export const workWord = (game: Game, id: WorkId) => span(Math.max(1, Math.round(workHours(game, id) / 24)) * DAY);
 
-type Voice = 'mirela' | 'ingrid' | 'pip';
 type Word = { hum: Record<'heard' | 'crack' | 'quiet' | 'answer', string>; job: (what: string, left: string) => string; lashed: (name: string) => string; bad: (name: string) => string; worn: (name: string) => string; build: (name: string) => string; fine: string };
 // Mirela speaks for the ship, Ingrid of what she can reach, and Pip reads it out of the manual.
 const voices: Record<Voice, Word> = {
@@ -112,10 +131,6 @@ const voices: Record<Voice, Word> = {
   },
 };
 const tell = (part: HumPart | undefined) => (part === 'heard' || part === 'crack' || part === 'quiet' || part === 'answer' ? part : undefined);
-const voiceOf = (game: Game): Voice => {
-  const id = engineer(game)?.id;
-  return id === 'mirela-castellan' ? 'mirela' : id ? 'ingrid' : 'pip';
-};
 const low = (text: string) => text.toLowerCase();
 /** A name that takes one verb, for a sentence about it. */
 const single: Record<SystemId, string> = { drive: 'port drive', reactor: 'reactor', radiators: 'radiator loop', pumps: 'feed pump', arm: 'cargo arm', air: 'air and water plant' };
@@ -128,7 +143,7 @@ export function engineerSays(game: Game, now = game.at): string {
   const [worst] = readSystems(game), state = conditionOf(game, worst);
   if (state !== 'sound') return word[state](single[worst]);
   const next = readList(game).find((id) => !workHold(game, id));
-  return next ? word.build(low(works[next].name)) : word.fine;
+  return next ? word.build(low(works[next].name)) : (livesWith(game) ?? word.fine);
 }
 
 /** The desk as it stands, for what is looked at. */

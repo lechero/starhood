@@ -441,6 +441,8 @@ Before anything is paid, every engine and every line says what it means for **he
 
 **See it on her** puts the part on Windfall in the card, with the new work lit in gold. Drag to turn her, and press **As she is now** to compare. Looking is free.
 
+**Pip** says at the top of both pages what to take next here, and why: an engine for what has happened to you (raiders three times, passengers in eight cabins, a trip that takes six tenths of the tanks), a line for the trips it takes to earn its price back. It is always something this yard fits and you can pay for, with 1,600 cr left over. **Show me** opens the card. When an engine is open, whoever stands at Engineering says what it is to keep it running.
+
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
 - **Upgrades**: sixteen lines, three tiers each, and a fourth on three of them (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
@@ -829,7 +831,7 @@ The **Torch** burns heavy ice with its fuel: a pod of our own for every 16 t. It
 
 ## Engineering
 
-Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. To go there, choose **Engineer** on the ship button and then **Engine room**, or **Go aft** on the **Ship** page of that desk, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again.
+Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. To go there, choose **Engineer** on the ship button and then **Engine room**, or **Go aft** on the **Ship** page of that desk, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again. Her drives are drawn as the engine that hangs there today, and its name stands in the list. Under it the Torch says what it has to burn, with **Run it plain** to keep the heavy ice in the hold. That is for a berth: a course is laid for one of the two.
 
 Three lists stand beside her: **Systems**, **To build** and **Bench**.
 
@@ -1311,7 +1313,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |
 | Upgrade lines, prices and hours | `upgrades.ts` |
-| The engines: what each gives, costs and shows | `engines.ts`. `torch.ts` has the heavy ice, `yard.ts` the sale, `EngineShelf.tsx` the cards, `scripts/engine-trips.ts` the table of trips |
+| What a refit means for the next trip | `forecast.ts`. `RefitOutlook.tsx` shows it, `YardModel.tsx` and `yard-view.ts` show her wearing it |
+| The engines: what each gives, costs and shows | `engines.ts`. `torch.ts` has the heavy ice, `yard.ts` the sale, `EngineShelf.tsx` the cards, `engine-words.ts` what Pip and the engineer say of them, `engine-bells.ts` the bells and plumes, `scripts/engine-trips.ts` the table of trips |
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
 | Engineering | `engine-room.ts` has the six systems, what wears them and the list to build. `engineering.ts` has the rounds, the services and the jobs, `engine-desk.ts` what the engineer and the keys say, `EngineeringDesk.tsx` shows it, and `src/engine/uncharted/engineering-view.ts` draws the glass ship with `engine-parts.ts` |

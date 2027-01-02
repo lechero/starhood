@@ -90,6 +90,11 @@
   border:1px solid var(--rim);background:transparent;color:#e6e3dc;font:600 13px/1.2 var(--font-sans);touch-action:manipulation;
 }
 .uc-see:is(:hover,:focus-visible) {background:#2d3038;border-color:#dbd7d0}
+.uc-counsel {display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;background:#1b1e25c9;border:1px solid var(--rim)}
+.uc-counsel img {flex:none;width:38px;height:38px;border-radius:50%;object-fit:cover;background:#31343b}
+.uc-counsel p,.uc-refit .uc-counsel p {flex:1;min-width:0;margin:0;color:#e6e3dc;font:530 13px/1.4 var(--font-sans);text-wrap:pretty}
+.uc-counsel p b {display:block;color:#f0c98c;font:640 12px/1.3 var(--font-sans)}
+.uc-counsel .uc-see {flex:none}
 .uc-yard-model {margin:0;display:grid;gap:8px}
 .uc-yard-model > div {position:relative;height:clamp(170px,44cqw,340px);max-height:56dvh;border-radius:10px;overflow:hidden;background:#0b0e13;touch-action:pan-y;cursor:grab}
 .uc-yard-model > div:active {cursor:grabbing}
@@ -106,7 +111,7 @@
   .uc-office-grid.uc-refits {grid-template-columns:minmax(0,1fr)}
   .uc-refits .uc-refit {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;padding:12px}
   .uc-office-grid.uc-lines,.uc-office-grid.uc-engines {grid-template-columns:minmax(0,1fr)}
-  .uc-refit > :is(p,small,.uc-outlook,.uc-yard-model,.uc-trade,.uc-refit-acts) {grid-column:1/-1}
+  .uc-refit > :is(p,small,.uc-outlook,.uc-counsel,.uc-yard-model,.uc-trade,.uc-refit-acts) {grid-column:1/-1}
   .uc-refit .uc-rating {grid-column:1/-1;font-size:13px}
   .uc-refit .uc-tier-step {justify-self:end;width:min(36cqw,124px)}
   .uc-refit .uc-counter-action span {gap:9px}
