@@ -38,7 +38,7 @@ export const takaran: CraftPlan = {
       width: 0.76,
       depth: 0.63,
       doors: 'split',
-      stations: 2,
+      stations: 1,
       size: 'XS',
     },
   ],

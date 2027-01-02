@@ -36,7 +36,7 @@ export const reaper: CraftPlan = {
     width: 1.61,
     depth: 1.07,
     doors: 'fold' as const,
-    stations: 2,
+    stations: 1,
     size: 'S' as const,
   })),
   outline: [

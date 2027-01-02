@@ -2,7 +2,7 @@ import { pair } from '../pair';
 import type { CraftPlan, WeaponBay } from '../types';
 
 // 8 by 2.4 by 1.6 m, at 1.571 m to the unit.
-const room = { length: 5.09, width: 1.53, depth: 1.02, stations: 2, size: 'S' } satisfies Partial<WeaponBay>;
+const room = { length: 5.09, width: 1.53, depth: 1.02, stations: 1, size: 'S' } satisfies Partial<WeaponBay>;
 
 // Starhood's own design. See docs/craft/others.md for how long she is, and why.
 export const cobra: CraftPlan = {

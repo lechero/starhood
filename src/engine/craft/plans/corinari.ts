@@ -38,7 +38,7 @@ export const corinari: CraftPlan = {
       width: 0.82,
       depth: 0.68,
       doors: 'split',
-      stations: 2,
+      stations: 1,
       size: 'XS',
     },
     {
@@ -50,7 +50,7 @@ export const corinari: CraftPlan = {
       width: 0.82,
       depth: 0.68,
       doors: 'split',
-      stations: 2,
+      stations: 1,
       size: 'XS',
     },
   ],
