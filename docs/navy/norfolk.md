@@ -23,7 +23,7 @@ Each new ship lies beside the old one of her class. Both are equally long, and f
 | --- | --- |
 | A destroyer of the second flight, 92, at 52 m/s | North of the Ring, in the empty sky over the harbor as it is seen from the berths |
 | Four Yellowjackets Block II at 225 m/s | Under the Roads and nearer to the Earth |
-| Two Mudskippers | From spot 6 on the deck of the Kearsarge to the quay and back, every six minutes. The old Tarawa lies right over her, so they slide out to the west first, and then climb |
+| Two Mudskippers | From spot 6 on the deck of the Kearsarge to the quay and back, every six minutes. The old Tarawa lies right over her, so they slide out to the west first, and then climb. Both belong to the quay, and are not two of her twelve |
 | A car on each boom | From the house to the end, with a stop at every arm |
 
 The old patrols and rounds are as they were. With reduced motion everything keeps still.
@@ -63,7 +63,7 @@ The Roads lie lower than the old keels, and from the berth one looks down on the
 | --- | --- |
 | The booms, with nobody there | 32,700. The limit in the test is 36,000 |
 | With all seven stand-ins | 43,700 |
-| With the real hulls as far as they were on January 2, 2027 | 93,600 |
+| With the seven real hulls | 88,400. The limit is 96,000, which is 8,000 for each ship |
 | The old yard, for comparison | 50,300. Its limit is still 52,000 |
 
 It is one mesh and one draw call. Copies of one shape would not be cheaper, because every ship has her own number painted on, and the graphics card would draw as many triangles in more calls.
@@ -75,7 +75,7 @@ One picture at the berth, looking at Norfolk, on the Mac where it was built:
 | 2048 × 1536 pixels | 4.6–4.7 ms | 5.2 ms |
 | 780 × 1688 pixels, narrow as on a phone | 3.1–3.2 ms | 3.6 ms |
 
-With nobody there it costs about 0.1 ms. It has not been measured on a real phone.
+The hulls were not quite finished then and had 5,000 triangles more than now. With nobody there it costs about 0.1 ms. It has not been measured on a real phone.
 
 ## Flights of the player
 
