@@ -310,6 +310,8 @@
   &[data-state=rests] > :is(path:first-child,rect:nth-of-type(1)) {fill:#2c2f35;stroke:#b9bbc0}
   &[data-state=cutting] {text {fill:#f3e6cb}.uc-co-mark {stroke:#e9c98a}> rect:nth-of-type(1) {stroke:#e9c98a}}
   .uc-co-glow {fill:#ffce6e;fill-opacity:.3}
+  .uc-co-size {fill:#ffd98a}
+  .uc-co-size[data-grows] {fill:none;stroke:#e9c98a;stroke-width:1.2}
   &[data-slow] .uc-co-glow {fill-opacity:.1}
   .uc-co-hatched {fill:url(#uc-co-hatch)}
   .uc-co-done {fill:#ffce6e;fill-opacity:.26}

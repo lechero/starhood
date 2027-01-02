@@ -150,3 +150,18 @@ test('worth of every kind of pod in store lies between what anybody gives for it
     if (plantGoods.includes(goods)) expect(Math.min(...paid) <= storePrice(goods) && storePrice(goods) <= Math.max(...paid), goods).toBe(true);
   }
 });
+
+test('a far ship brings what the near one cannot, and food half a year off feeds nobody', () => {
+  const { game, sites: [site] } = company('iron-nickel');
+  const two: Game = { ...game, oldShips: [...game.oldShips!, { ...game.oldShips![0], id: 'ship/two', name: 'Two' }] };
+  const stocked = built(two, site, [...light, 'smelter', 'workshop', 'reactor', 'habitat', 'droneshop'], { food: 4, filters: 20, cells: 20, 'iron-nickel': 100 });
+  const near: Stop[] = [{ at: 'occator', loads: ['needs', 'trade'] }, { at: site, loads: ['makes'] }], far: Stop[] = [{ at: 'highport', loads: ['needs', 'trade'] }, { at: site, loads: ['makes'] }];
+  let now = ok(startLine(ok(startLine(stocked, VI.id, near)), 'ship/two', far)), hungry = 0, drones = 0;
+  for (let d = 0; d < 600; d += 5) {
+    now = run(now, 5);
+    if (d > 60 && deedAt(now, site)!.gallery!.short?.includes('food')) hungry++;
+    if (d > 300) drones = Math.max(drones, deedAt(now, site)!.gallery!.bays[6].ran ?? 0);
+  }
+  expect(hungry).toBe(0);
+  expect(drones).toBeGreaterThan(0.5);
+});

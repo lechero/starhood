@@ -5,7 +5,7 @@ import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lin
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
 import { bySoon, forecast, suggestLines } from './company-plans';
-import { bayRows, payRow, rankRows, stageRows } from './company-tables';
+import { bayRows, growRows, payRow, rankRows, stageRows } from './company-tables';
 import { BEST, bayIds, type Stop } from './company-types';
 import { newGame } from './game';
 import { aboard, carries, daysBetween } from './lines';
@@ -330,5 +330,5 @@ test('worth counts what is owned, and a charter does not change it by much', () 
 });
 test('the document says what the rules say', () => {
   const doc = readFileSync('docs/COMPANY.md', 'utf8');
-  for (const row of [...bayRows(), ...stageRows(), ...rankRows(), payRow()]) expect(doc, row).toContain(row);
+  for (const row of [...bayRows(), ...growRows(), ...stageRows(), ...rankRows(), payRow()]) expect(doc, row).toContain(row);
 });

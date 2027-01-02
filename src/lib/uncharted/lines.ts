@@ -1,4 +1,4 @@
-import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, shelf, STORES, STORES_DEAR, swap } from './bays';
+import { isEaten, begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, shelf, STORES, STORES_DEAR, swap } from './bays';
 import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
@@ -120,10 +120,10 @@ const put1 = (cargo: Cargo[], add: Cargo): Cargo[] => {
   const same = cargo.find((c) => c.goods === add.goods && c.for === add.for && c.from === add.from);
   return same ? cargo.map((c) => (c === same ? { ...c, pods: c.pods + add.pods, cost: c.cost + add.cost } : c)) : [...cargo, add];
 };
-/** Everything on its way to a base, in every ship of ours. */
-export function coming(game: Game, site: string): Stock {
+/** Everything on its way to a base, in every ship of ours. With a day, the others count for food, filters and cells only if they are there by then: nobody can eat what is half a year off. */
+export function coming(game: Game, site: string, soon?: { by: number; but: string }): Stock {
   const on: Stock = {};
-  for (const line of game.company?.lines ?? []) for (const c of line.cargo) if (c.for === site) on[c.goods] = (on[c.goods] ?? 0) + c.pods;
+  for (const line of game.company?.lines ?? []) for (const c of line.cargo) if (c.for === site && (!soon || line.ship === soon.but || !isEaten(c.goods) || (line.to === site && line.due <= soon.by))) on[c.goods] = (on[c.goods] ?? 0) + c.pods;
   return on;
 }
 
@@ -180,6 +180,19 @@ function leaveHere(game: Game, id: string, site: string, t: number): Game {
   return putLine(next, { ...lineOf(next, id)!, cargo: stay });
 }
 /** Days of stores a base must have from now to last until the ship after this one: her way there, and once round her loop. */
+/** Room to keep in her hold for what a base on the way to another has for it: half of it at most. */
+function feedRoom(game: Game, line: Line, ship: OldShip, site: string, need: { goods: GoodsId; pods: number }[]) {
+  const n = line.stops.length, at = Math.max(0, line.next), met = new Set<string>();
+  for (let i = 1; i < n; i++) { const place = line.stops[(at + i) % n].at; if (place === site) break; if (!isTownId(place) && place !== BEST) met.add(place); }
+  const has = [...met].flatMap((place) => { const deed = deedAt(game, place); return deed ? makes(game, deed) : []; });
+  return Math.min(Math.floor(carries(ship) / 2), need.reduce((sum, row) => sum + Math.min(row.pods, has.reduce((m, h) => m + (h.goods === row.goods ? h.pods : 0), 0)), 0));
+}
+/** What another ship of ours can buy for it at her own ports goes to the end of the list: the hold is for what only this one can bring. */
+function othersLast<T extends { goods: GoodsId }>(game: Game, line: Line, site: string, rows: T[]): T[] {
+  const ports = game.company!.lines.flatMap((l) => (l.ship !== line.ship && !l.laid && l.stops.some((s) => s.at === site) ? l.stops.flatMap((s) => (isTownId(s.at) ? s.at : [])) : []));
+  const theirs = (row: T) => ports.some((town) => laneBuy(town, row.goods, true));
+  return [...rows.filter((row) => !theirs(row)), ...rows.filter(theirs)];
+}
 function storesFor(game: Game, line: Line, site: string, t: number, least = STORES) {
   const n = line.stops.length, at = Math.max(0, line.next);
   let days = 0, there = 0;
@@ -242,14 +255,17 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
       for (const site of basesOn(line)) {
         const deed = deedAt(next, site);
         if (!deed || !hasRoom(deed, 'shaft')) continue;
-        const now = { ...next, at: t }, on = coming(next, site), dear = needs(now, deed, on, storesFor(now, line, site, t, STORES_DEAR));
+        const now = { ...next, at: t }, on = coming(next, site), all = needs(now, deed, on, storesFor(now, line, site, t));
+        const dear = needs(now, deed, coming(next, site, { by: t + STORES_DEAR * DAY, but: id }), storesFor(now, line, site, t, STORES_DEAR));
         // An outfitter is asked for parts, and for stores that last until she is back. The rest waits for a port that sells it cheaper.
-        for (const row of needs(now, deed, on, storesFor(now, line, site, t))) buy(row.goods, sellsHere(town, row.goods) ? row.pods : (dear.find((d) => d.goods === row.goods)?.pods ?? 0), site);
+        const room = feedRoom(now, line, ship, site, all);
+        for (const row of othersLast(now, line, site, [...all, ...dear.filter((d) => !all.some((n) => n.goods === d.goods))])) buy(row.goods, Math.min(free - room, sellsHere(town, row.goods) ? row.pods : (dear.find((d) => d.goods === row.goods)?.pods ?? 0)), site);
       }
     } else if (what === 'trade') {
       // Only for a port further on: what goes round and comes back here takes the room of our own ore.
       const on = { stops: line.stops.filter((s) => s !== stop) };
-      for (const lot of bestLots(next, ship, on, town, t, free, next.company!.account, line.cargo)) buy(lot.goods, lot.pods);
+      const room = Math.max(0, ...basesOn(line).map((site) => { const deed = deedAt(next, site); return deed && hasRoom(deed, 'shaft') ? feedRoom({ ...next, at: t }, line, ship, site, needs({ ...next, at: t }, deed, coming(next, site))) : 0; }));
+      for (const lot of bestLots(next, ship, on, town, t, Math.max(0, free - room), next.company!.account, line.cargo)) buy(lot.goods, lot.pods);
     } else if (what !== 'makes' && what !== 'ring') buy(what, free);
     return next;
   }

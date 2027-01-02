@@ -73,6 +73,10 @@ export interface Bay {
   ran?: number;
   /** It stands still until it is told to go on. */
   rest?: boolean;
+  /** How often it was enlarged. Left out: as it was first cut. */
+  level?: 1 | 2;
+  /** It is to be enlarged, and when that is done. Without a day the parts are still on their way. */
+  more?: { ready?: number };
 }
 /** What keeps a base from a full day's work. */
 export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;

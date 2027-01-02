@@ -4,11 +4,12 @@
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
-// what each plant runs at and what is left standing. `ships`, `plants` and `makers`: a captain who puts
-// every credit back into the company, the day each rank comes and the day each
-// stage of the Ring is closed. Every step goes through the rule functions the
+// what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
+// enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
+// captain who puts every credit back into the company, the day each rank comes
+// and the day each stage of the Ring is closed. Every step goes through the rule functions the
 // pages call.
-import { bays, galleryFor, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
+import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
 import { alerts, buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
@@ -17,8 +18,10 @@ import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types'
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
 import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
+import { goodsIn } from '../src/lib/uncharted/rooms';
 import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
@@ -104,6 +107,18 @@ function rockOn(game: Game, ore: GoodsId, far = false): Deed | undefined {
       return { site: id, day: Math.floor(game.at / DAY), price: 2_500, taken: 0, state: 'held', outpost: { ready: game.at, pods: 0, at: game.at, works: ['drill'], seen: 99 }, base: { rooms: [{ id: 'shaft', since: 0, ready: 1 }], cut: 1 } };
   }
 }
+/** Every bay a size larger, for as many sizes as --grow says. The parts are paid for and put in store, as if a ship had brought them. */
+function enlarged(game: Game, size: number): Game {
+  if (size > Number(flag('grow') ?? 0)) return game;
+  for (const { site } of game.deeds) for (const [n, b] of (deedAt(game, site)?.gallery?.bays ?? []).entries()) {
+    if (!b.ready || growHold(game, site, n)) continue;
+    const kit = bays[b.id].grow![size - 1], deed = deedAt(game, site)!, store = { ...deed.gallery!.store };
+    for (const goods of goodsIn(kit)) store[goods] = (store[goods] ?? 0) + kit[goods]!;
+    const cost = goodsIn(kit).reduce((sum, goods) => sum + kit[goods]! * 1.2 * (goods === 'electronics' ? 600 : storePrice(goods)), 0);
+    game = ok(growBay({ ...game, purse: game.purse - cost, deeds: game.deeds.map((d) => (d === deed ? { ...deed, gallery: { ...deed.gallery!, store } } : d)) }, site, n));
+  }
+  return game;
+}
 if (!only || only.includes('chains')) {
   console.log('\nBases that feed one another, against the same rocks and ships without a plant. The last 400 of ' + DAYS + ' days, the middle of ' + SEEDS + ' saves.');
   interface Chain { name: string; rocks: [GoodsId, BayId[]][]; lines: string[][] }
@@ -147,6 +162,7 @@ if (!only || only.includes('chains')) {
       let late = 0, before = 0, least = Infinity;
       for (let d = 10; d <= DAYS; d += 10) {
         now = run(now, 10); plain = run(plain, 10);
+        if (d === 200 || d === 400) now = enlarged(now, d / 200);
         least = Math.min(least, now.company!.account);
         if (d === DAYS - 400) { late = total(now); before = total(plain); }
         if (d > DAYS - 400) for (const deed of now.deeds) for (const b of deed.gallery?.bays ?? []) if (bays[b.id].to) ran.set(b.id, [...(ran.get(b.id) ?? []), b.ran ?? 0]);

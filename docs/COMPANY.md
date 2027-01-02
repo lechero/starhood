@@ -62,7 +62,48 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 
-Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
+### Goods of two steps
+
+Some plants live on what other plants made. A rock has one ore, so most of these chains need two rocks, and a line that calls at both.
+
+| Good | Starts as | Made in | And asks for |
+| --- | --- | --- | --- |
+| Solar sheet | Basalt, then glass | Glassworks, sheet mill | Metals |
+| Medicine | Ice, then food | Greenhouse, vat house | Glass, from a basalt rock |
+| Drill heads | Iron-nickel, then metals, then hard alloy | Smelter, alloy furnace, tool shop | Cobalt, which lies further round the belt, and machinery |
+| Hull sections | Iron-nickel, then metals | Smelter, frame shop | Plastics, from a dark rock with tar |
+| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell |
+
+- A loop **port, first rock, second rock** feeds the second from the first. Both are left what they need, and the rest goes to the port. Such loops are among those the Lines page suggests.
+- A ship keeps up to half her hold free at the port for what the first rock has for the second. Two ships that call at one base share the work: each loads first what the other cannot buy.
+- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
+- A plant that waits for something says so on the Company page, with who has it.
+
+### A larger bay
+
+A bay that is open can be **enlarged** twice, in place of digging another. It then does twice and three times what it did when it was cut. Plants and people ask for about half as much again each time in light and hands, and the cells, food and ore go up with the work. It works on at the old size until the new part is open. The second time it takes what only our own plants make.
+
+| Bay | Twice the size | In | Three times | In |
+| --- | --- | --- | --- | --- |
+| Sun field | 6 metals, 3 power cells | 3 days | 3 metals, 6 solar sheet | 5 days |
+| Reactor | 5 machinery, 5 metals, 2 electronics | 9 days | 4 machinery, 3 electronics, 8 hard alloy | 15 days |
+| Habitat | 2 machinery, 6 metals, 5 air filters | 8 days | 9 glass, 6 plastics, 2 medicine | 13 days |
+| Greenhouse | 6 metals, 4 air filters, 3 power cells | 8 days | 10 glass, 5 plastics, 2 solar sheet | 13 days |
+| Deep drill | 5 machinery, 6 metals | 8 days | 5 hard alloy, 8 drill heads | 13 days |
+| Still | 3 machinery, 5 metals | 6 days | 3 machinery, 5 hard alloy | 10 days |
+| Smelter | 5 machinery, 7 metals | 9 days | 7 hard alloy, 4 work drones | 15 days |
+| Kiln | 3 machinery, 4 metals | 6 days | 4 hard alloy, 2 work drones | 10 days |
+| Workshop | 6 machinery, 6 metals, 2 electronics | 12 days | 5 hard alloy, 5 drill heads, 4 work drones | 20 days |
+| Glassworks | 5 machinery, 6 metals | 8 days | 5 hard alloy, 4 work drones | 13 days |
+| Cracker | 6 machinery, 6 metals | 9 days | 6 glass, 5 hard alloy, 3 work drones | 15 days |
+| Alloy furnace | 7 machinery, 9 metals | 11 days | 9 hard alloy, 4 work drones | 18 days |
+| Sheet mill | 8 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 hard alloy, 5 work drones | 25 days |
+| Tool shop | 9 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 drill heads, 5 work drones | 25 days |
+| Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
+| Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
+| Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+
+Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
 Once a line calls at a base, its ore goes up into the store, where no jumper gets at it. A tug of its own still takes it from the bunker.
 

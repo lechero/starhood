@@ -1,5 +1,5 @@
 import { wayStation } from './anchorages';
-import { balance, baseName, bays, canRest, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { balance, baseName, bays, canRest, deedAt, galleryFor, growDays, growPrice, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, kindAt, lacking, levelOf, opened, peopleIn, waitsFor } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
@@ -11,7 +11,7 @@ import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, where
 import { working, type OldShip } from './old-hulls';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
-import { goodsIn } from './rooms';
+import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId } from './types';
 
@@ -218,29 +218,45 @@ export type BayState = 'waits' | 'cutting' | 'rests' | 'open';
 export const bayState = (bay: Bay, at: number): BayState => (bay.ready === undefined ? 'waits' : !opened(bay, at) ? 'cutting' : bay.rest ? 'rests' : 'open');
 /** How far the drill is through it. */
 export const cutShare = (bay: Bay, at: number) => (bay.ready === undefined ? 0 : Math.max(0, Math.min(1, 1 - (bay.ready - at) / (bays[bay.id].days * DAY))));
+/** Being made larger, while it works on. */
+export const growing = (bay: Bay, at: number) => bay.more?.ready !== undefined && bay.more.ready > at;
+/** What of a list of parts is not in store yet, in words. */
+function shortOf(deed: Deed, kit: Kit) {
+  const short = goodsIn(kit).filter((goods) => inStore(deed.gallery, goods) < kit[goods]!);
+  return kitWords(Object.fromEntries(short.map((g) => [g, Math.ceil(kit[g]! - inStore(deed.gallery, g))])));
+}
+/** A bay by its size. */
+export const sizedName = (id: BayId, level: 0 | 1 | 2) => (level ? (level > 1 ? 'Great ' : 'Large ') + bays[id].name.toLowerCase() : bays[id].name);
+/** What it means to enlarge a bay, and what it takes: for the one who is to say yes. */
+export function growWords(id: BayId, level: 0 | 1, ran = 1) {
+  const now = kindAt(id, level), then = kindAt(id, (level + 1) as 1 | 2), power = now.power - then.power, people = now.people - then.people;
+  const asks = [power > 0 ? power + ' more power' : '', people > 0 ? (people > 1 ? people + ' more people' : 'one more hand') : ''].filter(Boolean).join(' and ');
+  return (level ? 'Three times' : 'Twice') + ' what it did when it was cut' + (asks ? ', for ' + asks : '') + '. It takes ' + kitWords(bays[id].grow![level]) + ', about ' + growPrice(id, level) + ', and ' + daysOf(growDays(id, level)) + '.' + (ran < 0.7 ? ' It runs at ' + Math.round(100 * ran) + '% as it is, for want of work or hands: more of it would only stand idle.' : '');
+}
 export function bayWord(deed: Deed, bay: Bay, at: number): string {
-  const { kit } = bays[bay.id], has = (goods: GoodsId) => inStore(deed.gallery, goods);
   switch (bayState(bay, at)) {
     case 'waits': {
-      const short = goodsIn(kit).filter((goods) => has(goods) < kit[goods]!);
-      return short.length ? 'Waits for ' + kitWords(Object.fromEntries(short.map((g) => [g, Math.ceil(kit[g]! - has(g))]))) : 'Its parts are here, and the drill comes to it next';
+      const short = shortOf(deed, bays[bay.id].kit);
+      return short ? 'Waits for ' + short : 'Its parts are here, and the drill comes to it next';
     }
     case 'cutting': return 'Being cut, ' + left(bay.ready! - at) + ' to go';
     case 'rests': return 'Stands still';
     case 'open':
+      if (growing(bay, at)) return 'Runs, and is being enlarged, ' + left(bay.more!.ready! - at) + ' to go';
+      if (waitsFor(bay)) { const short = shortOf(deed, waitsFor(bay)!); return short ? 'Runs, and waits for ' + short + ' to grow' : 'Runs, and the drill comes to it next'; }
       if (bay.ran === undefined || bay.ran >= 0.995) return 'Runs';
       return bay.ran < 0.005 ? 'Open, with nothing to do' : 'Runs at ' + Math.round(100 * bay.ran) + '%';
   }
 }
 /** The bays as the list shows them. Those that only stand there and run alike are one row, and a row with an order of its own is one bay. */
-export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string }
+export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string; level: 0 | 1 | 2; grows: 'can' | 'waits' | 'no'; ran: number }
 export function bayRows(deed: Deed, at: number): BayRow[] {
   const rows: BayRow[] = [];
   (deed.gallery?.bays ?? []).forEach((bay, index) => {
-    const state = bayState(bay, at), word = bayWord(deed, bay, at), alone = state === 'waits' || (canRest(bay.id) && state !== 'cutting');
-    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word);
+    const state = bayState(bay, at), word = bayWord(deed, bay, at), level = levelOf(bay, at), busy = growing(bay, at) || !!waitsFor(bay), alone = state === 'waits' || busy || (canRest(bay.id) && state !== 'cutting');
+    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word && row.level === level);
     if (like) like.n++;
-    else rows.push({ id: bay.id, index, n: 1, state, word });
+    else rows.push({ id: bay.id, index, n: 1, state, word, level, ran: bay.rest || !bays[bay.id].to ? 1 : (bay.ran ?? 1), grows: state !== 'open' && state !== 'rests' ? 'no' : waitsFor(bay) ? 'waits' : bays[bay.id].grow && level < 2 && !growing(bay, at) ? 'can' : 'no' });
   });
   return rows;
 }
