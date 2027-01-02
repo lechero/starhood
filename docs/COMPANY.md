@@ -166,6 +166,9 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
+| Separator | 5 machinery, 4 metals, 2 power cells | 9 days | −4 | −2 | 3 ilmenite → 1 titanium, 1 metals, 1 oxygen |
+| Crystal house | 4 machinery, 2 metals, 2 power cells | 10 days | −4 | −1 | 3 basalt → 1 silicon |
+| Chip works | 8 machinery, 12 electronics, 6 air filters, 6 glass | 20 days | −5 | −4 | 1 silicon and 0.2 plastics → 0.75 electronics |
 
 ### Goods of two steps
 
@@ -177,11 +180,15 @@ Some plants live on what other plants made. A rock has one ore, so most of these
 | Medicine | Ice, then food | Greenhouse, vat house | Glass, from a basalt rock |
 | Drill heads | Iron-nickel, then metals, then hard alloy | Smelter, alloy furnace, tool shop | Cobalt, which lies further round the belt, and machinery |
 | Hull sections | Iron-nickel, then metals | Smelter, frame shop | Plastics, from a dark rock with tar |
-| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell |
+| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell, until we make our own |
+| Titanium | Ilmenite, the black sand of the Moon | Separator | Nothing. Oxygen and metals come out beside it |
+| Electronics | Basalt, then silicon | Crystal house, chip works | Plastics, from a dark rock with tar |
 
 - A loop **port, first rock, second rock** feeds the second from the first. Both are left what they need, and the rest goes to the port. Such loops are among those the Lines page suggests.
 - A ship keeps up to half her hold free at the port for what the first rock has for the second. Two ships that call at one base share the work: each loads first what the other cannot buy.
-- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
+- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port. Titanium and silicon give way twice as soon, and electronics no sooner than metal does.
+- Ilmenite is iron, titanium and oxygen, about a third of each by weight. That is what the sand is, and so the separator makes three things at once. What the shelf has no room for goes out of the lock, and the plant runs on.
+- A **chip works** is the dearest bay there is: her parts cost about as much as a good ship, and somebody has to have the masks (see [Blueprints](#blueprints)). In return the electronics in every slip, sheet mill and drone shop are our own.
 - A plant that waits for something says so on the Company page, with who has it.
 
 **What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
@@ -209,6 +216,9 @@ A bay that is open can be **enlarged** twice, in place of digging another. It th
 | Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
 | Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
 | Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+| Separator | 9 machinery, 8 metals, 3 power cells | 14 days | 8 hard alloy, 4 work drones, 6 titanium | 23 days |
+| Crystal house | 7 machinery, 4 metals, 3 power cells | 15 days | 8 glass, 3 work drones, 5 titanium | 25 days |
+| Chip works | 8 machinery, 10 electronics, 10 air filters | 30 days | 14 electronics, 8 work drones, 10 titanium | 50 days |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 

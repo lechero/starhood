@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { farDetails, farFreight } from './uncharted-far-pieces.js';
+import { fabFreight } from './uncharted-fab-pieces.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // Eight pieces of freight, each on a pallet, in the light, the ink and the three
@@ -262,6 +263,6 @@ export function draw(name) {
 
 const asked = new URLSearchParams(location.hash.slice(1)), only = (asked.get('only') ?? '').split(',').filter(Boolean);
 /** With `details`, the things on the quays instead of the freight. */
-if (asked.has('details')) { for (const name of Object.keys(pieces)) delete pieces[name]; Object.assign(pieces, farDetails); } else Object.assign(pieces, farFreight);
+if (asked.has('details')) { for (const name of Object.keys(pieces)) delete pieces[name]; Object.assign(pieces, farDetails); } else Object.assign(pieces, farFreight, fabFreight);
 for (const name of Object.keys(pieces)) if (!only.length || only.includes(name)) { const pre = document.createElement('pre'); pre.id = name; try { pre.textContent = draw(name); } catch (e) { pre.textContent = 'ERR ' + e.stack; } document.body.append(pre); }
 document.title = 'done';

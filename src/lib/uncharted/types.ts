@@ -60,6 +60,10 @@ export const goodsIds = [
   'nitrogen',
   'tholin',
   'comet-ice',
+  'titanium',
+  'silicon',
+  'ilmenite',
+  'oxygen',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 

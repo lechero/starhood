@@ -593,7 +593,7 @@ These are the real orbits. Jupiter and Saturn stand on different sides of the Su
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
 | Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters, plastics | no |
-| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics, titanium, ilmenite | no |
 | Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
 | Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
@@ -801,6 +801,10 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
 | Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | pays 580 (the chemists) |
 | First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
+| Titanium | pays 409 (hulls, and hips) | pays 432 (light hulls) | pays 456 (landers) | pays 504 (the rig fitters) |
+| Silicon | pays 276 (the chip works) | pays 285 (solar farms) | pays 304 (panels for the farms) | pays 323 (the cell plant) |
+| Ilmenite | · | pays 76 (the oxygen works) | · | · |
+| Oxygen | pays 100 (everybody breathes) | · | · | pays 114 (the hall breathes) |
 
 The five further ports:
 
@@ -837,6 +841,10 @@ The five further ports:
 | Nitrogen ice | · | · | · | · | · |
 | Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
 | First ice | · | · | · | · | pays 6,650 (no questions) |
+| Titanium | pays 466 (acid cannot touch it) | costs 362 (from a slag heap) | pays 523 (crusher jaws) | pays 542 (a cage that lasts) | pays 532 (no questions) |
+| Silicon | · | pays 314 (panels by the acre) | · | · | pays 333 (no questions) |
+| Ilmenite | · | costs 100 (the slag heap) | · | · | · |
+| Oxygen | · | · | · | · | · |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -862,6 +870,7 @@ The five far ports. What is not in this list nobody out there deals in:
 | Nitrogen ice | pays 1,425 (air for four moons) | · | · | costs 89 (the ground is made of it) | costs 84 (the heart is made of it) |
 | Tholins | pays 665 (the League’s paint works) | costs 242 (it falls from the sky) | · | costs 221 (the pink part of the ice) | costs 200 (swept off the doorstep) |
 | First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
+| Titanium | pays 808 (light landers) | · | · | pays 2,451 (the long ships’ skin) | · |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
@@ -1393,6 +1402,7 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Nitrogen ice | Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare. | Frost rock past Neptune | Phobos Yard, 2,200 cr |
 | Tholins | Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster. | Red rock past Neptune, and old comets | Pallas Freehold, 1,100 cr |
 | First ice | Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink. | Comets, if one can be stopped | Highport, 7,200 cr |
+| Ilmenite | Black sand of iron, titanium and oxygen. It sticks to a magnet and to everything else. | The dark plains of the Moon | Shackleton Port, 80 cr |
 
 The best price is before the day’s mood and the broker’s share.
 

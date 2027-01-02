@@ -69,7 +69,7 @@ describe('goods of two steps', () => {
     const bought = plantGoods.map((goods) => townIds.filter((t) => sellsHere(t, goods)));
     // Kraken Harbour makes plastics too, out of what the sky of Titan is full of.
     expect(bought[1]).toContain('titan');
-    expect(bought.map((list) => list.filter((t) => !isFarTown(t)).length)).toEqual([1, 1, 1, 0, 0, 0, 0, 0]);
+    expect(bought.map((list) => list.filter((t) => !isFarTown(t)).length)).toEqual([1, 1, 1, 0, 0, 0, 0, 0, 1, 0]);
     for (const town of bought.flat()) expect(firstTownIds).not.toContain(town);
   });
   test('no station order and no lift asks a captain for them', () => {

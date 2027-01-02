@@ -11,10 +11,10 @@ import type { Deed, Game, GoodsId } from './types';
 // What becomes what, for the pages: the road from the rock to each finished good,
 // how far along it we are, and what a base makes, lacks and sells to whom today.
 
-/** What plants make last: nothing is made of these any more, but larger bays. */
-export const finished: GoodsId[] = ['sheet', 'medicine', 'bits', 'sections', 'drones'];
+/** What plants make last: nothing is made of these any more, but larger bays and what somebody orders. */
+export const finished: GoodsId[] = ['sheet', 'medicine', 'bits', 'sections', 'drones', 'titanium', 'electronics'];
 /** The plant that makes a good in a base. Food has a greenhouse, and an ore has a drill. */
-export const plantFor = (goods: GoodsId): BayId | undefined => bayIds.find((id) => bays[id].to === goods);
+export const plantFor = (goods: GoodsId): BayId | undefined => bayIds.find((id) => bays[id].to === goods) ?? bayIds.find((id) => bays[id].beside?.[goods]);
 /** What else than port plants can make of a good, in a base of ours. */
 export const madeInBase = (goods: GoodsId) => bayIds.filter((id) => bays[id].from?.includes(goods) || bays[id].also?.[goods]).map((id) => bays[id].to!);
 

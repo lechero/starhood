@@ -75,6 +75,10 @@ export const podPaint: Record<GoodsId, number> = {
   nitrogen: 0xbfd2f5,
   tholin: 0x8e3a26,
   'comet-ice': 0x8fe9f5,
+  titanium: 0x9db4d6,
+  silicon: 0x4c5f8a,
+  ilmenite: 0x2e2b33,
+  oxygen: 0xa9e1ff,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */

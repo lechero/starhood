@@ -197,6 +197,10 @@ export const cargo: Record<GoodsId, number> = {
   nitrogen: 0xc9dcff,
   tholin: 0xa5442c,
   'comet-ice': 0x9ff5ff,
+  titanium: 0xa8c0e6,
+  silicon: 0x5a70a6,
+  ilmenite: 0x3a3642,
+  oxygen: 0xb7e8ff,
 };
 
 /** Harbour office: a departure board with real destinations, a rack of ship papers, a window on the piers. */

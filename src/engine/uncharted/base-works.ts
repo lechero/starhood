@@ -8,6 +8,7 @@ import type { BaseLook, BayLook } from '~/lib/uncharted/rock-site';
 import { Parts, sides, tank, type XYZ } from '../outposts/parts';
 import { beats, liveLamps, type Beat } from './live-lamps';
 import { nameBars } from './name-board';
+import { fabs } from './fab-works';
 import { annex, plants } from './plant-works';
 import { amber, brick, cold, copper, dark, door, floor, hull, kit, lamp, leaf, mint, pale, panes, pipe, post, red, slate, steel, warm, white, yellow, type Kit } from './works-kit';
 
@@ -330,7 +331,7 @@ const shapes: Record<string, (k: Kit) => void> = {
       p.disc(x, y, 2.7, 0.7, 0.5, slate);
     }
   },
-  ...plants,
+  ...plants, ...fabs,
 };
 /** Works nobody here has a drawing of: a plain house with a door, windows and a mast. */
 function plain({ p, beacon }: Kit) {
@@ -453,7 +454,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
   plate.box(0, 0, 0, 3.1, 2.3, 0.18, white);
   const plateModel = plate.build('Mirror'), plateMesh = plateModel.children[0] as Mesh;
   (plateMesh.material as MeshStandardMaterial).dispose();
-  let meshes: Mesh[] = [], movers: { mesh: Mesh; axis: 'x' | 'y'; speed: number; runs: boolean }[] = [], mirrors: InstancedMesh | undefined, mirrorsAt: { at: Vector3; up: Vector3; head: Vector3 }[] = [], key = '';
+  let meshes: Mesh[] = [], movers: { mesh: Mesh; axis: 'x' | 'y' | 'z'; speed: number; runs: boolean }[] = [], mirrors: InstancedMesh | undefined, mirrorsAt: { at: Vector3; up: Vector3; head: Vector3 }[] = [], key = '';
   let crowd: InstancedMesh[] = [];
   const facing = new Vector3(2, 0, 0), q = new Quaternion(), m = new Matrix4(), one = new Vector3(), v = new Vector3(), w = new Vector3(), Z = new Vector3(0, 0, 1), box = new Object3D();
   const clear = () => {

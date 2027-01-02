@@ -50,6 +50,8 @@ describe('the works of a base', () => {
     const { base } = make();
     base.set(look(['glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'].map((id, plot) => ({ ...bay(id, plot), size: 2 }))));
     expect(corners(base.root)).toBeLessThan(92_000);
+    base.set(look(['separator', 'crystals', 'chipworks', 'furnace', 'toolshop', 'vats', 'frameshop', 'droneshop'].map((id, plot) => ({ ...bay(id, plot), size: 2 }))));
+    expect(corners(base.root)).toBeLessThan(92_000);
     base.dispose();
   });
   it('show that a bay is larger, and that it is being made so', () => {

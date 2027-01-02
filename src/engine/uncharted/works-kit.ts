@@ -14,7 +14,7 @@ export interface Kit {
   ember: Parts;
   spark: Parts;
   sun: Parts;
-  turns?: { parts: Parts; at: XYZ; axis: 'x' | 'y'; speed: number };
+  turns?: { parts: Parts; at: XYZ; axis: 'x' | 'y' | 'z'; speed: number };
 }
 export const kit = (): Kit => ({ p: new Parts(), beacon: new Parts(), ember: new Parts(), spark: new Parts(), sun: new Parts() });
 /** Everything stands on a floor with a skirt that goes into the rock. */

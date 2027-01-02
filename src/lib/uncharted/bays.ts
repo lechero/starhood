@@ -29,6 +29,8 @@ export interface BayKind {
   gives?: number;
   /** What goes in beside it, in pods a day. Without all of it the plant stands still. */
   also?: Stock;
+  /** What comes out beside it, in pods a day. What the shelf has no room for goes out of the lock, and the plant runs on. */
+  beside?: Stock;
   /** What it uses up by the day, whatever is made. */
   uses?: Stock;
   /** The parts for twice the size, and then for three times. Left out: it stays as it is. */
@@ -57,6 +59,10 @@ export const bays: Record<BayId, BayKind> = {
   vats: { id: 'vats', name: 'Vat house', kit: { machinery: 3, filters: 4, electronics: 2 }, days: 12, power: -2, people: -3, from: ['food'], takes: 0.35, also: { glass: 0.15 }, to: 'medicine', gives: 0.42, grow: [{ machinery: 6, filters: 8, electronics: 3 }, { electronics: 3, glass: 14, drones: 4 }], does: 'Grown in glass, on beans. A pod in three days, and a town waits for each.' },
   frameshop: { id: 'frameshop', name: 'Frame shop', kit: { machinery: 5, metals: 6, electronics: 1 }, days: 12, power: -4, people: -3, from: ['metals'], takes: 2.5, also: { plastics: 0.6 }, to: 'sections', gives: 1.3, grow: [{ machinery: 9, metals: 12, electronics: 2 }, { alloy: 7, sections: 7, drones: 5 }], does: 'Metals and plastics in, hull sections out. Only yards buy them.' },
   droneshop: { id: 'droneshop', name: 'Drone shop', kit: { machinery: 3, metals: 2, electronics: 4 }, days: 12, power: -2, people: -3, from: ['machinery'], takes: 1, also: { electronics: 0.2 }, to: 'drones', gives: 1, grow: [{ machinery: 6, metals: 5, electronics: 6 }, { electronics: 5, alloy: 6, drones: 7 }], does: 'Machinery and a few chips in, work drones out. They go where nobody wants to.' },
+  // Ilmenite is iron, titanium and oxygen, about a third of each by weight, so a plant that splits it makes three things at once.
+  separator: { id: 'separator', name: 'Separator', kit: { machinery: 5, metals: 4, cells: 2 }, days: 9, power: -4, people: -2, from: ['ilmenite'], takes: 3, to: 'titanium', gives: 1, beside: { oxygen: 1, metals: 1 }, grow: [{ machinery: 9, metals: 8, cells: 3 }, { alloy: 8, titanium: 6, drones: 4 }], does: 'Black sand in. Titanium, iron and something to breathe out, a third of each.' },
+  crystals: { id: 'crystals', name: 'Crystal house', kit: { machinery: 4, metals: 2, cells: 2 }, days: 10, power: -4, people: -1, from: ['basalt'], takes: 3, to: 'silicon', gives: 1, grow: [{ machinery: 7, metals: 4, cells: 3 }, { glass: 8, titanium: 5, drones: 3 }], does: 'Basalt in, silicon out, pulled from the melt one slow crystal at a time.' },
+  chipworks: { id: 'chipworks', name: 'Chip works', kit: { machinery: 8, filters: 6, glass: 6, electronics: 12 }, days: 20, power: -5, people: -4, from: ['silicon'], takes: 1, also: { plastics: 0.2 }, to: 'electronics', gives: 0.75, grow: [{ machinery: 8, filters: 10, electronics: 10 }, { titanium: 10, electronics: 14, drones: 8 }], does: 'Silicon and a little plastic in, electronics out. The cleanest room in the belt, and the dearest.' },
 };
 /** What a bay does at each size, and the light and hands it asks for: more work for each of them, and no new place in the rock. */
 export const SIZES = [1, 2, 3] as const, ASKS = [1, 1.5, 2] as const;
@@ -66,7 +72,7 @@ export const growDays = (id: BayId, level: 0 | 1) => Math.ceil(bays[id].days * G
 const scaled = (stock: Stock | undefined, by: number) => stock && (Object.fromEntries((Object.entries(stock) as [GoodsId, number][]).map(([goods, pods]) => [goods, pods * by])) as Stock);
 const sized = Object.fromEntries(bayIds.map((id) => [id, SIZES.map((by, level): BayKind => {
   const k = bays[id], ask = (n: number) => (n < 0 ? -Math.ceil(-n * ASKS[level]) : n * by);
-  return { ...k, power: ask(k.power), people: ask(k.people), takes: k.takes && k.takes * by, gives: k.gives && k.gives * by, also: scaled(k.also, by), uses: scaled(k.uses, by) };
+  return { ...k, power: ask(k.power), people: ask(k.people), takes: k.takes && k.takes * by, gives: k.gives && k.gives * by, also: scaled(k.also, by), beside: scaled(k.beside, by), uses: scaled(k.uses, by) };
 })])) as Record<BayId, BayKind[]>;
 /** How often a bay was enlarged by a moment. */
 export const levelOf = (bay: Bay, at: number): 0 | 1 | 2 => ((bay.level ?? 0) + (bay.more?.ready !== undefined && bay.more.ready <= at ? 1 : 0)) as 0 | 1 | 2;
@@ -291,7 +297,9 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
         run = Math.min(run, (g.store[goods] ?? 0) / k.takes!, ...goodsIn(k.also ?? {}).map((more) => (g.store[more] ?? 0) / k.also![more]!));
         let store = put(g.store, goods, -run * k.takes!);
         for (const more of goodsIn(k.also ?? {})) store = put(store, more, -run * k.also![more]!);
-        g = { ...g, store: put(store, k.to, run * k.gives!) };
+        store = put(store, k.to, run * k.gives!);
+        for (const more of goodsIn(k.beside ?? {})) store = put(store, more, Math.min(run * k.beside![more]!, Math.max(0, most - (store[more] ?? 0))));
+        g = { ...g, store };
       }
       ran.set(bay, run);
     } else ran.set(bay, k.power < 0 ? light : 1);
@@ -316,7 +324,7 @@ export function flows(game: Game, deed: Deed) {
     const k = kindOf(bay, at);
     for (const goods of goodsIn(k.uses ?? {})) add(goods, 'out', k.uses![goods]!);
     if (bay.id === 'drill' && ore) add(ore, 'in', digs(deed.site, bay, ore, at) * pace);
-    if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); for (const goods of goodsIn(k.also ?? {})) add(goods, 'out', k.also![goods]! * pace); }
+    if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); for (const goods of goodsIn(k.also ?? {})) add(goods, 'out', k.also![goods]! * pace); for (const goods of goodsIn(k.beside ?? {})) add(goods, 'in', k.beside![goods]! * pace); }
   }
   return (Object.keys(out) as GoodsId[]).map((goods) => ({ goods, in: near0(out[goods]!.in), out: near0(out[goods]!.out), store: Math.floor(inStore(deed.gallery, goods)) }));
 }
@@ -373,7 +381,7 @@ export const storeWorth = (deed: Deed) => Math.round((Object.entries(deed.galler
 export const bayWorth = (deed: Deed) => (deed.gallery?.bays ?? []).filter((b) => b.ready !== undefined).reduce((n, b) => n + 250 * (kitPods(bays[b.id].kit) + (bays[b.id].grow ?? []).slice(0, (b.level ?? 0) + (b.more?.ready === undefined ? 0 : 1)).reduce((m, kit) => m + kitPods(kit), 0)), 0);
 export const bayList = bayIds.map((id) => bays[id]);
 /** What a plant makes, next to what is dug. */
-export const isMade = (goods: GoodsId) => bayIds.some((id) => bays[id].to === goods);
+export const isMade = (goods: GoodsId) => bayIds.some((id) => bays[id].to === goods || !!bays[id].beside?.[goods]);
 /** What parts cost about, in the belt. */
 const kitSum = (kit: Kit) => goodsIn(kit).reduce((n, goods) => n + kit[goods]! * (listPrice('occator', goods) ?? (plantGoods.includes(goods) ? storePrice(goods) : 260)), 0);
 const kitCost = (kit: Kit) => cr(kitSum(kit));
