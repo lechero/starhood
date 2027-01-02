@@ -32,8 +32,13 @@ const fine = (n: number, least = 2) => Math.max(least, Math.round(n * level()));
 export type Zone = 'top' | 'edge' | 'belly';
 export type Coat = (x: number, y: number, zone: Zone, lane: number) => number;
 export type Blended = {
-  /** Where the sections stand, tail first. A station given twice leaves a crease. */
+  /**
+   * Where the sections stand, tail first. A station given twice leaves a
+   * crease. Given four times it is a wall: the first two are its after side.
+   */
   stations: number[];
+  /** Walls that are left away, for an intake to open there. */
+  mouths?: number[];
   /** Half of the plan at a station. */
   half: (x: number) => number;
   /** How far the side bulges past the plan, between its upper and lower edge. */
@@ -60,12 +65,13 @@ export function blendedSkin(b: HullBuilder, o: Blended) {
     ];
   };
   const seen = new Map<number, number>();
+  const times = (x: number) => o.stations.filter((v) => v === x).length;
   const last = ns + nb + nw;
   const rings = o.stations.map((x) => {
     // The second ring at one station is the far side of the crease.
     const turn = seen.get(x) ?? 0;
     seen.set(x, turn + 1);
-    const tail = turn === 0;
+    const tail = turn < times(x) / 2;
     const ys = shares(x),
       half = ys[last],
       hi = o.top(x, half, tail),
@@ -89,19 +95,29 @@ export function blendedSkin(b: HullBuilder, o: Blended) {
   });
   const count = rings[0].length,
     port = 2 * (last + 1) + ne - 1;
-  const paint: Tone = (j, i) => {
-    const k = i < port - 1 ? i : count - 1 - i;
-    const zone: Zone = k < last ? 'belly' : k >= last + ne ? 'top' : 'edge';
-    const lane = zone === 'belly' ? k : zone === 'top' ? port - 2 - k : last;
-    const corner = (axis: 0 | 1) =>
-      (rings[j][i][axis] +
-        rings[j + 1][i][axis] +
-        rings[j][(i + 1) % count][axis] +
-        rings[j + 1][(i + 1) % count][axis]) /
-      4;
-    return o.coat(corner(0), corner(1), zone, lane < ns ? 0 : lane < ns + nb ? 1 : 2);
-  };
-  b.shell(rings, paint);
+  const paint =
+    (from: number): Tone =>
+    (row, i) => {
+      const j = from + row;
+      const k = i < port - 1 ? i : count - 1 - i;
+      const zone: Zone = k < last ? 'belly' : k >= last + ne ? 'top' : 'edge';
+      const lane = zone === 'belly' ? k : zone === 'top' ? port - 2 - k : last;
+      const corner = (axis: 0 | 1) =>
+        (rings[j][i][axis] +
+          rings[j + 1][i][axis] +
+          rings[j][(i + 1) % count][axis] +
+          rings[j + 1][(i + 1) % count][axis]) /
+        4;
+      return o.coat(corner(0), corner(1), zone, lane < ns ? 0 : lane < ns + nb ? 1 : 2);
+    };
+  // The skin in one piece, or in one more for every mouth.
+  let from = 0;
+  for (const x of o.mouths ?? []) {
+    const to = o.stations.indexOf(x) + 1;
+    b.shell(rings.slice(from, to + 1), paint(from));
+    from = to + 1;
+  }
+  b.shell(rings.slice(from), paint(from));
   return rings;
 }
 
