@@ -42,6 +42,7 @@ const outside: Record<string, string[]> = {
   // Widths of a chart.
   'engine/map-scale.ts': ['MIN_RANGE', 'FLEET_RANGE'],
   'engine/scope.ts': ['defaultRange'],
+  'engine/cac/view.ts': ['reach'],
   // How far a jump drive carries a ship, and how soon a threat could arrive in seconds.
   'lib/flight/aurora/grid.ts': ['range'],
   'lib/vessel/threat.ts': ['reachLimits'],
