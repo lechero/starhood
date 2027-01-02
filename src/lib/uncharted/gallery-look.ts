@@ -63,4 +63,12 @@ export const bayMarks: Record<BayId, string> = {
   kiln: 'M-11 7v-7a11 8 0 0 1 22 0v7ZM-4 7v-4a4 4 0 0 1 8 0v4',
   workshop: 'M-11-7v14M-11-7h14v5M0-2h6l-1 4h-4ZM-13 7h26M6 7v-3h5v3',
   slip: 'M-15 5h30M-12 1c3-6 12-7 22-3l3 3ZM-8 5v-4m14 4v-4',
+  glassworks: 'M-12 7v-6a7 6 0 0 1 14 0v6ZM-8 7v-3h6v3M2 1l9-6M11-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  cracker: 'M-11 7v-12h5v12M-3 7v-15h5v15M-6-2h3M2-5h4v6h5v6M-13 7h27M-11-1h5M-3-3h5',
+  furnace: 'M-8-6h10l3 5-3 5h-10l-3-5ZM5-1h6v5M8 7h6M-9 7h13M-4-9v3',
+  sheetmill: 'M-10-4a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM-3-4a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM0-4h13l-3 8h-11M4-4 1 4M9-4 6 4M-1 0h12M-14 7h28',
+  toolshop: 'M-12-7h9l2 3-2 3h-9ZM-8-1v8M6-7v5M2-2h8l-4 9ZM4 1h4M-12 7h8',
+  vats: 'M-13 7v-10a4 3 0 0 1 8 0v10ZM-3 7v-10a4 3 0 0 1 8 0v10ZM-13 1h8M-3-1h8M9-3v6M6 0h6M8 7h7',
+  frameshop: 'M-13 7v-7a13 9 0 0 1 26 0v7M-8 7v-6a8 6 0 0 1 16 0v6M-13 0h5M8 0h5M-7-7l3 4M7-7 4-3M-15 7h30',
+  droneshop: 'M-5-3h10v7h-10ZM-5-1h-5M5-1h5M-13-4h6M7-4h6M-10-4v3M10-4v3M-2 0h4M-4 4l-2 4M4 4l2 4',
 };

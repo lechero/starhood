@@ -1,16 +1,17 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { bayHold, bayList, bayPrice, bays, canRest, dropBay, flows, leaveAt, nameBase, orderBay, restBay, takeAt, TOWN } from '~/lib/uncharted/bays';
+import { bayHold, bayList, bayPrice, canRest, dropBay, flows, growBay, leaveAt, nameBase, orderBay, restBay, takeAt, TOWN } from '~/lib/uncharted/bays';
 import { counted, kitWords } from '~/lib/uncharted/bases';
 import { alerts, basesOf } from '~/lib/uncharted/company';
 import type { BayId, Stock, Want } from '~/lib/uncharted/company-types';
-import { baseView, bayRows, callersAt, handOvers, liesBy, wantedAt } from '~/lib/uncharted/company-views';
+import { baseView, bayRows, callersAt, growWords, handOvers, liesBy, sizedName, wantedAt } from '~/lib/uncharted/company-views';
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
+import { BaseTrade, Chains } from './Chains';
 import { bringUp, Sure } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
 import { Icon, type IconName } from './icons';
@@ -51,6 +52,7 @@ export function BasesPage(props: PageProps) {
           </BoardBlank>
         }>
           <For each={ids()}>{(id) => <BaseCard {...props} id={id} open={open() === id} turn={() => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); }} go={props.open} />}</For>
+          <Chains game={game()} />
           <Show when={bare()}>
             <button class="uc-counter-action" data-quiet onClick={() => props.open('belt')}><Icon name="claim" size={17} />{many(bare(), 'claim')} without a rig</button>
           </Show>
@@ -105,6 +107,7 @@ function BaseCard(props: CardProps) {
                 </div>
               }>
                 <Vitals game={game} deed={deed()} />
+                <BaseTrade game={game()} deed={deed()} />
                 <Wanted game={game} deed={deed()} lines={() => props.go('lines')} />
                 <BayRows {...props} game={game} deed={deed()} />
                 <Slip {...props} game={game} deed={deed()} />
@@ -183,8 +186,10 @@ function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
         <ul class="uc-co-rows">
           <For each={list()} keyed={(row) => row.index}>{(row) =>
             <li data-state={row().state}>
-              <span><b>{bays[row().id].name}{row().n > 1 ? ' × ' + row().n : ''}</b><small>{row().word}</small></span>
+              <span><b>{sizedName(row().id, row().level)}{row().n > 1 ? ' × ' + row().n : ''}</b><small>{row().word}</small></span>
               <Show when={row().state === 'waits'}><Sure label="Take back" ask="Nothing is lost by it." yes="Take back" onYes={() => { const at = site(), { index } = row(); props.run((game) => dropBay(game, at, index)); }} /></Show>
+              <Show when={row().grows === 'can'}><Sure label="Enlarge" ask={growWords(row().id, row().level as 0 | 1, row().ran)} yes="Order the parts" onYes={() => { const at = site(), { index } = row(); props.run((game) => growBay(game, at, index)); }} /></Show>
+              <Show when={row().grows === 'waits'}><Sure label="Take back" ask="It stays the size it is. Nothing is lost by it." yes="Take back" onYes={() => { const at = site(), { index } = row(); props.run((game) => dropBay(game, at, index)); }} /></Show>
               <Show when={canRest(row().id) && (row().state === 'open' || row().state === 'rests')}>
                 <button class="uc-counter-action" data-quiet={row().state === 'open'} onClick={() => { const at = site(), { index, state } = row(); props.run((game) => restBay(game, at, index, state === 'open')); }}>{row().state === 'rests' ? 'Run again' : 'Stand still'}</button>
               </Show>

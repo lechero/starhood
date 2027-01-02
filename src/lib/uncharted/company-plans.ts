@@ -1,3 +1,4 @@
+import { feeds } from './bays';
 import { leftIn } from './claims';
 import { opensStores, stopsHold } from './company';
 import { lineOf } from './company-books';
@@ -8,7 +9,7 @@ import type { OldShip } from './old-hulls';
 import { isDeep } from './outposts';
 import { isLiner } from './passengers';
 import { hasRoom } from './rooms';
-import { DAY, type Game, type TownId } from './types';
+import { DAY, type Deed, type Game, type TownId } from './types';
 
 // What a line would bring in, before anybody flies it, and a few that are
 // worth flying. It is the company itself run ahead on a copy, so that the page
@@ -65,10 +66,12 @@ export const bySoon = (a: Plan, b: Plan) => season(b.said) - season(a.said);
 export function ideas(game: Game, ship?: Pick<OldShip, 'use'>): Stop[][] {
   const ports = game.tally.visited, bases = game.deeds.filter((d) => d.outpost && !d.outpost.tug && (leftIn(game, d) > 0 || isDeep(game, d)));
   const port = (at: TownId | typeof BEST): Stop => ({ at, loads: ['needs', 'trade'] });
-  const list: Stop[][] = [];
   if (ship && isLiner(ship)) return ports.flatMap((a, i) => ports.slice(i + 1).map((b): Stop[] => [{ at: a, loads: [] }, { at: b, loads: [] }]));
+  const list: Stop[][] = [], take = (base: Deed): Stop => ({ at: base.site, loads: ['ring', 'makes'] });
+  // A base that makes what another one wants: the same ship calls at both.
+  for (const a of bases) for (const b of bases) if (a !== b && feeds(game, a, b).length) for (const at of ports) list.push([port(at), take(a), take(b)]);
   for (const base of bases) {
-    const load: Stop = { at: base.site, loads: ['ring', 'makes'] };
+    const load = take(base);
     for (const at of ports) list.push([port(at), load]);
     if (hasRoom(base, 'shaft')) for (const near of ports.filter((p) => worldAt(p) === worldAt(base.site))) for (const far of ports) if (far !== near) list.push([port(far), port(near), load]);
   }

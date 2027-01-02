@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HULL_DAYS } from './bays';
+import { draftOf } from './slip';
 import { baseDay, firstOut } from './company-moments';
 import type { Line } from './company-types';
 import { lying } from './test-kit';
@@ -23,7 +23,7 @@ describe('the great days of a company', () => {
     // Still on it, or only laid down.
     expect(baseDay(before, { ...before, at: AT + 60 })).toBeUndefined();
     expect(baseDay(based(6), before)).toBeUndefined();
-    expect(HULL_DAYS).toBeGreaterThan(1);
+    expect(draftOf('ox').days).toBeGreaterThan(1);
   });
   it('has one when twelve live at a base', () => {
     expect(baseDay(based(6), { ...based(12), at: AT + 1 })).toMatchObject({ kind: 'town', name: 'Anvil Row' });

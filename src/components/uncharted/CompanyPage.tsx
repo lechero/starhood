@@ -13,6 +13,7 @@ import { openAbout } from './company-open';
 import { CharterCard, ViCard } from './CompanyOffers';
 import { CounterOrder } from './CounterTools';
 import { Icon, type IconName } from './icons';
+import { MarketNews } from './MarketNews';
 import { usePlay } from './play';
 import { showPart } from './RingMenu';
 import { Pips } from './ShipDesk';
@@ -61,6 +62,7 @@ export function CompanyPage(props: PageProps) {
           <Standing game={game()} open={props.open} />
           <Account game={game()} run={props.run} />
           <TheRing game={game()} run={props.run} />
+          <MarketNews game={game()} />
           <News game={game()} open={(about) => openAbout(props.ui, game(), about)} />
         </Show>
       </div>

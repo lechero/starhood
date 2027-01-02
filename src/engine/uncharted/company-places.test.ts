@@ -46,9 +46,10 @@ for (const { id } of lagrangePoints)
   }
 for (const world of stationWorlds) for (const port of facilitiesFor(world)) if (!stations.has(designFor(port) + '/port')) stations.set(designFor(port) + '/port', port);
 
-/** Every hull in everything she can be, and as the yard has her. */
-const shapes = hullIds.flatMap((hull) => [undefined, ...hullClasses[hull].uses].map((use) => {
-  const g = companyHull({ hull, use, sound: 90 }, 0.5);
+/** Every hull in everything she can be, as the yard has her, and with every refit to the last step. */
+const full = { engine: 3, hold: 3, crew: 3, guard: 3 };
+const shapes = hullIds.flatMap((hull) => [undefined, ...hullClasses[hull].uses.flatMap((use) => [{ use }, { use, fit: full }])].map((look) => {
+  const use = look?.use, g = companyHull({ hull, use, fit: look && 'fit' in look ? look.fit : undefined, sound: 90 }, 0.5);
   g.computeBoundingBox();
   const { min, max } = g.boundingBox!;
   return { hull, use, long: max.y - min.y, beam: max.x - min.x, deep: max.z - min.z };

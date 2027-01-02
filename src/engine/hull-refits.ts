@@ -83,7 +83,7 @@ const rooms: Partial<Record<HullId, Room>> = {
   windjammer: {
     bells: [[-12, -214, -12, 6.6], [12, -214, -12, 6.6], [0, -214, -15, 8]],
     boost: { at: [[28, -196, -8], [30, -196, 6]], r: 5.4 },
-    racks: { x: 17, z: -56, from: -158, to: 128, size: 20 },
+    racks: { x: 41, z: -31, from: -158, to: 128, size: 20 },
     cabin: { at: [0, -142, 27], n: 9 },
     guns: { at: [[25, -74, 20], [24, 62, 20]], n: 3.4 },
   },

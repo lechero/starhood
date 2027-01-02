@@ -66,7 +66,7 @@ export interface Line {
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;
@@ -77,6 +77,10 @@ export interface Bay {
   ran?: number;
   /** It stands still until it is told to go on. */
   rest?: boolean;
+  /** How often it was enlarged. Left out: as it was first cut. */
+  level?: 1 | 2;
+  /** It is to be enlarged, and when that is done. Without a day the parts are still on their way. */
+  more?: { ready?: number };
 }
 /** What keeps a base from a full day's work. */
 export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;

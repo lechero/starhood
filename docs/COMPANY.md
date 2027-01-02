@@ -35,6 +35,7 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 - A stop takes a Mule two days at a port and at a base, and one at a base with a dock. Fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
+- Prices move with what goes on at the ports ([Uncharted](UNCHARTED.md#what-goes-on-at-the-ports)). The Company page lists it, with what is good for our own goods in front.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
 
 ## Classes
@@ -117,8 +118,59 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Kiln | 1 machinery, 1 metals | 4 days | −2 | −1 | 3 basalt → 3 heat tiles |
 | Workshop | 3 machinery, 2 metals, 1 electronics | 8 days | −3 | −2 | 3 metals → 2.2 machinery |
 | Slip | 6 machinery, 8 metals, 2 electronics | 14 days | −4 | −3 | · |
+| Glassworks | 2 machinery, 2 metals | 5 days | −3 | −1 | 3 basalt → 2 glass |
+| Cracker | 3 machinery, 2 metals | 6 days | −2 | −1 | 2 carbon tar → 2 plastics |
+| Alloy furnace | 3 machinery, 4 metals | 7 days | −4 | −2 | 2 metals and 0.4 cobalt → 1.6 hard alloy |
+| Sheet mill | 4 machinery, 2 metals, 2 electronics | 10 days | −2 | −2 | 1.5 glass and 0.5 metals → 1.4 solar sheet |
+| Tool shop | 5 machinery, 3 metals, 1 electronics | 10 days | −3 | −3 | 1 hard alloy and 0.5 machinery → 1.4 drill heads |
+| Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
+| Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
+| Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 
-Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
+### Goods of two steps
+
+Some plants live on what other plants made. A rock has one ore, so most of these chains need two rocks, and a line that calls at both.
+
+| Good | Starts as | Made in | And asks for |
+| --- | --- | --- | --- |
+| Solar sheet | Basalt, then glass | Glassworks, sheet mill | Metals |
+| Medicine | Ice, then food | Greenhouse, vat house | Glass, from a basalt rock |
+| Drill heads | Iron-nickel, then metals, then hard alloy | Smelter, alloy furnace, tool shop | Cobalt, which lies further round the belt, and machinery |
+| Hull sections | Iron-nickel, then metals | Smelter, frame shop | Plastics, from a dark rock with tar |
+| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell |
+
+- A loop **port, first rock, second rock** feeds the second from the first. Both are left what they need, and the rest goes to the port. Such loops are among those the Lines page suggests.
+- A ship keeps up to half her hold free at the port for what the first rock has for the second. Two ships that call at one base share the work: each loads first what the other cannot buy.
+- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
+- A plant that waits for something says so on the Company page, with who has it.
+
+**What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
+
+### A larger bay
+
+A bay that is open can be **enlarged** twice, in place of digging another. It then does twice and three times what it did when it was cut. Plants and people ask for about half as much again each time in light and hands, and the cells, food and ore go up with the work. It works on at the old size until the new part is open. The second time it takes what only our own plants make.
+
+| Bay | Twice the size | In | Three times | In |
+| --- | --- | --- | --- | --- |
+| Sun field | 6 metals, 3 power cells | 3 days | 3 metals, 6 solar sheet | 5 days |
+| Reactor | 5 machinery, 5 metals, 2 electronics | 9 days | 4 machinery, 3 electronics, 8 hard alloy | 15 days |
+| Habitat | 2 machinery, 6 metals, 5 air filters | 8 days | 9 glass, 6 plastics, 2 medicine | 13 days |
+| Greenhouse | 6 metals, 4 air filters, 3 power cells | 8 days | 10 glass, 5 plastics, 2 solar sheet | 13 days |
+| Deep drill | 5 machinery, 6 metals | 8 days | 5 hard alloy, 8 drill heads | 13 days |
+| Still | 3 machinery, 5 metals | 6 days | 3 machinery, 5 hard alloy | 10 days |
+| Smelter | 5 machinery, 7 metals | 9 days | 7 hard alloy, 4 work drones | 15 days |
+| Kiln | 3 machinery, 4 metals | 6 days | 4 hard alloy, 2 work drones | 10 days |
+| Workshop | 6 machinery, 6 metals, 2 electronics | 12 days | 5 hard alloy, 5 drill heads, 4 work drones | 20 days |
+| Glassworks | 5 machinery, 6 metals | 8 days | 5 hard alloy, 4 work drones | 13 days |
+| Cracker | 6 machinery, 6 metals | 9 days | 6 glass, 5 hard alloy, 3 work drones | 15 days |
+| Alloy furnace | 7 machinery, 9 metals | 11 days | 9 hard alloy, 4 work drones | 18 days |
+| Sheet mill | 8 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 hard alloy, 5 work drones | 25 days |
+| Tool shop | 9 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 drill heads, 5 work drones | 25 days |
+| Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
+| Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
+| Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+
+Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
 Once a line calls at a base, its ore goes up into the store, where no jumper gets at it. A tug of its own still takes it from the bunker.
 
@@ -193,6 +245,8 @@ One plain object in the save, and functions from one game to the next, as everyw
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
+| What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
+| What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | Types | `src/lib/uncharted/company-types.ts` |
 | Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |

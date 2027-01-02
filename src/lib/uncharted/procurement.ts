@@ -1,5 +1,5 @@
 import { returnPort } from './captains';
-import { deliverToPort, goodsNames, ownPods, quoteBuy, quoteSell, sellsHere } from './goods';
+import { commonWants, deliverToPort, goodsNames, ownPods, quoteBuy, quoteSell, sellsHere } from './goods';
 import { ownerAt, type OwnerId, type StationOwner } from './owners';
 import { towns, typicalDays } from './towns';
 import { cr, DAY, did, no, roll, townIds, type Did, type Game, type GoodsId, type TownId } from './types';
@@ -37,7 +37,7 @@ export interface SupplyOrder {
 function imports(town: TownId, period: number, offset: number): [GoodsId, GoodsId] {
   if (!period && town === 'highport') return ['metals', 'filters'];
   if (!period && town === 'shackleton') return ['food', 'machinery'];
-  const goods = towns[town].wants.filter(g => !sellsHere(town, g) && townIds.some(from => sellsHere(from, g)));
+  const goods = commonWants(town).filter(g => !sellsHere(town, g) && townIds.some(from => sellsHere(from, g)));
   const start = Math.floor(offset * goods.length) + period;
   return [goods[start % goods.length], goods[(start + 1) % goods.length]];
 }
