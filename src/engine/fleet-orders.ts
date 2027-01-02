@@ -231,7 +231,7 @@ const slack = 600;
 // Seconds between two looks at a course that chases somebody.
 const replan = 900;
 // A squadron that would be under way longer than this is being wasted.
-const longestLocal = 2400;
+export const longestLocal = 2400;
 /** Δv the gentle pace will spend on one order, in m/s. */
 const gentle = 8000;
 

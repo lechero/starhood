@@ -30,11 +30,11 @@ const point = (p: { x: number; y: number; z: number }) => metres(p.x, p.y, p.z);
 // A fighter rolls from her stand into the launch airlock of her tube while
 // the one ahead of her is on the catapult.
 export const transfer = 2;
-const returnLift = 0.72;
+export const returnLift = 0.72;
 /** The lift is down and its shaft clear for the next fighter to come over it. */
 export const liftClear = 0.82;
 // Seconds for the lift to take a fighter below and for the rail to stow her.
-const liftCycle = 7.6;
+export const liftCycle = 7.6;
 // The deck tractor takes a fighter from her spot through the lock at a
 // walking pace. The lock then cycles before the next one may follow.
 const tow = { speed: 4, push: 0.7, inside: 2.6, cycle: 8 };
@@ -45,6 +45,11 @@ const combatTow = { speed: 14, push: 3.5, inside: 2.6, cycle: 0 };
 // A fighter leaves the tube at catapult speed and holds it through this
 // gate ahead of the bow, where she turns for her station.
 export const bowGate = { x: 150, z: 26, speed: 135, radius: 40 };
+/** What the deck gear says of a craft it holds, in hull units of Aurora and m/s. */
+export type Rail = Pick<
+  ReturnType<typeof eaglePose>,
+  'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'gear' | 'internal'
+>;
 type Stage =
   | 'Standby'
   | 'Transfer rail'
@@ -113,9 +118,7 @@ export class DeckCraft {
       (this.fighter
         ? wingName[wing] + (second ? ' Bravo' : ' Alpha') + (side < 0 ? ' 1' : ' 2')
         : 'Petrel 0' + (side < 0 ? 1 : 2));
-    this.station = point(
-      seat ? station(seat) : this.fighter ? eaglePose(side, !second, 1, true, wing) : petrelPose(side, 1, true),
-    );
+    this.station = this.post();
     [this.pad, this.gate] = this.liftPoints();
     this.home = [...this.gate];
     this.stand = this.fighter ? point(this.rail(0, true)) : [...this.pad];
@@ -138,14 +141,47 @@ export class DeckCraft {
     }
   }
 
-  private liftPoints(): [Vec3, Vec3] {
+  // What follows here is Aurora's own deck. Another carrier brings a rig that
+  // puts her own places and her own gear behind the same names.
+
+  /** Where she keeps station about the carrier. */
+  protected post(): Vec3 {
+    const { seat, side, second, wing } = this;
+    return point(
+      seat ? station(seat) : this.fighter ? eaglePose(side, !second, 1, true, wing) : petrelPose(side, 1, true),
+    );
+  }
+  /** Which way down she takes. One craft at a time can be on it. */
+  get line() {
+    return this.side;
+  }
+  /** Her own place in the stack, outboard of her bay, where she waits for the lift. */
+  get stack(): Vec3 {
+    const [x, y, z] = this.home;
+    const { seat, side } = this;
+    if (!seat) return [x - (this.second ? 165 : 80), y + side * 135, z + 130];
+    return [
+      x - 80 - 85 * seat.lane - 60 * seat.flight,
+      y + side * (135 + 45 * seat.flight),
+      z + 130 + 40 * seat.squadron,
+    ];
+  }
+  /** How near the gate she must be to start down, in metres. */
+  get gateFix() {
+    return gateFix;
+  }
+  /** Where the catapult has her, seconds after she came into the tube. */
+  protected shot(age: number) {
+    return railState(this.side, this.second, age);
+  }
+  protected liftPoints(): [Vec3, Vec3] {
     const { side, wing } = this;
     return this.fighter
       ? [metres(lift.x, side * lift.y, liftPadZ(wing)), metres(lift.x, side * lift.y, liftPadZ(wing) + 16)]
       : [metres(apronX, side * apronY, shuttlePadZ), metres(apronX, side * apronY, shuttlePadZ + 18)];
   }
   // The deck gear's own path for her: stand, rail, tube, lift.
-  private rail(phase: number, outbound: boolean) {
+  protected rail(phase: number, outbound: boolean): Rail {
     return eaglePose(this.side, !this.second, phase, outbound, this.wing, this.seat);
   }
   /** Send her to a spot on the shuttle apron, or back to her lift with none. */
@@ -190,7 +226,7 @@ export class DeckCraft {
     return !this.mechanical && this.stage !== 'Secured';
   }
   /** Where she is steered on leaving her tube, and whether she has passed it. */
-  get bowGate() {
+  get bowGate(): Vec3 {
     return metres(bowGate.x, this.side * (this.second ? 27 : 16), bowGate.z);
   }
   get pastBow() {
@@ -280,7 +316,7 @@ export class DeckCraft {
       const railAge = age - transfer;
       if (railAge < 0) {
         this.phase = (0.2 * age) / transfer;
-        const shift = subtract(railState(this.side, this.second, 0).position, this.stand);
+        const shift = subtract(this.shot(0).position, this.stand);
         const p = new Maneuver(age / transfer, transfer / timeCompression, 1, ...this.stand).burn(0, 1, ...shift);
         this.position = [p.x, p.y, p.z];
         this.velocity = [p.vx, p.vy, p.vz];
@@ -288,7 +324,7 @@ export class DeckCraft {
       }
       this.stage = 'Catapult';
       this.phase = lanePhase(railAge);
-      const rail = railState(this.side, this.second, railAge);
+      const rail = this.shot(railAge);
       this.position = rail.position;
       this.velocity = rail.velocity;
       this.load = rail.load;

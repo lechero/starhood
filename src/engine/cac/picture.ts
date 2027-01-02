@@ -2,6 +2,7 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { PD_RANGE } from '../../lib/flight/ranges';
 import { subtract } from '../../lib/flight/propagator';
 import { craftDrive } from '../aurora/flight-physics';
+import { deckBoard } from '../deck-board';
 import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
 import { spareOf, threatClass } from '../fighter-command';
@@ -205,6 +206,7 @@ export function airPicture(game: VesselBattle): AirPicture {
     flights: flightsOf(game, tracks),
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
+    deck: game.deck && deckBoard(game.deck, game.now),
     screen: 1000 * PD_RANGE,
   };
 }

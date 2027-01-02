@@ -35,7 +35,7 @@ export interface WingState {
     out: number;
     returning: number;
     lost: number;
-    stage: 'Ready' | 'Refuel' | 'Lost' | 'Launching' | 'On station' | 'In action' | 'Recovering';
+    stage: 'Ready' | 'Turn-round' | 'Refuel' | 'Lost' | 'Launching' | 'On station' | 'In action' | 'Recovering';
     leader?: string;
     fuel?: number;
   }[];
@@ -46,6 +46,8 @@ export interface WingState {
   combat: boolean;
   /** Returning fighters still in the air. */
   pattern: number;
+  /** The Petrel stands, port and starboard, that are empty because the deck was cleared. */
+  below?: readonly boolean[];
   spots: { lane: number; row: 'fore' | 'aft'; state: 'open' | 'standing' | 'inbound' | 'held'; craft?: string }[];
 }
 export type Flight = {

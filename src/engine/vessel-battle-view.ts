@@ -371,8 +371,8 @@ export function battleFleet(dot: Texture) {
         bodies.delete(unit);
       }
     for (const u of game.units) {
-      // Carrier contacts already have an articulated flight-deck mesh.
-      if ((u === game.flag && !game.intercept) || u.deck) continue;
+      // Aurora and the craft of her deck are in the scene already, with a mesh that moves.
+      if (game.flag.model === 'aurora' && (u === game.flag || u.deck)) continue;
       let body = bodies.get(u);
       if (!body) {
         body = instance(u);
@@ -380,17 +380,20 @@ export function battleFleet(dot: Texture) {
         bodies.set(u, body);
       }
       // What nobody has found is not on the screen.
-      body.root.visible = game.tracks.known(u);
+      const held = u.deck?.mechanical ? u.deck.pose : undefined;
+      body.root.visible = game.tracks.known(u) && !held?.internal;
       if (u === game.flag) body.root.scale.setScalar(flagshipScale);
       else if (u.deployment) body.root.scale.setScalar(Math.max(1, (28 * metresPerPixel) / u.length));
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.
       const drift = game.get(u.launcher)?.velocity;
-      const relative = 1 - ramp(u.age, u.ignition, u.ignition + 0.65);
+      const relative = u.deck ? 1 : 1 - ramp(u.age, u.ignition, u.ignition + 0.65);
       const [x, y, z] = drift ? u.velocity.map((v, i) => v - drift[i] * relative) : u.velocity;
       const capital = u.kind === 'Ship';
-      const nose = capital ? facing(u) : [x, y, z];
+      // On the deck gear, and at a walking pace over the lane, she lies along the keel.
+      const slow = u.deck && Math.hypot(x, y, z) < 13;
+      const nose = capital ? facing(u) : held || slow ? [1, 0, 0] : [x, y, z];
       const yaw = Math.atan2(nose[1], nose[0]);
       const pitch = -Math.atan2(nose[2], Math.hypot(nose[0], nose[1]));
       body.root.rotation.set(0, pitch, yaw, 'ZYX');

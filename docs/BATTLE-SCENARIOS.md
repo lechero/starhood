@@ -1,6 +1,6 @@
 # Battle scenarios
 
-There are 18 fights on `/admiral`. Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
+There are 19 fights on `/admiral`. Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
 
 ## Give orders while paused
 
@@ -25,6 +25,8 @@ Each location has its own clock, flight path, wing, magazines and damage model. 
 - **Ceres pursuit** starts 6,000 km from the center of Ceres, closing at 1.40 km/s. Barb and Briar approach from opposite sides of Aurora’s stern. Barb starts 3,000–3,500 km astern and gains 2.4 km/s along your course. Briar starts another 1,100 km back and gains 2.8 km/s. Compare the plotted tracks with the changing range to Ceres. Try a turn with Vigil screening you, then restart and send a squadron to cover the stern.
 - **Lunar rescue** starts 963 km above the Moon. The scout Kepler has 65% hull, two incoming missiles and four Jung bombers nearby. Open **Air**, pick a pair of Falcons, tap Kepler, then send **Defend → Rounds**. Send the other pair after the bombers. Kepler’s fate appears in the report as an extra challenge.
 - **Mars crossing** starts in a circular orbit 5,100 km from the center of Mars. Crossfire, Spur and Fang start 95,000 km away and may be hidden by Mars. Send the pickets to defend Ardent and use **Next event** to reach first contact. Lock Crossfire when the missile frigate appears. A bearing alone may leave the fleet unable to pursue. Watch for a ranged fix and a clear line past Mars before the two strike destroyers close.
+
+- **Simurgh** starts 6,400 km from the center of Mars. The carrier Simurgh takes Aurora’s place, with 44 fighters, rail guns and no missiles. Open **Air**, launch a squadron early and recall it before the next one is needed. See [her deck](craft/carrier.md#in-a-battle).
 
 ## Practice at your current location
 
@@ -62,6 +64,7 @@ In a named exercise, use **Timeline → Next raid** to change the opening before
 | Torpedo run | Hard | 2 Jung strike destroyers, 2 corvettes | Aurora EV-01 | Inbound |
 | Battle line | Hard | Jung battleship, cruiser, 2 destroyers | Defender, Intrepid, Takaran battleship, 2 picket fighters | Inbound |
 | Battle platform | Hard | Ton-Emora | Avendahl, Intrepid, Takaran cruiser, 2 picket fighters | High orbit |
+| Simurgh | Even | Jung carrier, frigate, 2 corvettes | Takaran cruiser, 4 picket fighters. The Simurgh leads instead of Aurora | Inbound |
 
 ## What a ship brings
 
@@ -74,6 +77,8 @@ Hull strength, magazines, salvo size and the number of heavy guns are in `fits` 
 The [fitted ranges](HARDPOINTS.md#tactical-reach) change which ships can engage across an orbit. A static gunner can miss an entire firing window. The scenario script exercises both passive defense and a gunner who holds the original orbit. Use `node --import tsx scripts/battle-scenarios.ts 1` for one run per captain and scenario. Compare like seeds when tuning the encounters.
 
 A smoke test with seed 1 covered all 18 scenarios with both captains. Gunboat pack sank Aurora in both runs. In Cruiser duel the gunner saved her with 93% hull. Neither captain traded a shot with the platform. Ceres pursuit exposed a crew counting torpedoes it had no tubes to fire. After excluding those rounds, a repeat ended in 2.5 hours with 1% hull under passive defense. The gunner defeated both raiders with 8% hull. A single seed tells little about the odds across different openings.
+
+The Simurgh was added on 2027-01-02 and played with seeds 1 to 6. With nobody at the guns she was lost twice. The gunner held all six with her hull whole, and lost escorts in two of them.
 
 ### Historical baseline before fitted ranges
 

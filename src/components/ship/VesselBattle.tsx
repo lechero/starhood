@@ -27,6 +27,7 @@ import {
   type Unit,
   type Wreck,
 } from '~/engine/vessel-battle';
+import type { AdmiralDeck } from '~/engine/admiral-deck';
 import { PracticeOrbit, practiceArmor } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { engagementId, type Intercept } from '~/lib/vessel/orders';
@@ -566,7 +567,8 @@ export function createBattleControls(
     const shared = local instanceof AdmiralOrbit;
     arm(undefined);
     const previous = (keepInventory || shared) && !exerciseOf(game?.cast ?? '') ? game?.deck : undefined;
-    game = new VesselBattle(wing(), local, shared);
+    // Another carrier may lead at a practice location. Aurora's own voyage is hers alone.
+    game = new VesselBattle(wing(), local, (location && exerciseById(picked)?.carrier) ?? shared);
     game.fits = magazine?.fits?.() ?? {};
     if (!location) game.recon.rack = magazine?.recon;
     if (!location && previous && game.deck) game.deck.restore(previous);
@@ -605,9 +607,12 @@ export function createBattleControls(
       // whatever she has left aboard, and nothing comes out of her own store.
       if (exerciseOf(battle.scenario?.tag ?? '')) {
         battle.armor = undefined;
-        if (battle.orbit instanceof PracticeOrbit) battle.orbit.wear = practiceArmor(battle, battle.orbit.session);
+        // The field, the plating and the racks are Aurora's. Another carrier comes with her own.
+        if (battle.flag.model === 'aurora') {
+          if (battle.orbit instanceof PracticeOrbit) battle.orbit.wear = practiceArmor(battle, battle.orbit.session);
+          Object.assign(battle.ammo, drillRounds);
+        }
         battle.flag.hp = battle.flag.maxHp;
-        Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
         battle.recon.rack = undefined;
         battle.deck?.provision(Infinity);
@@ -838,15 +843,23 @@ export function createBattleControls(
   }
   // A fighter order sends a squadron, or one flight of it when group is
   // false. Without a squadron named, the next one fit to fly goes.
-  function deploy(craft: Craft, group = true, squadron?: number) {
+  // A flight that is named goes alone, and early if her crews must stop for it.
+  function deploy(craft: Craft, group = true, squadron?: number, named?: { flight: number; early?: boolean }) {
     if (held(craft)) return;
     if (!game || (!game.operating && !enabled())) start(true);
     if (!game?.deck || game.result) return;
-    const next = game.deck.launch(craft, group, squadron);
+    const next = game.deck.launch(craft, group, squadron, named);
     if (next) {
       if (enabled()) setLaunch(next.id);
       if (game.commands) game.commands.warning = '';
     }
+    publish();
+    return next;
+  }
+  /** Any other order to the flight deck. */
+  function onDeck(act: (deck: AdmiralDeck, battle: VesselBattle) => void) {
+    if (!game?.deck) return;
+    act(game.deck, game);
     publish();
   }
   function recall(which: Craft | 'selected' | 'all' | 'focus' | { squadron: number } = 'all') {
@@ -1101,6 +1114,7 @@ export function createBattleControls(
     canResume: (order: Intercept) =>
       !order.returnLeg && (links.has(engagementId(order)) || unloaded.has(engagementId(order))),
     deploy,
+    onDeck,
     /** The bays have changed the wing. A fight that is on keeps what it opened with. */
     provision() {
       if (!game?.deck || game.fighting) return;
@@ -1645,7 +1659,7 @@ function BattleScenarios(props: { controls: Controls }) {
                   )}
                 </Show>
                 <span class="vb-lineup" aria-hidden="true" title={nameShips(item.allies) + ' · Against ' + listShips(item.hostiles)}>
-                  <BattleIcon model="aurora" size={38} />
+                  <BattleIcon model={item.carrier ?? 'aurora'} size={38} />
                   <BattleIcon model="vigil" size={26} />
                   <For each={item.allies}>{(ally) => <BattleIcon model={hull(ally.hull)} size={29} />}</For>
                   <Show when={item.pickets}>
@@ -1966,7 +1980,7 @@ export function VesselBattlePanel(props: {
             <button
               class="vb-recall"
               disabled={hud().focus.returning}
-              title={'Return ' + hud().focus.name + ' to Aurora'}
+              title={'Return ' + hud().focus.name + ' to ' + hud().flagship}
               aria-label={'Recall ' + hud().focus.name}
               onClick={() => actions().recall('focus')}
             >

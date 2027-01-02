@@ -456,7 +456,11 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       const { eagles, petrels } = flights;
       const fighterTime = eagles.shared && eagles.live ? eagles.live.elapsed : eagles.time;
       const shuttleTime = petrels.shared && petrels.live ? petrels.live.elapsed : petrels.time;
-      const away = Number(!!flights.petrelAway) + 2 * Number(!!flights.secondAway);
+      const gone = [
+        flights.petrelAway || eagles.wing?.below?.[0],
+        flights.secondAway || eagles.wing?.below?.[1],
+      ];
+      const away = Number(!!gone[0]) + 2 * Number(!!gone[1]);
       for (const { side, ship } of shuttles) {
         const count = side < 0 ? flights.pods : flights.secondPods;
         if (count && !freight.has(side)) {
@@ -548,7 +552,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           const airborne = outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
           shuttle.airborne = live?.airborne ?? airborne > 0;
           place(ship.root, p, deckScale('petrel'));
-          const absent = side < 0 ? flights.petrelAway : flights.secondAway;
+          const absent = gone[side < 0 ? 0 : 1];
           ship.root.visible =
             !petrels.lost?.includes(ship.root.name) && !absent && (!shuttle.airborne || visibility > 0);
           ship.rig(p.gear, p.tilt);

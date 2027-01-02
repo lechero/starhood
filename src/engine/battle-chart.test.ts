@@ -126,7 +126,7 @@ describe('a fight at a small world', () => {
 
   it('frames Ceres ahead of the ship and both plotted frigates astern', () => {
     const exercise = exerciseById('ceres-pursuit')!;
-    const { game, session } = practice(exercise.location);
+    const { game, session } = practice(exercise.location, exercise.carrier);
     game.scenario = castOf(exercise);
     game.engage(exercise.start, 4);
     const status = session.snapshot();
