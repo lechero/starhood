@@ -2,11 +2,12 @@ import { For, Show, createEffect, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { Stick } from '~/engine/aurora/helm';
 import type { shipView } from '~/engine/ship-view';
+import { DeckIcon } from './deck-icons';
 import { ZoomButton } from './ZoomNotice';
 import { BattleFollow, type createBattleControls } from './VesselBattle';
 
 type Mount = ReturnType<typeof shipView>['inspectShip'];
-type Tool = 'orbit' | 'pan' | 'fly';
+type Tool = 'look' | 'orbit' | 'pan' | 'fly';
 
 /** A fighter the player flies by hand from this view. */
 export interface PilotSeat {
@@ -31,6 +32,10 @@ const metres = (m: number) => (m < 10_000 ? Math.round(m) + ' m' : (m / 1000).to
 export function FreeView(props: {
   mount: (surface: HTMLCanvasElement) => ReturnType<Mount>;
   close: () => void;
+  /** The tool in hand as it opens. */
+  start?: 'look' | 'orbit';
+  /** A free look writes the names of the worlds into the sky. */
+  names?: boolean;
   battle?: ReturnType<typeof createBattleControls>;
   pilot?: PilotSeat;
   /** Offered while the craft in view can be flown by hand. */
@@ -40,7 +45,7 @@ export function FreeView(props: {
   let controls: ReturnType<Mount> | undefined;
   let seated: PilotSeat | undefined;
   let chasing = false;
-  const [tool, setTool] = createSignal<Tool>('orbit');
+  const [tool, setTool] = createSignal<Tool>(() => props.start ?? 'orbit');
   const [markers, setMarkers] = createSignal(true);
   // The camera rides behind a craft under the pilot's hand, and her keys go to its stick.
   function seat() {
@@ -63,6 +68,8 @@ export function FreeView(props: {
   );
   onSettled(() => {
     controls = props.mount(surface);
+    if (tool() === 'look') controls.look(true);
+    if (!props.battle) controls.markers(props.names !== false);
     seat();
     surface.focus({ preventScroll: true });
     return () => controls?.dispose();
@@ -70,7 +77,8 @@ export function FreeView(props: {
 
   function select(next: Tool) {
     setTool(next);
-    controls?.fly(next === 'fly');
+    if (next === 'look') controls?.look(true);
+    else controls?.fly(next === 'fly');
     controls?.pan(next === 'pan');
     surface.focus({ preventScroll: true });
   }
@@ -96,13 +104,15 @@ export function FreeView(props: {
             ? 'Flying ' +
               props.pilot.name +
               '. W and S drive ahead and reverse. A and D slide. R and F rise and sink. Arrows turn and pitch. Q and E roll. Shift is full power. X brakes to rest. Escape hands her back and returns to main view.'
-            : tool() === 'fly'
-              ? 'Flying the camera. W A S D move, Q and E sink and rise, Shift goes faster. Drag or use arrows to look. Escape returns to ' +
-                exit() +
-                '.'
-              : props.battle
-                ? 'Drag or use arrows to orbit. Shift to pan. Space toggles battle playback. Escape returns to battle view.'
-                : 'Drag or use arrows to orbit. Hold Shift to pan. Plus and minus zoom. Escape returns to main view.'
+            : tool() === 'look'
+              ? 'Looking around. Drag or use arrows to turn. Plus and minus zoom. Escape returns to ' + exit() + '.'
+              : tool() === 'fly'
+                ? 'Flying the camera. W A S D move, Q and E sink and rise, Shift goes faster. Drag or use arrows to look. Escape returns to ' +
+                  exit() +
+                  '.'
+                : props.battle
+                  ? 'Drag or use arrows to orbit. Shift to pan. Space toggles battle playback. Escape returns to battle view.'
+                  : 'Drag or use arrows to orbit. Hold Shift to pan. Plus and minus zoom. Escape returns to main view.'
         }
         onContextMenu={(event) => event.preventDefault()}
       />
@@ -159,6 +169,7 @@ export function FreeView(props: {
       </Show>
       <div
         class="sd-free-tools"
+        data-take={!!props.take}
         role="group"
         aria-label="Free view controls"
         onClick={(event) => {
@@ -170,34 +181,57 @@ export function FreeView(props: {
           <span>
             {props.pilot
               ? 'Drag to look around her · Scroll to zoom'
-              : tool() === 'fly'
-                ? 'W A S D to move · Q E down and up · Shift faster · Drag to look · Scroll to close in'
-                : 'Drag to ' +
-                  (tool() === 'pan' ? 'pan' : 'orbit') +
-                  ' · Scroll to zoom · ' +
-                  (showNames() ? 'Click a name to follow' : 'Click a detail to center')}
+              : tool() === 'look'
+                ? 'Drag to look around · Scroll to zoom'
+                : tool() === 'fly'
+                  ? 'W A S D to move · Q E down and up · Shift faster · Drag to look · Scroll to close in'
+                  : 'Drag to ' +
+                    (tool() === 'pan' ? 'pan' : 'orbit') +
+                    ' · Scroll to zoom · ' +
+                    (showNames() ? 'Click a name to follow' : 'Click a detail to center')}
           </span>
           <span>
             {props.pilot
               ? 'Drag to look around her · Pinch to zoom'
-              : tool() === 'fly'
-                ? 'Drag to look · Pinch to close in · Two fingers to slide'
-                : 'Pinch to zoom · ' + (showNames() ? 'Tap a name to follow' : 'Tap a detail to center')}
+              : tool() === 'look'
+                ? 'Drag to look around · Pinch to zoom'
+                : tool() === 'fly'
+                  ? 'Drag to look · Pinch to close in · Two fingers to slide'
+                  : 'Pinch to zoom · ' + (showNames() ? 'Tap a name to follow' : 'Tap a detail to center')}
           </span>
         </p>
         <Show when={!props.pilot}>
-          <button aria-pressed={tool() === 'orbit' ? 'true' : 'false'} onClick={() => select('orbit')}>
-            <Glyph name="orbit" /> Orbit
-          </button>
-          <button aria-pressed={tool() === 'pan' ? 'true' : 'false'} onClick={() => select('pan')}>
-            <Glyph name="pan" size={17} /> Pan
+          <button
+            aria-label="Look"
+            aria-pressed={tool() === 'look' ? 'true' : 'false'}
+            title="Stay where you are and look any way"
+            onClick={() => select('look')}
+          >
+            <DeckIcon name="gaze" size={18} /> <span>Look</span>
           </button>
           <button
+            aria-label="Orbit"
+            aria-pressed={tool() === 'orbit' ? 'true' : 'false'}
+            title="Go round her"
+            onClick={() => select('orbit')}
+          >
+            <Glyph name="orbit" /> <span>Orbit</span>
+          </button>
+          <button
+            aria-label="Pan"
+            aria-pressed={tool() === 'pan' ? 'true' : 'false'}
+            title="Slide sideways"
+            onClick={() => select('pan')}
+          >
+            <Glyph name="pan" size={17} /> <span>Pan</span>
+          </button>
+          <button
+            aria-label="Fly"
             aria-pressed={tool() === 'fly' ? 'true' : 'false'}
             title="Fly the camera anywhere with W A S D"
             onClick={() => select('fly')}
           >
-            <Glyph name="ship" size={17} /> Fly
+            <Glyph name="ship" size={17} /> <span>Fly</span>
           </button>
         </Show>
         <Show when={props.take}>

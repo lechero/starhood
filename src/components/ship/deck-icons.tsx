@@ -192,6 +192,15 @@ const art = {
       <circle {...solid} cx="12" cy="12" r="2.7" />
     </>
   ),
+  /** An eye that turns any way: up, down and to both sides. */
+  gaze: () => (
+    <>
+      <path {...soft} fill-opacity=".16" d="M5.4 12c1.8-2.8 4-4.2 6.6-4.2s4.8 1.4 6.6 4.2c-1.8 2.8-4 4.2-6.6 4.2S7.2 14.8 5.4 12Z" />
+      <path d="M5.4 12c1.8-2.8 4-4.2 6.6-4.2s4.8 1.4 6.6 4.2c-1.8 2.8-4 4.2-6.6 4.2S7.2 14.8 5.4 12Z" />
+      <circle {...solid} cx="12" cy="12" r="1.9" />
+      <path d="M9.7 4.2 12 2l2.3 2.2M9.7 19.8 12 22l2.3-2.2M3.4 9.7 1.4 12l2 2.3M20.6 9.7l2 2.3-2 2.3" />
+    </>
+  ),
   /** A slingshot: in past a world and out again. */
   swing: () => (
     <>
