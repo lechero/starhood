@@ -34,8 +34,8 @@ Each deck also has four catapults (two over the bow, two over the corner of the 
 
 | | Is | May be |
 | --- | --- | --- |
-| `display` | 37,604 triangles | 60,000 |
-| `flight` | 7,692 triangles | 8,000 |
+| `display` | 50,252 triangles | 60,000 |
+| `flight` | 7,924 triangles | 8,000 |
 | Beam | 320 m | 340 m |
 | Up, down | 205 m, 150 m | 210 m, 150 m |
 
@@ -59,10 +59,7 @@ Four, all on her middle line: a pair at station 19.8 on the drives, and a pair a
 
 ## The Block II fighter
 
-`yellowjacket()` in `yorktown-ii-craft.ts` calls `parked` from the kit. Put `parkedYellowjacketII` there, with the same arguments. Count first, because she draws it many times:
-
-- `display` draws 72. There is room for about 300 more triangles each. 250 is a good limit.
-- `flight` draws 56, and there is room for **five** more triangles each. Keep `parked` there (`c.fine ? parkedYellowjacketII : parked`), or draw fewer.
+`yellowjacket()` in `yorktown-ii-craft.ts` draws every fighter aboard with `parkedYellowjacketII`, from the files of the fighter: about 200 triangles each in `display`, and 26 in `flight`. There are 56 of them in the harbor, so each triangle more on one is 56 more on her.
 
 ## What the kit lacks
 
@@ -77,6 +74,5 @@ All of this is in `yorktown-ii-parts.ts` and could move to the kit:
 
 ## What I would do next
 
-1. The Block II fighter on her decks.
-2. A fighter that lands, and one on a catapult. The lane, the landing glass and the raised screens are ready for it.
-3. Lifts that move. The opening behind each of them is real.
+1. A fighter that lands, and one on a catapult. The lane, the landing glass and the raised screens are ready for it.
+2. Lifts that move. The opening behind each of them is real.

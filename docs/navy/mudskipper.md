@@ -42,16 +42,6 @@ The sheet said 60 marines or two vehicles. She has 34 seats and one truck, so no
 - Move her. `swung` in `mudskipper-parts.ts` turns a pod about its arm, and the legs are built from a hip, a knee and a foot. An exhibit that folds and unfolds her would need little more than an angle.
 - A version with her mouth shut, for flight up close. Today she always has the ramp down in `display` and `flight`.
 
-## The kit: faults and parts
+## Parts that could move to the kit
 
-What I found in `kit.ts` and worked around in my own files. A face that is wound inwards gets the wrong shadow in the encyclopedia, although flat pictures look right, because the material draws both sides.
-
-| In the kit | What is wrong |
-| --- | --- |
-| `slabHull` | the starboard side and the keel look inwards |
-| `driveBlock`, and `kit.bell` in the classes | the walls of the block and the bells look inwards |
-| `radiator` | of its two faces one always looks inwards, whatever the order of the corners |
-| `thrusters` | the four bells look inwards |
-| `blade`, and a few faces of `tube`, `slab`, `box` and `closeIn` | the same, small enough to leave |
-
-`plateHull`, `bell`, `facing`, `solid`, `member`, `plate` and `rim` in `mudskipper-parts.ts`, and `cooler` and `jets` in `tarawa-ii-parts.ts`, do the same work with every face outwards. They could move to the kit.
+`plateHull`, `facing`, `solid`, `member`, `plate` and `rim` in `mudskipper-parts.ts`, and `cooler` and `jets` in `tarawa-ii-parts.ts`, have every face outwards. They were made when some parts of the kit had not.

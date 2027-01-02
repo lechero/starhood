@@ -63,7 +63,7 @@ The Roads lie lower than the old keels, and from the berth one looks down on the
 | --- | --- |
 | The booms, with nobody there | 32,700. The limit in the test is 36,000 |
 | With all seven stand-ins | 43,700 |
-| With the seven real hulls | 88,400. The limit is 96,000, which is 8,000 for each ship |
+| With the seven real hulls | 88,700. The limit is 96,000, which is 8,000 for each ship |
 | The old yard, for comparison | 50,300. Its limit is still 52,000 |
 
 It is one mesh and one draw call. Copies of one shape would not be cheaper, because every ship has her own number painted on, and the graphics card would draw as many triangles in more calls.
@@ -75,7 +75,7 @@ One picture at the berth, looking at Norfolk, on the Mac where it was built:
 | 2048 × 1536 pixels | 4.6–4.7 ms | 5.2 ms |
 | 780 × 1688 pixels, narrow as on a phone | 3.1–3.2 ms | 3.6 ms |
 
-The hulls were not quite finished then and had 5,000 triangles more than now. With nobody there it costs about 0.1 ms. It has not been measured on a real phone.
+With nobody there it costs about 0.1 ms. It has not been measured on a real phone.
 
 ## Flights of the player
 

@@ -60,13 +60,9 @@ These parts are in `-parts.ts` and know nothing of this ship. They could move to
 - `facing`: turns the front of every face to where it should look. See below.
 - `gun`, `closeIn` and `drone` in `-arms.ts`.
 
-**Faces that are wound inside out.** `slabHull` in the kit winds the whole starboard side of a hull the wrong way round, and so did the block of her drives. Such a face is drawn all the same, but the finish gives it the wrong shadow. `facing(c, away(z), build)` puts it right. Of all that you can see of her, 29% was the back of a face and now it is 3%. What is left are the insides of bells and nozzles, which the kit makes as single sheets.
+**Faces that look inwards** are drawn all the same, but the finish gives them the wrong shadow. `facing(c, away(z), build)` puts a part right that is hard to wind by hand. Of all that you can see of her, 29% was once the back of a face, and now it is less than 1%.
 
 `house().on` in the kit lifts inwards when a house is built downwards. Build upwards and set it down with `mounted`.
-
-## Known, and not hers
-
-On her page, the plates of the finish look like rows of bricks. `space()` in `src/engine/encyclopedia-view.ts` gives the finish a `relief` of 0.5 in meters, but the stage draws the ship two units long, so the seams are 195 times too deep. `relief: 0.5 * (2 / metres)` is right for her, and I looked at her with that. It is a shared file, so it is not changed here. The small picture was taken with the bricks; take it again after the fix.
 
 ## What next
 

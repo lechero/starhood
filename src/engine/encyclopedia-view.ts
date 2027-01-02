@@ -86,17 +86,19 @@ const grey = (id: NavyId): Finish & { unit: number } => ({
   gloss: id === 'barracuda' ? 0.6 : 0,
 });
 const isNavy = (model: Specimen): model is NavyId => model in navy;
-/** Her second flight has more to show: plates, a little wear, and the lamps that her builder put on. */
-const space = (id: SpaceNavyId): Finish & { unit: number } => ({
-  metres: spaceNavy[id].metres,
-  unit: 1,
-  plated: 0.4,
-  open: 0.08,
-  worn: 0.15,
-  relief: 0.5,
-  lamps: 0.15,
-  gloss: id === 'barracuda-ii' ? 0.6 : 0,
-});
+/**
+ * Her second flight has more to show: plates, a little wear, and the lamps that her builder
+ * put on. Relief is a share of a ship, and these are drawn in metres: as deep as on the
+ * small models, each seam would be a ditch and a carrier a wall of bricks. The black boat
+ * has tiles of rubber over her plates, and on black any wear is confetti.
+ */
+const space = (id: SpaceNavyId): Finish & { unit: number } => {
+  const { metres } = spaceNavy[id],
+    size = { metres, unit: 1 };
+  return id === 'barracuda-ii'
+    ? { ...size, grown: true, open: 0, worn: 0.1, relief: 0.4 / metres, lamps: 0, gloss: 0.6 }
+    : { ...size, plated: 0.4, open: 0.08, worn: 0.15, relief: 1 / metres, lamps: 0.15, gloss: 0 };
+};
 const isSpaceNavy = (model: Specimen): model is SpaceNavyId => model in spaceNavy;
 /** So are those of the balance points, and they have worked for a living: all but the ones with sashes. */
 const working = (id: PointShipId): Finish & { unit: number } => ({

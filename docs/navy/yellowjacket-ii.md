@@ -8,8 +8,8 @@ A carrier fighter of the US Navy at first sight, a spacecraft at second. Two sea
 | --- | --- |
 | Size | 31.7 m long, 23.2 m across the pods, 6.4 m up and 2.0 m down. Her `room` is 26, 8 and 6 m |
 | Wings folded | 17.7 m wide, with the outer wings at 112 degrees |
-| `display` | 58,008 triangles |
-| `flight` | 7,150 |
+| `display` | 58,092 triangles |
+| `flight` | 7,158 |
 | `far` | 118, of which 64 are flames and lamps |
 | `parkedYellowjacketII` | 198 folded and 190 spread for `display`, 26 for `flight` |
 
@@ -61,18 +61,12 @@ These are in `yellowjacket-ii-tools.ts` and could move:
 - `lathe` on any axis, and `pipe` through points.
 - `decal`, `scribe`, `seam` and `word`, which bend with the skin under them. The `lettering` of the kit is flat and breaks on a curved side.
 
-## Faults in shared code
+## A fault in shared code
 
-I did not change any of it. Hers are her own copies.
-
-- **Caps that face inwards.** `fan` in `src/engine/aurora/surfaces.ts` always looks the way that the part runs. So `capAft` of `body`, `root` of `wing` and the aft end of `block` are inside out. They are drawn all the same, because the material draws both sides, but their shadows are wrong. `lid` closes an end the right way, and `rounded` is a block that is right at both ends.
-- **The small bells of `thrusters` in `kit.ts` are inside out.** Turn the ring the other way round, as `jets` does.
-- **The seams are far too deep on a small craft.** `space(id)` in `src/engine/encyclopedia-view.ts` gives every ship `relief: 0.5`, and the plates of a fighter look like bricks. I tried `relief: 0.5 * (2 / spaceNavy[id].metres)`, which the notes of the Farragut propose, and she is then as smooth as she is built. It is one line, and it should be changed before she is shown.
-- Flat pictures from `scripts/navy-views.ts` draw both sides of a face, so they hide faces that are inside out. I counted them from 26 directions instead.
+**Caps that face inwards.** `fan` in `src/engine/aurora/surfaces.ts` always looks the way that the part runs. So `capAft` of `body`, `root` of `wing` and the aft end of `block` are inside out. They are drawn all the same, because the material draws both sides, but their shadows are wrong. Many ships of the game use that file, so it is left as it is. Here `lid` closes an end the right way, and `rounded` is a block that is right at both ends.
 
 ## What I would do next
 
-1. Change the relief, and take her small picture again.
-2. Swing the engines and fold the wings on her page. `wings` takes the angle already, and the bells turn about `ENGINE.pivot`.
-3. Move the flames of `far` from 1.6 m to 2.6 m off the middle, where her engines are. The shader only changes their `x`, so it should be safe, but they are left exactly where the first flight has them.
-4. Draw the legs down, for a close look on the deck of the Lexington.
+1. Swing the engines and fold the wings on her page. `wings` takes the angle already, and the bells turn about `ENGINE.pivot`.
+2. Move the flames of `far` from 1.6 m to 2.6 m off the middle, where her engines are. The shader only changes their `x`, so it should be safe, but they are left exactly where the first flight has them.
+3. Draw the legs down, for a close look on the deck of the Lexington.

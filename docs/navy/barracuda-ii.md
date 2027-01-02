@@ -30,27 +30,22 @@ The collars are at station 128, 18.7 units to either side and 0.6 below the midd
 
 | | |
 | --- | --- |
-| `display` | 57,410 triangles |
-| `flight` | 7,026 triangles. The tubes are paint there, and the teeth of the nose are left out |
+| `display` | 57,418 triangles |
+| `flight` | 7,034 triangles. The tubes are paint there, and the teeth of the nose are left out |
 | Size | 257 m long, 44 m over the fins, 45 m up to the masts and 22 m down, so she is well inside her `room` |
 
 ## Her files
 
 `barracuda-ii.ts` puts her together and picks the tone of each tile. The others are `-form` (the body as one surface, and the ways to work on it), `-paint`, `-bow`, `-deck` (back, flanks and belly), `-sail` and `-stern`.
 
-## Her finish is not right yet
+## Her finish
 
-The encyclopedia draws her with the numbers that all ships of the second flight share, in `space` in `src/engine/encyclopedia-view.ts`. They cover her in small bright plates, and she is meant to be the smooth one. This is what I would give her, tried in a scratch page with the same material, light and shadows:
-
-```ts
-{ grown: true, open: 0, worn: 0.1, relief: 0.0015, lamps: 0, gloss: 0.6 }
-```
+The ships of the second flight share a set of numbers for the finish, in `space` in `src/engine/encyclopedia-view.ts`. She is meant to be the smooth one, so she has her own:
 
 - `grown` leaves out the plates. She has tiles and seams of her own.
-- `relief: 0.0015` is 0.2 × 2 / 260. The view scales a ship down to two units, and the depth of a seam has to shrink with her. With 0.5 × 2 / 260 and the other numbers as they are the bricks go, but the worn spots stay, and on black they look like confetti.
-- `lamps: 0`, because she has no window.
-
-Her small picture in the list was taken with the old numbers. Take it again after they change.
+- `relief` is 0.4 by her length in metres, less than half of what the others have. The view scales a ship down to two units, and the depth of a seam has to shrink with her.
+- Hardly any wear, because on black it looks like confetti, and no open plates.
+- No lamps, because she has no window.
 
 ## Parts that could move to the kit
 
@@ -65,7 +60,5 @@ All of them are in `barracuda-ii-form.ts` unless it says otherwise.
 
 ## What I would do next
 
-1. Set her finish and take her small picture again.
-2. Look at her in the Roads, in the light of the harbor, when the arms are there. She is dark, so she needs a lamp or the Earth behind her.
-3. Open one tube and a pair of hatches for a close look. Both are deep enough to be given an inside. There are 2,600 triangles left, and the vanes could give up some more.
-4. Let her go dark: no running lights and no blue ring when her drive is cold.
+1. Open one tube and a pair of hatches for a close look. Both are deep enough to be given an inside. There are 2,600 triangles left, and the vanes could give up some more.
+2. Let her go dark: no running lights and no blue ring when her drive is cold.

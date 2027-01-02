@@ -66,9 +66,9 @@ A start, and not a drawing. Do better where you can.
 
 ## Norfolk
 
-The old piers stay as they are. The new ships lie in **the Roads**, an anchorage of its own beside or below the piers: long arms that take hold of a ship by her collars, with gangways, hoses and lamps, and no pretense of a quay. The player has to see old and new together from the berth, and see at once that a Decatur and a Farragut are equally long.
+The old piers stay as they are. The new ships lie in **the Roads**, an anchorage of its own below the piers: long arms that take hold of a ship by her collars, with gangways, hoses and lamps, and no pretense of a quay. The player has to see old and new together from the berth, and see at once that a Decatur and a Farragut are equally long. What lies where, and what moves, is in [norfolk.md](norfolk.md).
 
-Nobody has to wait for a hull. The stand-ins have the right length, `room` says what each may take, and `collarsOf` says where to take hold of her.
+The harbor asks `collarsOf` where to take hold of a ship, and `room` what to keep free. A hull that keeps to both can change without an edit there.
 
 ## To build one
 
@@ -92,11 +92,16 @@ Nobody has to wait for a hull. The stand-ins have the right length, `room` says 
 | `far`, small craft in the air | 300 triangles |
 | Her size | `metres` long, and inside her `room`. If she needs more room, say so in her notes |
 
-Two things that are easy to get wrong:
+| Faces that look inwards | 1.5% of all that can be seen of her. The most today is 1.3%, on the Lexington in `flight` |
+
+Three things that are easy to get wrong:
 
 - Paint lies flat on a surface with a glow of `coat(n)`, and the shader of the Ring lifts it clear. Give two layers two numbers. Never paint with a thin box.
+- The front of a face is where its corners run round to the left. The material draws the back too, so the pictures of `navy-views` hide a face that looks inwards, but in the encyclopedia its shadow is wrong. `insideOut` in `faces.ts` counts them, and tells which they are. The kit winds all of its parts outwards, and `bell` is the drive bell of the whole game put right.
 - `far` of a fighter has its flames where `flames` in `navy-ships.ts` says. The shader of the Ring makes them longer and shorter.
 
-## One file, one pair of hands
+## The kit, and what the ships have of their own
 
-Six people work on this at once. Edit the files of your own ship and no others. If `kit.ts` lacks something, build it in your own file and name it in your notes, so that it can move to the kit later. If the kit has a fault, fix it in your own copy of the part and name that too.
+Six people built these ships at once, each in files of their own, so some parts exist twice. `kit.ts` has what all of them use. The notes of each ship name what else she has that another could use. Move a part to the kit when a second ship needs it.
+
+Letters are laid with `lettering`. An M is five cells wide in it and an N four: in three, as the old ships have them, an M is an H.
