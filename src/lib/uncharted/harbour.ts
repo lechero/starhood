@@ -7,6 +7,7 @@ import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
 import { burnerOf, engineIn, engines } from './engines';
 import { classLoad, dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { burnOf, leg } from './legs';
+import { captainPays, moveFuel } from './fuel-market';
 import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
 import { magpie } from './ship';
@@ -43,14 +44,14 @@ export function gentlerCrossing(game: Game, mass: MassProfile, from: TownId, to:
   }
 }
 
-/** The local price for a delivery, rounded once to whole credits. */
-export function fuelCost(town: TownId, kg: number) {
-  return Math.round(kg * towns[town].fuelPerTonne / 1000);
+/** The local price for a delivery, rounded once to whole credits. With a game it is the price of the day, without one what the board says on a quiet day. */
+export function fuelCost(town: TownId, kg: number, game?: Game) {
+  return Math.round(kg * (game ? captainPays(game, town) : towns[town].fuelPerTonne) / 1000);
 }
 
 /** What filling the tanks comes to: as much as the purse allows. */
 export function fuelQuote(game: Game, town: TownId, fuelKg: number, wantKg = Infinity) {
-  return fillQuote(game, towns[town].fuelPerTonne, fuelKg, wantKg);
+  return fillQuote(game, captainPays(game, town), fuelKg, wantKg);
 }
 /** The same at a price by the tonne, wherever the hose is. */
 export function fillQuote(game: Game, perTonne: number, fuelKg: number, wantKg = Infinity) {
@@ -62,9 +63,9 @@ export function fillQuote(game: Game, perTonne: number, fuelKg: number, wantKg =
 /** Book fuel that has come aboard. The deck puts the kilograms in the tank. */
 export function buyFuel(game: Game, town: TownId, kg: number): Did {
   if (kg <= 0) return no(answer(game, town, 'harbour', 'full', 'The tanks are full.'));
-  const cost = fuelCost(town, kg);
+  const cost = fuelCost(town, kg, game);
   const paid = pay(game, 'Fuel', say.booking('fuel', { fuel: tonnes(kg), town: towns[town].name }), cost, answer(game, town, 'harbour', 'fuel', tonnes(kg) + ' aboard for ' + cr(cost) + '.'));
-  return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : paid;
+  return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : did(moveFuel(paid.game, town, -kg / 1000), paid.say);
 }
 
 /** Quiet running keeps the ship warm and the water going round: so much more of the stores each day. */
@@ -149,12 +150,12 @@ export function departureBill(game: Game, to: TownId, fuelKg: number) {
     { kg: long ? room : least, stores: food(trip.stores) },
     { kg: least, stores: food(trip.stores) },
     { kg: least, stores: food(trip.minimum) },
-  ].map((way) => ({ ...way, cost: fuelCost(from, way.kg) + way.stores.cost }));
+  ].map((way) => ({ ...way, cost: fuelCost(from, way.kg, game) + way.stores.cost }));
   const { kg, stores, cost } = ways.find((way) => way.cost <= purse) ?? ways[2];
   const all: BillRow[] = [
     { what: 'berth', label: 'Docking fees', cost: berth },
     { what: 'wages', label: 'Crew wages', cost: wages },
-    { what: 'fuel', label: 'Fuel · ' + tonnes(kg), cost: fuelCost(from, kg) },
+    { what: 'fuel', label: 'Fuel · ' + tonnes(kg), cost: fuelCost(from, kg, game) },
     { what: 'stores', label: 'Food · ' + daysOf(stores.days), cost: stores.cost },
   ];
   return {

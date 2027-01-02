@@ -12,6 +12,7 @@ import { PortFooter, ShipState } from './PortFooter';
 import { castOffHold } from '~/lib/uncharted/game';
 import { berthFee, crossingSupplies } from '~/lib/uncharted/harbour';
 import { board, handOver, handOverAll, loadHours, settlement } from '~/lib/uncharted/jobs';
+import { captainPays } from '~/lib/uncharted/fuel-market';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
 import { HOUR, cr, type Deed as DeedOfClaim, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -343,7 +344,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       case 'office': return requests().trust + ' trust · Supply orders';
       case 'lounge': return inPort(guests().length) + (props.station ? ' · ' + postings(g, props.station.key).length + ' joint contracts' : '');
       case 'exchange': return exchangeNotice(props.town, g, props.station?.key ?? town().world);
-      case 'harbour': return g.call?.berthPaid ? 'Fuel · ' + cr(town().fuelPerTonne) + ' a tonne' : 'Docking fees · ' + cr(berthFee(g, props.town));
+      case 'harbour': return g.call?.berthPaid ? 'Fuel · ' + cr(captainPays(g, props.town)) + ' a tonne' : 'Docking fees · ' + cr(berthFee(g, props.town));
       case 'jobs': {
         const job = g.jobs.find(j => counterAction(j, props.town));
         if (job) return job.loaded ? 'Delivery due · ' + cr(settlement(g, job).total) : 'Ready to load · ' + span(loadHours(g, job) * HOUR);

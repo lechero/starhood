@@ -3,7 +3,11 @@ import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
 import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
-import { depthOf, glut, listPrice, marketPrice, push, sellsHere, storePrice, swingOf, wantsHere } from './goods';
+import { depthOf, farGoods, glut, listPrice, marketPrice, push, sellsHere, storePrice, swingOf, wantsHere } from './goods';
+import { baseHose } from './fuel-farm';
+import { hosePrice } from './fuel-market';
+import { supplyWants } from './fuel-supply';
+import { drawFuel, hasFuel, pourIn, tankAt, tankRoom, tankSells } from './fuel-tanks';
 import { berthsFor, boils, charted, daysUnder, deepOf, drinks, netMost, roped, stillGoods, watches, type Flown } from './far-lanes';
 import { leg } from './legs';
 import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
@@ -29,7 +33,7 @@ import { nearTownIds } from './far-ports';
 
 /** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
 export const HAUL = hullClasses.mule.trim!.pods;
-export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice')];
+export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice'), 'oxygen', 'methane'];
 /** What an ore train takes: whatever can lie in an open barge. */
 export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', ...charted('nitrogen', 'tholin', 'comet-ice')];
 export const STOPS_MOST = 4;
@@ -91,12 +95,15 @@ export function legRisk(game: Game, line: Pick<Line, 'escort' | 'ship'>, from: s
   return (eyes ? LANE_RISK / 2 : LANE_RISK) * riskFor(shipOf(game, line.ship)) * riskShare(game, !isTownId(from) || !isTownId(to));
 }
 /** What a leg costs: her crew for the days of it and of the stop before, and fuel, which is free where a still of ours stands. */
-export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & Partial<Pick<Line, 'cargo'>>, from: string, days: number, stay: number, at: number) {
+export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & Partial<Pick<Line, 'cargo'>>, from: string, days: number, stay: number, at: number): NonNullable<Line['bill']> {
   const trim = trimOf(ship), town = asTown(from), { awake, asleep, share } = watches(ship, days);
   // A ship with a still of her own flies on her cargo, as long as some of it is ice.
   const ice = drinks(ship, days), own = ice > 0 && ice <= (line.cargo ?? []).reduce((n, c) => n + (!c.for && stillGoods.includes(c.goods) ? c.pods : 0), 0);
-  const fuel = own || hasBay(deedAt(game, from), 'still', at) ? 0 : Math.round(trim.fuel * (40 + 3 * awake) * ((town ? towns[town].fuelPerTonne : 90) / 80) * fuelShare(game, town));
-  return { ...(own ? { ice } : {}), wages: Math.round((trim.wage + (line.escort ? ESCORT * escortShare(game) : 0)) * (awake + stay) + (trim.wage * share + (line.escort ? ESCORT * escortShare(game) : 0)) * asleep), fuel };
+  const price = own ? 0 : Math.round(trim.fuel * (40 + 3 * awake) * ((town ? hosePrice(town, game, at) : 90) / 80) * fuelShare(game, town));
+  // Fuel of our own: where a base of ours makes it or has it in tanks, and out of our tanks at a port.
+  const t = Math.round((trim.fuel * (40 + 3 * awake)) / 8) / 10, hose = town ? { free: hasFuel(game, town, t), store: t } : baseHose(deedAt(game, from), at, t);
+  const fuel = hose.free ? 0 : price;
+  return { ...(own ? { ice } : hose.free ? { spared: price, ...(hose.store ? { t: hose.store } : {}) } : {}), wages: Math.round((trim.wage + (line.escort ? ESCORT * escortShare(game) : 0)) * (awake + stay) + (trim.wage * share + (line.escort ? ESCORT * escortShare(game) : 0)) * asleep), fuel };
 }
 const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
 
@@ -122,7 +129,7 @@ export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Ga
   return forBase && sellsParts(town) ? partPrices[goods] : undefined;
 }
 /** The ports that have something a base wants, the cheapest first. */
-export const sourcesOf = (goods: GoodsId) => nearTownIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
+export const sourcesOf = (goods: GoodsId) => (farGoods.includes(goods) ? townIds : nearTownIds).flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
 
 // ── A stop ─────────────────────────────────────────────────────────────
 
@@ -177,13 +184,19 @@ function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Ga
       if (stars.taken) { next = made(stars.game, lot.goods, stars.taken); pods -= stars.taken; }
     }
     const here = marketPrice({ ...next, at: t }, town, lot.goods) ?? 0;
-    if (pods > 0 && wantsHere(town, lot.goods) && (stop.at === BEST || owes(next, town, lot.goods) > 0 || (lot.cost ? bestOn : madeFor)(next, { stops: line.stops.filter((s) => s.at !== BEST) }, lot.goods, town, { place: town, t, ship }) <= here * 1.1)) {
+    if (pods > 0 && wantsHere(town, lot.goods) && (stop.at === BEST || owes(next, town, lot.goods) > 0 || supplyWants(next, town, lot.goods) > 0 || (lot.cost ? bestOn : madeFor)(next, { stops: line.stops.filter((s) => s.at !== BEST) }, lot.goods, town, { place: town, t, ship }) <= here * 1.1)) {
       got = laneSale({ ...next, at: t }, town, lot.goods, pods, clerk);
       next = { ...next, glut: push({ ...next, at: t }, town, lot.goods, pods * PUSH) };
       next = enterFor(next, id, 'sold', got, t);
       if (!lot.cost) next = made(next, lot.goods, pods);
       next = brought(fed(next, town, lot.goods, pods), town, lot.goods, pods, t, id);
       pods = 0;
+    }
+    // Where nobody buys it by the pod it goes into our own tanks.
+    if (pods > 0 && lot.goods === 'propellant' && !wantsHere(town, 'propellant')) {
+      const poured = pourIn(next, town, pods, Math.round((lot.cost * pods) / lot.pods));
+      next = poured.game;
+      pods -= poured.taken;
     }
     const now = lineOf(next, id)!;
     next = putLine(next, { ...now, cargo: now.cargo.flatMap((c) => (c.goods === lot.goods && c.for === lot.for && c.from === lot.from && c.net === lot.net ? (pods > 0 ? [{ ...c, cost: Math.round((c.cost * pods) / c.pods), pods }] : []) : [c])) });
@@ -200,7 +213,7 @@ function leaveHere(game: Game, id: string, site: string, t: number): Game {
   const store = hasRoom(deed, 'shaft');
   for (const lot of line.cargo) {
     // What is not meant for it goes as far as the shelf does. The rest is for a port.
-    const pods = !store ? 0 : lot.for === site ? lot.pods : !lot.for && uses.has(lot.goods) ? Math.max(0, Math.min(lot.pods, Math.floor(shelf(deed) - inStore(deed.gallery, lot.goods)))) : 0;
+    const pods = !store ? 0 : lot.for === site ? lot.pods : !lot.for && uses.has(lot.goods) ? Math.max(0, Math.min(lot.pods, Math.floor(shelf(deed, lot.goods) - inStore(deed.gallery, lot.goods)))) : 0;
     if (pods < lot.pods) stay.push({ ...lot, pods: lot.pods - pods, cost: Math.round((lot.cost * (lot.pods - pods)) / lot.pods) });
     if (!pods) continue;
     const g = deed.gallery ?? { bays: [], store: {} };
@@ -339,7 +352,7 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
     }
   }
   // Ice is worth what comes out of her still, where she has one.
-  const worth = (goods: GoodsId) => Math.max(madeFor(next, line, goods), deepOf(ship).still && stillGoods.includes(goods) ? madeFor(next, line, 'propellant') : 0);
+  const worth = (goods: GoodsId) => Math.max(madeFor(next, line, goods), deepOf(ship).still && stillGoods.includes(goods) ? madeFor(next, line, 'propellant') : 0, goods === 'propellant' ? Math.max(0, ...townsOn(line).flatMap((p) => { const tank = tankAt(next, p); return tank && !wantsHere(p, 'propellant') && tankRoom(tank) >= 1 ? tankSells(next, p, t) : []; })) : 0);
   for (const row of spare.sort((a, b) => worth(b.goods) - worth(a.goods))) if (worth(row.goods) > 0) give(row.goods, row.pods);
   return swap(next, deed);
 }
@@ -395,6 +408,14 @@ function boiled(game: Game, id: string, t: number): Game {
   });
   return putLine(game, { ...line, cargo });
 }
+/** What came out of a tank of ours for her is gone from it, and stands in the books as money nobody spent. */
+function fuelled(game: Game, id: string, from: string, bill: NonNullable<Line['bill']>, at: number, line: Line): Game {
+  let next = putLine(game, line);
+  const town = asTown(from), deed = bill.t && !town ? deedAt(next, from) : undefined;
+  if (bill.t && town) next = drawFuel(next, town, bill.t);
+  if (deed?.gallery) next = swap(next, { ...deed, gallery: { ...deed.gallery, store: put(deed.gallery.store, 'propellant', -bill.t!) } });
+  return bill.spared ? enterFor(next, id, 'spared', bill.spared, at) : next;
+}
 /** She casts off for her next stop. */
 export function sail(game: Game, id: string, from: string, at: number, stay: number, begin?: number): Game {
   const line = lineOf(game, id)!, ship = shipOf(game, id)!, n = line.stops.length;
@@ -405,7 +426,7 @@ export function sail(game: Game, id: string, from: string, at: number, stay: num
     // Round once more: what the last loop brought is settled when she leaves its first stop. What was paid for the cargo aboard belongs to the next one.
     const town = isLiner(ship) ? asTown(from) : undefined, rooms = berthsFor(ship, carries(ship), mule), on = town ? board(game, line, town, rooms.berths, mule, at, rooms) : { game };
     const round = next <= line.next && line.next >= 0, held = round ? line.cargo.reduce((cost, c) => cost + c.cost, 0) : 0;
-    return putLine(on.game, { ...line, cargo, next, to, from, left, due: left + days * DAY, laid: undefined, guests: on.guests, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
+    return fuelled(on.game, id, from, cost, at, { ...line, cargo, next, to, from, left, due: left + days * DAY, laid: undefined, guests: on.guests, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
   }
   return tell(putLine(game, { ...line, laid: true, rest: true }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
 }

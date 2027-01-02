@@ -36,6 +36,7 @@ import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/unc
 import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
+import { captainPays } from '~/lib/uncharted/fuel-market';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
@@ -995,7 +996,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       props.deck.play((state) => state);
       then();
     };
-    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
+    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(town() ? captainPays(game(), town()!) : 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
     const { to, gentler: slow } = dry() ?? {};
     const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg, 'up') + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
     const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.deck.destinations()) };

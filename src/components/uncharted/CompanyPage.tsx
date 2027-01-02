@@ -21,7 +21,7 @@ import { StarDesk } from './StarDesk';
 import type { PageProps } from './ShipPages';
 import './company.css';
 
-const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases', power: 'powers', comet: 'comet', star: 'glass' };
+const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases', power: 'powers', comet: 'comet', star: 'glass', fuel: 'fuel' };
 
 /** The company itself: how she stands, what waits for an answer, her account, the Ring and the news. */
 export function CompanyPage(props: PageProps) {

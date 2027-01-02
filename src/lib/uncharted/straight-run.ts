@@ -169,12 +169,12 @@ function hop(game: Game, from: TownId, to: TownId, fuelKg: number): Hop {
   const { tankKg } = sheet(game);
   const port = towns[from], people = heads(game), rate = wagesPerDay(game);
   const costs = {
-    fuel: fuelCost(from, burn), wages: Math.round(rate * (days + ASHORE)),
+    fuel: fuelCost(from, burn, game), wages: Math.round(rate * (days + ASHORE)),
     stores: Math.round(people * days * port.provisionsPerHeadDay), fees: berthFee(game, to),
   };
   // What must be paid here before she sails: what she owes, and the fuel and food she lacks for the way.
   const food = storesQuote({ ...game, purse: Infinity }, port.provisionsPerHeadDay, Math.ceil(days) + 1);
-  const bill = portDues(game) + fuelCost(from, Math.max(0, burn - fuelKg)) + food.cost;
+  const bill = portDues(game) + fuelCost(from, Math.max(0, burn - fuelKg), game) + food.cost;
   const arrives: Game = { ...game, at: game.at + days * DAY };
   const hold = storesHold(game, days, from) ? 'stores' : burn > tankKg ? 'tank' : bill > game.purse ? 'purse' : undefined;
   const load = hold ? [] : cargoFor(game, from, to, game.purse - bill - RESERVE, Math.min(freePods(game), jobSpace(game).pods), arrives);

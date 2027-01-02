@@ -1,3 +1,4 @@
+import type { FuelBook } from './fuel-types';
 import type { HullId } from './old-hulls';
 import type { GoodsId, TownId } from './types';
 
@@ -49,8 +50,8 @@ export interface Line {
   left: number;
   cargo: Cargo[];
   guests?: Guests;
-  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. */
-  bill?: { wages: number; fuel: number; ice?: number };
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. `spared` is what fuel of our own would have cost, and `t` the tonnes of it that came out of a tank. */
+  bill?: { wages: number; fuel: number; ice?: number; spared?: number; t?: number };
   since: number;
   /** Times round the loop, what this one has brought in so far, and when it began. */
   loops: number;
@@ -68,7 +69,7 @@ export interface Line {
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'refinery', 'tankfarm'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;
@@ -83,7 +84,13 @@ export interface Bay {
   level?: 1 | 2;
   /** It is to be enlarged, and when that is done. Without a day the parts are still on their way. */
   more?: { ready?: number };
+  /** A refinery that presses fuel pellets, and makes no propellant. */
+  press?: boolean;
+  /** What a tank farm asks of ships that are not ours. Left out: a fair price. */
+  fee?: (typeof farmFees)[number];
 }
+/** Cheap brings more ships, dear leaves more for each tonne, and shut keeps all of it for our own. */
+export const farmFees = ['cheap', 'dear', 'shut'] as const;
 /** What keeps a base from a full day's work. */
 export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;
 export type Want = (typeof wants)[number];
@@ -101,7 +108,7 @@ export interface Gallery {
 
 // ── The company ────────────────────────────────────────────────────────
 
-export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'contracts', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
+export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'contracts', 'bought', 'wages', 'fuel', 'yard', 'lost', 'pumps', 'tanks', 'spared'] as const;
 export type Sum = (typeof sums)[number];
 export interface Week extends Partial<Record<Sum, number>> {
   n: number;
@@ -126,6 +133,8 @@ export interface Company {
   halls?: Partial<Record<TownId, number>>;
   /** Pods of our own make that were sold, and people who moved in. */
   made: number;
+  /** The fuel business: our tanks at the ports, and what we promised to bring. */
+  fuel?: FuelBook;
 }
 /** What the Ring has had of the stage that is open. */
 export interface RingBook {

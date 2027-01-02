@@ -182,7 +182,7 @@ function earn(game: Game, price: number, what: string): Step {
 export function crossingBill(game: Game, from: 'phobos-yard' | 'occator', to: 'phobos-yard' | 'occator', fuelKg: number) {
   const trip = crossingSupplies(game, from, to);
   const rich = { ...game, purse: Number.MAX_SAFE_INTEGER };
-  return fuelCost(from, Math.max(0, trip.fuelKg - fuelKg)) + provisionsQuote(rich, from, trip.stores).cost + portDues(game);
+  return fuelCost(from, Math.max(0, trip.fuelKg - fuelKg), game) + provisionsQuote(rich, from, trip.stores).cost + portDues(game);
 }
 /** Pip at Phobos Yard, from the berth to the course for Ceres. */
 export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg: number, offers: () => Offer[]): ShoreAdvice | undefined {

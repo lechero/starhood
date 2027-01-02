@@ -15,8 +15,10 @@ import { powerCalls } from './powers-views';
 import { goodsIn, hasRoom, kitPods, rooms, RIG } from './rooms';
 import { magpie } from './ship';
 import { towns } from './towns';
-import { cr, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
+import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 import { isRock } from './rocks';
+import { suppliesOf } from './fuel-supply';
+import { tanksWorth } from './fuel-tanks';
 import { gangAsks } from './comet-watch';
 import { starCalls } from './star-work';
 
@@ -47,7 +49,7 @@ export function worth(game: Game) {
   const ground = game.deeds.reduce((n, d) => n + d.price * (d.state === 'empty' && !d.base ? 0 : 1) + (d.outpost ? (isRock(d.site) ? 250 * kitPods(RIG) : outpostPrice(siteOf(d.site)!)) : 0) +
     (d.base?.rooms ?? []).slice(0, d.base?.cut ?? 0).reduce((m, r) => m + 250 * kitPods(rooms[r.id].kit), 0) + bayWorth(d) + storeWorth(d), 0);
   const cargo = (game.company?.lines ?? []).reduce((n, l) => n + l.cargo.reduce((m, c) => m + c.pods * storePrice(c.goods), 0), 0);
-  return Math.round(game.purse + (game.company?.account ?? 0) + ships + ground + cargo);
+  return Math.round(game.purse + (game.company?.account ?? 0) + ships + ground + cargo + tanksWorth(game));
 }
 export function rankOf(game: Game) {
   const has = worth(game);
@@ -186,7 +188,7 @@ export interface Alert {
   id: string;
   /** What to open for it. */
   about?: string;
-  kind: 'money' | 'ship' | 'base' | 'power' | 'comet' | 'star';
+  kind: 'money' | 'ship' | 'base' | 'power' | 'comet' | 'star' | 'fuel';
   text: string;
 }
 /** Credits a day below which a ship had better fly something else. */
@@ -232,7 +234,7 @@ export function alerts(game: Game): Alert[] {
     if (!deed.gallery || !served.has(deed.site)) continue;
     const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site));
     for (const { goods } of makes(game, deed)) {
-      if ((deed.gallery.store[goods] ?? 0) < shelf(deed) - 1) continue;
+      if ((deed.gallery.store[goods] ?? 0) < shelf(deed, goods) - 1) continue;
       const buys = (at: string) => at === BEST || !!asTown(at) && wantsHere(asTown(at)!, goods);
       if (calls.some((l) => l.stops.some((s) => buys(s.at)))) continue;
       const ports = (Object.keys(towns) as (keyof typeof towns)[]).filter((t) => wantsHere(t, goods)).slice(0, 2);
@@ -246,6 +248,12 @@ export function alerts(game: Game): Alert[] {
   const feeder = (line: Line) => line.stops.some((a) => line.stops.some((b) => a.at !== b.at && bases.has(a.at) && bases.has(b.at) && feeds(game, bases.get(a.at)!, bases.get(b.at)!).length));
   for (const line of c.lines) if (!line.laid && line.loops > 1 && line.last!.cr < LITTLE * line.last!.days && !feeder(line)) list.push({ id: 'loss/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' brings in next to nothing. Another line would suit her better.' });
   for (const call of powerCalls(game)) list.push({ id: call.id, about: call.about, kind: 'power', text: call.text });
+  for (const s of suppliesOf(game)) {
+    const left = s.due - game.at;
+    if (s.ahead >= s.pods || left > 40 * DAY) continue;
+    const sent = c.lines.reduce((n, l) => n + (!l.laid && l.to === s.town && l.due <= s.due ? l.cargo.reduce((m, x) => m + (x.goods === s.goods ? x.pods : 0), 0) : 0), 0);
+    if (s.ahead + sent < s.pods) list.push({ id: 'supply/' + s.id, about: 'supply/' + s.id, kind: 'fuel', text: towns[s.town].name + ' wants ' + Math.ceil(s.pods - s.ahead - sent) + ' more pods of ' + goodsNames[s.goods].toLowerCase() + ' in ' + daysOf(Math.max(1, Math.ceil(left / DAY))) + '.' });
+  }
   const free = freeShips(game)[0];
   if (free && c.lines.length < rankOf(game).lines) list.push({ id: 'free/' + free.id, about: free.id, kind: 'ship', text: free.name + ' is hired out at ' + cr(perDay(free)) + ' a day. She could fly for us.' });
   list.push(...starCalls(game, rankOf(game).n));
