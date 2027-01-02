@@ -1,3 +1,4 @@
+import { moonSite } from './moon-sites';
 import { towns, type Town } from './towns';
 import type { Game, TownId } from './types';
 
@@ -17,3 +18,10 @@ export const letsGround = (game: Partial<Pick<Game, 'company'>>, town: TownId | 
 const opened = Object.fromEntries(moonTowns.map((id): [MoonTown, Town] => [id, { ...towns[id], places: [...towns[id].places, 'claims'] }])) as Record<MoonTown, Town>;
 /** A port with the doors it has for us today. */
 export const townFor = (game: Partial<Pick<Game, 'company'>>, town: TownId): Town => (letsGround(game, town) ? opened[town] : towns[town]);
+
+/** Why the ground of a moon cannot be looked at from here, or nothing. A company may look before it buys. */
+export function moonHold(game: Pick<Game, 'inPort' | 'world' | 'company'>, id: string) {
+  const site = moonSite(id)!, town = moonTowns.find((t) => towns[t].world === site.near);
+  if (!game.inPort || game.world !== site.near) return site.name + ' is seen from ' + (town ? towns[town].name : 'its port') + '.';
+  if (!letsGround(game, town)) return 'Nobody is let down there without a company.';
+}

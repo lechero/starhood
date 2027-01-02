@@ -1,6 +1,6 @@
 import { isTown } from './bays';
 import type { HullId } from './old-hulls';
-import { rockOf } from './rocks';
+import { siteOf } from './claims';
 import type { Game } from './types';
 
 // The three great days of a company, which are worth a look from close by: its
@@ -26,7 +26,7 @@ export function baseDay(before: Game | undefined, now: Game): BaseDay | undefine
     if (!deed.gallery || !was?.gallery) continue;
     const hull = was.gallery.hull, at = now.at, ship = hull && !deed.gallery.hull && now.oldShips?.find(({ id, name }) => name === hull.name && !before.oldShips?.some((old) => old.id === id));
     if (ship) return { kind: 'hull', site: deed.site, name: ship.name, hull: ship.hull, line: 'Built here. No previous owner', at };
-    if (isTown(deed, now.at) && !isTown(was, before.at)) return { kind: 'town', site: deed.site, name: deed.gallery.name ?? rockOf(deed.site)?.name ?? '', line: 'Twelve people call it home', at };
+    if (isTown(deed, now.at) && !isTown(was, before.at)) return { kind: 'town', site: deed.site, name: deed.gallery.name ?? siteOf(deed.site)?.name ?? '', line: 'Twelve people call it home', at };
   }
 }
 /** Whether this is the first time ever that a ship of ours casts off: there is one line, and she has not been anywhere on it. */

@@ -110,6 +110,7 @@ import { StarView } from './StarView';
 import { farStops } from '~/lib/uncharted/star-cards';
 import { AU_KM } from '~/lib/astro/constants';
 import { RockVisit } from './RockVisit';
+import { MoonVisit } from './MoonVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
 import type { WayTab } from './way-tabs';
@@ -896,7 +897,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>}>
           {port => (
             <StationPods
-              town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
+              town={townFor(game(), port())} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
               waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply(), portStation()?.key)}
               guests={portStation() ? guestsAt(game(), portStation()!.key).map(g => g.visitor) : []}
               open={props.deck.fan.open() && !ring()}
@@ -914,7 +915,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             belt: along(isBeltPlace, game(), props.deck, now()) || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length,
           }}
           port={berth() ? {
-            town: towns[berth() as TownId], station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
+            town: townFor(game(), berth() as TownId), station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
             guests: portStation() ? guestsAt(game(), portStation()!.key) : [],
           } : undefined}
           turn={props.ui.setRing}
@@ -1327,6 +1328,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
+      <MoonVisit deck={props.deck} ui={props.ui} />
       <BeltView deck={props.deck} ui={props.ui} />
       <StarView deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
