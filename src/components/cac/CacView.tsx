@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { useModal } from '~/components/ship/BattleCommand';
 import { BattleClock, NextEvent, type createBattleControls } from '~/components/ship/VesselBattle';
@@ -8,10 +8,9 @@ import { DeckRail } from './DeckRail';
 import { FlightRail } from './FlightRail';
 import { PlotStage } from './PlotStage';
 import { TrackCard } from './TrackCard';
-import { createDesk } from './desk';
+import { createDesk, panels } from './desk';
 
 type Controls = ReturnType<typeof createBattleControls>;
-const tabs = ['Flights', 'Contacts', 'Deck'] as const;
 
 /** Combat air control: the battle as the air wing flies it. The plot fills
  * the screen and the panels lie on it. On a phone one panel is open at a
@@ -26,9 +25,14 @@ export function CacView(props: {
     () => props.controls,
     (id) => props.projection('Fleet', { id, km: 4 }),
   );
-  const [tab, setTab] = createSignal<(typeof tabs)[number]>('Flights');
   return (
-    <dialog ref={modal} class="bc cac" aria-label="Combat air control" data-tab={tab()} onCancel={() => props.close()}>
+    <dialog
+      ref={modal}
+      class="bc cac"
+      aria-label="Combat air control"
+      data-tab={desk.panel()}
+      onCancel={() => props.close()}
+    >
       <header>
         <div class="bc-brand">
           <Glyph name="radar" size={23} />
@@ -64,10 +68,11 @@ export function CacView(props: {
         <CameraWindow desk={desk} />
       </div>
       <nav class="cac-tabs" aria-label="Panels">
-        <For each={tabs}>
+        <For each={panels}>
           {(name) => (
-            <button aria-pressed={tab() === name ? 'true' : 'false'} onClick={() => setTab(name)}>
+            <button aria-pressed={desk.panel() === name ? 'true' : 'false'} onClick={() => desk.show(name)}>
               {name}
+              <Show when={name === 'Contacts' && desk.brief().offers.length}>{(open) => <b>{open()}</b>}</Show>
             </button>
           )}
         </For>

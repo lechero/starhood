@@ -1,21 +1,95 @@
 /* The strips and the orders of the CAC view: our flights on the left, the contacts on the right. */
-.cac-side[data-side=theirs] .cac-card h3,[data-hostile] .cac-strip svg {color:var(--alert)}
-.cac-strips {display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto;overscroll-behavior:contain}
-.bc .cac-strip {position:relative;flex:none;justify-content:flex-start;gap:10px;min-height:50px;padding:7px 10px;text-align:left;background:#18202ad9}
-.cac-strip svg {flex:none;color:var(--mint)}
-.cac-strip span {min-width:0;flex:1}
-.cac-strip :is(strong,small) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cac-strip em {font:500 12px var(--font-mono);font-style:normal;color:#b8c7d1}
-.cac-strip[data-status=Returning] {opacity:.75}
-.cac-fuel {position:absolute;left:10px;right:10px;bottom:3px;height:2px;border-radius:2px;background:#ffffff1c}
+.cac-side[data-side=theirs] .cac-card h3,[data-hostile] .cac-pick>svg {color:var(--alert)}
+.bc .cac-card h3 {align-items:center;gap:8px}
+.bc .cac-card h3>span {margin-left:auto}
+.bc .cac-all {min-height:30px;padding:3px 12px;font-size:12px}
+.cac-strips {display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.cac-strip {
+  --duty:var(--mint);
+  display:flex;flex:none;align-items:stretch;overflow:hidden;background:#18202ad9;border-radius:12px;box-shadow:inset 3px 0 var(--duty)
+}
+.cac :is([data-duty=Station],[data-duty=Guard],[data-duty=Move]) {--duty:var(--mint)}
+.cac [data-duty=Attack] {--duty:#ff7b70}
+.cac [data-duty=Launching] {--duty:#ffc562}
+.cac [data-duty=Free] {--duty:#6cc9ff}
+.cac [data-duty=Home] {--duty:#8d99a6}
+.cac-strip[data-duty=Home] {opacity:.75}
+.cac-strip[data-picked] {background:#2a2f4bd9;outline:1.5px solid #c4a4ff;outline-offset:-1.5px}
+.bc .cac-pick {
+  position:relative;flex:1;min-width:0;justify-content:flex-start;gap:9px;min-height:54px;padding:7px 10px 11px 12px;
+  text-align:left;background:none;border-radius:0
+}
+.cac-pick>svg {flex:none;color:var(--mint)}
+.cac-pick>span {min-width:0;flex:1}
+.cac-pick :is(strong,small) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cac-duty {display:inline-block;flex:none;margin:0 5px -2px 0;fill:var(--duty)}
+.sd .cac .cac-pick span small {color:#c3d0d8}
+.cac-pick em {flex:none;text-align:right;font-style:normal;color:#e6eef2}
+.cac-pick em b {display:block;font:600 15px var(--font-mono)}
+.sd .cac .cac-pick em small {font-size:11px;color:#9fb0bb}
+.cac-strip[data-trend] em b {font:600 13px var(--font-sans)}
+.cac-strip[data-trend=Winning] em b,.cac-on [data-trend=Winning] {color:#7df0cf}
+.cac-strip:is([data-trend=Even],[data-trend=Slow]) em b,.cac-on :is([data-trend=Even],[data-trend=Slow]) {color:#ffc562}
+.cac-strip[data-trend=Losing] em b,.cac-on [data-trend=Losing] {color:#ff8b81}
+.cac-seats {position:absolute;right:10px;bottom:3px;display:flex;gap:3px}
+.cac-seats i {width:8px;height:4px;border-radius:1px;background:var(--mint)}
+.cac-seats i[data-gone] {background:none;box-shadow:inset 0 0 0 1px #ff7b70}
+.cac-fuel {position:absolute;left:12px;right:66px;bottom:4px;height:3px;border-radius:2px;background:#ffffff1c}
 .cac-fuel::after {content:'';display:block;height:100%;width:calc(100% * var(--fuel));background:var(--mint);border-radius:2px}
 .cac-fuel[data-low]::after {background:#ffc562}
-.cac-facts {display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0;font:500 13px var(--font-mono)}
-.cac-facts dt {color:var(--ink);font-size:11px}
+.bc .cac-add {flex:none;width:44px;min-height:44px;padding:0;color:#b8c7d1;background:#ffffff0a;border-radius:0}
+.bc .cac-add[aria-pressed=true] {color:#190d2c;background:#c4a4ff}
+
+/* A hostile group: who is on it, and one tap that sends somebody. */
+[data-hostile] .cac-strip {--duty:#ff7b70}
+[data-hostile] .cac-strip[data-open] {--duty:#ffc562}
+[data-hostile] .cac-pick {padding-bottom:7px}
+.sd .cac .cac-pick .cac-on {display:flex;gap:8px;color:#c3d0d8}
+.sd .cac [data-open] .cac-on {color:#ffc562}
+.cac-on i {display:inline-flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;font-style:normal;color:#dfe9ee}
+.cac-on b {flex:none;font-weight:500}
+.bc .cac-deed {
+  flex:0 0 118px;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:54px;padding:6px 9px;
+  text-align:left;color:#190d2c;background:#c4a4ff;border-radius:0
+}
+.bc .cac-deed:hover:not(:disabled) {background:#dac5ff}
+.sd .cac .cac-deed :is(strong,small) {display:-webkit-box;max-width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.cac-deed strong {font-size:13px;line-height:1.2}
+.sd .cac .cac-deed small {font-size:11.5px;line-height:1.25;color:#39225b}
+.bc .cac-deed[data-warn] {color:#ffe3ae;background:#4a3a1e}
+.bc .cac-deed[data-warn]:hover:not(:disabled) {background:#5d4a28}
+.sd .cac .cac-deed[data-warn] small {color:#ffd48a}
+.bc .cac-wide {flex:none;min-height:46px;border-radius:12px}
+
+/* The order that is about to be given. */
+.cac-facts {display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;margin:0;font:500 13px var(--font-mono)}
+.cac-facts dt {color:#9fb0bb;font:500 11px var(--font-sans)}
 .cac-facts dd {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cac-fix,.cac-hint {font-size:12px;line-height:1.45;color:#b8c7d1}
+.cac-fix strong {color:#ffb29c}
 .cac-order {display:flex;flex-direction:column;gap:8px}
 .cac-keys {display:flex;gap:5px}
-.cac-keys button {flex:1;min-height:42px;padding-inline:6px}
-.bc .cac-send {min-height:46px;color:#190d2c;background:#c4a4ff}
+.bc .cac-keys button {flex:1;min-width:0;min-height:42px;padding-inline:4px;font-size:13px}
+.cac-warning {padding:7px 10px;border-radius:9px;font-size:13px;color:#ffd48a;background:#ffc5621f}
+.cac-receipt {font-size:13px;color:var(--mint)}
+.bc .cac-send {min-height:48px;color:#190d2c;background:#c4a4ff}
 .bc .cac-send:hover:not(:disabled) {background:#dac5ff}
+.bc .cac-send[data-warn] {color:#2b1c00;background:#ffc562}
 .bc .cac-send:disabled {color:#b9adcb;background:#2a2435;opacity:1}
+.cac-tabs b {display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;border-radius:9px;font:600 11px var(--font-mono);color:#2b1c00;background:#ffc562}
+
+@media (min-width:901px) {
+  .cac-side[data-side=ours] {width:clamp(250px,21vw,310px)}
+  .cac-side[data-side=theirs] {width:clamp(270px,24vw,350px)}
+}
+@media (max-width:900px) {
+  .cac-fix,.cac-hint {display:none}
+  .bc .cac-strip .cac-deed {flex-basis:136px}
+  /* With a flight in hand the sheet is for her order. A guard's place is picked on the plot. */
+  .cac-card[data-hand] .cac-everyone,.cac-card:is([data-mission=Station],[data-mission=Defend],[data-mission=Patrol]) .cac-strips {display:none}
+  .bc .cac-all {min-height:44px;min-width:56px}
+  .bc .cac-keys button {min-height:44px}
+}
+@media (max-height:520px) and (max-width:900px) {
+  .bc .cac-strip .cac-deed {flex-basis:116px;padding-inline:8px}
+}

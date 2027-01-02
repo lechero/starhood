@@ -20,8 +20,19 @@ export const fighterViews = [
 export const sortieView = { name: 'Sortie', km: SORTIE_RANGE * 1.25 };
 export const priorities = ['Any', 'Fighters', 'Ordnance', 'Ships'] as const;
 export type Priority = (typeof priorities)[number];
-export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority };
+// A patrol with a `post` holds one place, in metres from whom it guards, and
+// fights from there. Without one it flies its ring and goes out to meet a threat.
+export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority; post?: Vec3 };
 export type Station = Guard & { phase: number };
+/** Metres from a post to each craft that holds it. */
+const postRing = 6000;
+/** What the guns of a fighter do: seconds between two bursts, the share of
+ * them that hits, and the hit points each takes off another craft or a ship.
+ * The battle has the same figures (`resolve` in vessel-battle.ts), and a test
+ * holds the two together. */
+export const fighterGuns = { cycle: 2.8, odds: 0.5, craft: 4, ship: 2, hull: 24 };
+/** Δv nobody spends on a fight, in m/s: ours keep the way home, theirs the landing. */
+const kept = { ours: 1800, theirs: 200 };
 type Fix = { position: Vec3; velocity: Vec3 };
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -121,7 +132,34 @@ export function flightTargets<T extends Pick<Unit, 'id' | 'kind' | 'friendly'>>(
 }
 
 /** Δv a fighter may spend and still get home, in m/s. */
-export const spareOf = (u: Unit) => u.deltaV - (u.friendly ? 1800 : 200);
+export const spareOf = (u: Pick<Unit, 'deltaV' | 'friendly'>) => u.deltaV - (u.friendly ? kept.ours : kept.theirs);
+
+/** Hostiles of a group that are fought at the same time. Sent at all of them at
+ * once, every pair needs so long for its own that the others shoot unhindered. */
+const atOnce = 2;
+/** Who goes after whom when fighters are sent at a group. Wingmen stay together,
+ * and each pair takes the hostile that the fewest others are after, the nearest
+ * first. `taken` counts those who are after one already. */
+export function shareOut<T extends { id: number; position: Vec3 }>(
+  members: readonly { position: Vec3 }[],
+  hostiles: readonly T[],
+  taken: ReadonlyMap<number, number> = new Map(),
+): T[] {
+  const load = new Map(hostiles.map((h) => [h.id, taken.get(h.id) ?? 0]));
+  let pair: T;
+  return members.map((u, i) => {
+    if (i % 2 === 0) {
+      const off = (h: T) => Math.hypot(...subtract(h.position, u.position));
+      const busy = hostiles.filter((h) => load.get(h.id));
+      pair = (busy.length < atOnce ? hostiles : busy).reduce((best, h) => {
+        const less = load.get(h.id)! - load.get(best.id)!;
+        return less < 0 || (!less && off(h) < off(best)) ? h : best;
+      });
+    }
+    load.set(pair.id, load.get(pair.id)! + 1);
+    return pair;
+  });
+}
 
 /** Where a contact passes a fighter that only coasts: in how many seconds,
  * and how far off, as a line from the fighter. */
@@ -133,9 +171,15 @@ export function crossing(u: Fix, contact: Fix) {
   return { offset, drift, seconds, miss };
 }
 
+// They stand off a little and circle, inside the reach of their guns.
+const standoff = 60_000;
+/** The speed at which a fighter closes on a contact that she can match. */
+const brisk = (spare: number, range: number) =>
+  Math.min(spare / 3, Math.sqrt(1.2 * craftDrive.eagles.g * gravity * Math.abs(range - standoff)));
+
 // Fighters have little Δv. They match what is slow, and get in line with what
 // goes by too fast to follow, such as a round.
-export function pursue(u: Unit, contact: Fix): [Vec3, number] {
+export function pursue(u: Fix & Pick<Unit, 'deltaV' | 'friendly'>, contact: Fix): [Vec3, number] {
   const { g } = craftDrive.eagles;
   const spare = spareOf(u);
   if (spare <= 0) return [u.velocity, 0];
@@ -146,10 +190,64 @@ export function pursue(u: Unit, contact: Fix): [Vec3, number] {
     if (seconds <= 1 || wide < 80_000) return [u.velocity, 0];
     return [along(u.velocity, miss, Math.min(spare / 3, (wide - 50_000) / seconds)), g];
   }
-  // Stand off a little and circle, inside the reach of her guns.
-  const gap = range - 60_000;
-  const closing = Math.sign(gap) * Math.min(spare / 3, Math.sqrt(1.2 * g * gravity * Math.abs(gap)));
-  return [along(contact.velocity, offset, closing), g];
+  return [along(contact.velocity, offset, Math.sign(range - standoff) * brisk(spare, range)), g];
+}
+
+/** The deck a fighter has to get back to, and the Δv she needs for it from so far off. */
+export interface Berth extends Fix {
+  cost(distance: number): number;
+}
+/** Nobody sets out more slowly than this, in m/s. */
+const dawdle = 150;
+/** The fastest she can close, up to `asked`, and still pay for the way home from
+ * where the contact is. Undefined if she cannot go there and back at all. */
+function affordable(u: Fix & Pick<Unit, 'deltaV'>, contact: Fix, offset: Vec3, asked: number, home: Berth) {
+  const off = Math.hypot(...subtract(contact.position, home.position));
+  const purse = u.deltaV - home.cost(Math.max(0, off - 500 * FIGHTER_RANGE)) - 200;
+  const pays = (speed: number) => {
+    const fly = along(contact.velocity, offset, speed);
+    return Math.hypot(...subtract(fly, u.velocity)) + Math.hypot(...subtract(fly, home.velocity)) <= purse;
+  };
+  if (pays(asked)) return asked;
+  let low = Math.min(asked, dawdle),
+    high = asked;
+  if (!pays(low)) return;
+  for (let i = 0; i < 8; i++) {
+    const mid = (low + high) / 2;
+    if (pays(mid)) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
+/** The stick of a fighter with orders to attack. She closes like any other, but
+ * burns nothing while the contact comes to her guns by itself, or stays under
+ * them. To slow such a one down she would have to race it backwards, and that
+ * empties her tank in under a minute. With a deck to go `home` to, she flies no
+ * faster than she can pay for: far out, one in a hurry has to turn back at once. */
+export function press(u: Fix & Pick<Unit, 'deltaV' | 'friendly'>, contact: Fix, home?: Berth): [Vec3, number] {
+  const { offset, drift, miss, seconds } = crossing(u, contact);
+  const guns = 1000 * FIGHTER_RANGE;
+  const range = Math.hypot(...offset);
+  const speed = Math.hypot(...drift);
+  const nears = -dot(offset, drift);
+  const spare = spareOf(u);
+  const asked = brisk(spare, range);
+  const pace = home && spare > 0 ? affordable(u, contact, offset, asked, home) : asked;
+  if (range < guns) {
+    // When she would leave the ring if nobody burned.
+    const leaves = (Math.sqrt(nears * nears + speed * speed * (guns * guns - range * range)) + nears) / speed ** 2;
+    if (!(leaves <= 30) || pace === undefined) return [u.velocity, 0];
+  } else {
+    // Short of fuel but on her way, she lets it run. A burn now would only send her home.
+    const enough = pace === undefined ? dawdle : 0.98 * pace;
+    if (Math.hypot(...miss) < 0.6 * guns && nears / range >= enough) return [u.velocity, 0];
+  }
+  // And if she drifts off the line, a nudge aside is all she pays for.
+  if (pace === undefined && range > guns && nears / range >= dawdle)
+    return [along(u.velocity, miss, (Math.hypot(...miss) - 0.3 * guns) / Math.max(1, seconds)), craftDrive.eagles.g];
+  if (pace === undefined || pace === asked || speed > spare / 2) return pursue(u, contact);
+  return [along(contact.velocity, offset, Math.sign(range - standoff) * pace), craftDrive.eagles.g];
 }
 
 // A screen stays close to the hull it protects and fires at what its guns
@@ -157,9 +255,12 @@ export function pursue(u: Unit, contact: Fix): [Vec3, number] {
 export function stationOrders(game: VesselBattle, u: Unit, anchor: Unit, task: Station) {
   const patrol = task.kind === 'Patrol';
   const guns = 1000 * FIGHTER_RANGE;
-  const radius = anchor.length / 2 + stationDistance[task.kind];
-  const angle = task.phase + (patrol ? game.time * lap : 0);
+  const { post } = task;
+  const sweeps = patrol && !post;
+  const radius = post ? postRing : anchor.length / 2 + stationDistance[task.kind];
+  const angle = task.phase + (sweeps ? game.time * lap : 0);
   const offset: Vec3 = [radius * Math.cos(angle), radius * Math.sin(angle), 0.06 * radius * Math.sin(angle)];
+  if (post) for (let i = 0; i < 3; i++) offset[i] += post[i];
   let pick: Unit | undefined;
   let best = Infinity;
   for (const other of game.units) {
@@ -173,7 +274,7 @@ export function stationOrders(game: VesselBattle, u: Unit, anchor: Unit, task: S
     const distance = Math.hypot(...subtract(other.position, u.position));
     // Screens stay on station. A distant inbound missile must not
     // distract a defender from one already crossing its gun envelope.
-    if ((!patrol || type === 'Ordnance') && !game.gunSolution(u, other, distance)) continue;
+    if ((!sweeps || type === 'Ordnance') && !game.gunSolution(u, other, distance)) continue;
     const inbound = type === 'Ordnance' && other.target === anchor.id;
     const score = distance + range * 0.4 - guns * (inbound ? 2.5 : other.target === anchor.id ? 0.75 : 0);
     if (score < best) {
@@ -183,12 +284,12 @@ export function stationOrders(game: VesselBattle, u: Unit, anchor: Unit, task: S
   }
   u.target = pick?.id ?? 0;
   const drift: Vec3 = [...anchor.velocity];
-  if (patrol) {
+  if (sweeps) {
     drift[0] -= offset[1] * lap;
     drift[1] += offset[0] * lap;
   }
   const point: Vec3 = [anchor.position[0] + offset[0], anchor.position[1] + offset[1], anchor.position[2] + offset[2]];
   // Defenders keep their station while firing, leaving no hole in the screen.
-  const chase = patrol && pick && threatClass(pick) !== 'Ordnance' ? game.tracks.estimate(pick) : undefined;
+  const chase = sweeps && pick && threatClass(pick) !== 'Ordnance' ? game.tracks.estimate(pick) : undefined;
   return { point, drift, chase };
 }

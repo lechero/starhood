@@ -4,12 +4,17 @@ import { AdmiralClock } from './admiral-clock';
 import { AdmiralOrbit } from './admiral-orbit';
 import { bearing, scopeRadius } from './battle-bearing';
 import { battlePicture, fighterReach } from './battle-scope';
-import { arena, gather, park, patrol } from './battle-trials';
+import { castOf, exerciseById } from './battle-scenarios';
+import { arena, gather, park, patrol, practice } from './battle-trials';
 import {
   fighterGroups,
+  fighterGuns,
   fighterViews,
   flightTargets,
+  press,
+  pursue,
   selectedFlight,
+  shareOut,
   sortieView,
   stationDistance,
   type Priority,
@@ -465,4 +470,81 @@ it('frames the fight without losing a detached escort or exposing the true posit
   // What nobody has found is not on it at all.
   game.tracks.of(talon)!.seen = false;
   expect(battlePicture(game, game.flag.id).tracks.some((t) => t.id === talon.id)).toBe(false);
+});
+
+it('shares a group out by pairs, and takes on two at a time', () => {
+  const at = (x: number, y = 0) => ({ position: [x, y, 0] as Vec3 });
+  const foes = [1, 2, 3, 4].map((id) => ({ id, ...at(100 + id) }));
+  const ids = (members: number, taken?: Map<number, number>) =>
+    shareOut(
+      Array.from({ length: members }, () => at(0)),
+      foes,
+      taken,
+    ).map((h) => h.id);
+  expect(ids(2)).toEqual([1, 1]);
+  expect(ids(4)).toEqual([1, 1, 2, 2]);
+  expect(ids(8)).toEqual([1, 1, 2, 2, 1, 1, 2, 2]);
+  // Somebody is after the first one already, so these take the next.
+  expect(ids(2, new Map([[1, 2]]))).toEqual([2, 2]);
+});
+
+it('attacks without a burn while the contact comes to her guns or stays under them', () => {
+  const us = { position: [0, 0, 0] as Vec3, velocity: [0, 0, 0] as Vec3, deltaV: 5000, friendly: true };
+  const foe = (x: number, closing: number, y = 0) => ({
+    position: [x * km, y * km, 0] as Vec3,
+    velocity: [-closing, 0, 0] as Vec3,
+  });
+  const coasts = [us.velocity, 0];
+  expect(press(us, foe(450, 1600))).toEqual(coasts);
+  // Any other fighter would race her backwards here.
+  expect(pursue(us, foe(450, 1400))).not.toEqual(coasts);
+  expect(press(us, foe(450, 1400))).toEqual(coasts);
+  expect(press(us, foe(200, -500))).toEqual(coasts);
+  // Too slow, going away, or about to leave the ring: now she burns.
+  expect(press(us, foe(450, 300))).toEqual(pursue(us, foe(450, 300)));
+  expect(press(us, foe(450, -300))).toEqual(pursue(us, foe(450, -300)));
+  expect(press(us, foe(290, -900))).toEqual(pursue(us, foe(290, -900)));
+  expect(press(us, foe(450, 1400, 400))).toEqual(pursue(us, foe(450, 1400, 400)));
+});
+
+it('flies no faster to an attack far out than she can pay for on the way home', () => {
+  const at = (km: number, v: number) => ({ position: [km * 1000, 0, 0] as Vec3, velocity: [v, 0, 0] as Vec3 });
+  const home = { ...at(0, 0), cost: () => 3600 };
+  const fly = (u: ReturnType<typeof at>, deltaV: number, berth?: typeof home) =>
+    press({ ...u, deltaV, friendly: true }, at(900, 0), berth)[0][0];
+  // She wants the same on the way out, once she has it, and for the way back.
+  expect(fly(at(0, 0), 5000)).toBeGreaterThan(900);
+  expect(fly(at(0, 0), 5000, home)).toBeCloseTo((5000 - 3600 - 200) / 2, -1);
+  // Under way and a little short, she lets it run.
+  expect(fly(at(200, 550), 4300, home)).toBe(550);
+  // With fuel in plenty it makes no difference.
+  expect(fly(at(0, 0), 9000, home)).toBe(fly(at(0, 0), 9000));
+});
+
+it.each(['Ship', 'Fighter'] as const)('knows what the guns of a fighter do to a %s', (kind) => {
+  const exercise = exerciseById('scramble')!;
+  const { game } = practice(exercise.location);
+  game.scenario = castOf(exercise);
+  game.assemble();
+  game.engage(exercise.start, 3);
+  const pilot = fightersOf(game)[0];
+  const ship = game.hostiles.find((u) => u.kind === 'Ship')!;
+  const foe = game.hostiles.find((u) => u.kind === kind)!;
+  game.units = [...new Set([game.flag, pilot, foe, ship])];
+  for (const u of [game.flag, ship, foe]) u.mind = undefined;
+  ship.docked = 0;
+  // The fight goes on for as long as one of their ships is about.
+  park(game, ship, [1000 * km, 0, 3000 * km]);
+  park(game, pilot, [1000 * km, 0, 0]);
+  park(game, foe, [1000 * km, 50 * km, 0]);
+  for (const u of [foe, ship]) game.tracks.acquire(u, ratedG);
+  for (const u of [foe, pilot]) u.hp = u.maxHp = 1e6;
+  game.commands.select([pilot.id]);
+  expect(game.commands.issue({ kind: 'Attack', target: foe.id })).toBe(true);
+  const start = game.time;
+  for (let i = 0; i < 560; i++) game.advance(0.5);
+  const { cycle, odds, craft, ship: hull } = fighterGuns;
+  const expected = ((game.time - start) / cycle) * odds * (kind === 'Ship' ? hull : craft);
+  expect((1e6 - foe.hp) / expected).toBeGreaterThan(0.8);
+  expect((1e6 - foe.hp) / expected).toBeLessThan(1.2);
 });

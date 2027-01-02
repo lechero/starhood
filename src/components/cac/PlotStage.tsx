@@ -46,6 +46,7 @@ export function PlotStage(props: { desk: CacDesk }) {
         chosen: air.flights.find((f) => f.id === d.flight()?.id),
         marked: air.tracks.find((t) => t.id === d.track()?.id),
         plan,
+        hand: d.hand().map((f) => f.id),
         now: now / 1000,
         still,
         units: d.controls().units(),
@@ -71,12 +72,16 @@ export function PlotStage(props: { desk: CacDesk }) {
     };
   });
   createEffect(
-    () => [desk().air(), desk().flight(), desk().track(), desk().plan(), desk().controls().running()],
+    () => [desk().air(), desk().hand(), desk().track(), desk().plan(), desk().controls().running()],
     () => wake(),
   );
 
   const fingers = new Map<number, [number, number]>();
   let moved = 0;
+  // The handle of a layer's own tool that the finger has hold of: see `desk.tool`.
+  let held: string | undefined;
+  const ground = ([x, y]: [number, number]) =>
+    plotFrame(canvas.clientWidth, canvas.clientHeight, desk().look.goal).ground(x, y, desk().tool.height());
   const at = (event: PointerEvent): [number, number] => {
     const rect = canvas.getBoundingClientRect();
     return [event.clientX - rect.left, event.clientY - rect.top];
@@ -85,6 +90,8 @@ export function PlotStage(props: { desk: CacDesk }) {
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId, at(event));
     moved = fingers.size > 1 ? Infinity : 0;
+    const handles = hits.filter((hit) => desk().tool.grips(hit.handle));
+    held = fingers.size > 1 ? undefined : plotHit(handles, ...at(event))?.handle;
   }
   function move(event: PointerEvent) {
     const from = fingers.get(event.pointerId);
@@ -95,6 +102,7 @@ export function PlotStage(props: { desk: CacDesk }) {
     fingers.set(event.pointerId, to);
     moved += Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (moved < 5) return;
+    if (held) return desk().tool.drag(held, ground(to));
     const frame = plotFrame(canvas.clientWidth, canvas.clientHeight, look.goal);
     if (other) {
       const middle = (p: [number, number]): [number, number] => [(p[0] + other[0]) / 2, (p[1] + other[1]) / 2];
@@ -107,13 +115,15 @@ export function PlotStage(props: { desk: CacDesk }) {
     const p = fingers.get(event.pointerId);
     fingers.delete(event.pointerId);
     if (!p || moved >= 5 || event.type === 'pointercancel') return;
-    pick(plotHit(hits, p[0], p[1]));
+    const hit = plotHit(hits, p[0], p[1]);
+    if (!desk().tool.tap(hit, ground(p))) pick(hit);
   }
   function pick(hit?: PlotHit) {
     const d = desk();
     if (!hit) return d.mark(undefined);
-    if (hit.flight) return d.choose(hit.flight);
-    d.mark(hit.track);
+    if (hit.flight) d.choose(hit.flight);
+    else d.mark(hit.track);
+    d.show(hit.flight ? 'Flights' : 'Contacts');
   }
   return (
     <div class="cac-plot">

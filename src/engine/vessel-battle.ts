@@ -876,13 +876,16 @@ export class VesselBattle {
         !this.get(id)?.friendly ||
         (task.kind === 'Move' &&
           (!vector(task.goal) || (task.rally !== undefined && !(Number.isSafeInteger(task.rally) && task.rally > 0)))) ||
-        (task.kind === 'Attack' && (!vector(task.offset) || this.get(task.target)?.friendly !== false)) ||
+        (task.kind === 'Attack' && (!vector(task.offset) ||
+            this.get(task.target)?.friendly !== false ||
+            (task.among !== undefined && !(Array.isArray(task.among) && task.among.every(Number.isSafeInteger))))) ||
         ((task.kind === 'Defend' || task.kind === 'Patrol') &&
           (this.get(id)?.kind !== 'Fighter' ||
             !this.get(task.target)?.friendly ||
             task.target === id ||
             !priorities.includes(task.priority) ||
-            !Number.isFinite(task.phase))) ||
+            !Number.isFinite(task.phase) ||
+            (task.post !== undefined && !vector(task.post)))) ||
         !['Move', 'Attack', 'Patrol', 'Defend', 'Coast', 'Hold', 'Break off', 'Form up'].includes(task.kind)
       )
         throw new Error('Invalid order');
