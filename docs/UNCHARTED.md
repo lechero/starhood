@@ -200,7 +200,7 @@ From chapter 9 you run a company. The rules are in [The company](COMPANY.md). Wh
 12. **Two addresses.** A second base, and a second ship on a line.
 13. **The Ring.** The Ring round the Earth has gaps. Highport buys what you made yourself to close them, in four stages. Each stage closes its gaps in the sky. After the last plate Pip adds up the whole flight, and the game goes on.
 
-Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**.
+Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**. A convoy flies as a wedge, with a diamond in front where a cutter or a patrol goes along, and two red marks beside it while raiders are alongside.
 
 In port, **Skip ahead** goes to the next thing the company has to show when nothing else is under way: a new ship that calls, a bay that opens, or the books of the week. Its menu offers a day and a week, and a longer time passes those by.
 
@@ -351,7 +351,8 @@ A course is refused when it is longer in days than her stores and our own food i
 ## The harbour office
 
 - **Docking fees** are paid once per visit. The fee is in the ports table.
-- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
+- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows. Once you run a company the price moves with how full the port's tanks are, and the page says how full, how far from the usual price, why, and until when.
+- **Fuel for the company**: tanks of our own at this port, with orders for when to buy and sell, and what ports ask for by the month. [The company](COMPANY.md#fuel) has the rules.
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
 - **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Engineer → Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
@@ -394,6 +395,8 @@ The chart uses the same loaded ship and course planner as **Preview route**. Wai
 **Join convoy** reserves a place. Take and load the job separately. Return for muster two hours before departure, when bookings close. Pip and **Skip ahead** mark both muster and departure. Pay the harbour, fuel up and check **Nearby**. During the hour starting at departure, choose **Plot convoy course**, review the fee and press **Depart** at 1 g. The fee goes into the ledger once, when you commit the course. Withdraw before committing or miss the hour and the place lapses without charge.
 
 On exposed lanes the two named cutters screen two thirds of the distance used for raider draws. A raider can still get through. The wing covers a run and the lead returns fire, each adding 15 percentage points to the relevant chance up to the usual 95% limit. Protection ends on arrival or when Windfall leaves the course. It does not extend to claims or local excursions.
+
+A convoy of your own ships is the same idea with you as the owner. Those that lie here stand at the top of the page, and **Fly in front of them** puts Windfall at their head. [Convoys of our own](COMPANY.md#convoys-of-our-own) says how they are made, guarded and led.
 
 ## The exchange
 

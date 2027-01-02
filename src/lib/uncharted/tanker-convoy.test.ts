@@ -13,7 +13,7 @@ import type { OldShip } from './old-hulls';
 import { wayStations } from './anchorages';
 import { answers, meetingChance, payToll, run } from './raiders';
 import { readGame } from './save';
-import { answerRaid, CONVOY_MOST, convoyById, convoysOf, drawRaid, lure, putConvoy, raidAsked, raidCounsel, raidOdds } from './tanker-convoy';
+import { answerRaid, CONVOY_MOST, convoyById, convoysOf, drawRaid, guards, lure, putConvoy, raidAsked, raidCounsel, raidOdds } from './tanker-convoy';
 import { DAY, townIds, type Did, type Game } from './types';
 
 const START = 260 * DAY;
@@ -125,7 +125,7 @@ describe('what draws raiders', () => {
     const bare = convoyRisk(game, c, 'occator', 'callisto'), guarded = convoyRisk(game, { ...c, guard: 'cutter' }, 'occator', 'callisto');
     expect(bare).toBeGreaterThan(alone);
     expect(bare / c.ships.length).toBeLessThan(alone);
-    expect(guarded).toBeCloseTo(bare * 0.35);
+    expect(guarded).toBeCloseTo(bare * guards.cutter.risk);
     // A patrol comes along only where its own power has a port.
     expect(guardConvoy(game, c.id, 'patrol')).toHaveProperty('no');
     expect(convoyRisk(game, { ...c, guard: 'patrol' }, 'occator', 'callisto')).toBeCloseTo(bare);

@@ -47,7 +47,7 @@ export const crowd = (ships: number) => 1 + SEEN * (ships - 1);
 
 /** What is left of the chance that raiders come, and what it costs by the day. */
 export const guards: Record<Guard, { name: string; risk: number; day: number; word: string }> = {
-  cutter: { name: 'Hired cutter', risk: 0.35, day: 30, word: 'One cutter for all of them. She is paid by the day, raiders or not.' },
+  cutter: { name: 'Hired cutter', risk: 0.25, day: 24, word: 'One cutter for all of them. She is paid by the day, raiders or not.' },
   patrol: { name: 'Friendly patrol', risk: 0.5, day: 0, word: 'Costs nothing. It comes along on legs to the ports of a power that trusts us.' },
 };
 export const guardPay = (game: Pick<Game, 'powers' | 'ownerTrust' | 'company'>, convoy: Convoy | undefined) => (convoy?.guard === 'cutter' ? guards.cutter.day * escortShare(game) : 0);
