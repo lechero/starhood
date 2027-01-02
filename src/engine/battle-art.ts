@@ -1,5 +1,6 @@
 import { stations } from './aurora/profile';
 import { canonFleet } from './canon-fleet';
+import { outline as simurghOutline } from './carrier/ship';
 import { ofCraft } from './craft/plans';
 import { isJungShip, jungFleet } from './jung-fleet';
 import type { BattleKind, BattleModel } from './vessel-battle';
@@ -89,6 +90,8 @@ function makeDrawing(model: Mark): Drawing {
       body(stations.map(([x, y]) => [x * 0.42, y * 0.51]).reverse().flat());
     } else if (model === 'wayfarer' || model === 'vigil') {
       body([50, 0, 42, 8, -17, 8, -25, 15, -47, 15, -41, 0]);
+    } else if (model === 'simurgh') {
+      body(simurghOutline);
     } else {
       const sections = isJungShip(model) ? jungFleet[model].outline : canonFleet[model].stations;
       const factor = Math.min(0.28, Math.max(0.115, 18 / Math.max(...sections.map(([y]) => y))));

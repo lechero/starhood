@@ -13,7 +13,6 @@ import {
   steel,
   white,
   zinc,
-  black,
   blue,
   gold,
   red,
@@ -986,6 +985,24 @@ function throat(b: HullBuilder, open: boolean) {
 /** Windows through which a visitor outside sees the gallery, and the lift well. */
 export const lights = { from: 300, to: 672, pitch: 31, z: -9, width: 22, height: 13 };
 
+function openings(b: HullBuilder) {
+  const { x, length, width } = ship.lift;
+  b.cutWell(
+    [
+      [x - length / 2, -width / 2],
+      [x + length / 2, -width / 2],
+      [x + length / 2, width / 2],
+      [x - length / 2, width / 2],
+    ],
+    0,
+  );
+  for (const side of sides)
+    for (let at = lights.from; at <= lights.to; at += lights.pitch) {
+      const { y } = flank(at, lights.z);
+      b.cutRoom([at, side * y, lights.z], [1, 0, 0], [0, 0, 1], [0, side, 0], lights.width, lights.height, 30);
+    }
+}
+
 export type HullOptions = {
   /** Cut the lift well and the gallery's windows, for the page with a real hall inside. */
   open?: boolean;
@@ -994,10 +1011,10 @@ export type HullOptions = {
 /** The carrier, 400 units long like every capital ship. */
 export function simurghGeometry({ open = false, detail = 1 }: HullOptions = {}): BufferGeometry {
   return coarse(detail, () => {
-    const hull = new HullBuilder();
-    longBody(hull);
     const b = new HullBuilder();
+    longBody(b);
     lane(b, open);
+    if (open) openings(b);
     walls(b);
     wings(b);
     plumage(b);
@@ -1008,10 +1025,7 @@ export function simurghGeometry({ open = false, detail = 1 }: HullOptions = {}):
     fins(b);
     engines(b);
     tail(b);
-    const all = new HullBuilder();
-    const scale = new Matrix4().makeScale(400 / ship.metres, 400 / ship.metres, 400 / ship.metres);
-    all.graft(hull, scale);
-    all.graft(b, scale);
-    return all.geometry();
+    const unit = 400 / ship.metres;
+    return b.geometry().scale(unit, unit, unit);
   });
 }

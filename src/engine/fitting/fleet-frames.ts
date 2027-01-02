@@ -8,7 +8,7 @@ import { auroraMetres } from '../canon-fleet';
 import { capitals, craft, type Hull } from '../capital-table';
 import { craftPlans, isCraftId, ofCraft } from '../craft/plans';
 import type { CraftPlan } from '../craft/types';
-import { bastionGuns, canonGuns, citadelGuns, fighterGuns, frigateBows, platformRails } from '../gun-points';
+import { bastionGuns, canonGuns, citadelGuns, fighterGuns, frigateBows, platformRails, simurghGuns } from '../gun-points';
 
 // The mounts of every ship Starhood already has. Her own guns stay part of
 // the hull: they are listed where gun-points.ts puts them, and the
@@ -241,6 +241,16 @@ const rows: Record<Exclude<Hull, 'karuzara'>, MountRow[]> = {
     ...works('XL'),
     ring('crown', 'Crown ring', 'M', [-40, 30.5, 42], UP, true),
     ring('shoulder', 'Shoulder ring', 'M', [140, 45.8, -16.7], UP, true),
+    spare('L'),
+  ],
+  // Her own guns only. Her tubes and alleys are part of the hull and carry craft, not rounds.
+  simurgh: [
+    ...own('battery', 'Twin battery', 'rail-l', simurghGuns),
+    ...own('fighters', 'Launch alley', 'fighter-bay', both([[10, 11.9, 6]])),
+    ...works('XL'),
+    ring('quarter', 'Quarter ring', 'M', [-89.6, 31.3, 11.4], UP, true),
+    ring('keel', 'Keel ring', 'L', [-50, 0, -19.5], DOWN),
+    outside('belly', 'Belly mount', 'L', [-125, 0, -18.4], DOWN),
     spare('L'),
   ],
   'ton-emora': [

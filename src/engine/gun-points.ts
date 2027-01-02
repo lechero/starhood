@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Fighter } from './capital-table';
+import * as carrier from './carrier/ship';
 import { ofCraft } from './craft/plans';
 import { pair } from './craft/pair';
 import type { JungCraft } from './jung-fleet';
@@ -55,5 +56,10 @@ export const bastionGuns: Vec3[] = [
 ];
 export const bastionReach = 34.4;
 export const bastionSpacing = 5.4;
+// The Simurgh's four twin batteries, each pivot at the middle of its mount.
+const perMetre = 400 / carrier.metres;
+export const simurghGuns = carrier.battery.map(([x, y, z]): Vec3 => [x * perMetre, y * perMetre, (z + Math.sign(z) * 4.4) * perMetre]);
+export const simurghReach = carrier.batteryReach * perMetre;
+export const simurghSpacing = carrier.batterySpacing * perMetre;
 export const cannonReach = 2.62;
 export const platformRails = pair(200.8, 0, 0, 11);
