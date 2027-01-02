@@ -6,9 +6,10 @@ import { ours, tonnes, type Component } from './types';
 // module goes into any bay of its size. All of them are our own, and no book
 // describes them. docs/craft/weapons-bays.md is the guide.
 
-const module = (row: Omit<Component, 'mounts' | 'crew' | 'basis' | 'universe'>): Component => ({
+const module = (row: Omit<Component, 'mounts' | 'indoors' | 'crew' | 'basis' | 'universe'>): Component => ({
   ...row,
   mounts: ['bay'],
+  indoors: true,
   crew: 0,
   basis: ours,
   universe: 'starhood',
@@ -93,7 +94,7 @@ export const craftBays: Component[] = [
     heat: 1,
     ammo: lightRounds,
     effect: { kind: 'launcher', tubes: 2, holds: 6, cycle: 12, rounds: lightRounds },
-    rating: 1.1,
+    rating: 1.5,
     text: 'Six missiles on a drum. It lets two go, turns by a third and lets go again.',
   }),
   module({
@@ -106,7 +107,7 @@ export const craftBays: Component[] = [
     power: 1,
     heat: 0,
     ammo: heavyRounds,
-    effect: { kind: 'launcher', tubes: 1, holds: 1, cycle: 30, rounds: heavyRounds, reach: 'coldDrop', seen: 0.5 },
+    effect: { kind: 'launcher', tubes: 1, holds: 1, cycle: 30, rounds: heavyRounds, reach: 'coldDrop', seen: 0.3 },
     rating: 0.75,
     text: 'One heavy torpedo, let go cold. It coasts in the dark, so point defense sees it late.',
   }),
@@ -119,7 +120,7 @@ export const craftBays: Component[] = [
     mass: tonnes(7.4, 0.6),
     power: 5,
     heat: 5,
-    effect: { kind: 'gun', reach: 'lance', damage: 15, cycle: 14, shield: 1.4, armor: 0.9, charge: 1.2 },
+    effect: { kind: 'gun', reach: 'lance', damage: 17, cycle: 14, shield: 1.4, armor: 0.9, charge: 1.2 },
     rating: 0.9,
     text: 'Burns for a second through whatever is close and large. Small craft see it charge and step aside.',
   }),

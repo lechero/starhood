@@ -209,10 +209,11 @@ export function makeCapital(
   function openBays(show: BayShow | undefined, reduced: boolean) {
     if (!body || !geometry || !plan?.bays.length) return;
     if (show && !opened) {
-      const inside = lining(ship.span, 1 / metresPerModelUnit);
+      const inside = lining(ship.span, 1 / metresPerModelUnit),
+        hull = craftGeometry(ship.hull as CraftId, { openBays: true }).scale(displayScale, displayScale, displayScale);
       opened = {
-        hull: craftGeometry(ship.hull as CraftId, { openBays: true }).scale(displayScale, displayScale, displayScale),
-        rig: bayRig(plan, displayScale, inside),
+        hull,
+        rig: bayRig(plan, displayScale, inside, hull),
         lining: inside,
       };
       body.add(opened.rig.root);
@@ -227,7 +228,10 @@ export function makeCapital(
     metresPerModelUnit,
     pose(detail: Detail, close: boolean, show?: BayShow): Pose {
       const bay = detail === 'Doors' && plan?.bays.find(({ id }) => id === show?.bay);
-      if (bay && show) return bayPose(bay, displayScale, watches(show.seconds));
+      if (bay && show) {
+        const fires = watches(show.seconds);
+        return opened?.rig.pose(bay.id, fires) ?? bayPose(bay, displayScale, fires);
+      }
       if (!ship.merchant) return inspectionPose(ship.hull, detail, close);
       const { mount, range } = merchantPlans[ship.merchant];
       if (detail === 'Battery') return [...mount, 0.62, 0.86, range];

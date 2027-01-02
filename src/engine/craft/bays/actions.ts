@@ -99,6 +99,15 @@ export type Action = {
   last: number;
 };
 
+/** How high her own hull stands over the skin of the bay at this place. skyline.ts reads it from the hull. */
+export type Skyline = (x: number, y: number) => number;
+/** Every round stays this far from her own hull. */
+const GAP = 0.3;
+/** What a round tries when her hull is in its way: to climb over it, and to keep in its lane for longer. */
+const ways = [0, 0.8, 1.6, 3, 5, 8, 12, 17, 24, 32]
+  .flatMap((climb) => [1, 0.6, 0.25, 0].map((swing) => ({ climb, swing })))
+  .sort((a, b) => a.climb + 4 * (1 - a.swing) - (b.climb + 4 * (1 - b.swing)));
+
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const mix = (a: Vec3, b: Vec3, k: number): Vec3 => [
   a[0] + (b[0] - a[0]) * k,
@@ -158,8 +167,17 @@ const fire = 0xff8a2e,
   green = 0x2dffc0,
   red = 0xff3d22;
 
-/** What a module of this kind does. `real` is the meters of the bay that one of its own meters fills. */
-export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] = [0], real = 1): Action {
+/**
+ * What a module of this kind does. `real` is the meters of the bay that one of its own meters fills. With the `hull`
+ * of a craft every round goes round what stands in its way, and a target that her own nose hides stands higher.
+ */
+export function actionOf(
+  id: string,
+  size: 'XS' | 'S',
+  lanes: readonly number[] = [0],
+  real = 1,
+  hull: Skyline = () => -Infinity,
+): Action {
   const [l] = madeFor[size],
     k = l / madeFor.XS[0],
     far = 8.5 * l,
@@ -192,8 +210,36 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
     color: number,
     more: Partial<Glow> = {},
   ) => glows.push({ kind: 'glow', at, start, rise, hold: 0, fall, size: wide, color, power: 1, ...more });
-  const launch = (round: Round, look: { width: number; linger: number; color?: number; motor?: number }) => {
-    const i = rounds.push(round) - 1,
+  const clear = ([x, y, z]: Vec3, gap = GAP) => z > hull(x, y) + gap;
+  /** The same round on the nearest way that is clear of her hull. */
+  const steer = (round: Round): Round => {
+    const { from, push, to } = round,
+      // Whatever comes for her is in the lane of the bay early, and whatever leaves stays in it.
+      lane = round.body === 'hostile' ? to[1] - from[1] - push[1] : 0;
+    for (const { climb, swing } of ways) {
+      const bend = round.bend.map(([x, y, z]) => {
+        return [x, lane + (y - lane) * swing, z + climb];
+      }) as Round['bend'];
+      const tried = climb || swing < 1 ? { ...round, bend } : round;
+      let k = 0;
+      while (k <= 32 && clear(roundAt(tried, round.start + ((arrives(round) - round.start) * k) / 32))) k++;
+      if (k > 32) return tried;
+    }
+    return round;
+  };
+  /** A place beside or ahead of the bay, moved in and up until it is out of her hull and in sight of the bay. */
+  const settle = (at: Vec3, lane: number, from: Vec3 = [0, lane, 1]): Vec3 => {
+    for (const { climb, swing } of ways) {
+      const tried: Vec3 = [at[0], lane + (at[1] - lane) * swing, at[2] + climb];
+      let k = 1;
+      while (k <= 64 && clear(mix(from, tried, k / 64))) k++;
+      if (k > 64 && clear(tried, 1)) return tried;
+    }
+    return at;
+  };
+  const launch = (round_: Round, look: { width: number; linger: number; color?: number; motor?: number }) => {
+    const round = steer(round_),
+      i = rounds.push(round) - 1,
       lit = lights(round),
       { width, linger, color = fire, motor = 1 } = look;
     // A short flame, and the long gray line that it leaves.
@@ -237,7 +283,9 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
     }
   };
   const target = (y: number, more: Partial<Target> = {}, x = 0, z = 0): Target => {
-    const t = { at: [far + x * k, y * k, high + z * k] as Vec3, size: 1.9 * k, gone: Infinity, ...more };
+    const at: Vec3 = [far + x * k, y * k, high + z * k],
+      t = { at, size: 1.9 * k, gone: Infinity, ...more };
+    at[2] = Math.max(at[2], hull(at[0], at[1]) + 3 * k);
     targets.push(t);
     return t;
   };
@@ -352,6 +400,7 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
         const mark = target(aside + [-4.6, 4.6, 0][i], {}, [1, -1, 6][i], [0.6, 0.1, -0.5][i]),
           from = muzzles[i % 2],
           start = late + at;
+        mark.at = settle(mark.at, lane, from);
         // The rails fill with light from the breech to the muzzle.
         for (let j = 0; j < 7; j++)
           glow(add(from, [(-1.9 + 0.3 * j) * real, 0, 0.06]), start - 0.42 + 0.05 * j, 0.1, 0.16, 0.3, ice, {
@@ -390,21 +439,24 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
       cells.forEach((from, i) => {
         const side = i % 2 ? 1 : -1,
           start = late + 0.12 + 0.13 * (i >> 1) + 0.05 * (i % 2),
-          rise: Vec3 = [3.4 + 0.8 * (i >> 1) + near(), side * (1.9 + 0.55 * (i >> 1)), 3.7 + 0.7 * near()],
+          free: Vec3 = [3.4 + 0.8 * (i >> 1) + near(), side * (1.9 + 0.55 * (i >> 1)), 3.7 + 0.7 * near()],
+          rise = add(settle(add(from, free), lane, from), from, -1),
           i_ =
-            rounds.push({
-              body: 'none',
-              lane: n,
-              from,
-              push: [0, 0, 0],
-              bend: [mix([0, 0, 0], rise, 0.3), add(mix([0, 0, 0], rise, 0.75), [0, 0, 0.6])],
-              to: add(from, rise),
-              start,
-              cold: 0,
-              flight: 3.2,
-              ease: 0.5,
-              size: 0,
-            }) - 1;
+            rounds.push(
+              steer({
+                body: 'none',
+                lane: n,
+                from,
+                push: [0, 0, 0],
+                bend: [mix([0, 0, 0], rise, 0.3), add(mix([0, 0, 0], rise, 0.75), [0, 0, 0.6])],
+                to: add(from, rise),
+                start,
+                cold: 0,
+                flight: 3.2,
+                ease: 0.5,
+                size: 0,
+              }),
+            ) - 1;
         trails.push({ round: i_, linger: 0.9, width: 0.12, grow: 2.6, color: 0xffc890, power: 0.34, hot: 0 });
         glow(from, start, 0.09, 1.1, 1.25, 0xfff2d8, { round: i_, hold: 1.5 + 0.2 * near(), flicker: true });
         glow(from, start, 0.25, 1.4, 3.6, fire, { round: i_, hold: 1.2, power: 0.45, flicker: true });
@@ -416,8 +468,8 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
       if (!n)
         for (const i of [0, 1, 2]) {
           // They come for the ship, and turn to the light.
-          const from: Vec3 = [far * 0.86, (i - 1) * 5, high * (1 + 0.16 * i)],
-            lure = add(cells[4 * i], [6.2 + 1.3 * i, (i - 1) * 3.4, 3.4]),
+          const from = settle([far * 0.86, (i - 1) * 5, high * (1 + 0.16 * i)], lane),
+            lure = settle(add(cells[4 * i], [6.2 + 1.3 * i, (i - 1) * 3.4, 3.4]), lane),
             way = add(lure, from, -1);
           const hit = launch(
             {
@@ -452,7 +504,7 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
           ] as const
         ).entries()) {
           const d = far * way,
-            at: Vec3 = [d * Math.cos(turn), d * Math.sin(turn), head[2] + d * TILT],
+            at = settle([d * Math.cos(turn), d * Math.sin(turn), head[2] + d * TILT], lane),
             // The moment the head looks at it.
             found = 0.35 + 1.7 * ahead(0.5 + turn / (2 * LOOK));
           targets.push({ at, size: 1.8, gone: Infinity, found });
@@ -463,7 +515,8 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
       action.still = 1.5;
       action.last = 2.2;
     } else if (id === 'bay-torpedo') {
-      const mark = target(aside, { size: 4.6 * k }),
+      // A pair of them goes for one ship.
+      const mark = targets[0] ?? target(0, { size: 4.6 * k }),
         from = on(module.load!.seats(long)[0]),
         push: Vec3 = [0.3, 0, 3.7],
         way = add(mark.at, add(from, push), -1);
@@ -475,7 +528,7 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
           from,
           push,
           bend: [[0.2 * far, 0, 0.7], add(way, [-0.35 * far, 0, 1.2])],
-          to: add(mark.at, [-3.4 * k, 0, 0]),
+          to: add(mark.at, [-3.4 * k, aside * 0.5, 0]),
           start: late + 0.15,
           cold: 1.05,
           flight: 1.75,
@@ -486,19 +539,22 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
       );
       // It bites, and then the whole target goes.
       glow(mark.at, hit, 0.08, 0.6, 26, 0xffe9c4);
-      glow(mark.at, hit + 0.1, 0.3, 1.5, 50, fire, { power: 1.5, heart: 0.1 });
-      glow(mark.at, hit + 0.16, 0.4, 1.9, 38, red, { power: 1.3, heart: 0.1 });
-      glow(mark.at, hit + 0.06, 0.1, 1.15, 84, 0xcfe4ff, { kind: 'wave', power: 0.6 });
-      glow(mark.at, hit + 0.28, 0.1, 1.3, 44, fire, { kind: 'wave', power: 0.4 });
-      shards.push({ at: mark.at, start: hit + 0.06, life: 2.2, count: 30, speed: 15, size: 1.1 });
-      spray(mark.at, hit + 0.05, 10, 26, 0xffc890);
-      mark.gone = hit + 0.12;
+      if (!n) {
+        glow(mark.at, hit + 0.1, 0.3, 1.5, 50, fire, { power: 1.5, heart: 0.1 });
+        glow(mark.at, hit + 0.16, 0.4, 1.9, 38, red, { power: 1.3, heart: 0.1 });
+        glow(mark.at, hit + 0.06, 0.1, 1.15, 84, 0xcfe4ff, { kind: 'wave', power: 0.6 });
+        glow(mark.at, hit + 0.28, 0.1, 1.3, 44, fire, { kind: 'wave', power: 0.4 });
+        shards.push({ at: mark.at, start: hit + 0.06, life: 2.2, count: 30, speed: 15, size: 1.1 });
+        spray(mark.at, hit + 0.05, 10, 26, 0xffc890);
+        mark.gone = hit + 0.12;
+      }
       action.still = 1.95;
     } else if (id === 'bay-lance') {
       const from = muzzles[0],
-        mark = target(aside, { size: 2.6 * k }),
-        // The side of it that the beam meets.
-        hot = add(mark.at, [-2.2 * k, 0, 0]),
+        mark = target(aside, { size: 2.6 * k });
+      mark.at = settle(mark.at, lane, from);
+      // The side of it that the beam meets.
+      const hot = add(mark.at, [-2.2 * k, 0, 0]),
         lit = late + 1.3,
         out = lit + 1.45;
       lanceRings(long).forEach((x, i, all) => {

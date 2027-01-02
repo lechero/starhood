@@ -2,7 +2,6 @@
 import { Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { partById } from '../src/lib/fitting/components';
 import { auroraMaterial } from '../src/engine/aurora/mesh';
-import { bayPose } from '../src/engine/craft/bays/poses';
 import { bayRig } from '../src/engine/craft/bays/rig';
 import { bedGeometry, bedPlan, withDoors } from '../src/engine/craft/bays/test-bed';
 import { watches } from '../src/engine/craft/bays/timeline';
@@ -62,7 +61,7 @@ export async function take({
     const coat = plain ? undefined : finishMaterial(paint),
       inside = plain ? undefined : finishMaterial({ ...paint, ...roomCoat });
     const body = new Mesh(geometry.scale(scale, scale, scale), coat ?? auroraMaterial());
-    const rig = bayRig({ ...plan, bays }, scale, inside ?? auroraMaterial());
+    const rig = bayRig({ ...plan, bays }, scale, inside ?? auroraMaterial(), geometry);
     body.add(rig.root);
     scene.add(body);
     const sky = createSky(makeGlowTexture(0.05), 1);
@@ -82,7 +81,7 @@ export async function take({
       const pen = sheet.getContext('2d')!;
       for (const [i, seconds] of moments.entries()) {
         const fires = stand ? stand === 'out' : watches(seconds);
-        const [x, y, z, azimuth, polar, distance] = bayPose(bay, scale, fires);
+        const [x, y, z, azimuth, polar, distance] = rig.pose(bay.id, fires)!;
         const start = performance.now();
         rig.update({ bay: bay.id, module, seconds }, calm);
         slowest = Math.max(slowest, performance.now() - start);

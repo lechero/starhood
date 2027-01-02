@@ -62,7 +62,10 @@ function factsOf(part: Component): Fact[] {
   const reach = effect.kind === 'gun' ? gunReach(effect) : 'reach' in effect && effect.reach ? partReach[effect.reach] : undefined;
   const material = partRecipes[part.id]?.cost;
   return [
-    ours('Mount', 'Size ' + part.size + ', ' + part.mounts.map((m) => mountNames[m]).join(' or ')),
+    ours(
+      'Mount',
+      'Size ' + part.size + ', ' + (part.indoors ? 'weapons bay with doors' : part.mounts.map((m) => mountNames[m]).join(' or ')),
+    ),
     ours('Length', part.length, 'm'),
     ours('Mass', part.mass, 't'),
     ours('Figures', figuresOf(part).join(', ')),

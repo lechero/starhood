@@ -5,7 +5,7 @@ import { classShip } from '../../../lib/fitting/class-frames';
 import { family, loose, partById } from '../../../lib/fitting/components';
 import { craftBays } from '../../../lib/fitting/components/craft-bays';
 import { duel } from '../../../lib/fitting/duel';
-import { faults, frameOf } from '../../../lib/fitting/hardpoints';
+import { faults, frameOf, mates } from '../../../lib/fitting/hardpoints';
 import { forSale } from '../../../lib/fitting/recipes';
 import { craftRows } from '../../fitting/fleet-frames';
 import { craftModules } from '../../fitting/parts/craft-bays';
@@ -39,6 +39,18 @@ describe('the modules of the weapons bays', () => {
       // Every one says what it does, beside the power it draws.
       expect(figuresOf(part)[0], part.id).not.toMatch(/power|heat/);
     }
+  });
+
+  it('need a bay with doors, and a bay with doors takes nothing else', () => {
+    const { ship, bay } = craftWith('S'),
+      point = ship.frame.hardpoints.find((p) => p.id === bay.id)!;
+    for (const part of loose.filter((p) => p.mounts.includes('bay') && p.size === 'S'))
+      expect(mates(ship.frame, point, part) === '', part.id).toBe(ids.includes(part.id));
+    const courier = classShip('Courier').frame,
+      open = courier.hardpoints.filter((p) => !p.builtIn && p.mount === 'bay');
+    expect(open.length).toBeGreaterThan(0);
+    for (const place of open)
+      for (const part of craftBays) expect(mates(courier, place, part), part.id).toMatch(/trapeze/);
   });
 
   it('go in every bay of their size, whichever one she carries as built', () => {
@@ -116,7 +128,7 @@ describe('the modules of the weapons bays', () => {
     expect(of('bay-decoy')).toMatchObject({ decoys: 2, jams: 0.25 });
     expect(of('bay-recon').lays).toBe(0.2);
     expect(of('bay-swarm').launchers[0].reach).toBe(2000);
-    expect(of('bay-torpedo').launchers[0].seen).toBe(0.5);
+    expect(of('bay-torpedo').launchers[0].seen).toBe(0.3);
     const [gun] = of('bay-lance').guns.filter((g) => g.part === 'bay-lance');
     expect(gun.facing[0]).toBeCloseTo(1);
     expect(gun.charge).toBeGreaterThan(0);

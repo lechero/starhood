@@ -30,7 +30,7 @@ export type Hardpoint = {
   group?: string;
   /** Part of the ship. It is shown and it is never taken off. */
   builtIn?: true;
-  /** A weapons bay of a small craft: its part stands in a room behind doors, and any module of its size goes in. */
+  /** A weapons bay of a small craft: a room behind doors. Any module of its size goes in, and nothing else does. */
   indoors?: true;
 };
 
@@ -56,6 +56,8 @@ export type Part = {
   mounts: readonly Mount[];
   /** The shortest hull that takes it, in metres. */
   minHull?: number;
+  /** Hangs on a trapeze, so it needs a weapons bay with doors. See docs/craft/weapons-bays.md. */
+  indoors?: true;
   mass: number;
   /** Points used, or supplied when negative. */
   power: number;
@@ -153,6 +155,8 @@ export function mates(frame: Pick<Frame, 'name' | 'length'>, point: Hardpoint, p
   if (point.builtIn) return 'This is part of the hull.';
   if (!part.mounts.includes(point.mount))
     return `${point.name} takes ${takes[point.mount]}. This ${goes[part.mounts[0]]}.`;
+  if (part.indoors && !point.indoors) return 'This hangs on a trapeze, and needs the weapons bay of a small craft.';
+  if (point.indoors && !part.indoors) return `${point.name} has doors, and takes only the modules made for it.`;
   if (!smaller(part.size, point.size))
     return `Too big: this is size ${part.size} and the mount takes up to ${point.size}.`;
   if (part.minHull && frame.length < part.minHull)

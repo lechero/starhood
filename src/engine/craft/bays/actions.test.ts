@@ -150,6 +150,11 @@ describe('the eight actions', () => {
     const two = actionOf('bay-rack', 'XS', [-0.6, 0.6]);
     expect(two.rounds.map((r) => Math.sign(r.from[1]))).toEqual([-1, -1, 1, 1]);
     expect(two.rounds.map((r) => r.lane)).toEqual([0, 0, 1, 1]);
+    // Two torpedoes side by side go for one ship, and she goes up once.
+    const pair = actionOf('bay-torpedo', 'S', [-1.2, 1.2]);
+    expect(pair.rounds.filter((r) => r.body === 'own')).toHaveLength(2);
+    expect(pair.targets).toHaveLength(1);
+    expect(pair.glows.filter((g) => g.kind === 'glow' && g.size > 40)).toHaveLength(1);
   });
 
   it('let a light rise and fall', () => {
