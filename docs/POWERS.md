@@ -24,7 +24,7 @@ People and companies here are made up. What is true: there is no wind in orbit, 
 | Longline Deep Space | a desk at Rheasilvia Works | Long hauls nobody else would quote for | power cells, electronics, food | Meridian | Farrow Vanterpool |
 | The Far Wardens | a desk at Pallas Freehold | What ships leave them | medicine, power cells, water ice | · | Hollis Amundrud |
 
-Four of them belong to the far system. They have a desk at a port of somebody else until a port of their own answers to them. A port in `ports.ts` with that `owner` is enough: the desk closes by itself.
+Four of them belong to the far system, and have a desk at a port in the belt. A port in `ports.ts` with one of them as its `owner` is theirs without another line, and the desk stays.
 
 ## Standing
 

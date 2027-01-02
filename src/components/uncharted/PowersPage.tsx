@@ -3,7 +3,7 @@ import { Glyph } from '~/components/ui/icons';
 import type { OwnerId } from '~/lib/uncharted/owners';
 import { breakContract, sign } from '~/lib/uncharted/powers-contracts';
 import { powersOf, takeSide, tierOf } from '~/lib/uncharted/powers-standing';
-import { contractRoom, contractView, endedRows, memberRows, powerCalls, powerRows, powerSheet, powerView, quarrelWord, rivalViews, type ContractView, type RivalView } from '~/lib/uncharted/powers-views';
+import { contractRoom, contractView, endedRows, memberRows, openOffers, powerCalls, powerRows, powerSheet, powerView, quarrelWord, rivalViews, type ContractView, type RivalView } from '~/lib/uncharted/powers-views';
 import { buyOut } from '~/lib/uncharted/rivals';
 import { signed, signOf } from '~/lib/uncharted/company-views';
 import { many } from '~/lib/uncharted/ship-desks';
@@ -31,7 +31,7 @@ export function PowersPage(props: PageProps) {
   const turn = (id: string) => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); };
   const firm = createMemo(() => !!game().company);
   const signedOnes = createMemo(() => powersOf(game()).signed.map((c) => contractView(game(), c)));
-  const offers = createMemo(() => powersOf(game()).offers.map((c) => contractView(game(), c)));
+  const offers = createMemo(() => openOffers(game()).map((c) => contractView(game(), c)));
   const room = createMemo(() => contractRoom(game()));
   const past = createMemo(() => endedRows(game()));
   const quarrel = createMemo(() => quarrelWord(game()));

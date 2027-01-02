@@ -11,7 +11,7 @@ import { mark, powersOf, withPowers } from './powers-standing';
 import type { Contract } from './powers-types';
 import { canCarry } from './powers-lanes';
 import { favourRows, houseRows, memberRowsOf, sheetRows } from './powers-tables';
-import { contractView, envoyPictures, movesSay, othersAt, powerCalls, powerRows, powerSheet, powersWord, powerView, rivalViews } from './powers-views';
+import { contractView, envoyPictures, movesSay, openOffers, othersAt, powerCalls, powerRows, powerSheet, powersWord, powerView, rivalViews } from './powers-views';
 import { allCallers, MOST_RIVALS, rivalCallers } from './rival-callers';
 import { rivalsOf } from './rivals';
 import { regionIds, rockOf, rocksIn } from './rocks';
@@ -55,6 +55,12 @@ describe('what the page about the powers shows', () => {
     const view = JSON.stringify(powerView(game, 'halden'));
     expect(view.indexOf('We brought it pumps')).toBeGreaterThan(0);
     expect(view.indexOf('We brought it pumps')).toBeLessThan(view.indexOf('We dig on its ground'));
+  });
+  test('an offer whose days are up is not shown, though the week is not over', () => {
+    const days = (n: number) => ({ ...offered, at: offered.powers!.offers[0].open + n * DAY });
+    expect(openOffers(days(0))).toHaveLength(1);
+    expect(openOffers(days(0.1))).toHaveLength(0);
+    expect(powerCalls(days(0.1)).some((call) => call.id.startsWith('offer/'))).toBe(false);
   });
   test('an offer is news, and never an alarm or the next step', () => {
     const list = alerts(offered), one = list.find((a) => a.id.startsWith('offer/'))!;

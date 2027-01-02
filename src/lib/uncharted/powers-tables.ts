@@ -9,7 +9,7 @@ import { towns } from './towns';
 
 const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
 export const sheetRows = () => powerList.map((p) => row([
-  owners[p.id].name, homesOf(p.id).map((town) => towns[town].name).join(', ') || (p.desk ? 'a desk at ' + towns[p.desk].name : '·'), p.livesOn,
+  owners[p.id].name, [...homesOf(p.id).map((town) => towns[town].name), ...(p.desk ? ['a desk at ' + towns[p.desk].name] : [])].join(', '), p.livesOn,
   p.short.map((g) => goodsNames[g].toLowerCase()).join(', '), p.foe ? powers[p.foe].called.replace(/^the /, '') : '·', p.envoy.name,
 ]));
 export const favourRows = () => powerList.map((p) => row([owners[p.id].name, p.trusted.say, p.partner.say]));

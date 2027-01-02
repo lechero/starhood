@@ -39,7 +39,7 @@ export interface Power {
   partner: Favour;
   /** What a company pays for being in its bad books, where that is not the usual clerk. */
   sour?: Favour;
-  /** Where its buyers sit while it has no port we can call at. */
+  /** Where its buyers sit, for those without a port and those with one far away. */
   desk?: TownId;
 }
 
@@ -212,15 +212,15 @@ export const Called = (id: OwnerId) => powers[id].called[0].toUpperCase() + powe
 // ── Where they are ─────────────────────────────────────────────────────
 
 let homes: Partial<Record<OwnerId, TownId[]>> | undefined;
-/** The ports that fly its flag. One without a port yet has a desk at somebody else’s. */
+/** The ports that fly its flag. */
 export function homesOf(id: OwnerId): TownId[] {
   homes ??= Object.fromEntries(ownerIds.map((power) => [power, townIds.filter((town) => ownerAt(town).id === power)]));
   return homes[id]!;
 }
-/** Where its people buy: its own ports, or that desk. */
-export const buysAt = (id: OwnerId): TownId[] => (homesOf(id).length ? homesOf(id) : powers[id].desk ? [powers[id].desk] : []);
+/** Where its people buy: its own ports, and a desk at somebody else’s if it is far away or has none. */
+export const buysAt = (id: OwnerId): TownId[] => { const { desk } = powers[id]; return desk ? [...homesOf(id), desk] : homesOf(id); };
 /** The powers that have a desk at a port of another. */
-export const desksAt = (town: TownId): OwnerId[] => ownerIds.filter((id) => !homesOf(id).length && powers[id].desk === town);
+export const desksAt = (town: TownId): OwnerId[] => ownerIds.filter((id) => powers[id].desk === town);
 export const shortOf = (id: OwnerId, goods: GoodsId) => powers[id].short.includes(goods);
 /** Whose ground a claim is on, by the world it is near. */
 export const groundOf = (near: string | undefined): OwnerId | undefined =>

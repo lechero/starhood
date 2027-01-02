@@ -53,7 +53,7 @@ export function powerSheet(id: OwnerId): PowerSheet {
     short: p.short.map((goods) => ({ goods, name: goodsNames[goods] })),
     friends: p.friends.length ? listed(p.friends.map((f) => powers[f].called)) : 'nobody in particular',
     foe: p.foe && powers[p.foe].called,
-    where: homes.length ? listed(homes.map((t) => towns[t].name)) : p.desk ? 'A desk at ' + towns[p.desk].name : 'Nowhere we know of',
+    where: listed([...homes.map((t) => towns[t].name), ...(p.desk ? [(homes.length ? 'a desk at ' : 'A desk at ') + towns[p.desk].name] : [])]),
     ground: own.length ? 'The ground round ' + listed(own.map((n) => n[0].toUpperCase() + n.slice(1))) : undefined,
   };
 }
@@ -192,6 +192,8 @@ export const othersAt = (game: Game, town: TownId) => rivalTrade(game, town).map
 export interface PowerCall { id: string; about: string; text: string; soft?: boolean }
 const SOON = 30;
 /** A contract that runs out, one that nothing of ours works on, and one we could sign. */
+/** An offer that has run out stays in the save until the week ends. Nobody is shown it. */
+export const openOffers = (game: Game) => powersOf(game).offers.filter((c) => game.at <= c.open);
 export function powerCalls(game: Game): PowerCall[] {
   if (!game.powers) return [];
   const list: PowerCall[] = [];
