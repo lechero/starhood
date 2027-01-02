@@ -5,6 +5,7 @@ import { auroraMaterial } from '../src/engine/aurora/mesh';
 import { bayRig } from '../src/engine/craft/bays/rig';
 import { bedGeometry, bedPlan, withDoors } from '../src/engine/craft/bays/test-bed';
 import { watches } from '../src/engine/craft/bays/timeline';
+import { craftCoat } from '../src/engine/craft/coat';
 import { craftGeometry } from '../src/engine/craft/hulls';
 import { craftPlans, isCraftId } from '../src/engine/craft/plans';
 import type { CraftPlan, WeaponBay } from '../src/engine/craft/types';
@@ -57,7 +58,7 @@ export async function take({
       ? craftGeometry(craft, { openBays: true })
       : bedGeometry({ openBays: true }, bays);
     const scale = 400 / plan.mesh,
-      paint = { metres: plan.metres, unit: 400 / plan.metres };
+      paint = { metres: plan.metres, unit: 400 / plan.metres, ...craftCoat, ...plan.coat };
     const coat = plain ? undefined : finishMaterial(paint),
       inside = plain ? undefined : finishMaterial({ ...paint, ...roomCoat });
     const body = new Mesh(geometry.scale(scale, scale, scale), coat ?? auroraMaterial());

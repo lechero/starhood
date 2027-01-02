@@ -286,7 +286,7 @@ export function carrierShow(
     geometry.scale(ship.metres / 400, ship.metres / 400, ship.metres / 400);
     yield;
     const skin = (hullSkin = keep(
-      finishMaterial({ metres: ship.metres, unit: 1, lamps: 0.2, open: 0.3, worn: 0, plated: 0.7 }),
+      finishMaterial({ metres: ship.metres, unit: 1, lamps: 0.2, open: 0.3, worn: 0, plated: 0.7, loose: true }),
     ));
     shell = new Mesh(geometry, skin);
     shell.castShadow = shell.receiveShadow = true;
