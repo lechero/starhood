@@ -50,7 +50,7 @@ function Road(props: { chain: Chain }) {
         }</For>
       </ol>
       <p>{props.chain.word || 'All of it is ours, from the rock up.'}</p>
-      <p class="uc-chain-key" aria-hidden="true"><i data-state="ours" />ours<i data-state="slow" />waits<i data-state="coming" />on order<i data-state="bought" />can be bought<i data-state="none" />not yet</p>
+      <p class="uc-chain-key" aria-hidden="true"><span><i data-state="ours" />ours</span><span><i data-state="slow" />waits</span><span><i data-state="coming" />on order</span><span><i data-state="bought" />can be bought</span><span><i data-state="none" />not yet</span></p>
     </div>
   );
 }

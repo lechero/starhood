@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { bayHold, covers, deedAt, flows, put } from './bays';
 import { finishWork, make } from './bench';
 import { buyVi, register, transfer, VI } from './company';
 import { settleCompany } from './company-clock';
+import { pieceRows, printRows } from './company-tables';
 import { trimFacts } from './old-ships';
 import type { BayId, Stock } from './company-types';
 import { askHere, leaveEye, readEyes, takeAsk, watched } from './fab-bench';
@@ -172,6 +174,13 @@ describe('everything at once', () => {
     // What is on its way is not sent for again.
     expect(basketFor(sent, here, kit).parts).toEqual([]);
     expect(why(sendAll({ ...bare, company: { ...bare.company!, account: 0 } }, here, { cells: 4 }))).toMatch(/short/);
+  });
+});
+
+describe('the words on paper', () => {
+  test('the tables in the document are the rules', () => {
+    const doc = readFileSync('docs/COMPANY.md', 'utf8');
+    for (const row of [...pieceRows(), ...printRows()]) expect(doc).toContain(row);
   });
 });
 

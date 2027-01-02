@@ -1055,7 +1055,7 @@ On the way to Mars, four days out, the engineer hears something in the port coup
 
 ## The bench
 
-The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs. The last three need [drawings](COMPANY.md#blueprints) first.
 
 | Item | Takes | Hours | Needs | Does |
 | --- | --- | --- | --- | --- |
@@ -1068,6 +1068,10 @@ The bench is a page of the engineer’s desk, and a list in the engine room. Her
 | Rig in crates | 420 kg metal, 80 kg basalt | 20 h | nothing more | A whole rig for a claim. It stands four hours after it is set down |
 | Watch eye | 120 kg metal, 4 kg platinum group | 14 h | nothing more | Left over a world, it keeps half the raiders off our lanes there |
 | Wren of our own | 380 kg metal, 60 kg basalt | 30 h | nothing more | A shuttle with the drill pack fitted, from no yard at all |
+
+**Somebody asks.** A captain with a company is asked for something now and then: another ship in port has a broken part, and their own bench is what broke. It takes metal from the bunker and a few hours, pays well over the metal, and they remember who made it. They wait two and a half days. **Not today** costs nothing.
+
+**See it.** Under **Bench** the engine room goes up to the fabricator. What is in work grows there layer by layer, as far as it is. **Wait for it** skips to the end, and the arm lifts the piece off the bed and sets it down in a pod.
 
 ## Crew
 

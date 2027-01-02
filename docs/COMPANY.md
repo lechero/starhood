@@ -191,7 +191,15 @@ Some plants live on what other plants made. A rock has one ore, so most of these
 - A **chip works** is the dearest bay there is: her parts cost about as much as a good ship, and somebody has to have the masks (see [Blueprints](#blueprints)). In return the electronics in every slip, sheet mill and drone shop are our own.
 - A plant that waits for something says so on the Company page, with who has it.
 
-**What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
+### A plant you can read
+
+**Bases** tells one story for each rock. On top stands who orders something (see [Orders by the piece](#orders-by-the-piece)) and what the base has on its cradle. Then one line for each plant: what goes in, what comes out today, and where that goes. A plant that runs short says what it lacks, for how long the store lasts, and what can be done about it, one tap each:
+
+- **Bring** it from another base of ours, or **buy** it: a [courier](#couriers) comes.
+- **Build** the plant that makes it, or **enlarge** the one that is too small.
+- **Rest** the plant, so that what it eats is there for another.
+
+The store is folded up under the plants. **What becomes what** follows at the end: a picture for every finished good, the ones we are nearest to first. Tap one and its road stands below, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet.
 
 ### A larger bay
 
@@ -242,6 +250,57 @@ The **slip** builds ships to the old drawings, with nothing worn. You choose the
 | Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.
+
+## Orders by the piece
+
+Ports and powers ask for made things: pump houses, a clinic for a dome, frames for a keel. Such an order is a contract of a [power](POWERS.md#contracts). It is offered only for what a plant of ours can lay down, and only if we can get the parts.
+
+| Piece | Laid down in | Days in a plant of the first size | Parts |
+| --- | --- | --- | --- |
+| Pump house | Workshop | 9 days | 6 machinery, 10 metals, 3 power cells |
+| Entry shield | Kiln | 8 days | 6 metals, 24 heat tiles |
+| Set of hull frames | Frame shop | 12 days | 20 metals, 4 plastics, 4 hull sections |
+| Clinic | Frame shop | 14 days | 6 air filters, 6 glass, 5 hull sections |
+| Solar array | Sheet mill | 12 days | 10 metals, 4 power cells, 14 solar sheet |
+| Bore crown | Tool shop | 12 days | 4 machinery, 10 hard alloy, 8 drill heads |
+| Survey swarm | Drone shop | 8 days | 6 optics, 3 electronics, 8 work drones |
+| Set of flight boards | Chip works | 8 days | 2 metals, 10 electronics, 4 plastics |
+| Light hull | Frame shop | 20 days | 3 electronics, 4 hull sections, 24 titanium |
+
+- **What it pays.** A fifth over the parts. For each day of work it pays 70 cr, and 30% more than the plant would make of itself. 70% comes with each piece and the rest as a prize at the end. One that is in a hurry pays a quarter more and leaves little time.
+- **What it costs.** While a piece is on the cradle, that plant makes nothing else. The parts leave the store on the day it is begun, and half of them come back if we stop. Whoever ordered fetches every piece, and the way comes off the price, 45% of it at most. So a base near them earns more.
+- **Which base.** The best one begins by itself when you sign. **Who makes it** shows all that could: how long each needs alone, what the way takes, what it lacks. Put two or three on a large one. They never begin one piece too many.
+- **Drawings in place of the prize.** Some of those who order have drawings we lack, and offer them instead. Choose before you sign.
+- A full order is good for our standing with them. One that runs out of time costs standing, as any contract does. What was delivered is paid.
+
+### Couriers
+
+A line brings a pod for little, next month. A **courier** brings it this month: at the price of the port and a third on top, and 2 cr for each pod and day of the way. From a base of ours only the way costs something, and a base gives no more than it can spare. Couriers come from ports we have been to, carry 60 pods at a time, and are paid when they are sent for.
+
+## Blueprints
+
+Five things can be learned, and each opens one thing. The drawings lie with the bench, under **Engineering**.
+
+| Drawings | Whose | Price | Or taken apart by the engineer |
+| --- | --- | --- | --- |
+| Rig in crates | The Water Company | 6,000 cr | 12 days, with a rig of ours that stands |
+| Watch eye | Meridian | 9,000 cr | 16 days, with a beacon or a watch room of ours |
+| A boat of our own | Selene | 4,000 cr | 8 days, with a Wren in a cradle |
+| Light frames | The Commonwealth | 28,000 cr | 40 days, with a ship off our own slip |
+| Chip masks | The Accord | 40,000 cr | 60 days, with 6 pods of electronics of our own aboard |
+
+- **Buy** them from the account of the company, once we have been to a port of theirs.
+- **Ask** for them as a favour, from a standing of Trusted. That spends 12 points of it.
+- **Take one apart.** The bench makes nothing in those days, and the engineer needs one of our own to look at. The electronics do not go back together.
+- Or an order pays with them.
+
+| Drawings | What they open |
+| --- | --- |
+| Rig in crates | The bench packs a whole rig for metal and a little stone. Set down at a claim, it stands in four hours. A base with a workshop sends one by radio to any claim of ours, for 2 machinery, 8 metals and 1 power cells out of its store |
+| Watch eye | A small eye to leave over any world past Mars with a port. Raiders come half as often to our ships on lanes that end there, and the prices of its port are always today's |
+| A boat of our own | A Wren from our own bench, with the drill pack fitted |
+| Light frames | Hulls in titanium on our slips. Such a ship is a tenth faster, holds 6% more and burns a fifth less. Titanium takes the place of three quarters of her metal, and she is a quarter longer on the slip |
+| Chip masks | The chip works, and with it electronics of our own |
 
 ## The Ring
 
@@ -325,6 +384,8 @@ The eighth chapter stays as it is. Its suggestions no longer end the story: chap
 
 Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
 
+An order by the piece stands on a **cradle** beside the rig. A head runs over it and lays it down from the bottom up, and what is on it is as far as the work is. An arm takes the small parts out of crates, and the crates get fewer. **Order** in the strip of views goes close to it.
+
 Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Go close and there is somebody aboard: hatches, rails, lit windows, and a part or two that moves. The Ox swings her cranes, the crane of the Abacus runs the length of her deck, the Dormouse turns her wheel, and a radar bar goes round on most masts. After a burn the bells and radiators of a ship stay red for a while, longest just after she comes in. A ship on a slip, and one in the works, is dark and still. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
 Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
@@ -343,6 +404,12 @@ A ship of ours is one draw call, and five more do for all of them together: movi
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
+| A base as one story: each plant, what it is short of and what to do | `src/lib/uncharted/fab-plant.ts`, and `PlantView.tsx` for the page |
+| Orders by the piece: what can be ordered, the price, which base, a day's work | `src/lib/uncharted/fab-pieces.ts`, `fab-orders.ts`, and `FabOrders.tsx` |
+| Drawings: buying, asking, taking apart | `src/lib/uncharted/fab-prints.ts` |
+| Couriers, baskets and rigs in crates | `src/lib/uncharted/fab-crates.ts` |
+| What a captain asks of the bench, and eyes | `src/lib/uncharted/fab-bench.ts`, and `FabBench.tsx` |
+| How a piece looks while it grows | `src/engine/uncharted/fab-shapes.ts` has every shape and the paint that leaves out what is not laid down yet. `fab-dock.ts` is the cradle at a base, `fab-bench-view.ts` the bench in the engine room, `fab-works.ts` the three plants of the chip chain |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | The Far Glass, the probe and the keel | `src/lib/uncharted/star-work.ts`, and `StarDesk.tsx` for the page |

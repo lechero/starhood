@@ -1,11 +1,15 @@
-import { bayList, growDays, type BayKind } from './bays';
+import { bayList, bays, growDays, type BayKind } from './bays';
 import { ranks } from './company';
+import { pieces } from './fab-pieces';
+import { printList } from './fab-prints';
+import { pieceIds } from './fab-types';
 import { goodsNames } from './goods';
 import { hullClasses, hullIds, uses } from './old-hulls';
 import { slotIds, slots, STEPS, type Step } from './refits';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
 import { PATIENCE, travellers } from './passengers';
+import { Called } from './powers';
 import { jobKit, keel, probes, seesTo, sites, tellPays } from './star-work';
 import { mirrorSites, probeKinds } from './company-types';
 import { drafts } from './slip';
@@ -22,6 +26,9 @@ const flow = (k: BayKind) => k.from && k.to
   : k.uses ? 'uses ' + goodsIn(k.uses).map((g) => Math.round(k.uses![g]! * 100) / 100 + ' ' + goodsNames[g].toLowerCase()).join(', ') : '·';
 export const bayRows = () => bayList.map((k) => '| ' + [k.name, low(k.kit), daysOf(k.days), signed(k.power), signed(k.people), flow(k)].join(' | ') + ' |');
 export const growRows = () => bayList.flatMap((k) => (k.grow ? '| ' + [k.name, ...k.grow.flatMap((kit, n) => [low(kit), daysOf(growDays(k.id, n as 0 | 1))])].join(' | ') + ' |' : []));
+const Big = (word: string) => word[0].toUpperCase() + word.slice(1);
+export const pieceRows = () => pieceIds.map((id) => pieces[id]).map((p) => '| ' + [Big(p.name), bays[p.plant].name, daysOf(p.days), low(p.kit)].join(' | ') + ' |');
+export const printRows = () => printList.map((p) => '| ' + [p.name, Called(p.of), cr(p.price), daysOf(p.days) + ', with ' + p.part].join(' | ') + ' |');
 export const stageRows = () => stages.map((s) => '| ' + [s.name, low(s.wants), cr(s.prize)].join(' | ') + ' |');
 export const payRow = () => goodsIn(ringPays).map((g) => goodsNames[g].toLowerCase() + ' ' + ringPays[g]).join(', ');
 export const rankRows = () => ranks.map((r) => '| ' + [r.name, r.worth ? cr(r.worth) : '·', r.lines, r.papers].join(' | ') + ' |');
