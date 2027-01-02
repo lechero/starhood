@@ -77,7 +77,7 @@ export function StarView(props: { deck: DeckFrame; ui: Ui }) {
         ...(probe ? [{ id: 'own-probe', at: ownProbeAt(probe, props.deck.status().state.elapsed), from: SOL_AU, to: 30 * LY_AU, rank: 88, gap: 9, ink: '#ffd694', size: 4 }] : []),
       ],
       target: probe?.star ?? look?.star ?? (job?.kind === 'probe' ? job.star : undefined),
-      fleet: ships(now), picked: picked(), clear: room(now), aside,
+      fleet: ships(now), picked: picked(), clear: room(now), aside, layers: { orbits: props.deck.view.tools().orbits.on, ways: props.deck.view.tools().paths.on },
     };
   };
   onSettled(() => {
@@ -126,10 +126,11 @@ export function StarView(props: { deck: DeckFrame; ui: Ui }) {
       view?.dispose();
     };
   });
+  createEffect(() => { const { orbits, paths, names } = props.deck.view.tools(); return [orbits.on, paths.on, names.on] as const; }, () => { props.deck.wake(); });
   createEffect(() => [out(), stage()] as const, ([on]) => { document.querySelector('.sd')?.toggleAttribute('data-far', on); });
   return (
     <>
-      <div class="uc-far" data-on={out()} aria-hidden={out() ? undefined : 'true'}>
+      <div class="uc-far" data-on={out()} data-plain={!props.deck.view.tools().names.on} aria-hidden={out() ? undefined : 'true'}>
         <For each={names}>{(item) =>
           <button class="uc-far-mark" data-kind={item.kind} data-on="no" data-picked={picked() === item.id} style={item.ink ? { '--ink': item.ink } : undefined} ref={(el) => { marks.set(item.id, el); }} onClick={() => pick(item.id)}>{item.name}</button>
         }</For>

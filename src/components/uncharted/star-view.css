@@ -2,6 +2,8 @@
 /* Past the last planet: names over the picture, the scale under it, and a card for what is picked. */
 .uc-far {position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .25s}
 .uc-far[data-on] {opacity:1}
+/* Names are off: only what is open on the card has its own. */
+.uc-far[data-plain] .uc-far-mark:not([data-picked]) {display:none}
 .uc-far-mark {
   --ink:#dcdbd6;position:absolute;left:0;top:0;padding:2px 3px;border:0;background:none;white-space:nowrap;pointer-events:none;
   color:color-mix(in srgb,var(--ink) 55%,#f3f2ef);font:600 12.5px/1.15 var(--font-sans);letter-spacing:0;text-transform:none;text-shadow:0 0 3px #000,0 0 6px #000,0 1px 1px #000;

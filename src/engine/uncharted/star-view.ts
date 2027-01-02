@@ -48,6 +48,8 @@ export interface FarPicture {
   target?: string;
   /** The part of the screen that nothing covers, in pixels from each side. */
   clear: { top: number; right: number; bottom: number; left: number };
+  /** Whether the orbits are drawn, and the ways of what is under way. */
+  layers: { orbits: boolean; ways: boolean };
   /** How far the picture steps aside for an open card, in pixels. */
   aside: readonly [number, number];
 }
@@ -459,7 +461,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     for (const part of scene.children) if ((part as Mesh).geometry === ball) part.visible = bubbleInk.value > 0.01;
     wind.visible = bubbleInk.value > 0.01;
     trackInk.value = into * (1 - 0.92 * open(reach, 2600, 30_000)) * (reach > 60_000 ? 0 : 1);
-    tracks.visible = trackInk.value > 0.01;
+    tracks.visible = picture.layers.orbits && trackInk.value > 0.01;
     globeMix.value = ease(clamp(mix * 2)) * near;
     worlds.visible = globeMix.value > 0.01;
     const shrink = (SOL_AU / Math.max(SOL_AU, reach)) ** 0.3;
@@ -494,7 +496,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     // With a probe of ours under way its course is there from the first stop.
     const under = picture.own.some((m) => m.id === 'own-probe');
     wayInk.value = star ? Math.max(under ? 1.2 : 0, 0.75 * open(reach, 0.4 * LY_AU, 2 * LY_AU)) : 0;
-    way.visible = wayInk.value > 0.01;
+    way.visible = picture.layers.ways && wayInk.value > 0.01;
     if (star) wayTo.value.set(...star.at);
     letter(pose, picture);
     if (mix === 1) {
