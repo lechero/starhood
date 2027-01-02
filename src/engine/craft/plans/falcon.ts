@@ -51,7 +51,7 @@ export const falcon: CraftPlan = {
     size: 1.02,
   },
   gun: { name: 'Turret gun', part: 'pulse-xs' },
-  pylon: [-34, 103, -14],
+  pylon: [-34, 106, -3.1],
   bays: [bellyBay(1), bellyBay(-1)],
   outline: [50, 0, 48, 2, 34, 9, -13, 45, -15, 47, -33, 47, -35, 35, -48, 13, -50, 0],
   // A smooth shell, as the author draws her. The stage shows a craft at a few

@@ -57,7 +57,7 @@ export const superFalcon: CraftPlan = {
     size: 1.25,
   },
   gun: { name: 'Falcon gun', part: 'pulse-xs' },
-  pylon: [-20, 96, -12],
+  pylon: [-74, 112, -2.1],
   bays: [strikeBay(1), strikeBay(-1), cheekBay(1), cheekBay(-1)],
   outline: [50, 0, 46, 2, 29, 7, 6, 14, -20, 38, -36, 42, -41, 42, -45, 15, -50, 8, -47, 0],
   // A smooth shell, as the author draws the Falcon. The stage shows a craft at a few
