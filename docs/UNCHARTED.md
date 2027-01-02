@@ -1220,7 +1220,7 @@ If nobody comes by before the store is full, gentle costs nothing and leaves mor
 | Hot head | × 0.8 | × 0.6 | × 0.5 | × 1.6 | × 0.8 |
 | Scoop | × 1.6 | × 0.7 | × 0.5 | × 1 | × 1.6 |
 
-**Where it digs.** Down the seam, or off to a **pocket** beside it: 12 to 20 pods or so, often of a better ore. Turning off costs a head and the hours to pull the string. Other ore goes into a rack beside the store, 12 pods at most, and comes up with the rest.
+**Where it digs.** Down the seam, or off to a **pocket** beside it: 3 to 16 pods, often of a better ore. An echo only says about how many. Turning off costs a head and the hours to pull the string. Other ore goes into a rack beside the store, 12 pods at most, and comes up with the rest.
 
 **The hole.** A casing of steel pipe is 600 cr. Walls that are cased do not fall in, and gas comes up where somebody wants it.
 
