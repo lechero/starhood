@@ -2,7 +2,9 @@ import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3,
 import { describe, expect, it } from 'vitest';
 import { craftBays } from '../../../lib/fitting/components/craft-bays';
 import { partModel } from '../../fitting/parts';
-import { leafMatrix } from '../bay-kit';
+import { HullBuilder } from '../../aurora/mesh';
+import { coarse } from '../../aurora/surfaces';
+import { leafMatrix, shutDoors } from '../bay-kit';
 import type { WeaponBay } from '../types';
 import { DEEP, leafGeometry, leafPose, leavesOf, onLeaf, leafWidth } from './doors';
 import { bayFrame, roomOf } from './frame';
@@ -207,6 +209,22 @@ describe('the room and the hull', () => {
       expect(ray.intersectObject(shut)[0].distance).toBeCloseTo(1, 1);
       expect(ray.intersectObject(open)[0]?.distance ?? Infinity).toBeGreaterThan(1.5);
     }
+  });
+
+  it('has plain doors in a parked row, as large and as flush as the real ones', () => {
+    for (const bay of bedBays)
+      for (const doors of ['split', 'fold', 'slide'] as const) {
+        const near = new HullBuilder(),
+          far = new HullBuilder();
+        shutDoors(near, withDoors(bay, doors));
+        coarse(0.4, () => shutDoors(far, withDoors(bay, doors)));
+        const [one, other] = [near, far].map((b) => b.geometry());
+        expect(other.index!.count / 3, doors).toBeLessThan(40);
+        expect(other.index!.count * 8, doors).toBeLessThan(one.index!.count);
+        for (const g of [one, other]) g.computeBoundingBox();
+        for (const end of ['min', 'max'] as const)
+          expect(other.boundingBox![end].distanceTo(one.boundingBox![end]), doors).toBeLessThan(0.02);
+      }
   });
 
   it('turns every bay so that it opens outwards and looks to the bow', () => {

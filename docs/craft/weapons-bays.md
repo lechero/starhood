@@ -97,7 +97,7 @@ With reduced motion there are only stills, each held until the next.
 
 - `split` has two leaves, `fold` has four that fold in pairs, and `slide` has two that run along the skin.
 - A hull with `openBays` leaves the doors off and the skin open. The shut doors are the moving ones at rest, so nobody sees the change.
-- Shut doors take 320 to 910 triangles a bay. They count against the 60,000 of the hull.
+- Shut doors take 320 to 910 triangles a bay. They count against the 60,000 of the hull. In a parked row, below a `detail` of 0.6, they are plain and take 36 at most.
 
 **Nothing goes through the hull.** `skylineOf` looks at the hull from the bay and keeps its highest point in every cell of a grid. A missile that would hit her nose climbs over it, a flare stays on its own side of a wing, and a target that she hides stands higher. The camera asks the same grid, and looks from under the wing when the wing is in front.
 

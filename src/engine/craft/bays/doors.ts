@@ -143,6 +143,18 @@ export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: bool
   for (let i = 0; i < n; i++) plate(b, ((i + 0.5) / n - 0.5) * long, -0.016, 0, 0.17, 0.026, 0.006, bronze);
 }
 
+/** The same leaf from far off, as a craft in a parked row has it: its color and two dark panels. */
+export function leafPlain(b: HullBuilder, { l }: Room, wide: number, paint?: number) {
+  const { face, dark } = tonesOf(paint),
+    long = l - 2 * GAP;
+  plate(b, 0, -wide / 2, -0.004, long - 0.05, wide - 0.05, 0.008, face, false);
+  for (const [at, share] of [
+    [-0.115, 0.17],
+    [0.39, 0.2],
+  ])
+    plate(b, at * long, -wide / 2, 0.001, share * long, wide - 0.18, 0.003, dark, false);
+}
+
 /** The inside of a leaf: a pale lining between frames, with a seal round the edge. */
 export function leafLining(b: HullBuilder, { l }: Room, wide: number) {
   const long = l - 2 * GAP,
