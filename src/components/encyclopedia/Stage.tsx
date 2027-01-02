@@ -217,7 +217,7 @@ export function Stage(props: { entry: Entry }) {
     return ship && isCraft(ship.hull) ? lineup : offer().scale || 'UES Aurora shown alongside at the same scale.';
   });
   return (
-    <section class="en-stage" aria-label="3D model viewer">
+    <section class={['en-stage', { 'en-doors': inspection().detail === 'Doors' }]} aria-label="3D model viewer">
       <canvas
         tabindex={0}
         ref={canvas}

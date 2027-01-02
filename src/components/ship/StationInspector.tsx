@@ -366,7 +366,7 @@ export function StationInspector(props: {
           <span>Exit</span>
         </button>
       </header>
-      <div class="ai-scene">
+      <div class={['ai-scene', { 'ai-doors': detail() === 'Doors' }]}>
         <canvas
           tabindex={0}
           aria-label={
@@ -716,7 +716,7 @@ export function StationInspector(props: {
                     {aircraft() ? ship().kind : (ship().span / 1477).toFixed(2) + '× Aurora'}
                   </b>
                 </div>
-                <div class="ai-strip" role="group" aria-label="Ship views">
+                <div class={['ai-strip', { 'ai-six': baysOf(capital()).length > 0 }]} role="group" aria-label="Ship views">
                   <For each={views()}>
                     {(value) => (
                       <button aria-pressed={detail() === value ? 'true' : 'false'} onClick={() => focus(value)}>
