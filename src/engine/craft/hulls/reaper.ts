@@ -183,8 +183,8 @@ export function droverPod(b: HullBuilder) {
     );
   hatch(b, roof, -0.3, 0.72, 0.9, 0.5);
   hatch(b, roof, -2.6, -0.72, 0.9, 0.5);
-  numerals(b, roof, '12', [-0.2, -0.98], 0.46, -1, pine);
-  numerals(b, roof, '12', [-2.6, 0.98], 0.46, 1, pine);
+  numerals(b, roof, '12', [-0.2, -0.9], 0.46, -1, pine, 0.025);
+  numerals(b, roof, '12', [-2.6, 0.9], 0.46, 1, pine, 0.025);
   hatch(b, floor, -1.4, 0, 2.2, 1.2);
   for (const s of sides) {
     // A row of small windows, lit from inside, and a handrail under them.
