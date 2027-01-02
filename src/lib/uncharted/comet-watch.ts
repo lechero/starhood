@@ -3,7 +3,7 @@ import { skyParts } from '../flight/comets';
 import { enter, tell } from './company-books';
 import { allComets, canStop, cometOf, heardAt, lostBy, shows, stopsOn, sunAu, YARD_AU, type Comet, type CometId, type EngineWay, type RouteWay } from './comet-path';
 import { mooredNumber, nucleus } from './comet-rocks';
-import { beltPrice } from './goods';
+import { listPrice } from './goods';
 import { leg } from './legs';
 import { note } from './money';
 import { owners, type OwnerId } from './owners';
@@ -258,7 +258,7 @@ const by = (place: string) => (place === 'ceres' ? 'near Ceres' : 'at ' + nearNa
 const BLOCKS = { A: 32, B: 24, C: 17, D: 12 } as const;
 /** The dealers at Occator pay so much of the list for ice that is thrown at them all at once. */
 const DUMPED = 0.66;
-export const blocksOf = (game: Game, comet: CometId) => { const { ore, grade } = kernel(game, comet); return { pods: BLOCKS[grade], cr: Math.round((BLOCKS[grade] * beltPrice(ore) * DUMPED) / 100) * 100 }; };
+export const blocksOf = (game: Game, comet: CometId) => { const { ore, grade } = kernel(game, comet); return { pods: BLOCKS[grade], cr: Math.round((BLOCKS[grade] * (listPrice('occator', ore) ?? 0) * DUMPED) / 100) * 100 }; };
 /** Take what fits in the tug and let the rest of it go. */
 export function cutComet(game: Game): Did {
   const chase = cometLog(game).chase;
@@ -283,10 +283,10 @@ export function buyOut(game: Game): Did {
 export interface Mishap { title: string; word: string; /** The first is what the gang does by itself if nobody answers. */ ways: [Way, Way] }
 export interface Way { label: string; does: string }
 const PAY_MORE = 22_000, MOVE_CAMP = 14_000;
-/** What somebody offers for a comet on its way in: part of what the ice is worth by Ceres. */
+/** What somebody offers for a comet on its way in: part of what the ice is worth at Occator. */
 export function offerFor(game: Game, chase = cometLog(game).chase) {
   const site = chase?.place && chase.lost !== undefined ? moorRock(game, chase.comet, chase.place as Mooring, chase.lost)?.site : undefined;
-  return site ? Math.max(chase!.spent, Math.round((((site.reserve[0] + site.reserve[1]) / 2) * beltPrice(site.ore) * 0.42) / 1_000) * 1_000) : 0;
+  return site ? Math.max(chase!.spent, Math.round((((site.reserve[0] + site.reserve[1]) / 2) * (listPrice('occator', site.ore) ?? 0) * 0.42) / 1_000) * 1_000) : 0;
 }
 export function mishap(game: Game, id: MishapId): Mishap {
   switch (id) {

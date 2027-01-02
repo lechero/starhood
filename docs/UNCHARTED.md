@@ -799,8 +799,8 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Work drones | · | pays 665 (the slips are short-handed) | pays 703 (the farms) | pays 798 (hands are scarce) |
 | Helium-3 | pays 1,900 (the fusion works) | pays 1,758 (the reactor school) | pays 1,710 (the long-haul drives) | pays 1,568 (for the trip in) |
 | Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
-| Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | · |
-| First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | · |
+| Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | pays 580 (the chemists) |
+| First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
 
 The five further ports:
 

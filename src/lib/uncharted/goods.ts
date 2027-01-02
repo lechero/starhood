@@ -154,6 +154,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     alloy: [290, 'the rig fitters'],
     helium3: [1_650, 'for the trip in'],
     nitrogen: [1_900, 'air for the long hall'],
+    tholin: [610, 'the chemists'],
+    'comet-ice': [4_600, 'they bottle it'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -516,5 +518,3 @@ export const listPrice = (town: TownId, goods: GoodsId) => prices[town][goods]?.
 /** What a pod in a store of ours counts for: the price at the port that stands for the belt, or the lowest anybody gives for what only a plant makes. */
 export const storePrice = (goods: GoodsId) =>
   listPrice('occator', goods) ?? (plantGoods.includes(goods) || farGoods.includes(goods) ? Math.min(...nearTownIds.flatMap((town) => listPrice(town, goods) ?? [])) : 100);
-/** What a pod is worth to somebody by Ceres. What Occator has no use for goes on to a port that has, and who takes it there keeps a third. */
-export const beltPrice = (goods: GoodsId) => listPrice('occator', goods) ?? storePrice(goods) * 0.68;

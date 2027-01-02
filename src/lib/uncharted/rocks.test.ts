@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { siteOf, sites } from './claims';
-import { listPrice, ores } from './goods';
+import { listPrice, ores, wantsHere } from './goods';
 import { classRows, regionRows } from './guide';
 import { farClusterIds } from './far-clusters';
 import { townIds } from './types';
@@ -117,6 +117,8 @@ describe('what deep ground earns', () => {
   it('no ore pays far more than the others: what is dear is thin in the ground', () => {
     // One deep drill for a year, sold where it is dearest.
     for (const ore of ores) {
+      // Deeds, tugs and what a gang brings in are all reckoned by it.
+      expect(wantsHere('occator', ore), ore).toBe(true);
       const best = Math.max(...townIds.map((town) => listPrice(town, ore) ?? 0)), year = 2 * 365 * shareOf(ore) * best;
       expect(year, ore).toBeGreaterThan(60_000);
       expect(year, ore).toBeLessThan(500_000);

@@ -1,7 +1,7 @@
 import type { ReachId } from '../flight/belt-reaches';
 import { credit, mateAt } from './crew';
 import { flying, pilotSkill, roster, runsOf } from './shuttle-roster';
-import { beltPrice, freePods, goodsNames, stow } from './goods';
+import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
 import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
@@ -217,7 +217,7 @@ export function buyClaim(game: Game, id: string): Did {
 export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(game)) {
   const s = siteOf(deed.site)!;
   // Deep ore does not run out, so a rock with a shaft is always worth its fee back.
-  const worth = hasRoom(deed, 'shaft') ? Infinity : leftIn(game, deed) * beltPrice(s.ore) * 0.45;
+  const worth = hasRoom(deed, 'shaft') ? Infinity : leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
   const value = Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
   // The office gives back part of a filing fee and no more: a rock is not found to be sold on.
   return rockUnder(deed) ? Math.min(value, Math.round((deed.price * 0.6) / 10) * 10) : value;
