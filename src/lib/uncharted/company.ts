@@ -4,7 +4,7 @@ import { siteOf } from './claims';
 import { enter, lineOf, tell } from './company-books';
 import { BEST, type Line, type Stop } from './company-types';
 import { isLiner } from './passengers';
-import { aboard, canFly, firstStop, freeShips, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
+import { aboard, canFly, firstStop, freeShips, leaveConvoy, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
 import { book, note, pay } from './money';
 import { hullClasses, working, type OldShip } from './old-hulls';
 import { goodsNames, storePrice, wantsHere } from './goods';
@@ -19,6 +19,7 @@ import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId 
 import { isRock } from './rocks';
 import { suppliesOf } from './fuel-supply';
 import { tanksWorth } from './fuel-tanks';
+import { convoyOf, convoysOf, raidWords } from './tanker-convoy';
 import { gangAsks } from './comet-watch';
 import { starCalls } from './star-work';
 
@@ -138,13 +139,18 @@ export function startLine(game: Game, id: string, stops: Stop[]): Did {
 /** A base a line calls at keeps its ore in store from then on, and no longer in the bunker. */
 export const opensStores = (game: Game, stops: Stop[]): Game => ({ ...game, deeds: game.deeds.map((d) => (!d.gallery && hasRoom(d, 'shaft') && stops.some((s) => s.at === d.site) ? { ...d, gallery: { bays: [], store: {} } } : d)) });
 const change = (game: Game, id: string, to: (line: Line, ship: OldShip) => Line): Game => ({ ...game, company: { ...game.company!, lines: game.company!.lines.map((l) => (l.ship === id ? to(l, shipOf(game, id)!) : l)) } });
+/** A ship, and those that fly with her. */
+const flock = (game: Game, id: string) => convoyOf(game, id)?.ships.filter((s) => lineOf(game, s)) ?? [id];
 /** New stops for a ship under way. She finishes the leg she is on, sells what she can there, and begins the new loop. */
 export function changeStops(game: Game, id: string, stops: Stop[]): Did {
   const line = lineOf(game, id), hold = line ? stopsHold(game, stops, shipOf(game, id)) : 'She flies no line.';
   if (hold) return no(hold);
-  const at = stops.findIndex((s) => s.at === line!.to);
-  const next = keepOrder(opensStores(change(game, id, (l) => ({ ...l, stops, next: at, rest: undefined })), stops), id);
-  return did(line!.laid ? sail(next, id, line!.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, shipOf(game, id)!.name + ' has new orders.');
+  // A convoy flies one loop, so all of it has the new orders.
+  let next = game;
+  const crew = flock(game, id);
+  for (const ship of crew) next = keepOrder(opensStores(change(next, ship, (l) => ({ ...l, stops, next: stops.findIndex((s) => s.at === l.to), rest: undefined, muster: undefined })), stops), ship);
+  for (const ship of crew) if (lineOf(game, ship)!.laid) next = sail(next, ship, lineOf(game, ship)!.to, game.at, yardDays(shipOf(game, ship)!, game.at));
+  return did(next, shipOf(game, id)!.name + (crew.length > 1 ? ' and her convoy have' : ' has') + ' new orders.');
 }
 export function escortLine(game: Game, id: string, escort: boolean): Did {
   return lineOf(game, id) ? did(change(game, id, (l) => ({ ...l, escort: escort || undefined })), escort ? 'A cutter joins her at the next stop.' : 'The cutter goes home at the next stop.') : no('She flies no line.');
@@ -153,11 +159,16 @@ export function escortLine(game: Game, id: string, escort: boolean): Did {
 export function restLine(game: Game, id: string, rest: boolean): Did {
   const line = lineOf(game, id);
   if (!line) return no('She flies no line.');
-  const next = change(game, id, (l) => ({ ...l, rest: rest || undefined }));
-  return did(!rest && line.laid ? sail(next, id, line.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
+  const crew = flock(game, id);
+  let next = game;
+  for (const ship of crew) next = change(next, ship, (l) => ({ ...l, rest: rest || undefined }));
+  if (!rest) for (const ship of crew) { const l = lineOf(next, ship)!; if (l.laid && !l.muster) next = sail(next, ship, l.to, game.at, yardDays(shipOf(game, ship)!, game.at)); }
+  if (crew.length > 1) return did(next, rest ? 'They wait at ' + placeName(game, line.to) + ' when they get there.' : 'They are under way again.');
+  return did(next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
 }
 /** Take her off her line. She is hired out from then on, and what she carried is sold for half. */
-export function endLine(game: Game, id: string): Did {
+export function endLine(whole: Game, id: string): Did {
+  const game = leaveConvoy(whole, id, true);
   const line = lineOf(game, id), ship = shipOf(game, id);
   if (!line || !ship) return no('She flies no line.');
   const back = Math.round(line.cargo.reduce((n, c) => n + c.pods * storePrice(c.goods), 0) / 2);
@@ -241,7 +252,8 @@ export function alerts(game: Game): Alert[] {
       if (ports.length) list.push({ id: 'unsold/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: 'The store at ' + baseName(deed) + ' is full of ' + goodsNames[goods].toLowerCase() + '. ' + ports.map((t) => towns[t].name).join(' and ') + (ports.length > 1 ? ' buy' : ' buys') + ' it, and no ship on this line calls there.' });
     }
   }
-  for (const line of c.lines) if (line.laid) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
+  for (const convoy of convoysOf(game)) if (convoy.raid?.asked) list.unshift({ id: 'raid/' + convoy.id, about: 'convoy/' + convoy.id, kind: 'ship', text: raidWords(convoy) + ' They wait for a word.' });
+  for (const line of c.lines) if (line.laid && !line.muster) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
   // The first loop begins empty, and says nothing yet.
   const bases = new Map(game.deeds.map((d) => [d.site, d]));
   // One that brings the goods of one base to the plants of another earns nothing herself, and the base would stand still without her.

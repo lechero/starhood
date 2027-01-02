@@ -53,6 +53,7 @@ import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-lo
 import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
+import { leading, ledHulls } from '~/lib/uncharted/convoy-lead';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, type Game, type LookKind, type TownId } from '~/lib/uncharted/types';
@@ -846,7 +847,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </aside>
           )}
         </Show>
-        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && jointJob(game())}>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && leading(game())}>
+          {convoy => (
+            <aside class="uc-screen" aria-label="Our convoy in formation">
+              <Icon name="convoy" size={22} />
+              <div><strong>We lead {convoy().name}</strong>
+                <span>{convoy().ships.length} ships behind us, to {towns[convoy().lane!.to as TownId].name}</span>
+              </div>
+            </aside>
+          )}
+        </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && !leading(game()) && jointJob(game())}>
           {job => (
             <aside class="uc-screen" aria-label="Partners in formation">
               <Icon name="convoy" size={22} />
@@ -1163,7 +1174,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       pods: usedPods(game()),
       cargo: game().hold.map(({ goods, pods }) => ({ goods, pods })),
       // The intercept chart positions and names the two escorts itself.
-      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? partnerHulls(game()) : undefined,
+      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? (ledHulls(game()) ?? partnerHulls(game())) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,

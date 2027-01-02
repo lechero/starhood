@@ -52,6 +52,8 @@ export interface LaneShip {
   until: number;
   /** She has cargo aboard. */
   full: boolean;
+  /** She flies with others: what they are called, her place among them from the front, whether anybody guards them, and whether somebody came alongside. */
+  convoy?: { name: string; place: number; guard?: boolean; alarm?: boolean };
 }
 /** A fifth of an errand is the way out and a fifth the way back. Between them she works. */
 const LEG = 0.2;

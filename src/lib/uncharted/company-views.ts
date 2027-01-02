@@ -85,7 +85,7 @@ export const charterSteps = (game: Game) => [
 // ── The account ────────────────────────────────────────────────────────
 
 export const sumNames: Record<Sum, string> = {
-  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', contracts: 'Contracts', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders', pumps: 'Fuel sold at our hoses', tanks: 'Our tanks, and what fills them', spared: 'Our own fuel, in our own ships',
+  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', contracts: 'Contracts', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders', pumps: 'Fuel sold at our hoses', tanks: 'Our tanks, and what fills them', tolls: 'Tolls, and what raiders left behind', spared: 'Our own fuel, in our own ships',
 };
 export interface WeekBar {
   n: number;

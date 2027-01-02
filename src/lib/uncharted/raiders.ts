@@ -1,6 +1,7 @@
 import type { Course } from '../flight/navigation';
 import { exposedSeconds, thermalProfile, type Plume } from './thermal';
 import { escapeOdds, tollFor } from '../world/encounters';
+import { leading, ledAfter, ledLure, ledToll } from './convoy-lead';
 import { cover } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
@@ -42,7 +43,8 @@ export function meetingChance(game: Game) {
   // next watch even when the two-minute return has faded by the draw.
   const exposed = game.lastSweep !== undefined && game.at - game.lastSweep < DAY;
   const rate = 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000) + (game.radar ? 0.1 : 0) + (exposed ? 0.2 : 0);
-  return game.quiet ? rate * QUIET_RISK : rate;
+  // Our own convoy beside us is what they see first.
+  return (game.quiet ? rate * QUIET_RISK : rate) * ledLure(game);
 }
 /** What is left of the risk when she runs quiet: lamps out, transponder off, radiators edge on to the lane. */
 export const QUIET_RISK = 0.6;
@@ -95,7 +97,7 @@ export function drawMeeting(game: Game, au: number, forced = false, course?: Cou
   }
   const raider = abroad(game, day);
   const pay = game.jobs.reduce((n, j) => n + j.pay, 0) + holdWorth(game) * 0.5;
-  const meeting: Meeting = { early: true, id: 'raid-' + day, raider: raider.name, at: game.at, toll: tollFor(pay), hull: raider.hull };
+  const meeting: Meeting = { early: true, id: 'raid-' + day, raider: raider.name, at: game.at, toll: tollFor(pay) + ledToll(game), hull: raider.hull };
   // One a crossing: the count goes negative until she reaches a port.
   next = { ...next, meeting, raids: { day, au, met: -(Math.abs(game.raids.met) + 1) } };
   return crewSay(note(next, say.log('shadow')), 'shadow');
@@ -182,7 +184,7 @@ function plunder(game: Game, share: number): { game: Game; lost: number } {
  * paid. For jumpers at a claim that decides the bunker: held, it is
  * untouched. Otherwise they take their share of it (`outposts.ts`).
  */
-function close(game: Game, fought: boolean, held = false): Game {
+function close(game: Game, fought: boolean, held = false, spared = held): Game {
   const site = game.meeting?.site;
   // Jumpers are met at the berth: the lane's count of one meeting a crossing is left as it was.
   const met = site ? game.raids.met : game.raids.met < 0 ? game.raids.met : -(game.raids.met + 1);
@@ -194,12 +196,14 @@ function close(game: Game, fought: boolean, held = false): Game {
     tally: { ...game.tally, meetings: game.tally.meetings + 1 },
   };
   next = credit(credit(next, 'tactical', 1), 'gunner', 1);
-  if (!site) return next;
+  if (!site) return ledAfter(next, game.meeting?.id ?? '', spared);
   if (held) next = { ...next, jumps: next.jumps?.map((j) => (j.id === game.meeting!.id ? { ...j, end: fought ? ('driven' as const) : ('paid' as const) } : j)) };
   return settleOutposts(next);
 }
-/** What became of the bunker, when they had come for a claim. */
+/** What became of the bunker, when they had come for a claim, or of the convoy behind us. */
 function bunkerWord(before: Game, after: Game) {
+  const led = leading(before), now = led && leading(after);
+  if (led && now && now.lost > led.lost) return ' Then they turned to ' + led.name + ', and took ' + (now.lost - led.lost) + ' pods.';
   const jump = before.meeting?.site ? after.jumps?.find((j) => j.id === before.meeting!.id) : undefined;
   if (!jump) return '';
   return jump.end === 'lost' ? ' They take ' + jump.lost + ' pods from the bunker.' : ' The bunker is untouched.';
@@ -208,7 +212,7 @@ function bunkerWord(before: Game, after: Game) {
 /** She lost us before she ever had us. It counts as a raider met: one a crossing, and the crew learns from it. */
 export function shakeOff(game: Game): Game {
   if (!game.hunt) return game;
-  const next = close({ ...game, meeting: game.hunt.meeting, hunt: undefined }, false);
+  const next = close({ ...game, meeting: game.hunt.meeting, hunt: undefined }, false, false, true);
   return credit({ ...next, tally: { ...next.tally, shaken: (next.tally.shaken ?? 0) + 1 } }, 'helm', 1);
 }
 
@@ -218,7 +222,7 @@ export function breakContact(game: Game): Did {
   if (!turn?.escape || (turn.escape !== 'slipped' && !turn.distress)) return no('Still in contact.');
   const message = turn.escape === 'slipped' ? 'Cold thrusters took us clear of the intercept.'
     : turn.distress!.ship + (turn.escape === 'rescued' ? ' drove the raider off.' : ' warned the raider off by radio.');
-  return did(note(close(game, false), message, 'Pip'), message);
+  return did(note(close(game, false, false, turn.escape !== 'slipped'), message, 'Pip'), message);
 }
 
 export function run(game: Game, drop = 0): Did {

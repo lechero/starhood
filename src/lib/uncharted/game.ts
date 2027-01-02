@@ -9,6 +9,7 @@ import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { cometHold, cometDue, settleComets } from './comet-watch';
 import { companyDue, settleCompany } from './company-clock';
+import { trackLead } from './convoy-lead';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { doseAt } from './deep-space';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
@@ -415,7 +416,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
   next = settleEngineering(game, fleetNews(finishWork(next), game.at), dt);
-  next = trackConvoy(next, facts);
+  next = trackLead(trackConvoy(next, facts), facts);
   if (left) next = leftBerth(castOff(leftBelt(next, game.world), mooredAt(game)));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);

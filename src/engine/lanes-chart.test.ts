@@ -24,6 +24,12 @@ it('draws one bow for the ships on one way, and nothing where there is no way to
   expect(marks([ship({ to: 'vesta' })], 30).marks).toEqual([]);
   expect(marks([ship({ to: 'moon' })], 30)).toEqual({ bows: [], marks: [] });
 });
+it('has a convoy fly in a wedge, each in a place of her own and none off the chart', () => {
+  const five = marks(Array.from({ length: 5 }, (_, place) => ship({ id: 's' + place, convoy: { name: 'Wet Cargo', place } })), 50).marks;
+  for (const [i, a] of five.entries()) for (const b of five.slice(i + 1)) expect(Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)).toBeGreaterThan(9);
+  expect(five[0].p).toEqual(marks([ship()], 50).marks[0].p);
+  for (const { p } of five) expect(Math.hypot(p.x - five[0].p.x, p.y - five[0].p.y)).toBeLessThan(36);
+});
 it('fills a ship with cargo and leaves an empty one open', () => {
   const fills: string[] = [];
   const ctx = new Proxy({} as Record<string, unknown>, { get: (o, key: string) => (key === 'fill' ? () => fills.push(String(o.fillStyle)) : (o[key] ?? (() => {}))), set: (o, key: string, v) => ((o[key] = v), true) });

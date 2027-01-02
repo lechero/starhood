@@ -8,7 +8,9 @@ import { askFee, farmDay, farmDemand, fleetAt, pressPellets } from './fuel-farm'
 import { hosePrice } from './fuel-market';
 import { asks, dropSupply, monthPays, passSupply, signSupply, supplied, suppliesOf, supplyOffers } from './fuel-supply';
 import { dropTank, emptyTank, fillTank, orderTank, takeTank, tankAt, tankHold } from './fuel-tanks';
+import { lit } from './engines';
 import { newGame } from './game';
+import { feedTorch, iceHold, icePods } from './torch';
 import { prices, sellsHere, wantsHere } from './goods';
 import { readGame } from './save';
 import { rockOf, regionIds, rocksIn } from './rocks';
@@ -183,4 +185,23 @@ it('is kept in a save, and a save without it opens', () => {
   // A book that cannot be read costs the fuel business, and not the game.
   old.company.fuel = { tanks: 'all of them' };
   expect(readGame(old)!.company!.fuel).toBeUndefined();
+});
+
+describe('pellets in the burner', () => {
+  const torch = (hold: Game['hold']): Game => ({ ...newGame(5), hold, engines: { fitted: 'torch', owned: ['twins', 'torch'] } });
+  const pods = (goods: 'deuterium' | 'reactor-fuel', n: number) => ({ goods, pods: n, cost: 0 });
+  it('light the torch, and last half as long again as heavy ice', () => {
+    const fed = torch([pods('reactor-fuel', 3)]);
+    expect(lit(fed)).toBe(true);
+    expect(icePods(fed, 24_000)).toBe(1);
+    expect(icePods(torch([pods('deuterium', 2)]), 24_000)).toBe(2);
+    const after = feedTorch(fed, 30_000);
+    expect(after.hold.find((l) => l.goods === 'reactor-fuel')!.pods).toBe(1);
+    expect(after.engines!.burnt).toBe(6_000);
+  });
+  it('stay in the hold while there is heavy ice', () => {
+    const both = feedTorch(torch([pods('deuterium', 1), pods('reactor-fuel', 1)]), 10_000);
+    expect(both.hold.map((l) => l.goods)).toEqual(['reactor-fuel']);
+    expect(iceHold(torch([]), 1_000)).toBeUndefined();
+  });
 });

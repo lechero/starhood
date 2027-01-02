@@ -6,7 +6,7 @@ import { ownerIds } from './owners';
 import { powersSchema } from './powers-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
-import { fuelSchema } from './fuel-save';
+import { convoySchema, fuelSchema } from './fuel-save';
 import { airs, bayIds, farmFees, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
 import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
@@ -119,7 +119,9 @@ const companySchema = v.object({
     bill: v.optional(v.object({ wages: count, fuel: count, ice: v.optional(count), spared: v.optional(count), t: v.optional(count) })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
+    muster: v.optional(v.object({ since: n, ready: n })),
   })), v.maxLength(PAPERS_MOST)),
+  convoys: v.optional(v.fallback(v.optional(v.pipe(v.array(convoySchema), v.maxLength(PAPERS_MOST))), undefined)),
   fuel: v.optional(v.fallback(v.optional(fuelSchema), undefined)),
   halls: v.optional(partial(townIds, n)),
   weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),

@@ -1,8 +1,8 @@
-import { isEaten, begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, shelf, STORES, STORES_DEAR, swap } from './bays';
+import { isEaten, begin, baseName, deedAt, flows, inStore, isMade, lacking, makes, needs, podWords, put, shelf, STORES, STORES_DEAR, swap } from './bays';
 import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
-import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
+import { BEST, type Cargo, type Convoy, type Line, type Load, type Stock, type Stop } from './company-types';
 import { depthOf, farGoods, glut, listPrice, marketPrice, push, sellsHere, storePrice, swingOf, wantsHere } from './goods';
 import { baseHose } from './fuel-farm';
 import { hosePrice } from './fuel-market';
@@ -10,6 +10,7 @@ import { supplyWants } from './fuel-supply';
 import { drawFuel, hasFuel, pourIn, tankAt, tankRoom, tankSells } from './fuel-tanks';
 import { berthsFor, boils, charted, daysUnder, deepOf, drinks, netMost, roped, stillGoods, watches, type Flown } from './far-lanes';
 import { leg } from './legs';
+import { convoyOf, convoyShare, convoysOf, CONVOY_LEAST, drawRaid, guardPay, guards, lure, putConvoy, settleRaid, shipsIn, withConvoys } from './tanker-convoy';
 import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
 import { beginRefit, refitOf, yardDays, yardName } from './refit-orders';
 import { board, isLiner, land, people, robbed } from './passengers';
@@ -89,10 +90,20 @@ export const inNet = (ship: Flown, line: Pick<Line, 'cargo'>) => (deepOf(ship).n
 const fullNet = (ship: Flown, line: Pick<Line, 'cargo'>) => { const most = netMost(ship); return most ? inNet(ship, line) / most : 0; };
 const auOf = (place: string) => (isTownId(place) ? towns[place].au : (Object.values(towns).find((t) => t.world === siteOf(place)?.near)?.au ?? 2.77));
 /** Whether raiders may come on a leg, and how likely. Eyes at a base on either end make it half. */
-export function legRisk(game: Game, line: Pick<Line, 'escort' | 'ship'>, from: string, to: string) {
-  if (line.escort || worldAt(from) === worldAt(to) || Math.max(auOf(from), auOf(to)) <= PATROLLED_AU) return 0;
+export function legRisk(game: Game, line: Pick<Line, 'escort' | 'ship'> & Partial<Pick<Line, 'cargo'>>, from: string, to: string) {
+  const convoy = convoyOf(game, line.ship);
+  if (convoy?.formed) return convoyRisk(game, convoy, from, to);
+  // Fuel is what they want most. One cutter keeps the usual ones away, and not all of those who come for that.
+  const drawn = lure(line.cargo ?? []);
+  return Math.min(RISK_MOST, laneChance(game, from, to) * riskFor(shipOf(game, line.ship)) * (line.escort ? (drawn - 1) * guards.cutter.risk : drawn));
+}
+const RISK_MOST = 0.75;
+/** The same for a convoy, which is met once, and not ship by ship. */
+export const convoyRisk = (game: Game, convoy: Convoy, from: string, to: string, at = game.at) => Math.min(RISK_MOST, laneChance(game, from, to) * convoyShare(game, convoy, from, to, at));
+function laneChance(game: Game, from: string, to: string) {
+  if (worldAt(from) === worldAt(to) || Math.max(auOf(from), auOf(to)) <= PATROLLED_AU) return 0;
   const eyes = [from, to].some((p) => { const deed = deedAt(game, p); return !!deed?.outpost && (deed.outpost.works.includes('beacon') || hasRoom(deed, 'watch')) && riskOf(deed) === 'quiet'; });
-  return (eyes ? LANE_RISK / 2 : LANE_RISK) * riskFor(shipOf(game, line.ship)) * riskShare(game, !isTownId(from) || !isTownId(to));
+  return (eyes ? LANE_RISK / 2 : LANE_RISK) * riskShare(game, !isTownId(from) || !isTownId(to));
 }
 /** What a leg costs: her crew for the days of it and of the stop before, and fuel, which is free where a still of ours stands. */
 export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & Partial<Pick<Line, 'cargo'>>, from: string, days: number, stay: number, at: number): NonNullable<Line['bill']> {
@@ -103,8 +114,11 @@ export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & 
   // Fuel of our own: where a base of ours makes it or has it in tanks, and out of our tanks at a port.
   const t = Math.round((trim.fuel * (40 + 3 * awake)) / 8) / 10, hose = town ? { free: hasFuel(game, town, t), store: t } : baseHose(deedAt(game, from), at, t);
   const fuel = hose.free ? 0 : price;
-  return { ...(own ? { ice } : hose.free ? { spared: price, ...(hose.store ? { t: hose.store } : {}) } : {}), wages: Math.round((trim.wage + (line.escort ? ESCORT * escortShare(game) : 0)) * (awake + stay) + (trim.wage * share + (line.escort ? ESCORT * escortShare(game) : 0)) * asleep), fuel };
+  const beside = line.escort ? ESCORT * escortShare(game) : (convoyLed(game, ship.id) ?? 0);
+  return { ...(own ? { ice } : hose.free ? { spared: price, ...(hose.store ? { t: hose.store } : {}) } : {}), wages: Math.round((trim.wage + beside) * (awake + stay) + (trim.wage * share + beside) * asleep), fuel };
 }
+/** What the guard of a convoy costs a day. The ship in front has it on her bill. */
+const convoyLed = (game: Game, id: string) => { const convoy = convoyOf(game, id); return convoy && shipsIn(game, convoy)[0]?.id === id ? guardPay(game, convoy) : undefined; };
 const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
 
 // ── Prices ─────────────────────────────────────────────────────────────
@@ -416,26 +430,79 @@ function fuelled(game: Game, id: string, from: string, bill: NonNullable<Line['b
   if (deed?.gallery) next = swap(next, { ...deed, gallery: { ...deed.gallery, store: put(deed.gallery.store, 'propellant', -bill.t!) } });
   return bill.spared ? enterFor(next, id, 'spared', bill.spared, at) : next;
 }
-/** She casts off for her next stop. */
+/** She casts off for her next stop, or waits for the others of her convoy. */
 export function sail(game: Game, id: string, from: string, at: number, stay: number, begin?: number): Game {
+  const convoy = convoyOf(game, id);
+  return convoy ? gather(game, convoy, id, from, at, stay) : castOff(game, id, from, at, stay, begin);
+}
+/** The stop at which a convoy gathers the first time: the first one that is a place, and not a guess. */
+export const gatherStop = (stops: Stop[]) => Math.max(0, stops.findIndex((s) => s.at !== BEST));
+function gather(game: Game, convoy: Convoy, id: string, from: string, at: number, stay: number): Game {
+  // The others were sold, or are gone: one ship is no convoy.
+  if (shipsIn(game, convoy).length < CONVOY_LEAST) return castOff(withConvoys(game, convoysOf(game).filter((c) => c.id !== convoy.id)), id, from, at, stay);
+  const line = lineOf(game, id)!, first = gatherStop(line.stops);
+  // Until they have met once, each of them makes her own way there.
+  if (!convoy.formed && line.stops[first].at !== from) return castOff(game, id, from, at, stay, first);
+  const next = putLine(game, { ...line, next: convoy.formed ? line.next : first, to: from, laid: true, muster: { since: at, ready: at + stay * DAY } });
+  const ships = shipsIn(next, convoy), lines = ships.map((s) => lineOf(next, s.id)!);
+  return lines.every((l) => l.muster && l.to === from) ? together(next, convoy, ships, from) : next;
+}
+/** They cast off as one, when the last is ready, and fly as fast as the slowest. */
+function together(game: Game, convoy: Convoy, ships: OldShip[], from: string): Game {
+  const depart = Math.max(...ships.map((s) => lineOf(game, s.id)!.muster!.ready));
+  let next = game, lead: Line | undefined;
+  for (const { id } of ships) {
+    const { since } = lineOf(next, id)!.muster!;
+    next = castOff(next, id, from, since, (depart - since) / DAY, lead?.next, lead?.to);
+    lead ??= lineOf(next, id)!;
+  }
+  if (!lead || lead.laid) return putConvoy(next, { ...convoy, formed: undefined, lane: undefined });
+  const due = Math.max(...ships.map((s) => lineOf(next, s.id)!.due));
+  for (const ship of ships) {
+    const line = lineOf(next, ship.id)!, longer = (due - line.due) / DAY;
+    next = putLine(next, { ...line, due, ...(line.bill && longer > 0 ? { bill: { ...line.bill, wages: line.bill.wages + Math.round(longer * trimOf(ship).wage) } } : {}) });
+  }
+  const now: Convoy = { ...convoy, formed: true, ours: undefined, legs: convoy.legs + 1, lane: { from, to: lead.to, left: depart, due } };
+  next = putConvoy(next, now);
+  return putConvoy(next, drawRaid(next, now, convoyRisk(next, now, from, lead.to, depart), depart, due));
+}
+/** Take a ship out of her convoy. What is left of it flies on, or is no convoy any more. `stays`: she does not go on by herself either. */
+export function leaveConvoy(game: Game, id: string, stays = false, t = game.at): Game {
+  const convoy = convoyOf(game, id);
+  if (!convoy) return game;
+  const rest = convoy.ships.filter((s) => s !== id && lineOf(game, s));
+  let next = rest.length < CONVOY_LEAST ? withConvoys(game, convoysOf(game).filter((c) => c.id !== convoy.id)) : putConvoy(game, { ...convoy, ships: rest });
+  // Who waited for her need not wait any longer.
+  for (const s of [id, ...rest]) {
+    const line = lineOf(next, s);
+    if (!line?.muster) continue;
+    if (s === id && stays) next = putLine(next, { ...line, muster: undefined });
+    else next = sail(putLine(next, { ...line, muster: undefined }), s, line.to, t, Math.max(0, line.muster.ready - t) / DAY);
+  }
+  return next;
+}
+function castOff(game: Game, id: string, from: string, at: number, stay: number, begin?: number, along?: string): Game {
   const line = lineOf(game, id)!, ship = shipOf(game, id)!, n = line.stops.length;
   for (let i = 1; i <= n; i++) {
-    const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at, ship);
+    const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = along ?? pick(game, line, line.stops[next], from, at, ship);
     if (!to || to === from) continue;
     const left = at + stay * DAY, mule = daysBetween(game, from, to, left), cargo = ropes(game, line, ship, from, mule), days = daysUnder(ship, mule, fullNet(ship, { cargo })), cost = legCost(game, ship, { ...line, cargo }, from, days, stay, at);
     // Round once more: what the last loop brought is settled when she leaves its first stop. What was paid for the cargo aboard belongs to the next one.
     const town = isLiner(ship) ? asTown(from) : undefined, rooms = berthsFor(ship, carries(ship), mule), on = town ? board(game, line, town, rooms.berths, mule, at, rooms) : { game };
     const round = next <= line.next && line.next >= 0, held = round ? line.cargo.reduce((cost, c) => cost + c.cost, 0) : 0;
-    return fuelled(on.game, id, from, cost, at, { ...line, cargo, next, to, from, left, due: left + days * DAY, laid: undefined, guests: on.guests, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
+    return fuelled(on.game, id, from, cost, at, { ...line, cargo, next, to, from, left, due: left + days * DAY, laid: undefined, muster: undefined, guests: on.guests, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
   }
-  return tell(putLine(game, { ...line, laid: true, rest: true }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
+  return tell(putLine(game, { ...line, laid: true, rest: true, muster: undefined }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
 }
 /** She comes in: what raiders left is sold or put in store, she loads, and sails again. `dry` is for a forecast: no raiders. */
 export function arrive(game: Game, id: string, dry = false): Game {
   const ship = shipOf(game, id), t = lineOf(game, id)!.due;
   if (!ship) return { ...game, company: { ...game.company!, lines: game.company!.lines.filter((l) => l.ship !== id) } };
   let next = game, line = lineOf(game, id)!;
-  if (!dry && (aboard(line) || line.guests) && roll(game.seed, 'lane', id, Math.round(line.left)) < legRisk(game, line, line.from, line.to)) {
+  const convoy = convoyOf(game, id);
+  // Whoever is still alongside gets an answer before she is at the pier.
+  if (convoy?.raid) { next = dry ? putConvoy(next, { ...convoy, raid: undefined }) : settleRaid(next, convoy.id, t); line = lineOf(next, id)!; }
+  if (!dry && !convoy?.formed && (aboard(line) || line.guests) && roll(game.seed, 'lane', id, Math.round(line.left)) < legRisk(game, line, line.from, line.to)) {
     next = robbed(next, ship, LANE_SHARE, t);
     line = lineOf(next, id)!;
     const lots = line.cargo.map((c) => ({ ...c, lost: Math.floor(c.pods * LANE_SHARE) })), lost = lots.reduce((n, c) => n + c.lost, 0);
@@ -470,7 +537,7 @@ export function whereIs(game: Game, line: Line) {
     to: line.to,
     share: line.laid ? 1 : moving ? Math.min(1, (game.at - line.left) / Math.max(1, line.due - line.left)) : 0,
     left: line.laid ? 0 : Math.max(0, line.due - game.at),
-    text: yard ? 'In the yard at ' + yardName(game, line.laid ? line.to : line.from) + ', ' + daysOf(Math.max(1, Math.ceil((yard - game.at) / DAY))) : line.laid ? 'Waits at ' + placeName(game, line.to) : moving ? 'To ' + placeName(game, line.to) + ', ' + daysOf(Math.max(1, Math.ceil((line.due - game.at) / DAY))) : 'Loads at ' + placeName(game, line.from),
+    text: yard ? 'In the yard at ' + yardName(game, line.laid ? line.to : line.from) + ', ' + daysOf(Math.max(1, Math.ceil((yard - game.at) / DAY))) : line.muster ? 'Waits for her convoy at ' + placeName(game, line.to) : line.laid ? 'Waits at ' + placeName(game, line.to) : moving ? 'To ' + placeName(game, line.to) + ', ' + daysOf(Math.max(1, Math.ceil((line.due - game.at) / DAY))) : 'Loads at ' + placeName(game, line.from),
   };
 }
 export const cargoWords = (line: Pick<Line, 'cargo' | 'guests'>) => (line.guests ? people(line.guests.n) + ', at ' + cr(line.guests.fare) + ' each' : undefined) ?? (line.cargo.map((c) => podWords(c.goods, c.pods) + (c.net ? ' in her net' : '')).join(', ') || 'Empty');

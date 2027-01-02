@@ -259,7 +259,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     drones: [940, 'nobody goes down there'],
     glass: [150, 'the end of every lane'],
     plastics: [230, 'the shafts leak'],
-    oxygen: [170, 'a world of metal has no air'],
+    oxygen: [170, 'metal all round, no air'],
     'reactor-fuel': [5_300, 'light for the shafts'],
   },
   // The black market: no papers, so dearer to buy and better to sell.

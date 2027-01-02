@@ -801,6 +801,8 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
 | Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | pays 580 (the chemists) |
 | First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
+| Liquid oxygen | pays 133 (the ring breathes) | pays 90 (the domes breathe) | pays 114 (landers burn it) | pays 57 (the long hall breathes) |
+| Fuel pellets | pays 4,750 (the fusion works) | pays 4,465 (the reactor school) | pays 4,940 (the long-haul drives) | · |
 
 The five further ports:
 
@@ -837,6 +839,8 @@ The five further ports:
 | Nitrogen ice | · | · | · | · | · |
 | Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
 | First ice | · | · | · | · | pays 6,650 (no questions) |
+| Liquid oxygen | pays 119 (the raft breathes) | pays 152 (the furnaces breathe first) | pays 124 (three shifts breathe) | pays 162 (metal all round, no air) | pays 119 (no questions) |
+| Fuel pellets | · | pays 4,655 (the night reactor) | · | pays 5,035 (light for the shafts) | pays 4,845 (no questions) |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -844,7 +848,7 @@ The five far ports. What is not in this list nobody out there deals in:
 | --- | --- | --- | --- | --- | --- |
 | Machinery | pays 580 (the cold breaks it) | pays 865 (the cold breaks it) | pays 1,482 (the pumps never rest) | pays 2,185 (the long ships wear it) | pays 2,660 (one pump, one spare) |
 | Food | pays 456 (four moons eat here) | pays 751 (nothing grows under the haze) | pays 1,349 (one table, thirty people) | pays 2,043 (two years from a farm) | pays 2,518 (the wardens are polite about it) |
-| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | · |
+| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | pays 181 (the last hose there is) |
 | Water ice | costs 68 (the whole moon) | · | costs 84 (canyon walls) | · | · |
 | Metals | pays 475 (a moon of ice and gravel) | pays 779 (there is none on Titan) | pays 1,378 (the next mine is Psyche) | pays 2,043 (the long ships need plate) | · |
 | Optics | pays 561 (everybody watches Jupiter) | pays 855 (eyes for the fog) | pays 1,454 (looking at what comes) | pays 2,166 (much to look at) | pays 2,641 (the telescope) |
@@ -862,6 +866,8 @@ The five far ports. What is not in this list nobody out there deals in:
 | Nitrogen ice | pays 1,425 (air for four moons) | · | · | costs 89 (the ground is made of it) | costs 84 (the heart is made of it) |
 | Tholins | pays 665 (the League’s paint works) | costs 242 (it falls from the sky) | · | costs 221 (the pink part of the ice) | costs 200 (swept off the doorstep) |
 | First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
+| Liquid oxygen | pays 143 (shelters are shut for weeks) | pays 399 (methane burns with nothing else) | · | · | · |
+| Fuel pellets | pays 5,130 (four moons, one grid) | pays 5,700 (no sun at all) | pays 6,270 (Longline’s ships) | pays 7,030 (the long ships burn it) | pays 7,410 (the lamp) |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.

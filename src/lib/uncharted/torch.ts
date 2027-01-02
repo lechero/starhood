@@ -1,4 +1,4 @@
-import { engineIn, lit, shedOf } from './engines';
+import { engineIn, feedOf, lit, shedOf } from './engines';
 import { goodsNames, ownPods, prices, unstow } from './goods';
 import { townIds, type Game, type GoodsId } from './types';
 
@@ -8,8 +8,8 @@ import { townIds, type Game, type GoodsId } from './types';
 
 type Fed = Pick<Game, 'engines' | 'hold'>;
 /** What the engine on her mounts is fed, as it is said in the middle of a sentence. Nothing: it is fed nothing. */
-export const feedName = (game: Pick<Game, 'engines'>) => {
-  const { feed } = engineIn(game);
+export const feedName = (game: Pick<Game, 'engines'> & { hold?: Game['hold'] }) => {
+  const feed = feedOf(game);
   return feed && goodsNames[feed.goods].toLowerCase();
 };
 /** What a pod of it is worth on a quiet day where it is worth least. Nothing: no port deals in it. */
@@ -19,13 +19,13 @@ export const worthOf = (goods: GoodsId) => {
 };
 /** Pods of it that go into the burner for so much fuel. The one that is in it already is paid for. */
 export function icePods(game: Fed, fuelKg: number) {
-  const { feed } = engineIn(game), burnt = shedOf(game).burnt ?? 0;
+  const feed = feedOf(game), burnt = shedOf(game).burnt ?? 0;
   if (!feed || !lit(game) || fuelKg <= 0) return 0;
   return Math.ceil((burnt + fuelKg) / feed.kg) - (burnt ? 1 : 0);
 }
 /** Why it cannot fly a course that burns so much. She never runs out half way: it is asked before she goes. */
 export function iceHold(game: Fed, fuelKg: number): string | undefined {
-  const { feed, name } = engineIn(game);
+  const feed = feedOf(game), { name } = engineIn(game);
   if (!feed) return;
   const wants = icePods(game, fuelKg), has = ownPods(game, feed.goods);
   if (wants <= has) return;
@@ -33,7 +33,7 @@ export function iceHold(game: Fed, fuelKg: number): string | undefined {
 }
 /** So much fuel went through the engine: it takes what it is fed out of the hold, a pod at a time. */
 export function feedTorch(game: Game, fuelKg: number): Game {
-  const { feed } = engineIn(game);
+  const feed = feedOf(game);
   if (!feed || fuelKg <= 0 || !lit(game)) return game;
   const shed = shedOf(game), wants = icePods(game, fuelKg), pods = Math.min(wants, ownPods(game, feed.goods));
   // A little more than the course said goes on the last pod, and the next course makes up for it.

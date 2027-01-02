@@ -11,6 +11,8 @@ import { draftOf, draftWorth } from './slip';
 import { farmDay, fleetSoon } from './fuel-farm';
 import { supplyDay } from './fuel-supply';
 import { tanksDay } from './fuel-tanks';
+import { waitDay } from './convoy-lead';
+import { convoyDay, raidStop } from './tanker-convoy';
 import { starDay, starStop } from './star-work';
 import { DAY, type Game } from './types';
 
@@ -28,6 +30,8 @@ export function companyStop(game: Game): { until: number; label: string } | unde
   if (!c || !(star || c.lines.some((l) => !l.laid) || game.deeds.some((d) => d.gallery?.bays.length))) return;
   const stops = [{ until: (Math.floor(c.day / 7) + 1) * 7 * DAY, label: 'The week’s books' }];
   if (star) stops.push(star);
+  const raid = raidStop(game);
+  if (raid) stops.push(raid);
   const first = nextIn({ ...game, company: { ...c, lines: c.lines.filter((l) => !l.loops) } });
   if (first) stops.push({ until: first.due, label: shipOf(game, first.ship)?.name + ' calls at ' + placeName(game, first.to) });
   for (const deed of game.deeds) {
@@ -63,6 +67,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
+  next = convoyDay(waitDay(next, t), t, dry);
   next = supplyDay(tanksDay(next, t, dry), t);
   next = starDay(next, t);
   return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;

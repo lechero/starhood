@@ -52,7 +52,7 @@ export function supplyOffers(game: Game): (FuelTerms & { why: string })[] {
     const size = pick([0.75, 1, 1, 1.25], game.seed, 'supply', id, 'size'), each = Math.round(a.each * (0.9 + 0.25 * dice('each')));
     return [{ id, town: a.town, goods: a.goods, pods: Math.max(1, Math.round(a.pods * size)), months: a.months, each, fine: a.fine, grace: a.grace, why: a.why, n: dice('order') }];
   });
-  return open.sort((a, b) => a.n - b.n).slice(0, OPEN).map(({ n: _, ...o }) => o);
+  return open.sort((a, b) => a.n - b.n).slice(0, OPEN).map((o) => ({ id: o.id, town: o.town, goods: o.goods, pods: o.pods, months: o.months, each: o.each, fine: o.fine, grace: o.grace, why: o.why }));
 }
 const SIGNED = 6;
 export function signSupply(game: Game, id: string): Did {

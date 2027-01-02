@@ -1,6 +1,6 @@
 import { G } from '../flight/controls';
 import { heads, jobBonus, wagesPerDay } from './crew';
-import { engineIn, engines, lit, markOf, shedOf } from './engines';
+import { engineIn, engines, feedOf, lit, markOf, shedOf } from './engines';
 import { fares } from './fares';
 import { massOf } from './game';
 import { expensesAt, headRate, loadHours, podRate } from './jobs';
@@ -62,7 +62,7 @@ export function tripOf(game: Game, from: TownId, to: TownId) {
     if (fast.days < soonest && burnOf(fast.deltaV, mass, mass.tankKg, g) * 1.1 <= mass.tankKg) soonest = fast.days;
   }
   // What the torch or the bonfire is fed comes out of the hold, and it is money too: what it would have sold for.
-  const feed = lit(game) && engineIn(game).feed, fed = feed ? (fuelKg / feed.kg) * (worthOf(feed.goods) ?? 0) : 0;
+  const feed = lit(game) && feedOf(game), fed = feed ? (fuelKg / feed.kg) * (worthOf(feed.goods) ?? 0) : 0;
   return { days: way.days, fuelKg, cost: fuel + wages + provisions + fed, hot, soonest };
 }
 

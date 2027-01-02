@@ -109,10 +109,19 @@ export const engineAt = (id: EngineId, steps: number) => ladder[id][steps] ?? en
 export const engineIn = (game: WithEngines): Engine => engineAt(shedOf(game).fitted, markOf(game));
 export const ownsEngine = (game: WithEngines, id: EngineId) => shedOf(game).owned.includes(id);
 
+/** Fuel pellets go into both of them: heavy ice and helium-3, pressed as the burner likes it. A pod of them lasts this much longer. */
+const PELLETS = 1.5;
+const carries = (game: { hold?: Game['hold'] }, goods: GoodsId) => !!game.hold?.some((lot) => lot.goods === goods && !lot.job);
+/** What is fed to the engine on her mounts: its own kind, or pellets where those are all she has. */
+export function feedOf(game: WithEngines & { hold?: Game['hold'] }): Engine['feed'] {
+  const { feed } = engineIn(game);
+  return feed && !carries(game, feed.goods) && carries(game, 'reactor-fuel') ? { ...feed, goods: 'reactor-fuel', kg: feed.kg * PELLETS } : feed;
+}
+
 /** Whether an engine that is fed has something to burn, and may. Any other is always lit. */
 export function lit(game: WithEngines & { hold?: Game['hold'] }) {
-  const { feed } = engineIn(game), shed = shedOf(game);
-  return !feed || (!shed.plain && (!!shed.burnt || !!game.hold?.some((lot) => lot.goods === feed.goods && !lot.job)));
+  const feed = feedOf(game), shed = shedOf(game);
+  return !feed || (!shed.plain && (!!shed.burnt || carries(game, feed.goods)));
 }
 /** What her engine does as it stands: fed, or plain. */
 export const burnerOf = (game: WithEngines & { hold?: Game['hold'] }): Burner => {
