@@ -33,6 +33,7 @@ import {
 import { jdFromUnixMs } from '../../lib/astro/time';
 import { livingSol } from '../../lib/world/system';
 import { OrbitInput } from '../camera';
+import { craftCoat } from '../craft/coat';
 import { craftGeometry } from '../craft/hulls';
 import { craftPlans, type CraftId } from '../craft/plans';
 import { daylight } from '../finish/daylight';
@@ -346,7 +347,7 @@ export function carrierShow(
       const plan = craftPlans[id],
         stand = gallery.stands.find((s) => s.id === id)!,
         unit = plan.metres / (geometry.boundingBox!.max.x - geometry.boundingBox!.min.x);
-      const coat = keep(finishMaterial({ metres: plan.metres, unit: 1, loose: true }));
+      const coat = keep(finishMaterial({ metres: plan.metres, unit: 1, ...craftCoat, ...plan.coat }));
       const root = new Group(),
         frame = new Group(),
         hull = new Mesh(geometry, coat);

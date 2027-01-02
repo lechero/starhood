@@ -64,8 +64,6 @@ export const superFalcon: CraftPlan = {
   pylon: [-74, 112, -2.1],
   bays: [strikeBay(1), strikeBay(-1), cheekBay(1), cheekBay(-1)],
   outline: [50, 0, 46, 2, 29, 7, 6, 14, -20, 38, -36, 42, -41, 42, -45, 15, -50, 8, -47, 0],
-  // A clean shell, as the author draws the Falcon.
-  coat: { worn: 0 },
   wide: true,
   views: { muzzle: [108, -24, -6, 0.8, 1.5, 176] },
   ready: true,

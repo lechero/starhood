@@ -104,4 +104,4 @@ As built the Falcon carries a missile rack to port and a decoy pod to starboard.
 
 ## Her finish
 
-Every small craft wears `craftCoat` of `src/engine/station-view.ts`: no lamps, no open armor, a little dirt and very low `relief`. The `coat` of both Falcons takes the dirt away. The stage shows a craft far smaller than one unit to the unit of her hull, and `docs/SHIP-FINISH.md` warns that every seam gets deeper by as much. Without this coat each plate tilts enough to catch another part of the sky, and the smooth shell of the author's render turns into a patchwork of light and dark tiles.
+Every small craft wears the coat in [`coat.ts`](../../src/engine/craft/coat.ts): no lamps, no open armor, no dirt and, on the stage, very low `relief`. A plan can change it with `coat`. The stage shows a craft far smaller than one unit to the unit of her hull, and `docs/SHIP-FINISH.md` warns that every seam gets deeper by as much. Without this coat each plate tilts enough to catch another part of the sky, and the smooth shell of the author's render turns into a patchwork of light and dark tiles.
