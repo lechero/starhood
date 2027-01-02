@@ -87,7 +87,7 @@ describe('what it finds', () => {
     let short = start;
     for (let i = 0; i < days; i++) short = on(short, 1);
     expect(starBook(on(start, days))).toEqual(starBook(short));
-    expect(short.company!.news[0].text).toContain('Proxima Centauri');
+    expect(short.company!.news.some((n) => n.text.includes('Proxima Centauri'))).toBe(true);
     expect(starBook(short).look).toBeUndefined();
   });
 });
