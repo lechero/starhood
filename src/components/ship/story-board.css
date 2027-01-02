@@ -309,11 +309,11 @@
    they never cross to the chart. */
 @media(min-width:951px) and (min-height:601px) {
   .sd[data-hud][data-navigation] {
-    --beside:var(--edge-x);
-    &[data-orders] {--beside:calc(var(--battle-edge) + var(--orders-width) + 10px)}
-    &[data-has-section][data-has-section] {--beside:calc(var(--edge-x) + 340px)}
-    &[data-sheet=course] {--beside:calc(var(--edge-x) + 430px)}
-    &[data-board] {--beside:calc(var(--edge-x) + var(--board-width) + 10px)}
+    & > .sb-hud {--beside:var(--edge-x)}
+    &[data-orders] > .sb-hud {--beside:calc(var(--battle-edge) + var(--orders-width) + 10px)}
+    &[data-has-section][data-has-section] > .sb-hud {--beside:calc(var(--edge-x) + 340px)}
+    &[data-sheet=course] > .sb-hud {--beside:calc(var(--edge-x) + 430px)}
+    &[data-board] > .sb-hud {--beside:calc(var(--edge-x) + var(--board-width) + 10px)}
     & > .sb-hud {
       left:var(--beside);translate:none;justify-items:start;max-width:min(440px,100% - var(--beside) - 150px);
     }

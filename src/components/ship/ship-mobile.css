@@ -62,7 +62,7 @@
   .sd-console:not([data-expanded]) .sd-route small { display:flex; font-size:9px; letter-spacing:.06em; }
   .sd-console:not([data-expanded]) .sd-route > i { display:block; width:25px; font-size:14px; }
   .sd-console:not([data-expanded]) .sd-station, .sd-console:not([data-expanded]) .sd-numbers,
-  .sd-console:not([data-expanded]) .sd-progress > * { display:none; }
+  .sd-console:not([data-expanded]) .sd-progress > :where(div,input) { display:none; }
   .sd-console:not([data-expanded]) .sd-actions { display:flex; gap:5px; align-items:center; }
   .sd .sd-console:not([data-expanded]) .sd-actions > :is(button,select) {
     font-size:12px; width:auto; flex:none; padding:0 10px; min-height:38px; gap:5px;

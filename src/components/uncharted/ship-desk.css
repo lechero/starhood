@@ -3,7 +3,7 @@
    way back and the way out on its corners, a spoken line, the pages, and the
    cards of the harbour office. */
 @scope (:root) {
-.sd[data-hud][data-board]:has(> .uc-own) {--board-width:clamp(364px,30vw,456px)}
+.sd[data-hud][data-board] > .uc-own,.sd[data-hud][data-board][data-has-own] > .sb-hud {--board-width:clamp(364px,30vw,456px)}
 .sd[data-hud] > .am-board.uc-own {
   --rim:#c6c3bb36;--panel:linear-gradient(112deg,#23262ce6,#141519ed);--line:#d3d0c824;
   border:1px solid #c3c0b96b;border-radius:20px;isolation:isolate;

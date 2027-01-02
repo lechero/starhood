@@ -1,4 +1,6 @@
 @scope (:root) {
+/* The sheet keeps its height to itself (admiral-hud.css). The plot inside has it under this name. */
+.uc-course {--course-size:var(--sheet-size)}
 .uc-profile {
   display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;
   --axis:47px;--span:27%;--plot-height:clamp(140px,100dvh - 670px,362px);
@@ -162,7 +164,7 @@
     & .uc-course-body,& .uc-maneuvers {gap:3px}
     & .uc-course-check {padding-block:3px;margin:0}
     & .uc-course-caution {font-size:11px;padding:3px 4px}
-    & .uc-profile {--plot-height:clamp(104px,var(--sheet-size) - 302px,128px)}
+    & .uc-profile {--plot-height:clamp(104px,var(--course-size) - 302px,128px)}
     & .uc-trace-end {height:29px}
     & .uc-profile .uc-profile-tools {height:36px}
     & .uc-trace-phase > span {gap:1px}
@@ -174,7 +176,7 @@
 @media (max-height:520px) and (orientation:landscape),(max-height:799px) and (orientation:portrait) {
   .uc-course-body:has(.uc-maneuvers):not(:has(.uc-paths)) .uc-burn-plan {order:-1}
   .uc-maneuvers .uc-profile {order:-1}
-  .uc-profile {--plot-height:clamp(106px,var(--sheet-size,312px) - 213px,144px)}
+  .uc-profile {--plot-height:clamp(106px,var(--course-size,312px) - 213px,144px)}
   .uc-trace-phase > span {gap:1px}
   .uc-trace-phase > span strong {font-size:11px}
   .uc-trace-phase > span b {font-size:11px}

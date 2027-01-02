@@ -63,6 +63,7 @@
 .ad-camera {display:none}
 /* The same fan ashore, from the same key. */
 .sd[data-hud] .uc-view-key[data-tool] {anchor-name:--view-key}
+.sd[data-hud] .am-zoom :is(.ad-ruler,.ad-options,.ad-presets) {--rail-bottom:inherit}
 .sd[data-hud]:is([data-has-dock],[data-has-town]) .am-zoom .ad-options {
   --size:54px;--reach:134px;--step:24deg;--sill:30px;--rim:12px;
   /* From the middle of View to the middle of the fan. */
@@ -126,8 +127,9 @@
     &[aria-disabled=true] {filter:saturate(.2);opacity:.55}
   }
   .ad-more {--ink:#c6aeff}
+  /* The rail keeps its measures to itself: the way back asks for them, step by step. */
   .ad-back {
-    position:fixed;height:var(--key);bottom:var(--rail-bottom);right:calc(var(--edge-x) + var(--key) + 8px);
+    --rail-bottom:inherit;position:fixed;height:var(--key);bottom:var(--rail-bottom);right:calc(var(--edge-x) + var(--key) + 8px);
     border:var(--rim-line,var(--key-rim));border-radius:50%;background:var(--key-glass)
   }
   &:not([data-open]) {
