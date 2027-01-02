@@ -1,12 +1,15 @@
+import { deepNeed, SPARE } from './deep-space';
 import { engineer } from './engineering';
 import { engineIn, engineList, lit, shedOf, type Engine, type Needs } from './engines';
-import { engineOutlook, lineOutlook, markOutlook, nextTrip, paysBack, tripOf } from './forecast';
+import { engineOutlook, lineOutlook, markOutlook, nextTrip, paysBack, tripOf, worldOf } from './forecast';
+import { massOf } from './game';
 import { goodsNames } from './goods';
+import { leg } from './legs';
 import { goodsIn } from './rooms';
-import { cr, lineIds, type EngineId, type Game, type LineId, type TownId } from './types';
+import { cr, lineIds, townIds, type EngineId, type Game, type LineId, type TownId } from './types';
 import { lines, offerOf, sheet } from './upgrades';
 import { engineOffer, markOffer, needHold } from './yard';
-import { towns } from './towns';
+import { dateOf, towns, USUAL_JD } from './towns';
 
 // What Pip and the engineer say about the engines. The engineer talks of the
 // work: what it is to keep one running. Pip talks of the captain's money and
@@ -164,8 +167,27 @@ export function engineCounsel(game: Game, town: TownId): Counsel<EngineId> {
   return { text: game.purse - game.owed < cheapest + KEEP ? 'None of these is for us yet, Captain. The pair she has will do, and looking is free.' : 'The pair she has will do for now, Captain.' };
 }
 
-/** The line Pip would take next here: what earns its price back soonest, or else what helps most on the lane. */
+const daysTo = (game: Game, from: TownId, to: TownId) => leg(towns[from].world, towns[to].world, dateOf(game) ?? USUAL_JD, 1, massOf(game).pace).days;
+/** The nearest port her stores do not last to. */
+function outOfReach(game: Game, town: TownId) {
+  const limit = sheet(game).provisionsDays;
+  return townIds.filter((to) => to !== town).map((to) => ({ to, days: daysTo(game, town, to) })).filter((t) => t.days * SPARE > limit).sort((a, b) => a.days - b.days)[0];
+}
+/** What the next trip asks of her that she does not have, and how to come by it here. */
+function tripCounsel(game: Game, town: TownId): Counsel<LineId> | undefined {
+  const to = nextTrip(game, town);
+  const need = deepNeed(game, { way: worldOf(to), world: towns[to].world, days: daysTo(game, town, to) });
+  if (!need) return undefined;
+  const { line, why } = need, offer = offerOf(game, town, line), name = (offer.late?.name ?? lines[line].name).toLowerCase();
+  const lacks = offer.hold ?? needHold(game, offer.late?.needs), short = offer.price! + KEEP - (game.purse - game.owed);
+  if (lacks) return { text: why + ' ' + (offer.hold ? name[0].toUpperCase() + name.slice(1) + ' would answer that, and this yard can’t fit it.' : 'For ' + name + ' the yard wants ' + goodsWords(offer.late!.needs.goods ?? {}) + '. Let’s bring them.') };
+  if (short > 0) return { text: why + ' I’d save for this, Captain: ' + name + ', for ' + cr(offer.price!) + '.' };
+  return { pick: line, text: why + ' I’d take this before anything else, Captain: ' + name + ', for ' + cr(offer.price!) + '.' };
+}
+/** The line Pip would take next here: what the next trip cannot do without, then what earns its price back soonest, or else what helps most on the lane. */
 export function lineCounsel(game: Game, town: TownId): Counsel<LineId> {
+  const trip = tripCounsel(game, town);
+  if (trip) return trip;
   const offers = lineIds.flatMap((id) => {
     const { next, hold, price, late } = offerOf(game, town, id);
     if (!next || hold || needHold(game, late?.needs) || game.purse - game.owed - price! < KEEP) return [];
@@ -177,6 +199,12 @@ export function lineCounsel(game: Game, town: TownId): Counsel<LineId> {
   const quick = offers.reduce((a, b) => (b.trips < a.trips ? b : a));
   if (quick.trips <= 12)
     return { pick: quick.id, text: 'I’d take this next, Captain: ' + quick.name.toLowerCase() + ', for ' + cr(quick.price) + '. ' + (quick.trips === 1 ? 'One full trip' : quick.trips + ' full trips') + ' to ' + quick.look.way + (quick.trips === 1 ? ' earns' : ' earn') + ' it back, and nothing else here does that sooner.' };
+  // With all of that paid for, what is left is to go farther, and to come home with the bells she left with.
+  const offered = (id: LineId) => offers.find((o) => o.id === id), garden = offered('provisions'), rain = offered('cooling');
+  const far = garden && outOfReach(game, town);
+  if (far) return { pick: 'provisions', text: 'Our stores last ' + sheet(game).provisionsDays + ' days, Captain, and ' + towns[far.to].name + ' is ' + Math.round(far.days) + ' away. I’d take ' + garden.name.toLowerCase() + ', for ' + cr(garden.price) + ', and go and look.' };
+  if (rain?.name === lines.cooling.late!.name && engineIn(game).wear > 1)
+    return { pick: 'cooling', text: 'The ' + engineIn(game).name + ' eats its own bells, Captain. I’d take ' + rain.name.toLowerCase() + ', for ' + cr(rain.price) + ': they wear 40% slower behind them.' };
   const safe = offers.reduce((a, b) => (b.odds / b.price > a.odds / a.price ? b : a));
   if (safe.odds > 0) return { pick: safe.id, text: 'What earns money, we have. For the lane I’d take this next, Captain: ' + safe.name.toLowerCase() + ', for ' + cr(safe.price) + '.' };
   return { text: 'There’s nothing here I’d miss, Captain. I’ve looked twice.' };

@@ -132,8 +132,8 @@ describe('the fourth tier, which money alone does not buy', () => {
   const game = (id: LineId, more: Partial<Game> = {}): Game => ({ ...ok(payBerth(lying('highport'))), purse: 200_000, upgrades: { [id]: 3 }, ...more });
   const house = { name: 'X', founded: 0, account: 0, lines: [], books: [] } as unknown as Game['company'];
   const slip = [{ site: 'bluff', state: 'claimed', price: 0, gallery: { bays: [{ id: 'slip', since: 0, ready: 0 }], store: {} } }] as unknown as Game['deeds'];
-  it('is on three lines, goes further than the third and costs more than any tier', () => {
-    expect(late).toEqual(['tanks', 'frame', 'cabins']);
+  it('is on six lines, goes further than the third and costs more than any tier', () => {
+    expect(late).toEqual(['tanks', 'provisions', 'frame', 'cabins', 'cooling', 'sickbay']);
     for (const id of late) {
       const line = lines[id], { step, price, needs, mass } = line.late!;
       expect(topOf(line)).toBe(4);

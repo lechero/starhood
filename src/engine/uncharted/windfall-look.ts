@@ -58,7 +58,7 @@ export type DressLine = (typeof dressLines)[number];
 /** The tier of every line that shows, none left out. */
 export type Dress = Record<DressLine, Tier>;
 /** The lines with a fourth tier, of which there is one. */
-export const lateLines: readonly DressLine[] = ['tanks', 'frame', 'cabins'];
+export const lateLines: readonly DressLine[] = ['tanks', 'provisions', 'frame', 'cabins', 'cooling', 'sickbay'];
 export function dressOf(look: Pick<WindfallLook, 'upgrades'>): Dress {
   const tier = (line: DressLine): Tier => Math.max(0, Math.min(lateLines.includes(line) ? 4 : 3, Math.floor(look.upgrades?.[line] ?? 0))) as Tier;
   return Object.fromEntries(dressLines.map((line) => [line, tier(line)])) as Dress;

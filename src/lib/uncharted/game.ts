@@ -9,6 +9,7 @@ import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { companyDue, settleCompany } from './company-clock';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
+import { doseAt } from './deep-space';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
 import { burnerOf } from './engines';
 import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
@@ -202,6 +203,7 @@ export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
   if (days > aboard + 0.25)
     return 'You are short ' + daysOf(Math.ceil(days - aboard)) + ' of provisions for ' + (townOn(ask.to)?.name ?? worldName(ask.to)) +
       '. On short rations every skill counts one lower.';
+  if (doseAt(game, ask.to) && !game.dose) return 'No storm shelter aboard. Near Jupiter everybody takes a dose: every skill counts one lower until she berths somewhere else.';
   const waiting = game.jobs.filter((j) => !j.loaded && j.from === game.call?.town);
   if (waiting.length) return waiting[0].title + ' is taken and not loaded. It is still on the quay.';
   const from = townOn(ask.from)?.id, to = townOn(ask.to)?.id;
@@ -258,7 +260,9 @@ function moorAt(game: Game, stop: WayStation, sailed: boolean): Game {
 }
 
 function comeIn(game: Game, town: TownId | undefined, world: string, sailed: boolean): Game {
-  let next: Game = { ...clearLane(endAtPort(game)), short: false, meeting: undefined, quiet: undefined };
+  const dose = doseAt(game, world);
+  let next: Game = { ...clearLane(endAtPort(game)), short: false, dose, meeting: undefined, quiet: undefined };
+  if (dose && !game.dose) next = note(next, say.log('dose'));
   next = crossed(next, world);
   const stop = stopAt(next, world);
   if (stop) return moorAt(next, stop, sailed);

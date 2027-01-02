@@ -15,7 +15,7 @@ export function EngineMarks(props: { game: Game; town: TownId; offer: NonNullabl
   const missing = () => props.offer.mark.price - props.game.purse;
   const trip = createMemo(() => markOutlook(props.game, props.town).line);
   return (
-    <section class="uc-mark" aria-label={'Work it up: ' + props.offer.mark.name}>
+    <section class="uc-workup" aria-label={'Work it up: ' + props.offer.mark.name}>
       <div class="uc-tier-step">
         Step {props.offer.done} of {props.offer.of}
         <For each={Array.from({ length: props.offer.of }, (_, i) => i + 1)}>{n => <i data-fitted={n <= props.offer.done} data-next={n === props.offer.done + 1} />}</For>
@@ -25,8 +25,8 @@ export function EngineMarks(props: { game: Game; town: TownId; offer: NonNullabl
         <For each={markChanges(props.offer.from, props.offer.to)} keyed={change => change.label}>{change => <div><dt>{change().label}</dt><dd>{change().from} → <b>{change().to}</b></dd></div>}</For>
       </dl>
       <p>{props.offer.mark.word}</p>
-      <Show when={trip()}>{line => <p class="uc-mark-trip">{line()}</p>}</Show>
-      <ul class="uc-mark-goods" aria-label="What the yard puts into it">
+      <Show when={trip()}>{line => <p class="uc-workup-trip">{line()}</p>}</Show>
+      <ul class="uc-workup-goods" aria-label="What the yard puts into it">
         <For each={goodsIn(props.offer.mark.goods)}>{goods => {
           const has = () => Math.min(ownPods(props.game, goods), props.offer.mark.goods[goods]!);
           return <li data-met={has() >= props.offer.mark.goods[goods]!}><Icon name="pod" size={15} /> {goodsNames[goods]} <b>{has()} / {props.offer.mark.goods[goods]}</b></li>;

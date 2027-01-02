@@ -156,7 +156,7 @@ export function rooms(game: PlanGame): Room[] {
     {
       id: 'sick-bay', deck: 'main', state: added('sickbay', 1), name: 'Sick bay', label: 'Sick bay',
       line:
-        t('sickbay') ? many(step('sickbay', t('sickbay')), 'bed') + ' in the nose of the cabin. Fares pay ' + Math.round(step('sickbay', t('sickbay')) * BED_BONUS * 100) + '% more, and short rations cost the crew nothing at their desks.'
+        t('sickbay') ? many(step('sickbay', t('sickbay')), 'bed') + ' in the nose of the cabin. Fares pay ' + Math.round(step('sickbay', t('sickbay')) * BED_BONUS * 100) + '% more, and short rations cost the crew nothing at their desks.' + (t('sickbay') > 3 ? ' Under it is the storm shelter, with water in its walls: no dose at Jupiter.' : '')
         : 'A yard adds a sick bay in the nose of the cabin, with a bed.',
       count: step('sickbay', Math.max(1, t('sickbay'))), unit: 'beds',
     },
@@ -196,8 +196,8 @@ export function rooms(game: PlanGame): Room[] {
     },
     {
       id: 'garden', deck: 'lower', state: added('provisions', 3), name: 'Garden blister', label: 'Garden',
-      line: (t('provisions') >= 3 ? 'A garden under glass, below the store modules: ' : 'The third tier of Provisions is a garden under glass: ') + (step('provisions', 3) - step('provisions', 2)) + ' days more.',
-      count: step('provisions', 3) - step('provisions', 2), unit: 'days',
+      line: (t('provisions') > 3 ? 'A garden under glass below the store modules, and a glass house down each side of them: ' + (step('provisions', 4) - step('provisions', 2)) + ' days more.' : (t('provisions') >= 3 ? 'A garden under glass, below the store modules: ' : 'The third tier of Provisions is a garden under glass: ') + (step('provisions', 3) - step('provisions', 2)) + ' days more.'),
+      count: step('provisions', Math.max(3, t('provisions'))) - step('provisions', 2), unit: 'days',
     },
     {
       id: 'tanks', deck: 'lower', state: 'fitted', name: 'Tanks', label: 'Tanks',
@@ -245,7 +245,7 @@ export function rooms(game: PlanGame): Room[] {
     },
     {
       id: 'reactor', deck: 'lower', state: 'fitted', name: 'Reactor room', label: 'Reactor',
-      line: 'Power at ' + s.power + '% of what she was built with. A shield and plating together want more.' + (t('cooling') ? ' Her coolers shed heat at ' + step('cooling', t('cooling')) + '%.' : ''),
+      line: 'Power at ' + s.power + '% of what she was built with. A shield and plating together want more.' + (t('cooling') ? ' Her coolers shed heat at ' + step('cooling', t('cooling')) + '%.' : '') + (t('cooling') > 3 ? ' The rain between her wings spares the bells: they wear 40% slower.' : ''),
       count: s.power, unit: '% power',
     },
     {

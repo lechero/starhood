@@ -828,15 +828,26 @@ What the last four do:
 - A **sick bay** is worth 5% more on a fare for every bed, and short rations no longer cost the crew a point at their desks.
 - The **cargo arm** loads and unloads in less time: at tier 3 in a third of it.
 
-Three lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
+Six lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
 
 | | Line | Goes to | Price | Asks for |
 | --- | --- | --- | --- | --- |
 | Slip-built tanks | Tanks | 30 t | 42,000 cr · +1,300 kg · 120 h | a slip of our own |
+| The long garden | Provisions | 540 days | 46,000 cr · +1,500 kg · 120 h | 8 pods of water ice, 12 pods of glass |
 | Belt-metal prow | Frame | 180 hull points | 45,000 cr · +1,900 kg · 120 h | 16 pods of metals, 4 pods of heat tiles |
 | The saloon | Cabins | 16 cabins | 48,000 cr · +900 kg · 120 h | the rank “A house” |
+| Rain wings | Cooling | 450 % cooling | 44,000 cr · +700 kg · 120 h | 14 pods of hard alloy |
+| The storm shelter | Sick bay | 6 beds | 42,000 cr · +2,200 kg · 120 h | 6 pods of water ice, 12 pods of plastics |
 
 Goods it asks for come out of our own hold, and the yard keeps them. A slip has to stand at work in one of our bases, wherever that is.
+
+Three of them are for the worlds beyond the belt:
+
+- **The long garden** is what takes her there. Days set the limit out there, not fuel: Saturn is 78 to 320 days from Ceres and Uranus 200 to 600, by the engine and the date, and the old garden feeds her for 260.
+- **The storm shelter** is for Jupiter. Its belts of radiation are real, and the strongest of any planet. Without a shelter everybody aboard takes a dose on the way in: every desk works one skill point lower until she berths at a port away from Jupiter. The course page says so before she leaves. Water and plastic do stop such radiation best for their weight. How much a crew feels of one day in it is the game’s.
+- **Rain wings** throw hot oil from the tip of each radiator and catch it again on a rail farther out. Such radiators have been tried on the ground and never flown. Her bells wear 40% slower behind them, which an engine such as the Hotfoot or the Bonfire feels most.
+
+Under **Refits** Pip names the one the next trip cannot do without, before anything that only earns money: more stores when the days are more than she carries, the shelter when the trip goes to Jupiter. Where the yard wants goods for it, Pip says which to bring.
 
 ### Engines
 

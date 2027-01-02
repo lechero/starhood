@@ -45,7 +45,7 @@ import type { Dress, Hurt } from './windfall-look';
 //
 //   drive       sleeves on the bells, then a second radiator pair under the first (another engine: engine-bells.ts)
 //   tanks       saddle tanks on the top chord, forward of the gun tub and then aft, last a long pair under the spine
-//   provisions  store modules under the keel behind the cabin, then a garden under them
+//   provisions  store modules under the keel behind the cabin, then a garden under them, last a glass house down each side
 //   frame       ribs along the spine, doubled plates on the brow, a belt round the stern, last a prow of belt metal
 //   gun mounts  a ring on the foredeck, one under the cabin, one at the fore end of the after deck
 //   reactor     a housing under the stern between the cradles, then its radiators
@@ -55,8 +55,8 @@ import type { Dress, Hurt } from './windfall-look';
 //   lines       a workshop blister on the starboard wall, longer, then one to port
 //   bunker      bins on the after deck to starboard, a second row, then to port
 //   computer    a star tracker on the brow to port, one to starboard, a dish on the roof behind the mast
-//   cooling     coolers along the roots of the radiators, a header along each tip, pipes over both faces
-//   sick bay    a white module on the port cheek, a longer one, one to starboard
+//   cooling     coolers along the roots of the radiators, a header along each tip, pipes over both faces, last a rail beyond the tips and hot rain between
+//   sick bay    a white module on the port cheek, a longer one, one to starboard, last a round shelter under the keel
 //   cargo arm   lamps along its outer rail, a parts crane on the after deck, a second one
 
 const { cabin, stern, section } = magpieBodies;
@@ -241,6 +241,27 @@ function provisions(c: Ctx, tier: number) {
       { seg: 12 },
     );
   for (const s of [161.8, 165.5, 169.2]) c.b.box(at(s), 0, -13.38, 1.6, 0.9, 0.2, green, 1.4);
+  if (tier < 4) return;
+  // The long garden: a glass house down each side of the stores, on under the racks behind them.
+  const house = { y: 8.9, z: -9.4, r: 2.6, from: 137, to: 175 };
+  for (const side of sides) {
+    const y = side * house.y;
+    drum(c, house.from, house.to, y, house.z, house.r, glass, { seg: 12, head: 2.4, glow: 0.4 });
+    for (let s = house.from + 3; s < house.to - 2; s += 4)
+      turn(c, y, house.z, [[s - 0.2, house.r - 0.04], [s - 0.2, house.r + 0.2], [s + 0.2, house.r + 0.2], [s + 0.2, house.r - 0.04]], white, { seg: 12 });
+    // The beds: a green one in every bay, low on the outer side where the lamps shine through.
+    for (let s = house.from + 5; s < house.to - 3; s += 4)
+      for (const a of [-0.35, -1.05, -1.75])
+        c.b.box(at(s), y + side * Math.cos(a) * (house.r + 0.02), house.z + Math.sin(a) * (house.r + 0.02), 2.3, 0.3, 0.3, green, 1.3);
+    // The walk along the top, and the ways in from the stores.
+    slab(c, house.from + 1, house.to - 1, y, 1.5, house.z + house.r - 0.1, house.z + house.r + 0.5, white, { round: 0.2, bevel: 0.2 });
+    for (const s of [159, 171]) tube(c, point(s, side * 5.6, -8.4), point(s, side * 7.2, -8.8), 1, white, { seg: 8 });
+  }
+  // What carries the part behind the stores: two beams across, hung from the spine.
+  for (const s of [140, 152.4]) {
+    slab(c, s - 0.6, s + 0.6, 0, 2 * house.y, house.z + house.r, house.z + house.r + 1, steel, { round: 0.2, bevel: 0 });
+    for (const side of sides) tube(c, point(s, side * 6.4, house.z + house.r + 0.8), point(s, side * 4.4, -4.2), 0.4, steel, { seg: 5 });
+  }
 }
 
 function frame(c: Ctx, tier: number, foredeckRing: boolean) {
@@ -526,6 +547,24 @@ function cooling(c: Ctx, tier: number) {
           tube(c, onRadiator(side, 0.05, s, face * 1.35), onRadiator(side, 0.95, s, face * 1.25), 0.36, ice, { glow: 0.25, seg: 5, open: true });
           for (const reach of [0.07, 0.93]) tube(c, onRadiator(side, reach, s, face * 0.2), onRadiator(side, reach, s, face * 1.4), 0.3, steel, { seg: 4, open: true });
         }
+    if (tier < 4) continue;
+    // The rain: hot drops thrown from the tip, and a rail farther out that catches them, lit where they land.
+    const out = 1.36;
+    for (const [s0, s1] of [[29.6, 37.4], [42.6, 49.4]]) {
+      tube(c, onRadiator(side, out, s0), onRadiator(side, out, s1), 0.9, white, { seg: 8 });
+      tube(c, onRadiator(side, out - 0.036, s0 + 0.4), onRadiator(side, out - 0.036, s1 - 0.4), 0.3, amber, { seg: 4, glow: 1.2 });
+      for (const s of [s0 + 0.5, s1 - 0.5]) tube(c, onRadiator(side, 1, s), onRadiator(side, out, s), 0.34, steel, { seg: 5, open: true });
+      for (let s = s0 + 1.5, k = 0; s < s1 - 1; s += 1.05, k++) {
+        tube(c, onRadiator(side, 1, s), onRadiator(side, out, s), 0.06, amber, { seg: 3, glow: 0.5, open: true });
+        for (let drop = 0; drop < 4; drop++) {
+          const reach = 1.045 + 0.07 * (drop + ((k * 3) % 5) / 6);
+          tube(c, onRadiator(side, reach, s), onRadiator(side, reach + 0.032, s), 0.15, amber, { seg: 3, glow: 1.5 - 0.22 * drop });
+        }
+      }
+    }
+    // The pump that sends it round again.
+    tube(c, onRadiator(side, out, 37.2), onRadiator(side, out, 42.8), 0.4, silver, { seg: 6 });
+    c.b.box(...onRadiator(side, out, 40), 2.6, 1.5, 1.5, slate);
   }
 }
 
@@ -545,6 +584,18 @@ function sickbay(c: Ctx, tier: number) {
   };
   if (tier >= 1) module(1, tier >= 2 ? 225 : 220);
   if (tier >= 3) module(-1, 225);
+  if (tier < 4) return;
+  // The storm shelter: a round room under the keel, between the two bands of cabins, with its water standing in the walls.
+  const s = 190, top = keel(s), r = 3.7;
+  spin(c, s, 0, top, [[r, 1], [r, -3.5], [r - 0.9, -4.3], [0, -4.3]], white, { seg: 16 });
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) * Math.PI) / 6, [x, y] = [at(s) + (r + 0.15) * Math.cos(a), (r + 0.15) * Math.sin(a)];
+    tube(c, [x, y, top - 0.5], [x, y, top - 3.1], 0.62, ice, { seg: 6, glow: 0.55 });
+  }
+  for (const z of [-0.35, -3.3]) spin(c, s, 0, top + z, [[r + 0.5, 0.25], [r + 0.9, 0.2], [r + 0.9, -0.2], [r + 0.5, -0.25]], slate, { seg: 16 });
+  c.b.box(at(s), 0, top - 4.4, 2.2, 2.2, 0.3, c.paint);
+  c.b.box(at(s), 0, top - 4.6, 1.3, 0.4, 0.2, green, 1.2);
+  c.b.box(at(s), 0, top - 4.6, 0.4, 1.3, 0.2, green, 1.2);
 }
 
 /** The parts cranes of the arm line: where each stands on the after deck, and where its hook hangs. Hull units. */

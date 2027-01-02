@@ -131,6 +131,7 @@ export const gameSchema = v.object({
   ledger: v.array(v.object({ at: n, kind: v.picklist(ledgerKinds), text, amount: n })),
   provisions: count,
   short: v.boolean(),
+  dose: v.optional(v.literal(true)),
   hull: count,
   hold: v.array(v.object({ goods, pods: count, job: v.optional(id), cost: v.optional(count) })),
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),

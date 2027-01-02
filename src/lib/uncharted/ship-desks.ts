@@ -111,7 +111,7 @@ export const holed = (game: Game) => game.hull < sheet(game).hullPoints / 2;
 /** A desk with something that will not wait: the pod on the ring carries the same lamp as a counter's. */
 export const waitsAt = (game: Game, seat: SeatId): boolean => seat === 'engineer' ? holed(game) || !!humCard(game)
   : seat === 'operations' ? forHere(game).length > 0 || warnings(game).length > 0 || pressing(alerts(game)).length > 0
-  : seat === 'crew' && !!game.short;
+  : seat === 'crew' && (!!game.short || !!game.dose);
 
 /** What only the deck knows, for somebody to speak about. */
 export interface Sight {
@@ -189,6 +189,7 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
       return game.deeds.length ? 'We hold ' + many(game.deeds.length, 'claim') + ' out here.' : 'Let’s find a rock that is worth the drill.';
     case 'crew':
       if (game.short) return 'We’re on short rations, Captain. Everybody feels it.';
+      if (game.dose) return 'Jupiter gave us all a dose, Captain. It wears off at the next port that isn’t here.';
       return own();
     case 'log': {
       const order = nextOrder(game);

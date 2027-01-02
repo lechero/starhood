@@ -621,6 +621,8 @@ export interface Game {
   /** Provisions aboard, in days for one head. */
   provisions: number;
   short: boolean;
+  /** Everybody aboard has had a dose at Jupiter: see `deep-space.ts`. */
+  dose?: true;
   hull: number;
   hold: Lot[];
   cabins: Party[];
