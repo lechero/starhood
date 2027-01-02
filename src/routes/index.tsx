@@ -35,7 +35,9 @@ export default function Home() {
       <Link rel="preload" as="image" href="/highport.webp" media={`not all and ${UPRIGHT}`} fetchpriority="high" />
       <section class="vm-sky" aria-label="Void Mogul">
         <div ref={curtain} class="vm-curtain">
+          <i class="vm-above" aria-hidden="true" />
           <HighportDock arrival={arrival} />
+          <i class="vm-below" aria-hidden="true" />
           <div class="vm-launch">
             <Star id="vm-flash" />
             <Wordmark />

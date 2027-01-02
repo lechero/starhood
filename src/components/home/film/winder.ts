@@ -75,8 +75,9 @@ export function wind(reel: Reel) {
     };
   });
   const lifted = [
-    reel.curtain,
-    ...reel.curtain.querySelectorAll<HTMLElement>('.vm-highport, .vm-horizon, .vm-star, .vm-launch > *, .vm-letter'),
+    ...reel.curtain.querySelectorAll<HTMLElement>(
+      '.vm-above, .vm-highport, .vm-below, .vm-horizon, .vm-star, .vm-launch > *, .vm-letter',
+    ),
   ];
   const sailed = reel.bar.querySelector<HTMLElement>('.vm-sailed')!,
     courier = reel.bar.querySelector<HTMLElement>('.vm-courier')!,

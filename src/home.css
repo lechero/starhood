@@ -44,9 +44,9 @@
 .vm-highport img { object-fit: cover; object-position: var(--at); }
 .vm-highport canvas { opacity: 0; transition: opacity .45s ease; }
 .vm-highport canvas.vm-live { opacity: 1; }
-.vm-curtain::after {
-  content: '';
-  position: absolute;
+/* The sky above the dock, and the shade at its foot. */
+.vm-above, .vm-below { position: absolute; }
+.vm-below {
   z-index: -1;
   inset: auto 0 -1px;
   height: 18%;
@@ -240,9 +240,9 @@
   background: none;
 }
 .vm-filming .vm-curtain:not(.vm-away) :is(.vm-launch, .vm-horizon) { pointer-events: auto; }
-/* How far the dock is out of the way. Whatever moves with it is told by itself, so that nothing under it is worked out again. */
+/* How far the dock is out of the way. Whatever moves with it is told by itself, so that nothing under it is worked out again.
+   So nothing may ask for it with `--lift: inherit`: WebKit, and with it every browser on an iPhone, does not pass on a new value. */
 @property --lift { syntax: '<number>'; inherits: false; initial-value: 0; }
-.vm-filming .vm-curtain::before, .vm-filming .vm-curtain::after { --lift: inherit; }
 /* The dock sinks, and comes nearer as it does. Its sky is gone before the Earth of the film comes up there. */
 .vm-filming .vm-highport {
   opacity: calc(4 - var(--lift, 0) * 4.8);
@@ -254,7 +254,7 @@
   will-change: transform, opacity;
 }
 .vm-filming .vm-gone { visibility: hidden; }
-.vm-filming .vm-curtain::after { bottom: calc(100svh - 100lvh - 1px); height: calc(18% + 100lvh - 100svh); opacity: calc(1 - var(--lift, 0) * 2.4); }
+.vm-filming .vm-below { bottom: calc(100svh - 100lvh - 1px); height: calc(18% + 100lvh - 100svh); opacity: calc(1 - var(--lift, 0) * 2.4); }
 .vm-filming .vm-horizon { opacity: calc(1 - var(--lift, 0) * 6); }
 /* The title comes at the reader and goes by on both sides. */
 /* A filter would be worked out again at every size. */
@@ -444,7 +444,7 @@
     mask-image: linear-gradient(transparent, black 26%, black 73%, #000b 82%, #0005 92%, transparent);
     transform: translateY(calc(var(--lift, 0) * 110%)) scale(calc(1 + var(--lift, 0) * .4));
   }
-  .vm-filming .vm-curtain::after { display: none; }
+  .vm-filming .vm-below { display: none; }
 }
 @media (min-aspect-ratio: 2/1) {
   /* Low enough to see the ship in her berth. The elbow of the gantry comes up behind the words now and then. */
@@ -453,20 +453,18 @@
 }
 @media (max-aspect-ratio: 1/1) {
   /* Continue the sky above the shorter, bottom-aligned portrait crop. */
-  .vm-curtain::before {
-    content: '';
-    position: absolute;
+  .vm-above {
     z-index: -3;
     inset: 0;
     background: url('/highport-plate.webp') center top / 180svh auto no-repeat;
     opacity: calc(1 - var(--lift, 0) * 3.4);
   }
   /* What the dock hides at first is the same dock again, further down. It must not show when that one sinks. */
-  .vm-filming .vm-curtain::before { mask-image: linear-gradient(black 42%, transparent 54%); }
+  .vm-filming .vm-above { mask-image: linear-gradient(black 42%, transparent 54%); }
 }
 /* The same sky, cut out for a phone (scripts/homepage-phone-pictures.ts). */
 @media (max-aspect-ratio: 2/3) {
-  .vm-curtain::before { background-image: url('/highport-sky-phone.webp'); background-size: 71.053svh auto; }
+  .vm-above { background-image: url('/highport-sky-phone.webp'); background-size: 71.053svh auto; }
   .vm-highport { background-image: url('data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAwBQCdASoUABMAPuFYpE2opSOiN/qoARAcCUAWICAHP/gPA8tFo+aY9ZCfs35DFTvIAAD+9BzMRvhtLrCkt1M35G3ssJbIjubVBsHfqziaoFnZ9Yh/ktrEadbkGFuiZx9LBgypXAd/OxBIcoJ7y3L3oGsNjy1INP8BF9CDcJVbSxqIvulU2r+q82T1k32kocO3OAAA'); }
 }
 @media (max-height: 530px) and (orientation: landscape) {
