@@ -25,6 +25,7 @@ import { makeBase, worksOf } from './base-works';
 import { makePlume } from './comet-tail';
 import { companyCraft, type CompanyCraft } from './company-craft';
 import { roadsOff } from './company-places';
+import { cradleShot, DOCK_AT } from './fab-dock';
 import { makeLake, soil, soilLight, soilMesh, soilSteps } from './moon-soil';
 import { CYCLE, hopAt, makeHopper, makePads, makeRail, makeRound, makeRover, makeSpray } from './moon-works';
 import { clamp, ease } from './rock-ground';
@@ -278,6 +279,7 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
     if (to === 'plain') return { at: target.set(-8, 24, 12), az: -0.3, polar: 1.385, range: s.based ? 262 : 190 };
     if (to === 'slip' && s.slip) return { at: target.set(0, s.slip.place.y, s.slip.place.floor - top + s.slip.place.height * 0.46), az: -0.62, polar: 1.34, range: s.slip.place.height * 1.62 };
     if (to === 'slip') to = 'works';
+    if (to === 'cradle') return { ...cradleShot, at: target.set(DOCK_AT[0], DOCK_AT[1], DOCK_AT[2] + 4.4) };
     if (bare && to === 'works') return { at: target.set(0, 0, 7), az: -0.45, polar: 1.44, range: 62 };
     if (to === 'works' || to === 'shaft') return { at: target.set(0, 0, 15), az: to === 'works' ? -0.3 : 0.34, polar: 1.46, range: to === 'works' ? 92 : 78 };
     const { at, out } = s.form.door(to), level = to === 'watch' ? 6 : to === 'dock' ? 3 : 1;

@@ -1,34 +1,41 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { bays } from '~/lib/uncharted/bays';
-import { chains, tradeOf, type Buyer, type Chain, type StepState } from '~/lib/uncharted/company-chains';
+import { chains, type Buyer, type Chain, type StepState } from '~/lib/uncharted/company-chains';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { swingSign } from '~/lib/uncharted/market';
 import { freightOf } from '~/lib/uncharted/port-kit';
-import { cr, daysOf, type Deed, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { cr, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import './chains.css';
 
 // What becomes what. A road of pictures for every finished good, each ringed by
-// how far we are with it, and for a base what it makes, lacks and for whom.
+// how far we are with it. What one base does of it is in `PlantView.tsx`.
 
 const stateWords: Record<StepState, string> = { ours: 'we make it', slow: 'our plant waits', coming: 'its plant is on order', bought: 'sold at a port we know', none: 'not ours yet' };
 const rate = (pods: number) => String(Math.round(pods * 10) / 10 || Math.round(pods * 100) / 100);
 
-/** Every finished good from the rock up. */
+/** Every finished good as a tile, ringed by how far we are with it, and the road to the one that is picked. */
 export function Chains(props: { game: Game }) {
   const list = createMemo(() => chains(props.game));
+  const [picked, pick] = createSignal<GoodsId>();
+  const open = createMemo(() => list().find((chain) => chain.goods === picked()) ?? list().find((chain) => !chain.done) ?? list()[0]);
+  const state = (chain: Chain): StepState => (chain.done ? 'ours' : chain.steps.at(-1)!.state);
   return (
     <section class="uc-supply uc-chains" data-part="chains">
       <header><Icon name="bases" size={22} /><div><h3>What becomes what</h3><small>From the rock to what the far ports pay for</small></div></header>
-      <ul><For each={list()} keyed={(chain) => chain.goods}>{(chain) => <ChainCard chain={chain()} />}</For></ul>
-      <p class="uc-chain-key" aria-hidden="true"><i data-state="ours" />ours<i data-state="slow" />waits<i data-state="coming" />on order<i data-state="bought" />can be bought<i data-state="none" />not yet</p>
+      <div class="uc-chain-tiles" role="group" aria-label="Finished goods">
+        <For each={list()} keyed={(chain) => chain.goods}>{(chain) =>
+          <button aria-pressed={open()?.goods === chain().goods ? 'true' : 'false'} aria-label={goodsNames[chain().goods] + ': ' + stateWords[state(chain())]} onClick={() => pick(chain().goods)}><Node goods={chain().goods} state={state(chain())} /></button>
+        }</For>
+      </div>
+      <Show when={open()}>{(chain) => <Road chain={chain()} />}</Show>
     </section>
   );
 }
-function ChainCard(props: { chain: Chain }) {
+function Road(props: { chain: Chain }) {
   return (
-    <li data-done={props.chain.done}>
+    <div class="uc-chain-road" data-done={props.chain.done}>
       <div class="uc-chain-top">
         <strong>{goodsNames[props.chain.goods]}</strong>
         <Show when={props.chain.aDay > 0}><em>{rate(props.chain.aDay)} a day</em></Show>
@@ -42,8 +49,9 @@ function ChainCard(props: { chain: Chain }) {
           </li>
         }</For>
       </ol>
-      <Show when={props.chain.word}><p>{props.chain.word}</p></Show>
-    </li>
+      <p>{props.chain.word || 'All of it is ours, from the rock up.'}</p>
+      <p class="uc-chain-key" aria-hidden="true"><span><i data-state="ours" />ours</span><span><i data-state="slow" />waits</span><span><i data-state="coming" />on order</span><span><i data-state="bought" />can be bought</span><span><i data-state="none" />not yet</span></p>
+    </div>
   );
 }
 function Best(props: { best: Buyer }) {
@@ -55,36 +63,5 @@ function Node(props: { goods: GoodsId; state: StepState; by?: string; small?: bo
     <span class="uc-chain-node" data-state={props.state} data-small={!!props.small} role="img" aria-label={label()} title={label()}>
       <i><img src={freightOf(props.goods).small} alt="" /></i><Show when={!props.small}><small>{goodsNames[props.goods]}</small></Show>
     </span>
-  );
-}
-
-const SHOWN = 4;
-/** What this base makes and for whom, and what it lacks and who has it. */
-export function BaseTrade(props: { game: Game; deed: Deed }) {
-  const trade = createMemo(() => tradeOf(props.game, props.deed));
-  const [all, showAll] = createSignal(false);
-  const cut = <T,>(rows: T[]) => (all() ? rows : rows.slice(0, SHOWN));
-  return (
-    <Show when={trade().makes.length || trade().lacks.length}>
-      <section class="uc-co-part uc-base-trade">
-        <div>
-          <h4>Makes <span>a day</span></h4>
-          <ul>
-            <For each={cut(trade().makes)} keyed={(row) => row.goods} fallback={<li><small>Nothing that is left over</small></li>}>{(row) =>
-              <li><img src={freightOf(row().goods).small} alt="" /><span><b>{goodsNames[row().goods]}</b><Show when={row().to} fallback={<Show when={row().best} fallback={<small>No port we know buys it</small>}>{(best) => <Best best={best()} />}</Show>}><small>For {row().to}</small></Show></span><em data-sign="in">+{rate(row().aDay)}</em></li>
-            }</For>
-          </ul>
-        </div>
-        <div>
-          <h4>Lacks <span>a day</span></h4>
-          <ul>
-            <For each={cut(trade().lacks)} keyed={(row) => row.goods} fallback={<li><small>Nothing at all</small></li>}>{(row) =>
-              <li data-warn={row().days < 1}><img src={freightOf(row().goods).small} alt="" /><span><b>{goodsNames[row().goods]}</b><small>{row().from ? row().from + ' has it' : 'Nobody we know has it'} · {row().days < 1 ? 'none left' : daysOf(row().days) + ' left'}</small></span><em data-sign="out">−{rate(row().aDay)}</em></li>
-            }</For>
-          </ul>
-        </div>
-        <Show when={Math.max(trade().makes.length, trade().lacks.length) > SHOWN}><button class="uc-counter-action" data-quiet aria-expanded={all() ? 'true' : 'false'} onClick={() => showAll((on) => !on)}>{all() ? 'Show less' : 'Show all of it'}</button></Show>
-      </section>
-    </Show>
   );
 }

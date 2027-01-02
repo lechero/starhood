@@ -192,7 +192,7 @@ export const weekOfRivals = (game: Game, t: number): Game => flying(game).reduce
 
 /** Who else is after a contract, or nobody. It is settled the day it is offered, and the card says so. */
 export function rivalFor(game: Game, c: Contract): RivalId | undefined {
-  const after = flying(game).filter((r) => houses[r.id].likes.includes(c.of) && r.ships.length > 1 && (c.kind !== 'build' || r.rocks.length > 0));
+  const after = flying(game).filter((r) => houses[r.id].likes.includes(c.of) && r.ships.length > 1 && ((c.kind !== 'build' && c.kind !== 'piece') || r.rocks.length > 0));
   return after.length && roll(game.seed, c.id, 'rival') < 0.75 ? after[Math.floor(roll(game.seed, c.id, 'which') * after.length)].id : undefined;
 }
 export function rivalWins(game: Game, id: RivalId, c: Contract, t: number): Game {

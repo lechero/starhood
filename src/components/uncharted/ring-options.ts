@@ -1,6 +1,7 @@
 import { fresh, rumoursAt } from '~/lib/uncharted/bar';
 import { sellsParts } from '~/lib/uncharted/bases';
 import { metalKg } from '~/lib/uncharted/bench';
+import { askHere } from '~/lib/uncharted/fab-bench';
 import { engineWord, roundsWord } from '~/lib/uncharted/engine-desk';
 import { humCard } from '~/lib/uncharted/hum';
 import { captainOf } from '~/lib/uncharted/captains';
@@ -211,6 +212,9 @@ function refits(game: Game, page: PageId, dept: Dept): RingItem {
   return { key: page + '/refits', label: 'Refits', note: n ? n + ' fitted' : 'As built', title: 'Refits for ' + dept + ' · ' + (n ? n + ' fitted' : 'As she was built'), icon: 'yard', lamp: '#ffb170', thing: freightOf('machinery').small };
 }
 
+/** A captain in port asks for a part, and has no answer yet. */
+const asked = (game: Game) => !game.fab?.ask && !!askHere(game);
+const benchNote = (game: Game) => (asked(game) ? 'Somebody asks' : game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free');
 const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
   helm: (game, { fuel, bound, stick }) => [
     { key: orders.course, label: bound ? 'Our course' : 'Plot a course', note: bound ? 'Under way' : 'Every port', title: bound ? 'See our course' : 'Plot a course', icon: 'route', lamp: '#87f0c4', ...(bound ? { globe: bound } : { faces: [pipPortrait] }) },
@@ -228,7 +232,7 @@ const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
     { key: orders.aft, label: 'Engine room', note: engineWord(game), title: 'Go aft to the engine room · ' + roundsWord(game), icon: 'engine', lamp: '#ffc79a', scene: roomAt('ship'), waits: !!humCard(game) },
     { key: 'ship/status', label: 'Our ship', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: holed(game) },
     { key: 'bench/bunker', label: 'Bunker', note: Math.round(metalKg(game)) + ' kg metal', title: 'The bunker · ' + Math.round(metalKg(game)) + ' kg of metal', icon: 'metal', lamp: '#d8d5cd', thing: freightOf('iron-nickel').small },
-    { key: 'bench/bench', label: 'Bench', note: game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free', title: 'The bench · ' + (game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free'), icon: 'bench', lamp: '#ffd974', thing: detailOf('repairs').small },
+    { key: 'bench/bench', label: 'Bench', note: benchNote(game), title: 'The bench · ' + benchNote(game), icon: 'bench', lamp: '#ffd974', thing: detailOf('repairs').small, waits: asked(game) },
     officer(game, 'ship'), refits(game, 'bench', 'Engineering'),
   ],
   operations(game, { work, belt }) {

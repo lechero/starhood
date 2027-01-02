@@ -168,8 +168,11 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 | Mass driver | 8 machinery, 24 metals, 6 electronics, 4 power cells | 20 days | −6 | −1 | · |
 | Deep bore | 6 machinery, 5 metals | 12 days | −5 | −3 | uses 0.03 drill heads |
-| Fuel refinery | 6 machinery, 8 metals, 2 electronics | 12 days | −5 | −3 | 6 water ice or hydrated ore or liquid methane → 4.7 propellant and 1.3 liquid oxygen |
+| Fuel refinery | 6 machinery, 8 metals, 2 electronics | 12 days | −5 | −3 | 6 water ice or hydrated ore or liquid methane → 4.7 propellant, 1.3 liquid oxygen |
 | Tank farm | 2 machinery, 8 metals, 1 electronics | 8 days | −1 | −1 | · |
+| Separator | 5 machinery, 4 metals, 2 power cells | 9 days | −4 | −2 | 3 ilmenite → 1 titanium, 1 metals, 1 liquid oxygen |
+| Crystal house | 4 machinery, 2 metals, 2 power cells | 10 days | −4 | −1 | 3 basalt → 1 silicon |
+| Chip works | 8 machinery, 12 electronics, 6 air filters, 6 glass | 20 days | −5 | −4 | 1 silicon and 0.2 plastics → 0.75 electronics |
 
 The **deep bore** goes where a shaft cannot, through the bed to the ore under it. That is another ore than the rock's own: cobalt or platinum metals under iron-nickel, metal under ice. A gallery takes one. It brings up 1.5 pods a day, less of a rare ore, and it lives on drill heads, which no port sells. Without them it scrapes along at two fifths of its pace. So it opens with parts anybody can buy, and it is worth its light once a **tool shop** of yours makes heads. In the same iron base with a tool shop it added about 370 cr a day where a deep drill added 170. In a small base without one, and so without heads, it added 74 (`--only=bases`, five saves, two Mules calling).
 
@@ -185,14 +188,26 @@ Some plants live on what other plants made. A rock has one ore, so most of these
 | Medicine | Ice, then food | Greenhouse, vat house | Glass, from a basalt rock |
 | Drill heads | Iron-nickel, then metals, then hard alloy | Smelter, alloy furnace, tool shop | Cobalt, which lies further round the belt, and machinery |
 | Hull sections | Iron-nickel, then metals | Smelter, frame shop | Plastics, from a dark rock with tar |
-| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell |
+| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell, until we make our own |
+| Titanium | Ilmenite, the black sand of the Moon | Separator | Nothing. Oxygen and metals come out beside it |
+| Electronics | Basalt, then silicon | Crystal house, chip works | Plastics, from a dark rock with tar |
 
 - A loop **port, first rock, second rock** feeds the second from the first. Both are left what they need, and the rest goes to the port. Such loops are among those the Lines page suggests.
 - A ship keeps up to half her hold free at the port for what the first rock has for the second. Two ships that call at one base share the work: each loads first what the other cannot buy.
-- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
+- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port. Titanium and silicon give way twice as soon, and electronics no sooner than metal does.
+- Ilmenite is iron, titanium and oxygen, about a third of each by weight. That is what the sand is, and so the separator makes three things at once. What the shelf has no room for goes out of the lock, and the plant runs on.
+- A **chip works** is the dearest bay there is: her parts cost about as much as a good ship, and somebody has to have the masks (see [Blueprints](#blueprints)). In return the electronics in every slip, sheet mill and drone shop are our own.
 - A plant that waits for something says so on the Company page, with who has it.
 
-**What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
+### A plant you can read
+
+**Bases** tells one story for each rock. On top stands who orders something (see [Orders by the piece](#orders-by-the-piece)) and what the base has on its cradle. Then one line for each plant: what goes in, what comes out today, and where that goes. A plant that runs short says what it lacks, for how long the store lasts, and what can be done about it, one tap each:
+
+- **Bring** it from another base of ours, or **buy** it: a [courier](#couriers) comes.
+- **Build** the plant that makes it, or **enlarge** the one that is too small.
+- **Rest** the plant, so that what it eats is there for another.
+
+The store is folded up under the plants. **What becomes what** follows at the end: a picture for every finished good, the ones we are nearest to first. Tap one and its road stands below, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet.
 
 ### A larger bay
 
@@ -221,6 +236,9 @@ A bay that is open can be **enlarged** twice, in place of digging another. It th
 | Deep bore | 7 machinery, 8 metals | 18 days | 9 hard alloy, 8 drill heads, 4 work drones | 30 days |
 | Fuel refinery | 10 machinery, 14 metals, 3 electronics | 18 days | 4 electronics, 10 hard alloy, 5 work drones | 30 days |
 | Tank farm | 4 machinery, 14 metals | 12 days | 10 metals, 8 hard alloy, 3 work drones | 20 days |
+| Separator | 9 machinery, 8 metals, 3 power cells | 14 days | 8 hard alloy, 4 work drones, 6 titanium | 23 days |
+| Crystal house | 7 machinery, 4 metals, 3 power cells | 15 days | 8 glass, 3 work drones, 5 titanium | 25 days |
+| Chip works | 8 machinery, 10 electronics, 10 air filters | 30 days | 14 electronics, 8 work drones, 10 titanium | 50 days |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
@@ -358,6 +376,57 @@ The more the cargo is worth, the more of them come. The card can wait: it stays 
 
 A convoy that lies at the port where you lie, bound for another world, can be led. Choose **Fly in front of them** in the convoy office and set a course for the same port. They wait up to 14 days, and burn when you do. You see them behind your stern. A raider on your trail is then a raider on theirs: keep them off and the convoy flies on whole, get away alone and they turn to the slowest of them. Turn away from the course and they go on without you.
 
+## Orders by the piece
+
+Ports and powers ask for made things: pump houses, a clinic for a dome, frames for a keel. Such an order is a contract of a [power](POWERS.md#contracts). It is offered only for what a plant of ours can lay down, and only if we can get the parts.
+
+| Piece | Laid down in | Days in a plant of the first size | Parts |
+| --- | --- | --- | --- |
+| Pump house | Workshop | 9 days | 6 machinery, 10 metals, 3 power cells |
+| Entry shield | Kiln | 8 days | 6 metals, 24 heat tiles |
+| Set of hull frames | Frame shop | 12 days | 20 metals, 4 plastics, 4 hull sections |
+| Clinic | Frame shop | 14 days | 6 air filters, 6 glass, 5 hull sections |
+| Solar array | Sheet mill | 12 days | 10 metals, 4 power cells, 14 solar sheet |
+| Bore crown | Tool shop | 12 days | 4 machinery, 10 hard alloy, 8 drill heads |
+| Survey swarm | Drone shop | 8 days | 6 optics, 3 electronics, 8 work drones |
+| Set of flight boards | Chip works | 8 days | 2 metals, 10 electronics, 4 plastics |
+| Light hull | Frame shop | 20 days | 3 electronics, 4 hull sections, 24 titanium |
+
+- **What it pays.** A fifth over the parts. For each day of work it pays 70 cr, and 30% more than the plant would make of itself. 70% comes with each piece and the rest as a prize at the end. One that is in a hurry pays a quarter more and leaves little time.
+- **What it costs.** While a piece is on the cradle, that plant makes nothing else. The parts leave the store on the day it is begun, and half of them come back if we stop. Whoever ordered fetches every piece, and the way comes off the price, 45% of it at most. So a base near them earns more.
+- **Which base.** The best one begins by itself when you sign. **Who makes it** shows all that could: how long each needs alone, what the way takes, what it lacks. Put two or three on a large one. They never begin one piece too many.
+- **Drawings in place of the prize.** Some of those who order have drawings we lack, and offer them instead. Choose before you sign.
+- A full order is good for our standing with them. One that runs out of time costs standing, as any contract does. What was delivered is paid.
+
+### Couriers
+
+A line brings a pod for little, next month. A **courier** brings it this month: at the price of the port and a third on top, and 2 cr for each pod and day of the way. From a base of ours only the way costs something, and a base gives no more than it can spare. Couriers come from ports we have been to, carry 60 pods at a time, and are paid when they are sent for.
+
+## Blueprints
+
+Five things can be learned, and each opens one thing. The drawings lie with the bench, under **Engineering**.
+
+| Drawings | Whose | Price | Or taken apart by the engineer |
+| --- | --- | --- | --- |
+| Rig in crates | The Water Company | 6,000 cr | 12 days, with a rig of ours that stands |
+| Watch eye | Meridian | 9,000 cr | 16 days, with a beacon or a watch room of ours |
+| A boat of our own | Selene | 4,000 cr | 8 days, with a Wren in a cradle |
+| Light frames | The Commonwealth | 28,000 cr | 40 days, with a ship off our own slip |
+| Chip masks | The Accord | 40,000 cr | 60 days, with 6 pods of electronics of our own aboard |
+
+- **Buy** them from the account of the company, once we have been to a port of theirs.
+- **Ask** for them as a favour, from a standing of Trusted. That spends 12 points of it.
+- **Take one apart.** The bench makes nothing in those days, and the engineer needs one of our own to look at. The electronics do not go back together.
+- Or an order pays with them.
+
+| Drawings | What they open |
+| --- | --- |
+| Rig in crates | The bench packs a whole rig for metal and a little stone. Set down at a claim, it stands in four hours. A base with a workshop sends one by radio to any claim of ours, for 2 machinery, 8 metals and 1 power cells out of its store |
+| Watch eye | A small eye to leave over any world past Mars with a port. Raiders come half as often to our ships on lanes that end there, and the prices of its port are always today's |
+| A boat of our own | A Wren from our own bench, with the drill pack fitted |
+| Light frames | Hulls in titanium on our slips. Such a ship is a tenth faster, holds 6% more and burns a fifth less. Titanium takes the place of three quarters of her metal, and she is a quarter longer on the slip |
+| Chip masks | The chip works, and with it electronics of our own |
+
 ## The Ring
 
 24 sites of the Ring are still open. The Accord at Highport buys for them in four stages. It has the Moon's yards for plate, so from us it takes only what we made ourselves. A line that calls at Highport delivers to the Ring first, and the captain's own hold can too. A stage that is complete pays its prize and closes its sites: the gaps in the skin are gone from the sky. `ring-sites.ts` lists them by stage.
@@ -442,6 +511,8 @@ Every bay that is open stands on the rock: mirrors that turn with the sun, a rea
 
 A base on a moon is seen from its own ground. The bays stand half under the soil with their lamps on, a rover makes its round between them and leaves tracks, and a hopper comes down, waits and goes up again. The pods of a mass driver run along the rail and out of sight. With reduced motion the rover and the hopper stand still.
 
+An order by the piece stands on a **cradle** beside the rig. A head runs over it and lays it down from the bottom up, and what is on it is as far as the work is. An arm takes the small parts out of crates, and the crates get fewer. **Order** in the strip of views goes close to it.
+
 Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Go close and there is somebody aboard: hatches, rails, lit windows, and a part or two that moves. The Ox swings her cranes, the crane of the Abacus runs the length of her deck, the Dormouse turns her wheel, and a radar bar goes round on most masts. After a burn the bells and radiators of a ship stay red for a while, longest just after she comes in. A ship on a slip, and one in the works, is dark and still. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
 Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
@@ -458,6 +529,17 @@ A ship of ours is one draw call, and five more do for all of them together: movi
 
 A moon base costs 39 to 60 draw calls and 200,000 to 360,000 triangles a frame, shadows and all. It is built in steps, and it shows one material a frame when it opens. Each new material makes the graphics card stop for a moment, and all of them at once stopped it for a fifth of a second.
 
+With `--only=orders` a base takes one order after another for 600 days, next to the same base with its own goods. That is the most there is in it: offers do not come that close together. The ships that serve the base are in these figures.
+
+| Plant | Its own goods, cr a day | Orders, cr a day |
+| --- | ---: | ---: |
+| Workshop | 138 | 508 for Occator, 286 for Valhalla Landing |
+| Kiln | 137 | 172 |
+| Sheet mill | 624 | 806 |
+| Frame shop | 500 | 894 |
+| Drone shop | 881 | 977 |
+| Chip works | 272 | 331 |
+
 | What | File |
 | --- | --- |
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
@@ -465,6 +547,12 @@ A moon base costs 39 to 60 draw calls and 200,000 to 360,000 triangles a frame, 
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
 | The deep bore, and what a base does for the drill over it | `src/lib/uncharted/drill-bay.ts`, and `src/engine/uncharted/deep-bore-works.ts` for how it looks |
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
+| A base as one story: each plant, what it is short of and what to do | `src/lib/uncharted/fab-plant.ts`, and `PlantView.tsx` for the page |
+| Orders by the piece: what can be ordered, the price, which base, a day's work | `src/lib/uncharted/fab-pieces.ts`, `fab-orders.ts`, and `FabOrders.tsx` |
+| Drawings: buying, asking, taking apart | `src/lib/uncharted/fab-prints.ts` |
+| Couriers, baskets and rigs in crates | `src/lib/uncharted/fab-crates.ts` |
+| What a captain asks of the bench, and eyes | `src/lib/uncharted/fab-bench.ts`, and `FabBench.tsx` |
+| How a piece looks while it grows | `src/engine/uncharted/fab-shapes.ts` has every shape and the paint that leaves out what is not laid down yet. `fab-dock.ts` is the cradle at a base, `fab-bench-view.ts` the bench in the engine room, `fab-works.ts` the three plants of the chip chain |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | What fuel costs at a port and why | `src/lib/uncharted/fuel-market.ts`, one row a port |

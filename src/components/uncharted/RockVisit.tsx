@@ -55,6 +55,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
     { key: 'rock', name: 'Rock' },
     ...(look().base ? [{ key: 'base' as const, name: look().base!.town ? 'Town' : 'Base' }] : []),
     ...(hasSlip(look()) ? [{ key: 'slip' as const, name: 'Slip' }] : []),
+    ...(look().base?.order ? [{ key: 'cradle' as const, name: 'Order' }] : []),
     { key: 'scouts', name: 'Scouts' },
     ...(look().drones ? [{ key: 'drones' as const, name: 'Drones' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),

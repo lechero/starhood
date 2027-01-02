@@ -1,3 +1,4 @@
+import { pieceStuck } from './fab-orders';
 import { goodsNames } from './goods';
 import { shipOf } from './lines';
 import { isLiner } from './passengers';
@@ -11,6 +12,7 @@ export function canCarry(game: Game, c: Contract): string | undefined {
     const cut = game.deeds.some((d) => d.gallery?.bays.some((b) => b.id === c.bay && b.since >= c.signed!));
     return cut ? undefined : 'It is not ordered yet.';
   }
+  if (c.kind === 'piece') return pieceStuck(game, c);
   const here = (game.company?.lines ?? []).filter((l) => !l.rest && l.stops.some((s) => s.at === c.town)), port = towns[c.town!].name;
   if (c.kind === 'people') return here.some((l) => { const s = shipOf(game, l.ship); return s && isLiner(s); }) ? undefined : 'No liner of ours calls at ' + port + '.';
   const goods = c.goods!, freight = here.filter((l) => { const s = shipOf(game, l.ship); return s && !isLiner(s); });

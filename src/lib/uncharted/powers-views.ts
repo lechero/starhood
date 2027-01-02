@@ -129,7 +129,7 @@ export interface ContractView {
   /** What keeps a signed one from moving. */
   stuck?: string;
 }
-const units = { supply: 'pods', people: 'people', build: 'open' } as const;
+const units = { supply: 'pods', people: 'people', build: 'open', piece: 'made' } as const;
 export function contractView(game: Game, c: Contract): ContractView {
   const p = powers[c.of], cost = signCost(c), by = c.signed === undefined ? rivalFor(game, c) : undefined, other = c.versus && offerOf(game, c.versus);
   return {

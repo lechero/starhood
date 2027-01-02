@@ -32,9 +32,12 @@ describe('H10: the bench', () => {
       missiles: 'Needs the weapon bay fitted: gun mounts at tier 2.',
       plating: 'Needs tooling 2. A medium part is past hand tools.',
       harvester: 'Needs a second fabricator line.',
+      crates: 'We have no drawings for it.',
+      eyes: 'We have no drawings for it.',
+      boat: 'We have no drawings for it.',
     });
     // Fitted for it, each of them can be made from the same 600 kg.
-    const fitted: Game = { ...room(game), equipment: { rack: true }, upgrades: { mounts: 2, tooling: 2, lines: 1 } };
+    const fitted: Game = { ...room(game), equipment: { rack: true }, upgrades: { mounts: 2, tooling: 2, lines: 1 }, fab: { prints: ['crates', 'eyes', 'boat'] } };
     for (const id of Object.keys(recipes) as ItemId[]) expect(benchHold(fitted, id), id).toBeUndefined();
     expect(refusal(make(game, 'harvester'))).toContain('Needs a second fabricator line.');
   });

@@ -3,6 +3,8 @@ import { bays, baseName, dayAt, hasBay, isTown, swap } from './bays';
 import { OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
+import { cratesDay } from './fab-crates';
+import { orderDay } from './fab-orders';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import { thrown } from './mass-driver';
@@ -54,6 +56,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (!old.gallery) continue;
     const day = dayAt(next, old, t), hose = farmDay(next, day.deed, t), { deed } = hose;
     next = enter(enter(swap(next, deed), 'docking', day.docking, t), 'pumps', hose.cr, t);
+    next = orderDay(next, old.site, day.lifted, t, dry);
     if (dry) continue;
     const name = baseName(deed), fleet = hasBay(deed, 'tankfarm', t) ? fleetSoon(next, deed.site, t) : undefined;
     if (fleet && !fleetSoon(next, deed.site, t - DAY)) next = tell(next, 'A fleet of ' + fleet.ships + ' comes by ' + name + ' in a few days, and wants to fill up. A fleet pays what is asked.', t, deed.site);
@@ -66,13 +69,13 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (hull && hull.ready <= t) {
       const draft = draftOf(hull.hull);
       // Two slips may be done in the same second, so the place is in her papers too.
-      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near };
+      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft, hull.light), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near, ...(hull.light ? { light: true } : {}) };
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
   next = convoyDay(waitDay(next, t), t, dry);
   next = supplyDay(tanksDay(next, t, dry), t);
-  next = starDay(thrown(next, t), t);
+  next = starDay(cratesDay(thrown(next, t), t, dry), t);
   return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;
 }
 /** Run the company up to the game's clock. */

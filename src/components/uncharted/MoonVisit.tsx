@@ -47,6 +47,7 @@ function Ground(props: { id: string; deck: DeckFrame; ui: Ui }) {
     ...(look().base ? [{ key: 'base' as const, name: look().base!.town ? 'Town' : 'Base' }] : []),
     ...(look().driver ? [{ key: 'driver' as const, name: 'Mass driver' }] : []),
     ...(hasSlip(look()) ? [{ key: 'slip' as const, name: 'Slip' }] : []),
+    ...(look().base?.order ? [{ key: 'cradle' as const, name: 'Order' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
     ...[...look().open, ...(look().cutting ? [look().cutting!.id] : [])].map((room: RoomId) => ({ key: room, name: rooms[room].name.replace(' room', '') })),
   ]);

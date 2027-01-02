@@ -30,6 +30,7 @@ import { GangCall } from './Comets';
 import { callsLine, drillCalls, hasDrill } from '~/lib/uncharted/drill';
 import { drillLine } from '~/lib/uncharted/drill-look';
 import { Icon } from './icons';
+import { RigCrates } from './FabBench';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
 import { StepKey } from './StepKey';
@@ -473,8 +474,9 @@ function OwnRock(props: { onDrill: () => void; game: Game; inSight: boolean; onS
             </span>
             <em>{cr(outpostPrice(site()))}</em>
           </button>
-        </Show></>
-      }>{(store) =>
+        </Show>
+        <RigCrates game={props.game} site={id()} run={(move) => props.run(move, id())} />
+      </>}>{(store) =>
         <div class="uc-store">
           <span>{store().building ? 'The rig stands in ' + left(store().hoursToStand * HOUR) : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
           <b>{store().pods} / {store().size} pods</b>

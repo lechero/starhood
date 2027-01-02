@@ -598,7 +598,7 @@ These are the real orbits. Jupiter and Saturn stand on different sides of the Su
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
 | Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters, plastics | no |
-| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics, titanium, ilmenite | no |
 | Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
 | Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
@@ -813,6 +813,8 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Liquid methane | pays 143 (the lifters burn it) | · | pays 152 (the landers burn it) | pays 109 (the chemists) |
 | Liquid oxygen | pays 133 (the ring breathes) | pays 90 (the domes breathe) | pays 114 (landers burn it) | pays 57 (the long hall breathes) |
 | Fuel pellets | pays 4,750 (the fusion works) | pays 4,465 (the reactor school) | pays 4,940 (the long-haul drives) | · |
+| Titanium | pays 409 (hulls, and hips) | pays 432 (light hulls) | pays 456 (landers) | pays 504 (the rig fitters) |
+| Silicon | pays 276 (the chip works) | pays 285 (solar farms) | pays 304 (panels for the farms) | pays 323 (the cell plant) |
 
 The five further ports:
 
@@ -849,11 +851,13 @@ The five further ports:
 | Nitrogen ice | · | · | · | · | · |
 | Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
 | First ice | · | · | · | · | pays 6,650 (no questions) |
-| Ilmenite | · | pays 143 (the furnaces) | · | · | · |
 | Sulfur | · | · | pays 171 (belts for the crushers) | · | · |
 | Liquid methane | · | · | · | · | · |
 | Liquid oxygen | pays 119 (the raft breathes) | pays 152 (the furnaces breathe first) | pays 124 (three shifts breathe) | pays 162 (metal all round, no air) | pays 119 (no questions) |
 | Fuel pellets | · | pays 4,655 (the night reactor) | · | pays 5,035 (light for the shafts) | pays 4,845 (no questions) |
+| Titanium | pays 466 (acid cannot touch it) | costs 362 (from a slag heap) | pays 523 (crusher jaws) | pays 542 (a cage that lasts) | pays 532 (no questions) |
+| Silicon | · | pays 314 (panels by the acre) | · | · | pays 333 (no questions) |
+| Ilmenite | · | costs 100 (the slag heap) | · | · | · |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -885,6 +889,7 @@ The five far ports. What is not in this list nobody out there deals in:
 | Liquid methane | pays 162 (the sledges burn it) | pays 43 (one more hose in the sea) | · | · | · |
 | Liquid oxygen | pays 143 (shelters are shut for weeks) | pays 399 (methane burns with nothing else) | · | · | · |
 | Fuel pellets | pays 5,130 (four moons, one grid) | pays 5,700 (no sun at all) | pays 6,270 (Longline’s ships) | pays 7,030 (the long ships burn it) | pays 7,410 (the lamp) |
+| Titanium | pays 808 (light landers) | · | · | pays 2,451 (the long ships’ skin) | · |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
@@ -1069,7 +1074,7 @@ On the way to Mars, four days out, the engineer hears something in the port coup
 
 ## The bench
 
-The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs. The last three need [drawings](COMPANY.md#blueprints) first.
 
 | Item | Takes | Hours | Needs | Does |
 | --- | --- | --- | --- | --- |
@@ -1079,6 +1084,13 @@ The bench is a page of the engineer’s desk, and a list in the engine room. Her
 | Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | One salvo for the missile cells |
 | Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
 | Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
+| Rig in crates | 420 kg metal, 80 kg basalt | 20 h | nothing more | A whole rig for a claim. It stands four hours after it is set down |
+| Watch eye | 120 kg metal, 4 kg platinum group | 14 h | nothing more | Left over a world, it keeps half the raiders off our lanes there |
+| Wren of our own | 380 kg metal, 60 kg basalt | 30 h | nothing more | A shuttle with the drill pack fitted, from no yard at all |
+
+**Somebody asks.** A captain with a company is asked for something now and then: another ship in port has a broken part, and their own bench is what broke. It takes metal from the bunker and a few hours, pays well over the metal, and they remember who made it. They wait two and a half days. **Not today** costs nothing.
+
+**See it.** Under **Bench** the engine room goes up to the fabricator. What is in work grows there layer by layer, as far as it is. **Wait for it** skips to the end, and the arm lifts the piece off the bed and sets it down in a pod.
 
 ## Crew
 

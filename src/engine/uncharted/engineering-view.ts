@@ -12,6 +12,7 @@ import { makeGlowTexture } from '../textures';
 import { backdrop, table } from './desk-room';
 import { coupling, drawCrawler, driveMesh, engineSpot, partsPaint, passageMesh, systemMesh, walk, workMesh, type EnginePlace } from './engine-parts';
 import { withoutBells } from './engine-bells';
+import { benchAt, makeBench, type BenchWork } from './fab-bench-view';
 import { windfallDress } from './windfall-dress';
 import type { Dress } from './windfall-look';
 
@@ -34,6 +35,8 @@ export interface EnginePicture {
   manned: boolean;
   /** Where the job in hand is. Nothing: the engineer walks the rounds. */
   job?: EnginePlace;
+  /** What lies on the bench. */
+  bench?: BenchWork;
   /** Something hums in the port coupling. */
   hums: boolean;
   dress: Dress;
@@ -80,14 +83,14 @@ function solid() {
 function glass() {
   return new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
-    uniforms: { near: { value: 0 } },
+    uniforms: { near: { value: 0 }, faint: { value: 0 } },
     vertexShader: 'varying vec3 N,eye; varying float s; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); N=normalMatrix*normal; eye=-p.xyz; s=position.x; gl_Position=projectionMatrix*p; }',
     fragmentShader: `
-      uniform float near; varying vec3 N,eye; varying float s;
+      uniform float near,faint; varying vec3 N,eye; varying float s;
       void main(){
         float face=abs(dot(normalize(N),normalize(eye))), rim=pow(1.-face,2.2);
         float rib=smoothstep(.06,0.,abs(fract(s/8.)-.5))*.02;
-        vec3 c=vec3(.74,.73,.69)*(.01+rib+.15*rim)*(gl_FrontFacing?1.:.45)*(1.-.55*near);
+        vec3 c=vec3(.74,.73,.69)*(.01+rib+.15*rim)*(gl_FrontFacing?1.:.45)*(1.-.55*near)*(1.-.92*faint);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -149,6 +152,11 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
   })();
   crawler.visible = false;
 
+  const bench = keep(makeBench());
+  bench.root.position.set(...benchAt());
+  bench.root.scale.setScalar(0.72);
+  ship.add(bench.root);
+
   const dot = keep(makeGlowTexture(0.05));
   const glow = (color: number, size: number) => {
     const sprite = new Sprite(keep(new SpriteMaterial({ map: dot, color, blending: AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })));
@@ -180,7 +188,8 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
   input.setDistance(still() ? 1 : 1.3);
   input.zoomTo(1);
   const focus = new Vector3(), aim = new Vector3(), v = new Vector3(), w = new Vector3();
-  let clock = 0, last = 0, near = 0, looked: object | undefined, touched = input.rotationGeneration, idle = 0, running = true, frame = 0, side = -1;
+  /** How close the camera goes: to the bench closer than to a drive. */
+  let clock = 0, last = 0, near = 0, lens = 0, looked: object | undefined, touched = input.rotationGeneration, idle = 0, running = true, frame = 0, side = -1;
 
   function draw(now: number) {
     frame = running ? requestAnimationFrame(draw) : 0;
@@ -206,7 +215,7 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
     }
 
     // ── How everything stands ──
-    const some = picture.system !== undefined;
+    const some = picture.system !== undefined || picture.chosen === 'bench';
     for (const id of systemIds) {
       const u = rooms[id].material.uniforms, state = picture.states[id];
       u.tone.value.lerp(light[state], ease);
@@ -214,6 +223,8 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
       u.lit.value += ((picture.system === id ? 1 : 0) - u.lit.value) * ease;
       u.dim.value += ((some && picture.system !== id ? 0.62 : 0) - u.dim.value) * ease;
       u.time.value = calm ? 0 : clock;
+      // Half way to the bench they are gone: the radiator stands before it.
+      rooms[id].visible = lens < 0.35;
     }
     for (const id of picture.built) {
       if (id === 'crawler' || works.has(id)) continue;
@@ -221,6 +232,8 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
       mesh.material.uniforms.tone.value.copy(GOLD);
       works.set(id, mesh);
     }
+    bench.front(lens > 0.5);
+    bench.turn(picture.bench, clock, calm, 0.5 * (1 - lens) * Number(picture.chosen !== 'bench' && some));
     for (const mesh of works.values()) mesh.material.uniforms.dim.value += ((some ? 0.5 : 0) - mesh.material.uniforms.dim.value) * ease;
     crawler.visible = picture.built.includes('crawler');
     if (crawler.visible) {
@@ -258,7 +271,7 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
         const from = picture.chosen === 'coupling' ? 1 : picture.chosen === 'bench' || picture.chosen === 'arm' ? -1 : side;
         v.set(...engineSpot(picture.chosen, from));
         const astern = v.x < -60 ? -0.75 : v.x > 40 ? 0.5 : 0;
-        input.turnTo(from < 0 ? astern : Math.PI - astern, picture.chosen === 'air' ? 1.5 : 1.08);
+        input.turnTo(from < 0 ? astern : Math.PI - astern, picture.chosen === 'air' ? 1.5 : picture.chosen === 'bench' ? 1.16 : 1.08);
         idle = -14;
       } else {
         input.turnTo(side < 0 ? -0.5 : Math.PI + 0.5, 1.14);
@@ -275,12 +288,15 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
       input.update(dt);
     } else input.update(calm ? 10 : dt);
     near += ((picture.chosen ? 1 : 0) - near) * (calm ? 1 : Math.min(1, dt * 2.6));
+    lens += ((picture.chosen === 'bench' ? 1 : 0) - lens) * (calm ? 1 : Math.min(1, dt * 2.6));
     aim.set(0, 0, 0);
-    if (picture.chosen) aim.set(...engineSpot(picture.chosen, side)).multiplyScalar(0.86);
+    if (picture.chosen === 'bench') aim.set(...benchAt()).setZ(benchAt()[2] + 4);
+    else if (picture.chosen) aim.set(...engineSpot(picture.chosen, side)).multiplyScalar(0.86);
     focus.lerp(aim, calm ? 1 : Math.min(1, dt * 2.6));
     shellMaterial.uniforms.near.value = near;
+    shellMaterial.uniforms.faint.value = lens;
     const aspect = width / height, tall = Math.tan((FOV * Math.PI) / 360);
-    const far = Math.max((HALF * 1.02) / (tall * aspect), 62 / tall) * (1 - 0.46 * near) * input.distance;
+    const far = Math.max((HALF * 1.02) / (tall * aspect), 62 / tall) * (1 - (0.46 + 0.435 * lens) * near) * input.distance;
     shipOrbit(input.azimuth, input.polar, camera.quaternion);
     camera.position.set(0, 0, far).applyQuaternion(camera.quaternion).add(focus);
     camera.aspect = aspect;

@@ -134,12 +134,12 @@ const add: Record<WorkId, (c: Ctx) => void> = {
     }
   },
   jigs(c) {
-    // The bench stands against the starboard wall of the stern.
-    slab(c, 45, 55, -21.5, 5, -2.4, -1, white, { round: 0.3, bevel: 0.2 });
-    for (const s of [46, 54]) c.b.box(at(s), -21.5, -4, 0.8, 4, 3, steel);
-    for (const s of [47, 50, 53]) {
-      c.b.box(at(s), -21.5, 0, 1.5, 3, 1.8, amber);
-      c.b.box(at(s), -23, 2, 0.5, 0.5, 4, silver);
+    // The bench stands against the starboard wall of the stern, and these beside it.
+    slab(c, 58, 65, -21.5, 5, -0.4, 1, white, { round: 0.3, bevel: 0.2 });
+    for (const s of [59, 64]) c.b.box(at(s), -21.5, -2, 0.8, 4, 3, steel);
+    for (const s of [59.5, 61.5, 63.5]) {
+      c.b.box(at(s), -21.5, 2, 1.2, 3, 1.8, amber);
+      c.b.box(at(s), -23, 4, 0.5, 0.5, 4, silver);
     }
   },
   crawler(c) {

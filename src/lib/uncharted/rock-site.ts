@@ -6,17 +6,19 @@ import { bedUnder, siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
 import { moonHold } from './moon-office';
 import { isMoonSite } from './moon-sites';
+import { pieces } from './fab-pieces';
+import type { PieceId } from './fab-types';
 import type { HullId } from './old-hulls';
 import { drillSeen } from './drill';
 import { rigOf, stuckWords } from './drill-run';
 import type { DrillOrder, RigId, StuckId } from './drill-types';
 import { findsAt, findWord } from './prospecting';
 import { nearName, regions, rockOf, sizeWords, spinWords, type Rock } from './rocks';
-import { cutting, RIG_HOURS, rooms } from './rooms';
+import { cutting, goodsIn, RIG_HOURS, rooms } from './rooms';
 import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
 import { left } from './readings';
-import { draftOf } from './slip';
+import { draftFor } from './slip';
 
 // A rock near the port as the main view draws it: what stands on it, what is
 // being done to it at a moment, and how far along that is. It is worked out
@@ -55,6 +57,8 @@ export interface BaseLook {
   town: boolean;
   /** The ship on the slip, and how much of her there is. */
   hull?: { name: string; kind: HullId; share: number };
+  /** What lies on the cradle for somebody else, and how much of it is laid down. Nothing of it yet: how much of its parts is here. */
+  order?: { piece: PieceId; laid?: number; kit: number; runs: boolean };
 }
 export interface TugLook { name: string; does: 'comes' | 'loads' | 'goes'; share: number; pods: number }
 const share = (now: number, from: number, to: number) => (to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1);
@@ -97,19 +101,27 @@ export function baseLook(deed: Deed, now: number): BaseLook | undefined {
   let places = known.get(g.bays);
   if (!places) known.set(g.bays, (places = plotsFor(g.bays, galleryFor(rock.metres))));
   // A slip builds an Ox, unless the save says what else.
-  const hull = g.hull && { name: g.hull.name, kind: g.hull.hull ?? 'ox', share: share(now, g.hull.ready - draftOf(g.hull.hull).days * DAY, g.hull.ready) };
+  const hull = g.hull && { name: g.hull.name, kind: g.hull.hull ?? 'ox', share: share(now, g.hull.ready - draftFor(g.hull.hull, g.hull.light).days * DAY, g.hull.ready) };
   return {
     name: baseName(deed),
     bays: g.bays.map((bay, i) => ({
       id: bay.id, plot: places[i],
-      state: bay.ready === undefined ? 'waits' : !opened(bay, now) ? 'cut' : bay.rest || bay.ran === 0 ? 'still' : 'runs',
+      state: bay.ready === undefined ? 'waits' : !opened(bay, now) ? 'cut' : bay.rest || (bay.ran === 0 && !(g.cradle?.laid !== undefined && pieces[g.cradle.piece].plant === bay.id)) ? 'still' : 'runs',
       share: bay.ready === undefined ? 0 : share(now, bay.ready - (bays[bay.id]?.days ?? 5) * DAY, bay.ready),
       ...(bay.id === 'tankfarm' ? { full: fullness(deed) } : {}),
       ...(levelOf(bay, now) ? { size: levelOf(bay, now) as 1 | 2 } : {}), ...(bay.more?.ready && bay.more.ready > now ? { grows: true } : {}),
     })),
     people: peopleIn(deed, now), town: isTown(deed, now),
-    ...(hull ? { hull } : {}),
+    ...(hull ? { hull } : {}), ...orderLook(g, now),
   };
+}
+/** The cradle as it stands: what is on it, and whether its plant works on it. */
+function orderLook(g: Gallery, now: number): Pick<BaseLook, 'order'> {
+  if (!g.cradle) return {};
+  const { kit, plant } = pieces[g.cradle.piece], { piece, laid } = g.cradle, runs = g.bays.some((bay) => bay.id === plant && !bay.rest && opened(bay, now));
+  const all = goodsIn(kit).reduce((n, goods) => n + kit[goods]!, 0), here = goodsIn(kit).reduce((n, goods) => n + Math.min(kit[goods]!, inStore(g, goods)), 0);
+  // In eights, so that it is not drawn again for every pod.
+  return { order: { piece, laid, kit: Math.round((8 * here) / all) / 8, runs } };
 }
 /** What stands on a slip can be looked at by itself. */
 export const hasSlip = (look: SiteLook<unknown>) => !!look.base?.bays.some((bay) => bay.id === 'slip' && bay.state !== 'waits');
@@ -159,7 +171,7 @@ export function lookOn<On>(game: Game, id: string, now: number, rock: On): SiteL
 /** A craft that digs loads at the dock, where there is one. */
 export const docks = (look: SiteLook<unknown>) => look.craft?.task === 'dig' && look.open.includes('dock');
 /** What the camera is turned to: one of the scouts that go round the rock, a drone that listens on it, the ground where the work is, the works of the base, its slip, or a room on its face. */
-export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | 'base' | 'slip' | RoomId;
+export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | 'base' | 'slip' | 'cradle' | RoomId;
 export const siteShot = (look: SiteLook<unknown>): SiteShot =>
   look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.base && !look.craft && !(look.rig < 1) ? 'base' : look.rig > 0 || look.craft ? 'works' : look.drones ? 'drones' : 'rock';
 
@@ -216,6 +228,7 @@ function baseAlt(base: BaseLook | undefined) {
   if (now('still').length) says.push('Dark and still: ' + listed(now('still')));
   if (now('cut').length) says.push('Scaffolds stand round ' + listed(now('cut')));
   if (base.hull) says.push('On the slip stands ' + base.hull.name + ', ' + Math.floor(100 * base.hull.share) + ' percent built');
+  if (base.order) says.push('On the cradle beside the rig ' + (base.order.laid === undefined ? 'nothing lies yet: it waits for the parts of a ' : 'grows a ') + pieces[base.order.piece].name + (base.order.laid === undefined ? '' : ', ' + Math.floor(100 * base.order.laid) + ' percent done'));
   if (base.town) says.push('The name of ' + base.name + ' stands over it in lights, and ferries go about');
   return says.map((line) => ' ' + line + '.').join('');
 }

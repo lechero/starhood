@@ -80,6 +80,8 @@ export const podPaint: Record<GoodsId, number> = {
   methane: 0xd98a3c,
   oxygen: 0x6fb4f0,
   'reactor-fuel': 0xff5c39,
+  titanium: 0x9db4d6,
+  silicon: 0x4c5f8a,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */

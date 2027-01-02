@@ -2,12 +2,13 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { hullClasses, hullPicture, madeInto } from '~/lib/uncharted/old-hulls';
 import { spoken } from '~/lib/uncharted/readings';
-import { layHull, planHull, slipAt, type Draft } from '~/lib/uncharted/slip';
+import { layHull, planHull, planLight, slipAt, type Draft } from '~/lib/uncharted/slip';
 import { daysOf, type Deed, type Game } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import type { PageProps } from './ShipPages';
 import { ShipTrim } from './ShipTrim';
 import './company.css';
+import './fab.css';
 import './company-fleet.css';
 
 /** A hull on the slip. Of the two that nobody finds at a dealer's there is a picture with the scaffolding still up. */
@@ -34,7 +35,10 @@ export function Slip(props: { game: () => Game; deed: Deed } & Pick<PageProps, '
               }</For>
             </div>
             <p><b>{kind().name}</b>, {kind().was}, {kind().metres} m. {kind().suits} She leaves the slip as {madeInto(draft().use)}, with nothing worn, {daysOf(draft().days)} after her keel is laid.</p>
-            <ShipTrim ship={draft()} />
+            <Show when={slip().canLight}>
+              <div class="uc-fix"><button class="uc-counter-action" data-quiet={!slip().light} aria-pressed={slip().light ? 'true' : 'false'} onClick={() => { const at = props.deed.site, on = !slip().light; props.run((game) => planLight(game, at, on)); }}>Frames of titanium</button><small>A tenth faster, a fifth less fuel and a little more room, for titanium in place of most of the metal.</small></div>
+            </Show>
+            <ShipTrim ship={{ ...draft(), light: slip().light }} />
             <ul class="uc-co-kit">
               <For each={slip().parts} keyed={(part) => part.goods}>{(part) => <li data-done={part().have >= part().want}><span>{goodsNames[part().goods]}</span><b>{part().have} / {part().want}</b></li>}</For>
             </ul>

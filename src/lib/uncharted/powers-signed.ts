@@ -31,7 +31,7 @@ function finish(game: Game, c: Contract, t: number, ship?: string): Game {
   next = ship ? enterFor(next, ship, 'contracts', c.prize, t) : enter(next, 'contracts', c.prize, t);
   next = mark(next, c.of, DONE, 'We kept a contract: ' + c.title, t);
   for (const friend of powers[c.of].friends) next = mark(next, friend, FRIEND, 'We kept our word to ' + powers[c.of].called, t, 'friend/' + c.of);
-  return tell(next, c.title + ': done. ' + Called(c.of) + ' paid ' + cr(c.prize) + '.', t, 'power/' + c.of);
+  return tell(next, c.title + ': done. ' + Called(c.of) + (c.forPrint ? ' keeps the money, and we get the drawings.' : ' paid ' + cr(c.prize) + '.'), t, 'power/' + c.of);
 }
 
 // ── Doing it ───────────────────────────────────────────────────────────

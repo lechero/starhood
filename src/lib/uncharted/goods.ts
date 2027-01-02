@@ -49,14 +49,16 @@ export const goodsNames: Record<GoodsId, string> = {
   methane: 'Liquid methane',
   oxygen: 'Liquid oxygen',
   'reactor-fuel': 'Fuel pellets',
+  titanium: 'Titanium',
+  silicon: 'Silicon',
 };
 /** What is made of what other plants made. Nobody but a company has it, so no lift and no station order asks a captain for it. */
-export const plantGoods: readonly GoodsId[] = ['glass', 'plastics', 'alloy', 'sheet', 'bits', 'medicine', 'sections', 'drones'];
+export const plantGoods: readonly GoodsId[] = ['glass', 'plastics', 'alloy', 'sheet', 'bits', 'medicine', 'sections', 'drones', 'titanium', 'silicon'];
 /** What a refinery makes beside propellant, and the gas some of them run on. Nobody sells it, so nobody but a company has it either. */
 export const fuelGoods: readonly GoodsId[] = ['oxygen', 'reactor-fuel', 'methane'];
 /** What only the worlds beyond the belt have. Nobody expects it from the next ship in, so no lift and no station order asks for it either. */
 export const farGoods: readonly GoodsId[] = ['helium3', 'nitrogen', 'tholin', 'comet-ice'];
-/** What only the ground of a moon has. A company digs it, so nobody asks a captain for it. */
+/** What the ground of a moon has, and no rock of the belt. A company digs it, so nobody asks a captain for it. */
 export const moonGoods: readonly GoodsId[] = ['ilmenite', 'sulfur', 'methane'];
 /** What a port buys from anybody: its lifts and its orders are drawn from this. */
 export const commonWants = (town: TownId) => towns[town].wants.filter((goods) => ![plantGoods, farGoods, moonGoods, fuelGoods].some((list) => list.includes(goods)) && !(goods === 'propellant' && town === 'pluto'));
@@ -91,6 +93,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     methane: [150, 'the lifters burn it'],
     oxygen: [140, 'the ring breathes'],
     'reactor-fuel': [5_000, 'the fusion works'],
+    titanium: [430, 'hulls, and hips'],
+    silicon: [290, 'the chip works'],
   },
   shackleton: {
     propellant: [60, 'made here'],
@@ -119,6 +123,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     sulfur: [155, 'concrete without water'],
     oxygen: [95, 'the domes breathe'],
     'reactor-fuel': [4_700, 'the reactor school'],
+    titanium: [455, 'light hulls'],
+    silicon: [300, 'solar farms'],
   },
   'phobos-yard': {
     food: [70, 'the farms of Mars'],
@@ -151,6 +157,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     methane: [160, 'the landers burn it'],
     oxygen: [120, 'landers burn it'],
     'reactor-fuel': [5_200, 'the long-haul drives'],
+    titanium: [480, 'landers'],
+    silicon: [320, 'panels for the farms'],
   },
   occator: {
     ice: [60, 'cut below'],
@@ -184,6 +192,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     sulfur: [150, 'the cell plant'],
     methane: [115, 'the chemists'],
     oxygen: [60, 'the long hall breathes'],
+    titanium: [530, 'the rig fitters'],
+    silicon: [340, 'the cell plant'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -204,6 +214,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     glass: [150, 'acid leaves glass alone'],
     tholin: [1_060, 'the still makes drugs of it'],
     oxygen: [125, 'the raft breathes'],
+    titanium: [490, 'acid cannot touch it'],
   },
   terminator: {
     metals: [95, 'smelted on the spot'],
@@ -227,9 +238,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     drones: [860, 'nobody works in that heat'],
     alloy: [280, 'furnace doors'],
     helium3: [1_950, 'the night reactor'],
-    ilmenite: [150, 'the furnaces'],
     oxygen: [160, 'the furnaces breathe first'],
     'reactor-fuel': [4_900, 'the night reactor'],
+    titanium: [345, 'from a slag heap'],
+    silicon: [330, 'panels by the acre'],
+    ilmenite: [95, 'the slag heap'],
   },
   rheasilvia: {
     metals: [120, 'refined below'],
@@ -255,6 +268,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     plastics: [215, 'belts for the crushers'],
     sulfur: [180, 'belts for the crushers'],
     oxygen: [130, 'three shifts breathe'],
+    titanium: [550, 'crusher jaws'],
   },
   'psyche-deep': {
     'iron-nickel': [120, 'the whole world is ore'],
@@ -278,6 +292,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     plastics: [230, 'the shafts leak'],
     oxygen: [170, 'metal all round, no air'],
     'reactor-fuel': [5_300, 'light for the shafts'],
+    titanium: [570, 'a cage that lasts'],
   },
   // The black market: no papers, so dearer to buy and better to sell.
   'pallas-freehold': {
@@ -311,6 +326,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     'comet-ice': [7_000, 'no questions'],
     oxygen: [125, 'no questions'],
     'reactor-fuel': [5_100, 'no questions'],
+    titanium: [560, 'no questions'],
+    silicon: [350, 'no questions'],
   },
   // Beyond the belt: what the trip in costs is what the trip out pays, by the day.
   callisto: {
@@ -339,6 +356,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     methane: [170, 'the sledges burn it'],
     oxygen: [150, 'shelters are shut for weeks'],
     'reactor-fuel': [5_400, 'four moons, one grid'],
+    titanium: [850, 'light landers'],
   },
   titan: {
     helium3: [700, 'skimmed from Saturn'],
@@ -405,6 +423,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     glass: [2_150, 'geysers break windows'],
     'comet-ice': [6_200, 'captains trade in it'],
     'reactor-fuel': [7_400, 'the long ships burn it'],
+    titanium: [2_580, 'the long ships’ skin'],
   },
   pluto: {
     nitrogen: [80, 'the heart is made of it'],
@@ -429,7 +448,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
 /** How many pods, bought or sold, move a price by a third. A port's row may say more: a steady buyer. */
 export const DEPTH = 48;
 /** Few people a year want what a plant finishes, so the price of it moves sooner: two bases that make the same thing earn less than two that do not. */
-const thin: Partial<Record<GoodsId, number>> = { sheet: 12, bits: 12, sections: 12, drones: 12, medicine: 4, 'reactor-fuel': 4, helium3: 24, nitrogen: 24, tholin: 24, 'comet-ice': 6 };
+const thin: Partial<Record<GoodsId, number>> = { sheet: 12, bits: 12, sections: 12, drones: 12, medicine: 4, titanium: 24, silicon: 24, 'reactor-fuel': 4, helium3: 24, nitrogen: 24, tholin: 24, 'comet-ice': 6 };
 /** A port beyond the belt is small: half the depth for what it buys, and a price that falls further. So it pays for a mixed hold, and not for a shipload of one thing. What it digs or pumps itself it has plenty of. */
 export const depthOf = (town: TownId, goods: GoodsId) => isFarTown(town)
   ? sellsHere(town, goods) ? (goods === 'comet-ice' ? 6 : 2 * DEPTH) : Math.max(4, (thin[goods] ?? DEPTH) / 2)

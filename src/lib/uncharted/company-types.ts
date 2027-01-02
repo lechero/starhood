@@ -1,4 +1,5 @@
 import type { FuelBook } from './fuel-types';
+import type { Cradle } from './fab-types';
 import type { HullId } from './old-hulls';
 import type { GoodsId, TownId } from './types';
 
@@ -115,7 +116,7 @@ export interface Convoy {
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'massdriver', 'deepbore', 'refinery', 'tankfarm'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'massdriver', 'deepbore', 'refinery', 'tankfarm', 'separator', 'crystals', 'chipworks'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;
@@ -150,10 +151,14 @@ export interface Gallery {
   /** What was short yesterday. */
   short?: Want[];
   /** A ship on the slip, and when she is done. One without a class is an Ox. */
-  hull?: { name: string; ready: number; hull?: HullId };
+  hull?: { name: string; ready: number; hull?: HullId; light?: boolean };
   /** The class the slip builds next, if it is not an Ox. */
   keel?: HullId;
   name?: string;
+  /** What the base lays down for somebody else. */
+  cradle?: Cradle;
+  /** The slip builds in titanium. */
+  light?: boolean;
 }
 
 // ── The company ────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
 import { powersSchema } from './powers-save';
+import { cradleSchema, fabSchema } from './fab-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
 import { drillSchema } from './drill-save';
@@ -189,12 +190,13 @@ export const gameSchema = v.object({
   science: v.optional(v.object({ done: v.pipe(count, v.integer()), prize: v.optional(v.boolean()) })),
   oldShips: v.optional(v.pipe(v.array(v.object({
     id, hull: v.picklist(hullIds), name: text, sound: percent, cost: count, works: point, due: n,
-    use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n), berth: v.optional(id),
+    use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n), berth: v.optional(id), light: v.optional(v.boolean()),
     fit: v.optional(partial(slotIds, v.picklist([1, 2, 3]))),
     refit: v.optional(v.object({ slot: v.picklist(slotIds), level: v.picklist([1, 2, 3]), cr: count, at: v.optional(id), until: v.optional(n) })),
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
   powers: v.optional(powersSchema),
+  fab: v.optional(fabSchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
   // A star that is no longer on our list costs the work on the stars, and never the whole game.
   stars: v.optional(v.fallback(v.optional(starsSchema), undefined)),
@@ -266,9 +268,11 @@ export const gameSchema = v.object({
         bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })), aim: v.optional(v.literal('ships')), threw: v.optional(v.object({ pods: count, cr: count })), press: v.optional(v.boolean()), fee: v.optional(v.picklist(farmFees)) })), v.maxLength(BAYS_MOST)),
         store: partial(goodsIds, count),
         short: v.optional(v.array(v.picklist(wants))),
-        hull: v.optional(v.object({ name: text, ready: n, hull: v.optional(v.picklist(hullIds)) })),
+        hull: v.optional(v.object({ name: text, ready: n, hull: v.optional(v.picklist(hullIds)), light: v.optional(v.boolean()) })),
         keel: v.optional(v.picklist(hullIds)),
         name: v.optional(text),
+        cradle: v.optional(cradleSchema),
+        light: v.optional(v.boolean()),
       })),
     }),
   ),
