@@ -567,7 +567,8 @@ export function createBattleControls(
     const shared = local instanceof AdmiralOrbit;
     arm(undefined);
     const previous = (keepInventory || shared) && !exerciseOf(game?.cast ?? '') ? game?.deck : undefined;
-    game = new VesselBattle(wing(), local, shared);
+    // Another carrier may lead at a practice location. Aurora's own voyage is hers alone.
+    game = new VesselBattle(wing(), local, (location && exerciseById(picked)?.carrier) ?? shared);
     game.fits = magazine?.fits?.() ?? {};
     if (!location) game.recon.rack = magazine?.recon;
     if (!location && previous && game.deck) game.deck.restore(previous);
@@ -606,9 +607,12 @@ export function createBattleControls(
       // whatever she has left aboard, and nothing comes out of her own store.
       if (exerciseOf(battle.scenario?.tag ?? '')) {
         battle.armor = undefined;
-        if (battle.orbit instanceof PracticeOrbit) battle.orbit.wear = practiceArmor(battle, battle.orbit.session);
+        // The field, the plating and the racks are Aurora's. Another carrier comes with her own.
+        if (battle.flag.model === 'aurora') {
+          if (battle.orbit instanceof PracticeOrbit) battle.orbit.wear = practiceArmor(battle, battle.orbit.session);
+          Object.assign(battle.ammo, drillRounds);
+        }
         battle.flag.hp = battle.flag.maxHp;
-        Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
         battle.recon.rack = undefined;
         battle.deck?.provision(Infinity);
@@ -1655,7 +1659,7 @@ function BattleScenarios(props: { controls: Controls }) {
                   )}
                 </Show>
                 <span class="vb-lineup" aria-hidden="true" title={nameShips(item.allies) + ' · Against ' + listShips(item.hostiles)}>
-                  <BattleIcon model="aurora" size={38} />
+                  <BattleIcon model={item.carrier ?? 'aurora'} size={38} />
                   <BattleIcon model="vigil" size={26} />
                   <For each={item.allies}>{(ally) => <BattleIcon model={hull(ally.hull)} size={29} />}</For>
                   <Show when={item.pickets}>
@@ -1976,7 +1980,7 @@ export function VesselBattlePanel(props: {
             <button
               class="vb-recall"
               disabled={hud().focus.returning}
-              title={'Return ' + hud().focus.name + ' to Aurora'}
+              title={'Return ' + hud().focus.name + ' to ' + hud().flagship}
               aria-label={'Recall ' + hud().focus.name}
               onClick={() => actions().recall('focus')}
             >

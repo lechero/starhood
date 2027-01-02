@@ -3,6 +3,8 @@ import { transfer } from './aurora/live-sortie';
 import { releaseTime } from './aurora/catapult';
 import { craftDrive, gravity } from './aurora/flight-physics';
 import { organisation, tubeCycle } from './aurora/squadrons';
+import { wingName } from './capitals';
+import type { DeckGear } from './deck-gear';
 import { fighterHp, flightName, homeward, pattern, type AdmiralDeck, type FlightId, type Slot } from './admiral-deck';
 
 // The flight deck as the controller reads it: every craft and what she is
@@ -26,6 +28,8 @@ export interface DeckFlight extends FlightId {
   /** The same id as on the plot. */
   id: string;
   name: string;
+  /** What she flies: "Super Eagle". */
+  type: string;
   craft: DeckMark[];
   ready: number;
   out: number;
@@ -52,8 +56,10 @@ export interface DeckLanding {
 }
 export interface AirDeck {
   flights: DeckFlight[];
-  /** Seconds until each launch tube is free, port to starboard, inner lane first. */
+  /** Seconds until each launch tube is free. */
   tubes: number[];
+  /** She has a shuttle apron that can be cleared for landing. */
+  apron: boolean;
   cycle: number;
   launching: number;
   landings: DeckLanding[];
@@ -72,12 +78,9 @@ export interface AirDeck {
 /** A fighter with less than this to spare, in m/s, has to think of home. */
 export const lowSpare = 400;
 
-// What the recovery takes, read off the battle itself and held to it by a
-// test: how long from the stack to below, and how soon the next one follows.
-const recovery = { turn: 5, lift: 21, liftNext: 10.5, apron: 23, apronNext: 15.5 };
-
+type Recovery = DeckGear['recovery'];
 /** Seconds a craft needs to the stack over the carrier. */
-export function timeHome(distance: number, deltaV = Infinity) {
+export function timeHome(distance: number, deltaV = Infinity, recovery: Pick<Recovery, 'turn'> = { turn: 5 }) {
   let seconds = Math.min(distance, pattern) / homeward('eagles', 0);
   // The speed she coasts at changes with the distance, so add it up in pieces.
   const pieces = 40;
@@ -87,9 +90,18 @@ export function timeHome(distance: number, deltaV = Infinity) {
 }
 /** When each of these is below, if they reach the stack at those times. `lanes`
  * says for every lane of the apron in how many seconds it opens to them. */
-export function landingTimes(arrivals: readonly number[], lifts: boolean, lanes: readonly number[]) {
+export function landingTimes(
+  arrivals: readonly number[],
+  recovery: Recovery,
+  lifts: boolean,
+  lanes: readonly number[],
+) {
   const ways = [
-    ...Array.from({ length: lifts ? 2 : 0 }, () => ({ free: 0, takes: recovery.lift, next: recovery.liftNext })),
+    ...Array.from({ length: lifts ? recovery.lines : 0 }, () => ({
+      free: 0,
+      takes: recovery.lift,
+      next: recovery.liftNext,
+    })),
     ...lanes.map((free) => ({ free, takes: recovery.apron, next: recovery.apronNext })),
   ];
   if (!ways.length) return arrivals.map(() => Infinity);
@@ -102,18 +114,20 @@ export function landingTimes(arrivals: readonly number[], lifts: boolean, lanes:
   });
 }
 
+const typeOf = (model: ReturnType<DeckGear['model']>) => (typeof model === 'string' ? wingName[model] : model.name);
 const full = craftDrive.eagles.deltaV;
 const roll = transfer + releaseTime;
 const far = (slot: Slot) => Math.hypot(...slot.rig.position);
 // She has to lose the speed she flies away with before she comes any nearer.
-const reach = (slot: Slot) => {
+const reach = (slot: Slot, recovery: Recovery) => {
   const { position: p, velocity: v } = slot.rig;
   const away = (p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) / Math.max(1, far(slot));
-  return timeHome(far(slot), slot.unit!.deltaV) + Math.max(0, (2 * away) / (craftDrive.eagles.g * gravity));
+  return timeHome(far(slot), slot.unit!.deltaV, recovery) + Math.max(0, (2 * away) / (craftDrive.eagles.g * gravity));
 };
 
 export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
-  const { turn } = deck;
+  const { turn, gear } = deck;
+  const { recovery } = gear;
   const inbound = deck.landing;
   const open = (count: number, cleared = false) => {
     if (!deck.power.locks) return [];
@@ -128,20 +142,21 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
     // Those on the last few metres have the longest part behind them.
     if (rig.stage === 'Lift down' || rig.stage === 'Strike below') return -recovery.lift + 6;
     if (rig.stage === 'Descent') return -recovery.lift + 11;
-    return rig.stage === 'Holding' ? 0 : reach(slot);
+    return rig.stage === 'Holding' ? 0 : reach(slot, recovery);
   };
   const arrivals = inbound.map(left);
-  const down = landingTimes(arrivals, deck.power.lifts, open(inbound.length));
+  const down = landingTimes(arrivals, recovery, deck.power.lifts, open(inbound.length));
   const below = new Map(inbound.map((slot, i) => [slot, Math.max(1, down[i])]));
   // If these were called home too, when would each of them be below?
   const called = (slots: Slot[]) => {
     const all = [
       ...inbound.map((slot, i) => ({ slot, at: arrivals[i] })),
-      ...slots.map((slot) => ({ slot, at: reach(slot) })),
+      ...slots.map((slot) => ({ slot, at: reach(slot, recovery) })),
     ];
     all.sort((a, b) => a.at - b.at);
     const times = landingTimes(
       all.map(({ at }) => at),
+      recovery,
       deck.power.lifts,
       open(all.length),
     );
@@ -204,6 +219,7 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
         ...id,
         id: 'S' + squadron.index + '-' + flight,
         name: flightName(id),
+        type: typeOf(gear.model(seats[0])),
         craft,
         ready: ready.length,
         out: slots.filter((s) => s.unit).length,
@@ -236,10 +252,11 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
       s.seat && s.unit!.hp > 0 && !s.returning && !s.rig.launching && s.unit!.deltaV - deck.bingo(s.unit!) < lowSpare,
   );
   const coming = Math.max(0, ...down);
-  const sides = [-1, 1].flatMap((side) => [0, 1].map((lane) => ({ side, lane })));
+  const tubes = new Map(gear.plan.seats.map(({ side, lane }) => [side * (lane + 1), { side, lane }]));
   return {
     flights,
-    tubes: sides.map((tube) => deck.tubeFree(tube)),
+    tubes: [...tubes.values()].map((tube) => deck.tubeFree(tube)),
+    apron: !deck.apronless,
     cycle: tubeCycle,
     launching: deck.active.filter((s) => s.seat && s.rig.launching).length,
     landings: inbound.map((slot, i) => ({
@@ -258,6 +275,7 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
             Math.max(
               ...landingTimes(
                 arrivals.map((at) => Math.max(at, 0)),
+                recovery,
                 deck.power.lifts,
                 open(0, true),
               ),
@@ -269,8 +287,3 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
     crews: turn.load(now),
   };
 }
-/** What the alert costs: seconds until she stands ready, and what every other launch has to wait for her. */
-export const alertCost = (flown: boolean) => ({
-  ready: flown ? turnRound.man : turnRound.swap,
-  others: turnRound.swap,
-});

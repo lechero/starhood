@@ -5,6 +5,7 @@ import { batteryFor, type Fits } from './battle-loadout';
 import { AdmiralOrbit } from './admiral-orbit';
 import type { OrbitField } from './orbit-field';
 import { AdmiralDeck } from './admiral-deck';
+import { flagships, type Flagship } from './carrier/flagship';
 import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
 import { BattleTracks, Forecasts, type GroundWatch } from './battle-tracks';
@@ -473,11 +474,14 @@ export class VesselBattle {
   constructor(
     readonly wing: Wing = 'eagle',
     readonly space: OrbitField,
-    carrier = false,
+    // Aurora's flight deck, or that of the carrier who takes her place.
+    carrier: boolean | Flagship = false,
     public intercept?: InterceptCommand,
   ) {
-    const ship = intercept?.observer.ship;
-    this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [0, 0, 0], 100);
+    const guest = typeof carrier === 'string' ? flagships[carrier] : undefined;
+    const ship = intercept?.observer.ship ?? guest?.ship;
+    this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [0, 0, 0], guest?.hp ?? 100);
+    if (guest) Object.assign(this.ammo, guest.rounds);
     this.origin = [...this.flag.position];
     this.flag.posture = 'link';
     this.nav = new Navigator(space, this.origin, () => this);
@@ -518,7 +522,7 @@ export class VesselBattle {
         this.orbit = space;
         this.flag.deltaV = space.deltaV;
       }
-      this.deck = new AdmiralDeck(this);
+      this.deck = new AdmiralDeck(this, guest?.gear);
       // On a carrier deck the Wing count is squadrons ready to launch.
       this.ammo.Wing = this.deck.readySquadrons;
     } else {
@@ -802,7 +806,7 @@ export class VesselBattle {
     const patrol = s.recon?.patrol === true;
     if (patrol && (!s.mustered || !s.deck || recovery || s.units.some(u => !u.friendly)))
       throw new Error('Invalid patrol');
-    if (recovery && (!s.deck || !['Aurora defended','Sector clear','Aurora disabled'].includes(recovery.result)
+    if (recovery && (!s.deck || ![this.flag.name + ' defended', 'Sector clear', this.flag.name + ' disabled'].includes(recovery.result)
       || !Number.isFinite(recovery.finished) || !recovery.fates || (!s.deck.slots.some(slot => slot.flight) && !s.units.some(u => u.recon))
       || s.units.some(u => !u.friendly))) throw new Error('Invalid recovery');
     const flag = s.units.find((u) => u.id === s.flag);
@@ -810,7 +814,7 @@ export class VesselBattle {
       !flag?.friendly ||
       flag.kind !== 'Ship' ||
       !!this.intercept !== !!flag.deployment ||
-      (!this.intercept && flag.model !== 'aurora') ||
+      (!this.intercept && flag.model !== this.flag.model) ||
       (this.intercept && !s.units.some(u => u.friendly && this.intercept!.members.some(
         m => u.deployment === deploymentId(m.order) && u.model === m.ship.hull,
       ))) ||
@@ -1235,7 +1239,7 @@ export class VesselBattle {
     // Aurora uses the very same cells and forward tubes as its range.
     const offset: Vec3 = slug
       ? along(subtract(target.position, parent.position), parent.length * 0.5)
-      : parent === this.flag && !this.intercept
+      : parent.model === 'aurora' && parent === this.flag
         ? lane.burn.position
         : cell
           ? [0, 0, parent.length * 0.15]
@@ -1751,9 +1755,9 @@ export class VesselBattle {
               ? this.flag.name + ' disabled'
               : 'Contact escaped';
       }
-    } else if (!this.flag.hp) this.result = 'Aurora disabled';
+    } else if (!this.flag.hp) this.result = this.flag.name + ' disabled';
     else if (!ships.length) this.result = 'Sector clear';
-    else if (this.over(ships)) this.result = 'Aurora defended';
+    else if (this.over(ships)) this.result = this.flag.name + ' defended';
     if (this.result) {
       this.queue = [];
       // The ships leave the plot once it is decided, so how each came out of it

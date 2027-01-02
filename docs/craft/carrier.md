@@ -101,6 +101,8 @@ The tests hold these for the ten craft on this branch, the ten as the other bran
 | `sights.ts` | The places on the outside with a closer view |
 | `page.ts` | What the encyclopedia says. No 3D code |
 | `bay-demo.ts` | The weapons bays of the craft on the raised post |
+| `flight-gear.ts` | Her deck in a battle: 44 berths, their tubes, the lane and the lift |
+| `flagship.ts` | What she brings when she leads an exercise: hull, rounds and deck |
 
 The page is in `src/components/carrier`. It loads the scene only when it is opened. On a phone it builds the craft at half detail. With reduced motion the camera cuts instead of flying, the tables stand still, and a launch plays as a row of stills.
 
@@ -121,11 +123,24 @@ The page is in `src/components/carrier`. It loads the scene only when it is open
 - Uncharted offers her as no stop, because she has no captain. One needs a name, a greeting and a portrait in `src/lib/uncharted/captains.ts`.
 - Aurora’s wings, saves and money are as they were.
 
-## What a live battle would take
+## In a battle
 
-She is not in any exercise. A playable carrier would need:
+She leads the last exercise in the list, **Simurgh**, off Mars. Open it straight in the air wing's view with `/admiral?cac=simurgh`. She takes Aurora's place there, and nothing in it touches Aurora's wing, saves or money. [Combat air control](../CAC.md#running-the-deck) says how to run a deck.
 
-- Her wing as a store of its own. Aurora’s is written for 48 fighters, four tubes and her own deck clock.
-- Launch and recovery orders for thirty tubes and one lane, with a queue for craft that come home hurt.
-- A limit on how many fighters a battle draws and steers, or 96 of them will stop a phone.
-- A reason to keep her back. She has a modest battery, and the enemy should want her most.
+| Squadron | Craft | Leaves by |
+| --- | --- | --- |
+| Alpha | 12 Super Eagles | The tubes |
+| Bravo | 12 Corinari | The tubes |
+| Charlie | 12 Takaran | The tubes |
+| Delta | 8 Super Falcons, too wide for a tube | The mouth, two every five seconds |
+
+A squadron is away in about eight seconds. One that is overhead is below 42 seconds after you recall it, two together take 64 seconds and the whole wing 104. She has eight deck crews on each side.
+
+Her guns are weak and she has no missiles, so the fighters have to meet the raiders far out. Left alone, she was lost in two of six trial fights.
+
+What is still missing:
+
+- The rest of her 236 craft. 44 is what a phone can draw and steer beside the raiders.
+- One platform for the whole lift. In the battle each fighter goes down on her own place on it.
+- An enemy that wants her most. Raiders choose their targets as they do with Aurora.
+- A voyage of her own. She fights in this exercise only.

@@ -14,7 +14,7 @@ const ships = (game: VesselBattle, friendly: boolean) =>
   game.units.filter((u) => u.kind === 'Ship' && u.friendly === friendly);
 function joined(id: string) {
   const exercise = exerciseById(id)!;
-  const { game } = practice(exercise.location);
+  const { game } = practice(exercise.location, exercise.carrier);
   game.scenario = castOf(exercise);
   game.assemble();
   game.engage(exercise.start, 3);
@@ -46,17 +46,22 @@ describe('the scenarios', () => {
   it('put different ships against her, and different ships beside her', () => {
     const sides = exercises.map((e) => listShips(e.hostiles) + ' / ' + listShips(e.allies));
     expect(new Set(sides).size).toBe(exercises.length);
-    // The carrier stays out of the exercises: nobody has given her a flight deck to fight with yet.
+    // The Simurgh only ever leads: she is in no list beside or against another carrier.
     expect(new Set(exercises.flatMap((e) => [...e.hostiles, ...e.allies].map((s) => s.hull)))).toEqual(
       new Set(capitals.map((c) => c.hull).filter((hull) => hull !== 'simurgh')),
     );
+    expect(exercises.filter((e) => e.carrier && !e.location)).toEqual([]);
     expect(listShips(exerciseById('torpedo-run')!.hostiles)).toBe('2 Jung strike destroyers, 2 Jung corvettes');
   });
 
   it.each(exercises)('$name brings everybody it promises', (exercise) => {
     const game = joined(exercise.id);
     expect(ships(game, false).map((u) => u.name)).toEqual(exercise.hostiles.map((s) => s.name));
-    expect(ships(game, true).map((u) => u.name)).toEqual(['Aurora', 'Vigil', ...exercise.allies.map((s) => s.name)]);
+    expect(ships(game, true).map((u) => u.name)).toEqual([
+      exercise.carrier ? 'Simurgh' : 'Aurora',
+      'Vigil',
+      ...exercise.allies.map((s) => s.name),
+    ]);
     expect(game.units.filter((u) => u.friendly && u.wingNumber)).toHaveLength(2 * exercise.pickets);
     expect(exerciseOf(game.cast)?.id).toBe(exercise.id === 'standard' ? undefined : exercise.id);
     // Nobody starts inside anybody else.

@@ -45,7 +45,7 @@ const short: Record<DeckFlight['state'], string> = {
   Launching: 'Going',
   Out: 'Out',
   Homeward: 'Home',
-  Landing: 'Landing',
+  Landing: 'Lands',
   Lost: 'Lost',
 };
 
@@ -88,7 +88,9 @@ function Squadron(props: {
   const flights = () => props.deck.flights.filter((f) => f.squadron === props.squadron.index);
   return (
     <div class="cac-squadron" data-stage={props.squadron.stage}>
-      <strong>{props.squadron.call}</strong>
+      <strong>
+        {props.squadron.call} <small>{flights()[0]?.type}</small>
+      </strong>
       <div class="cac-flights">
         <For each={flights()} keyed={false}>
           {(flight) => (
@@ -114,7 +116,7 @@ function Squadron(props: {
               </span>
               <small>
                 {short[flight().state]}
-                <Show when={flight().seconds}>{(seconds) => <b> {time(seconds())}</b>}</Show>
+                <Show when={flight().seconds}>{(seconds) => <b>{time(seconds())}</b>}</Show>
               </small>
             </button>
           )}
@@ -155,7 +157,10 @@ function Desk(props: { desk: CacDesk; deck: AirDeck }) {
             ? 'Held'
             : props.deck.launching
               ? props.deck.launching + ' going · tubes free in ' + time(busy())
-              : '4 tubes · one flight every ' + props.deck.cycle + ' s'}
+              : props.deck.tubes.length +
+                (props.deck.tubes.length < 12 ? ' tubes · one flight every ' : ' tubes · one squadron every ') +
+                props.deck.cycle +
+                ' s'}
         </dd>
         <dt>Landing</dt>
         <dd data-held={!!props.deck.hold}>
@@ -172,20 +177,22 @@ function Desk(props: { desk: CacDesk; deck: AirDeck }) {
         </dd>
       </dl>
       <div class="cac-deeds">
-        <Deed
-          name={clearing() ? 'Open deck' : 'Clear deck'}
-          cost={
-            clearing()
-              ? props.deck.clearing
-                ? 'Apron free in ' + time(props.deck.clearing)
-                : 'Apron free'
-              : props.deck.saves > 5
-                ? 'Lands them ' + time(props.deck.saves) + ' sooner'
-                : 'Takes ' + time(turnRound.clear) + ', holds launches'
-          }
-          pressed={clearing()}
-          onPress={() => props.desk.controls().onDeck((deck) => deck.clear(!deck.clearing))}
-        />
+        <Show when={props.deck.apron}>
+          <Deed
+            name={clearing() ? 'Open deck' : 'Clear deck'}
+            cost={
+              clearing()
+                ? props.deck.clearing
+                  ? 'Apron free in ' + time(props.deck.clearing)
+                  : 'Apron free'
+                : props.deck.saves > 5
+                  ? 'Lands them ' + time(props.deck.saves) + ' sooner'
+                  : 'Takes ' + time(turnRound.clear) + ', holds launches'
+            }
+            pressed={clearing()}
+            onPress={() => props.desk.controls().onDeck((deck) => deck.clear(!deck.clearing))}
+          />
+        </Show>
         <Deed
           name={'Recall low' + (props.deck.low.length ? ' · ' + props.deck.low.length : '')}
           cost={props.deck.lowHome === undefined ? 'Nobody is low on fuel' : 'Below in ' + time(props.deck.lowHome)}
@@ -280,9 +287,10 @@ function Orders(props: { desk: CacDesk; deck: AirDeck; flight: DeckFlight; close
         <Deed
           name={props.flight.alert ? 'Stand down' : 'Alert'}
           cost={
-            props.flight.alert
+            // With four tubes she stands in everybody's way.
+            props.flight.alert || props.deck.tubes.length > 4
               ? 'Goes by herself at the next raid'
-              : 'Goes by herself. Others ' + turnRound.swap + ' s later'
+              : 'Goes by herself. Others +' + turnRound.swap + '\u00a0s'
           }
           pressed={props.flight.alert}
           disabled={over() || !props.flight.living}

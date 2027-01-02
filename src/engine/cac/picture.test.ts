@@ -6,7 +6,7 @@ import { airPicture } from './picture';
 
 function fight(id: string) {
   const exercise = exerciseById(id)!;
-  const { game } = practice(exercise.location);
+  const { game } = practice(exercise.location, exercise.carrier);
   game.scenario = castOf(exercise);
   game.assemble();
   game.engage(exercise.start, 3);

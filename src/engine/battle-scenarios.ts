@@ -1,4 +1,5 @@
 import { capitals } from './capital-table';
+import type { Flagship } from './carrier/flagship';
 import type { RaidStart } from './raid-start';
 import { exerciseRaiders, type BattleScenario, type BattleShip } from './vessel-battle';
 
@@ -69,6 +70,8 @@ export interface PracticeLocation {
 }
 export interface Exercise {
   location?: PracticeLocation;
+  /** Who leads in Aurora's place. Only at a practice location, because anywhere else the ship is the voyage's own. */
+  carrier?: Flagship;
   id: string;
   name: string;
   /** What makes this one different, in a line. */
@@ -339,6 +342,24 @@ export const exercises: readonly Exercise[] = [
     hostiles: [ship('Red Lance', 'cruiser', { crew: 'exercise' }), ship('Red Wall', 'intrepid', { crew: 'exercise' })],
     allies: [ship('Shackleton', 'defender')],
     pickets: 0,
+  },
+  {
+    id: 'simurgh',
+    name: 'Simurgh',
+    location: { world: 'mars', radius: 6400 },
+    carrier: 'simurgh',
+    note: 'You command the carrier Simurgh. Thirty tubes send a squadron out at once. She has rail guns and no missiles, so her fighters have to do the work.',
+    level: 'Even',
+    start: 'Inbound',
+    message: 'Protect the Simurgh · Your fighters reach farther than your guns',
+    hostiles: [
+      ship('Hungry Ghost', 'jung-carrier'),
+      ship('Iron Oath', 'jung-frigate'),
+      ship('Lance', 'jung-corvette'),
+      ship('Dart', 'jung-corvette'),
+    ],
+    allies: [ship('White Lance', 'cruiser')],
+    pickets: 2,
   },
 ];
 

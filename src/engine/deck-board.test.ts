@@ -19,7 +19,7 @@ function patrol() {
 // The raiders of this exercise stay thousands of kilometres away for hours.
 function fight(id = 'carrier-strike') {
   const exercise = exerciseById(id)!;
-  const { game } = practice(exercise.location);
+  const { game } = practice(exercise.location, exercise.carrier);
   game.scenario = castOf(exercise);
   game.assemble();
   game.engage(exercise.start, 3);
@@ -104,6 +104,32 @@ describe('the turn-round', () => {
     expect(board(game).crews).toEqual({ busy: 0, waiting: 0 });
   });
 
+  it('leaves a patrol the fuel it has burnt, and starts on the low ones when a fight begins', () => {
+    const { game, deck } = patrol();
+    deck.launch('eagles', false);
+    game.advance(30);
+    drain(game, 2500);
+    const [hurt, fresh] = units(game);
+    hurt.hp = 10;
+    fresh.deltaV = 4900;
+    deck.recall(units(game));
+    until(game, () => !deck.active.length);
+    const [a, b, c] = deck.flight({ squadron: 0, flight: 0 });
+    expect(deck.turn.size).toBe(0);
+    expect(a.hp).toBe(10);
+    expect(c.fuel).toBeLessThan(2500);
+    expect(b.fuel).toBeGreaterThan(4000);
+    game.engage('Inbound', 3);
+    // The clock takes long strides while the raiders are far away.
+    until(game, () => deck.turn.size > 0, 60);
+    expect([a, b, c].map((slot) => deck.turn.has(slot.index))).toEqual([true, false, true]);
+    // She is on her stand already, so the hose goes on at once and she may leave early.
+    expect(deck.available('eagles', true)).toContain(c);
+    until(game, () => !deck.turn.size);
+    expect(a).toMatchObject({ hp: 24, fuel: full });
+    expect(c.fuel).toBe(full);
+  });
+
   it('comes back from a save, and an older save still loads', () => {
     const { game, deck } = patrol();
     deck.launch('eagles', false);
@@ -127,7 +153,7 @@ describe('the turn-round', () => {
     old.deck = {
       combat: false,
       tubes,
-      slots: old.deck!.slots.map(({ flown: _, ...slot }) => slot),
+      slots: old.deck!.slots.map((slot) => ({ ...slot, flown: undefined })),
     } as unknown as typeof old.deck;
     const aged = load(old);
     expect(board(aged).crews).toEqual({ busy: 0, waiting: 0 });

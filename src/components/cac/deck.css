@@ -23,6 +23,8 @@
 .sd .cac-deeds small {color:var(--ink);font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
 
 .cac-squadron {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px 4px}
+.cac-squadron>strong {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sd .cac-squadron>strong small {font-size:11px;font-weight:500;color:var(--ink)}
 .cac-squadron>button {min-height:30px;min-width:34px;padding:5px;background:#232a35}
 .cac-squadron[data-stage=Lost] {opacity:.5}
 .cac-flights {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
@@ -35,7 +37,7 @@
 .bc .cac-berths[aria-pressed=true] {background:#2f3b4b;box-shadow:inset 0 0 0 1.5px #dfe9ee}
 .cac-berths span {display:flex;justify-content:center;gap:3px}
 .sd .cac-berths small {font-size:11px;line-height:1.1;white-space:nowrap;color:#b8c7d1;font-variant-numeric:tabular-nums}
-.cac-berths small b {font-weight:600;color:#f5f4f2}
+.cac-berths small b {margin-left:.35em;font-weight:600;color:#f5f4f2}
 /* One fighter: her colour says where she is, and she fills from the tail with what is in her tank. */
 .cac-berths i {position:relative;width:11px;height:13px;--jet:var(--ready)}
 .cac-berths i::before {
@@ -65,8 +67,11 @@
   .cac-tower {min-height:118px}
   .cac>footer .cac-squadron {grid-template-columns:54px minmax(0,1fr) auto auto;gap:4px;padding:3px 3px 3px 10px}
   .cac>footer .cac-flights {grid-area:auto}
+  .sd .cac-squadron>strong small {display:block;white-space:normal;line-height:1.1}
   .cac>footer .cac-squadron>button {min-width:42px;min-height:44px}
   .bc .cac-berths {min-height:44px}
+  .sd .cac-berths small {letter-spacing:-.02em}
+  .cac-berths small b {margin-left:.2em}
   .bc .cac-tower h3 button {min-width:44px;min-height:36px}
 }
 /* On its side there is no height, so the deck stands beside the plot like the other panels. */

@@ -48,8 +48,9 @@ export interface Conditions {
 export function play(exercise: Exercise | string, seed: number, conditions: Conditions = {}) {
   const chosen = typeof exercise === 'string' ? exerciseById(exercise)! : exercise;
   const { captain = 'gunner', start = chosen.start, at } = conditions;
-  const { game, session } = at ? patrolAt(...at) : practice(chosen.location);
-  const wear = practiceArmor(game, session);
+  const { game, session } = at ? patrolAt(...at) : practice(chosen.location, chosen.carrier);
+  // Aurora's field, plating and circuits. Another carrier has her bare hull.
+  const wear = chosen.carrier ? undefined : practiceArmor(game, session);
   game.scenario = castOf(chosen);
   game.assemble();
   game.engage(start, seed);
@@ -65,8 +66,8 @@ export function play(exercise: Exercise | string, seed: number, conditions: Cond
   let left: string[] = [];
   while (!game.result && game.battleTime < longest) {
     game.advance(look);
-    hull = Math.min(hull, integrity(session.systems, 'armor'));
-    wear(look);
+    hull = Math.min(hull, wear ? integrity(session.systems, 'armor') : (100 * game.flag.hp) / game.flag.maxHp);
+    wear?.(look);
     // The log only keeps the newest, so it is counted as it grows. A hit is
     // told of the ship that took it.
     for (const { kind, time, text } of game.log) {
