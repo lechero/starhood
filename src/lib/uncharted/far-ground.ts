@@ -1,11 +1,12 @@
-import { cometOf, type CometId } from '../flight/comets';
+import { AU_KM } from '../astro/constants';
+import { cometOf, type ChartComet, type CometId } from '../flight/comets';
 import { farReach, farReaches, type FarId } from '../flight/far-reaches';
 import { beltLog } from './belt-scout';
 import { rankOf } from './company';
 import { enter, tell } from './company-books';
 import { cometLog, cometRows } from './comet-watch';
 import { freePods, stow } from './goods';
-import { leg } from './legs';
+import { leg, placeAu } from './legs';
 import { spotName, tenderAt } from './anchorages';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, daysOf, did, no, DAY, type Did, type Game } from './types';
@@ -75,6 +76,14 @@ export function cometMarks(game: Game, now = game.at): CometMark[] {
   const chase = cometLog(game).chase, rows = cometRows(game).map(({ comet, ours }): CometMark => ({ id: comet.id, name: comet.name, ours: ours || chase?.comet === comet.id }));
   if (chase?.step !== 'haul' || rows.some((r) => r.id === chase.comet)) return rows;
   return [{ id: chase.comet, name: cometOf(chase.comet)!.name, towards: chase.place, share: Math.max(0, Math.min(1, (now - chase.since) / (chase.due - chase.since))), ours: true }, ...rows];
+}
+/** The same for the chart of the system, which draws them with their tails. */
+export function chartComets(game: Game): ChartComet[] {
+  const jd = dateOf(game) ?? USUAL_JD;
+  return (cometsOpen(game) ? cometMarks(game) : []).filter((c) => !c.towards).map(({ id, name }) => {
+    const { color, fresh } = cometOf(id)!, now = placeAu(id, jd), then = placeAu(id, jd + 1);
+    return { id, name, color, fresh, position: now.map((v) => v * AU_KM) as [number, number, number], going: now.map((v, i) => (then[i] - v) * AU_KM) as [number, number, number] };
+  });
 }
 /** Whether the picture of the belt goes out past Neptune at all: when there is something for her out there. */
 export const farShown = (game: Game) => farOpen(game) || cometLog(game).posts.length > 0;

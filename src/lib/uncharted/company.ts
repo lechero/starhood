@@ -16,6 +16,7 @@ import { magpie } from './ship';
 import { towns } from './towns';
 import { cr, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 import { isRock } from './rocks';
+import { gangAsks } from './comet-watch';
 
 // The company: a name, an account, and the orders a captain gives it from
 // anywhere. What its ships and bases do with them is in `lines.ts` and
@@ -183,7 +184,7 @@ export interface Alert {
   id: string;
   /** What to open for it. */
   about?: string;
-  kind: 'money' | 'ship' | 'base';
+  kind: 'money' | 'ship' | 'base' | 'comet';
   text: string;
 }
 /** Credits a day below which a ship had better fly something else. */
@@ -195,6 +196,8 @@ export function alerts(game: Game): Alert[] {
   if (!c) return [];
   const list: Alert[] = [];
   if (c.account < 0) list.push({ id: 'debt', kind: 'money', text: 'The account is ' + cr(-c.account) + ' short. Nobody buys a cargo until it is paid in.' });
+  const word = gangAsks(game);
+  if (word) list.push({ id: 'gang', about: game.comets!.chase!.comet, kind: 'comet', text: word });
   const served = new Set(c.lines.filter((l) => !l.rest).flatMap((l) => l.stops.map((s) => s.at)));
   for (const deed of game.deeds) {
     if (!deed.gallery) continue;

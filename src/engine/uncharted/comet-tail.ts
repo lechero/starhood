@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, ShaderMaterial, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
 import { roll } from '~/lib/uncharted/types';
+import { activity, tailAu } from '../comet-light';
 
 // What a comet gives off. Ice near the Sun goes straight to gas and takes dust
 // with it: as a jet where the ground is thin, as a haze round the whole of it,
@@ -61,11 +62,6 @@ export function makePlume(kind: keyof typeof kinds, ink: string) {
   return { mesh, uniforms, dispose() { mesh.removeFromParent(); mesh.material.dispose(); } };
 }
 export type Plume = ReturnType<typeof makePlume>;
-
-/** How busy a comet is at a distance from the Sun, in AU: water ice begins to go at about three, and by one it pours. */
-export const activity = (au: number, fresh: boolean) => Math.min(1.6, (fresh ? 1 : 0.45) * (1.9 / Math.max(0.35, au)) ** 1.5 * (au < 3.2 ? 1 : Math.max(0.25, (3.2 / au) ** 2)));
-/** How far its tails reach, in AU. */
-export const tailAu = (au: number, fresh: boolean) => 0.5 * Math.sqrt(activity(au, fresh));
 
 /** A comet on a chart in AU: a light, its haze and the two tails. It is put where it is, and asked to look at the Sun from there. */
 export function makeComet(dot: Texture, ink: string, fresh: boolean, key: string) {

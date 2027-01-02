@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { siteOf, sites } from './claims';
 import { listPrice } from './goods';
 import { classRows, regionRows } from './guide';
+import { farClusterIds } from './far-clusters';
 import { bearingAt, beltKey, regionIds, regions, regionsOf, rockId, rockOf, rocksIn, roundOf, SPIN_LIMIT, spinWords } from './rocks';
 
 const seeds = Array.from({ length: 60 }, (_, i) => i * 7919 + 3);
-const all = seeds.flatMap((seed) => regionIds.flatMap((id) => rocksIn({ seed }, id).map((rock) => rockOf(rock)!)));
+/** Past Neptune the rocks are of another size, and have a test of their own. */
+const isFar = (id: string) => (farClusterIds as readonly string[]).includes(id);
+const every = seeds.flatMap((seed) => regionIds.flatMap((id) => rocksIn({ seed }, id).map((rock) => rockOf(rock)!)));
+const all = every.filter((rock) => !isFar(rock.region));
 
 describe('the rocks nobody has filed', () => {
   it('are the tables in the guide', () => {
@@ -42,8 +46,9 @@ describe('the rocks nobody has filed', () => {
         const keeper = first.find((rock) => rock.n === 1)!;
         expect(keeper, id).toBeDefined();
         expect(keeper.solid).toBe(true);
-        expect(keeper.spin).toBeLessThan(SPIN_LIMIT);
-        expect(keeper.metres).toBeGreaterThanOrEqual(240);
+        // A rock of kilometres of ice holds a room however slowly it turns.
+        if (!isFar(id)) expect(keeper.spin).toBeLessThan(SPIN_LIMIT);
+        expect(keeper.metres).toBeGreaterThanOrEqual(isFar(id) ? 1_000 : 240);
         expect([keeper.cls, keeper.site!.ore, keeper.site!.grade]).toEqual(regions[id].keeper);
       }
   });
@@ -58,6 +63,16 @@ describe('the rocks nobody has filed', () => {
     expect(rubble).toBeLessThan(0.45);
     // Small ones are common and big ones rare.
     expect(all.filter((rock) => rock.metres < 300).length).toBeGreaterThan(all.filter((rock) => rock.metres > 600).length * 2);
+  });
+  it('makes the rocks past Neptune kilometres across, and none of them as large as a world', () => {
+    const far = every.filter((rock) => isFar(rock.region)), largest = Math.max(...far.map((rock) => rock.metres));
+    for (const rock of far) {
+      if (rock.spin < SPIN_LIMIT) expect(rock.solid, rock.name).toBe(true);
+      expect(rock.metres).toBeGreaterThanOrEqual(900);
+      expect(rock.metres).toBeLessThanOrEqual(40_000);
+    }
+    expect(largest).toBeGreaterThan(20_000);
+    expect(far.filter((rock) => rock.metres < 6_000).length).toBeGreaterThan(far.filter((rock) => rock.metres > 15_000).length);
   });
   it('fills a region with the classes it is known for, and leaves some rocks empty', () => {
     const share = (id: string, cls: string) => {

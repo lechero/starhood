@@ -95,7 +95,7 @@ function partOf(row: Row): SkyPart {
   return y > 0 ? 'hunter' : 'archer';
 }
 /** Which way round it goes, in the words of somebody who would like to catch it. */
-const wayWord = (i: number) => (i < 35 ? 'With the planets' : i < 70 ? 'At a slant' : i < 110 ? 'Straight across' : 'Against the planets');
+const wayWord = (i: number) => (i < 35 ? 'Falls with the planets' : i < 70 ? 'Falls at a slant' : i < 110 ? 'Falls across the planets' : 'Falls against the planets');
 
 export const comets = rows.map((row) => ({
   id: row.id,
@@ -127,6 +127,8 @@ export const comets = rows.map((row) => ({
   } as Body,
 }));
 export type Comet = (typeof comets)[number];
+/** A comet as the chart of the system draws it: where it is from the Sun, and which way it goes, in km. */
+export interface ChartComet { id: string; name: string; color: string; fresh: boolean; position: [number, number, number]; going: [number, number, number] }
 const byId = new Map<string, Comet>(comets.map((comet) => [comet.id, comet]));
 export const cometOf = (id: string | undefined) => (id === undefined ? undefined : byId.get(id));
 /** How long a comet of this kind falls from a distance to its nearest place, in days: Barker's equation. */

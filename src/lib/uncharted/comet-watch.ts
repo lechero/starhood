@@ -173,13 +173,13 @@ export function sendGang(game: Game, id: CometId): Did {
   const comet = cometOf(id)!, days = gangDays(game, comet);
   const chase: Chase = { comet: id, step: 'out', since: game.at, due: game.at + days * DAY, spent: GANG_PRICE };
   const words = 'Eleven people, a tug and a great many kettles leave Ceres for ' + comet.name + '. They are there in ' + daysOf(days) + '.';
-  return did(tell(wake(enter(game, 'hire', -GANG_PRICE), { chase }), words), words);
+  return did(tell(wake(enter(game, 'hire', -GANG_PRICE), { chase }), words, game.at, id), words);
 }
 export function callGang(game: Game): Did {
   const chase = cometLog(game).chase;
   if (!chase || chase.step === 'haul') return no('Nobody turns back from that.');
   const words = 'The gang turns back from ' + cometOf(chase.comet)!.name + '. They are paid, and they will not say what they think.';
-  return did(tell(wake(game, { chase: undefined }), words), words);
+  return did(tell(wake(game, { chase: undefined }), words, game.at, chase.comet), words);
 }
 
 // ── On the ice ─────────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ export function stopComet(game: Game, plan: StopPlan): Did {
   const next = wake(enter(game, 'yard', -torch), { chase: { ...chase, step: 'haul', since: game.at, due: sheet.at, engine: plan.engine, route: plan.route, place: plan.place, lost: sheet.lost, ahead, spent: chase.spent + torch } });
   const words = comet.name + ' is ours on paper. ' + (plan.engine === 'torch' ? 'The torch is lit' : 'The kettles are on') + ', and it will lie ' + by(plan.place) + ' in ' + daysOf(sheet.days) + '.';
   // A paper for it out there is worth nothing once it is somewhere else.
-  return did(tell({ ...next, deeds: next.deeds.filter((d) => d !== freeDeed(next, comet.id)) }, words), words);
+  return did(tell({ ...next, deeds: next.deeds.filter((d) => d !== freeDeed(next, comet.id)) }, words, game.at, comet.id), words);
 }
 const by = (place: string) => (place === 'ceres' ? 'near Ceres' : 'at ' + nearName(place as Mooring));
 
@@ -332,7 +332,7 @@ function settleAsk(game: Game, chase: Chase, pick: 0 | 1, t = game.at): { game: 
     [next, say] = !pick ? [on({}), 'Halden is sorry to hear it.'] : [wake(enter(game, 'sold', sum, t), { chase: undefined }), comet.name + ' is Halden’s, and ' + cr(sum) + ' is in the account.'];
   } else if (id === 'pay') [next, say] = !pick ? [on(later(70)), 'They work to the rules. There are a great many rules.'] : [on({}, PAY_MORE), 'They are paid, and somebody was heard to sing.'];
   else [next, say] = !pick ? [on({}, MOVE_CAMP), 'The kitchen stands on firm ice again.'] : dice < 1 / 4 ? [on(without(1 / 6)), 'The bolts held. The ground they were in did not.'] : [on({}), 'The bolts held. Dinner is late.'];
-  return { game: tell(next, say, t), say };
+  return { game: tell(next, say, t, comet.id), say };
 }
 
 // ── Time ───────────────────────────────────────────────────────────────
@@ -340,7 +340,7 @@ function settleAsk(game: Game, chase: Chase, pick: 0 | 1, t = game.at): { game: 
 /** Whether she would hear of comets at all: somebody who has never looked up from the lanes is left in peace. */
 const listens = (game: Game) => !!game.company || !!game.belt || !!game.prospects;
 interface Moment { at: number; run: (game: Game, t: number) => Game }
-const say = (game: Game, text: string, t: number): Game => tell(note(game, text), text, t);
+const say = (game: Game, text: string, t: number, about?: string): Game => tell(note(game, text), text, t, about);
 /** The next thing that happens with comets after a moment. */
 function nextMoment(game: Game, after: number, until: number): Moment | undefined {
   const list: Moment[] = [], log = cometLog(game), chase = log.chase;
@@ -352,7 +352,7 @@ function nextMoment(game: Game, after: number, until: number): Moment | undefine
       const ahead = chase.ahead?.[0];
       if (ahead) push(Math.max(after + 1e-3, ahead.at), (g, t) => {
         const c = cometLog(g).chase!;
-        return say(wake(g, { chase: { ...c, ahead: c.ahead!.slice(1), ask: { id: ahead.id, until: t + ASK_DAYS * DAY } } }), 'From ' + cometOf(c.comet)!.name + ': ' + lower(mishap(g, ahead.id).title) + '. The gang waits for a word.', t);
+        return say(wake(g, { chase: { ...c, ahead: c.ahead!.slice(1), ask: { id: ahead.id, until: t + ASK_DAYS * DAY } } }), 'From ' + cometOf(c.comet)!.name + ': ' + lower(mishap(g, ahead.id).title) + '. The gang waits for a word.', t, c.comet);
       });
       push(late, chase.step === 'out' ? metIt : chase.step === 'met' ? goneHome : arrived);
     }
@@ -362,10 +362,10 @@ function nextMoment(game: Game, after: number, until: number): Moment | undefine
   for (const comet of allComets) {
     if (!comet.fresh || comet.real || taken(game, comet.id)) continue;
     const seen = atOf(game, shows(comet, comet.nearest)[0]), heard = pickedUp(game, comet), rival = rivalOf(game, comet)!;
-    if (heard < seen) push(heard, (g, t) => say(g, 'Our post ' + lower(parts[comet.part].name) + ' hears a comet, and nobody else does. It falls past the Sun in ' + daysOf(Math.round(comet.nearest - jdAt(g, t))) + '. It should be called ' + heardBy(g) + '. The Comet Watch calls it ' + comet.family + '.', t));
+    if (heard < seen) push(heard, (g, t) => say(g, 'Our post ' + lower(parts[comet.part].name) + ' hears a comet, and nobody else does. It falls past the Sun in ' + daysOf(Math.round(comet.nearest - jdAt(g, t))) + '. It should be called ' + heardBy(g) + '. The Comet Watch calls it ' + comet.family + '.', t, comet.id));
     if (!quiet) {
-      push(seen, (g, t) => say(g, comet.name + ' is on the chart. It comes from the Oort cloud, and is nearest to the Sun in ' + daysOf(Math.round(comet.nearest - jdAt(g, t))) + '.', t));
-      push(rival.at, (g, t) => (ownedBy(g, comet, t) ? say(g, owners[rival.owner].name + ' puts its name on ' + comet.name + '.', t) : g));
+      push(seen, (g, t) => say(g, comet.name + ' is on the chart. It comes from the Oort cloud, and is nearest to the Sun in ' + daysOf(Math.round(comet.nearest - jdAt(g, t))) + '.', t, comet.id));
+      push(rival.at, (g, t) => (ownedBy(g, comet, t) ? say(g, owners[rival.owner].name + ' puts its name on ' + comet.name + '.', t, comet.id) : g));
     }
     const deed = freeDeed(game, comet.id);
     if (deed) push(atOf(game, shows(comet, comet.nearest)[1]), (g, t) => say({ ...g, deeds: g.deeds.filter((d) => d !== freeDeed(g, comet.id)) }, comet.name + ' is gone for the next few million years, and our deed of it with it.', t));
@@ -376,7 +376,7 @@ const heardBy = (game: Game) => game.company?.name ?? game.name;
 function metIt(game: Game, t: number): Game {
   const chase = cometLog(game).chase!, comet = cometOf(chase.comet)!, owner = ownedBy(game, comet, t);
   return say(wake(game, { chase: { ...chase, step: 'met', since: t, due: t + MET_DAYS * DAY, ...(owner && { owner }) } }),
-    'The gang stands on ' + comet.name + '. ' + (owner ? 'So does a flag: ' + owners[owner].name + ' was here first.' : 'It is ' + sizeWords(kernel(game, comet.id).metres) + ' across, and it smokes.') + ' They wait for a word.', t);
+    'The gang stands on ' + comet.name + '. ' + (owner ? 'So does a flag: ' + owners[owner].name + ' was here first.' : 'It is ' + sizeWords(kernel(game, comet.id).metres) + ' across, and it smokes.') + ' They wait for a word.', t, comet.id);
 }
 function goneHome(game: Game, t: number): Game {
   const chase = cometLog(game).chase!;
@@ -388,7 +388,7 @@ function arrived(game: Game, t: number): Game {
   const chase = cometLog(game).chase!, comet = cometOf(chase.comet)!, place = chase.place as Mooring;
   const site = moorId(game, comet.id, place, chase.lost!), rock = rockOf(site)!;
   const next = wake({ ...game, deeds: [...game.deeds, { site, day: dayOf(t), at: t, price: 0, taken: 0, state: 'held' }] }, { chase: undefined, stopped: cometLog(game).stopped + 1 });
-  return say(next, comet.name + ' lies still ' + by(place) + '. ' + sizeWords(rock.metres) + ' of ice from the far end of everything, and it is ours. A rig can go down.', t);
+  return say(next, comet.name + ' lies still ' + by(place) + '. ' + sizeWords(rock.metres) + ' of ice from the far end of everything, and it is ours. A rig can go down.', t, site);
 }
 /** Run the comets from one moment of the clock to another. One long skip and a thousand short ones end the same. */
 export function settleComets(game: Game, from: number): Game {

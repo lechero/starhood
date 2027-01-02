@@ -5,6 +5,7 @@ import { Glyph } from '~/components/ui/icons';
 import { type Comet } from '~/lib/flight/comets';
 import type { FarId } from '~/lib/flight/far-reaches';
 import { beltPlan } from '~/lib/uncharted/belt-plan';
+import { canStop } from '~/lib/uncharted/comet-path';
 import { clustersAt } from '~/lib/uncharted/belt-scout';
 import {
   answerGang, blocksOf, buyOut, BUY_OUT, callGang, cometLog, cometRows, cometStop, cutComet, engineNames, gangAsks, gangDays, gangHold, GANG_PRICE, mishap, mooredComet, parts, placesFor, placeWords,
@@ -106,7 +107,7 @@ function Send(props: Frame & { row: CometRow; run: (move: (g: Game) => Did) => v
   const hold = createMemo(() => gangHold(game(), id()));
   return (
     <section class="sc-plan">
-      <p class="cm-line"><b>Stop it, and keep it.</b> A gang goes out, stands on it and boils it until it slows down. What is left lies in the belt, kilometres of ice, and is ours.</p>
+      <Show when={canStop(props.row.comet) && !props.row.owner}><p class="cm-line"><b>Stop it, and keep it.</b> A gang goes out, stands on it and boils it until it slows down. What is left lies in the belt, kilometres of ice, and is ours.</p></Show>
       <Show when={hold()} fallback={<button class="uc-go" onClick={() => { const comet = id(); props.run((g) => sendGang(g, comet)); }}><Icon name="wren" size={17} />Send a gang · {cr(GANG_PRICE)}, {daysOf(gangDays(game(), props.row.comet))}</button>}>
         {(why) => <p class="uc-hint">{why()}</p>}
       </Show>
@@ -186,7 +187,7 @@ export function GangCall(props: { game: Game; open: (id: string) => void }) {
   return (
     <Show when={gangAsks(props.game)}>{(text) =>
       <button class="uc-belt-open cm-call" onClick={() => props.open(cometLog(props.game).chase!.comet)}>
-        <Icon name="comet" size={26} /><span><b>The gang waits for a word</b><small>{text()}</small></span><Glyph name="right" size={18} />
+        <Icon name="comet" size={26} /><span><b>A call from the gang</b><small>{text()}</small></span><Glyph name="right" size={18} />
       </button>
     }</Show>
   );

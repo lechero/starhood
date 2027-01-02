@@ -93,6 +93,19 @@ it('gives every field on the chart one pick target on its mark, and none to a fi
   expect(mapHit(hits, 260, 0)).toBeUndefined();
 });
 
+it('draws a comet with both its tails away from the Sun, and its own game answers for a tap on it', () => {
+  const page = ink(), lines: number[][] = [];
+  Object.assign(page.ctx, { lineTo: (x: number, y: number) => lines.push([x, y]), quadraticCurveTo: () => {}, createLinearGradient: () => ({ addColorStop: () => {} }) });
+  const comet = { id: 'comet-2', name: 'Comet Achterberg', color: '#9fe8ff', fresh: true, position: [150_000, 0, 0] as Vec3, going: [-500, 200, 0] as Vec3 };
+  const { hits, names } = drawProspects(page.ctx, { fields: [], craft: [], comets: [comet, { ...comet, id: 'comet-3', position: [900_000, 0, 0] as Vec3 }] }, project, onChart);
+  expect(hits).toEqual([expect.objectContaining({ id: 'mark/comet-2', x: 150, y: -0 })]);
+  expect(lines).toHaveLength(2);
+  for (const [x] of lines) expect(x).toBeGreaterThan(150);
+  const { taken, label } = plates();
+  names(label, []);
+  expect(taken.map((t) => [t.name, t.id])).toEqual([['Comet Achterberg', 'mark/comet-2']]);
+});
+
 it('leaves the craft out of the pick targets, flying or on station', () => {
   const page = ink();
   const picture: ProspectPicture = {
