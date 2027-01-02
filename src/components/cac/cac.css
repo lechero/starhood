@@ -1,0 +1,52 @@
+/* Combat air control. It is a battle dialog (battle-command.css) whose plot fills the screen. */
+dialog.cac[open] {
+  width:100vw;height:100dvh;border:0;background:#05080d;grid-template-rows:auto minmax(0,1fr) auto auto;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+.cac .bc-brand {color:#c4a4ff;gap:13px}
+.cac .bc-brand strong {color:#f5f4f2;font-size:18px}
+.cac .vb-clock {background:transparent;color:var(--mint)}
+.cac .vb-clock :is(button,select) {color:var(--mint);background:#2a2d32}
+.cac .vb-clock svg {width:16px;height:16px}
+.cac .vb-clock time {font:500 14px var(--font-mono)}
+.cac-stage {position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#111a26,#05080d 75%)}
+.cac-side {position:absolute;top:14px;bottom:14px;width:clamp(232px,20vw,300px);display:flex;flex-direction:column;pointer-events:none}
+.cac-side[data-side=ours] {left:14px}
+.cac-side[data-side=theirs] {right:14px}
+.cac-card {
+  display:flex;flex-direction:column;gap:10px;min-height:0;padding:14px;pointer-events:auto;
+  background:#0d1219e0;border:1px solid #9fb6c82b;border-radius:16px;backdrop-filter:blur(10px)
+}
+.bc .cac-card h3 {display:flex;justify-content:space-between;margin:0;color:var(--mint)}
+.cac-card p {margin:0}
+.sd .cac small {font:500 12px/1.4 var(--font-sans);text-transform:none;letter-spacing:0}
+.bc .cac-tabs {display:none}
+
+@media (max-width:900px) {
+  .cac>header {padding:8px;gap:5px;flex-wrap:wrap}
+  .cac .bc-brand,.cac>header>nav {display:none}
+  .cac .vb-clock {margin-right:auto}
+  .cac-call {top:8px;max-width:94%;padding:6px 12px;font-size:12px}
+  .cac-zoom {bottom:auto;top:52px;left:auto;right:8px;translate:none;flex-direction:column}
+  .cac-zoom button {width:44px;height:44px}
+  .cac>header button {min-height:44px;min-width:44px}
+  /* The open panel takes its own place, so that the middle of the plot stays in sight. */
+  .cac-stage {display:flex;flex-direction:column}
+  .cac-air {position:relative;flex:1;height:auto;min-height:0}
+  .cac-side {position:static;display:none;width:auto;max-height:52%;padding:0 8px 8px}
+  .cac[data-tab=Flights] .cac-side[data-side=ours],.cac[data-tab=Contacts] .cac-side[data-side=theirs] {display:flex}
+  .bc .cac-tabs {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px 8px;background:#15171b;border-top:var(--line)}
+  .cac-tabs button {min-height:44px}
+  .cac>footer {display:none;padding:8px;border:0}
+  .cac[data-tab=Deck]>footer {display:block}
+  .cac-deck {grid-template-columns:1fr}
+}
+/* A phone on its side has width to spare and no height: the panel stands beside the plot. */
+@media (max-height:520px) and (max-width:900px) {
+  .cac-stage {flex-direction:row}
+  .cac-side {order:-1;width:min(300px,42vw);max-height:none;padding:6px 0 6px 8px}
+  .cac-card {padding:9px;gap:6px;overflow:auto}
+  .cac>header {padding:3px 8px;flex-wrap:nowrap}
+  .cac[data-tab=Deck]>footer {max-height:44dvh;overflow:auto}
+  .cac-deck {grid-template-columns:1fr 1fr}
+}

@@ -24,7 +24,7 @@ type Controls = ReturnType<typeof createBattleControls>;
 type Flight = NonNullable<ReturnType<typeof fighterGroups>>;
 type Mission = 'Attack' | 'Defend' | 'Patrol';
 
-function useModal(dismiss?: () => void) {
+export function useModal(dismiss?: () => void) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {
     dialog.showModal();
@@ -245,8 +245,7 @@ export function FighterOrders(props: {
 
 export function BattleScope(props: {
   controls: Controls;
-  fighters: boolean;
-  projection: (mode: 'Fleet' | 'Grid' | 'Circular' | 'Fighters', pilot?: { id: number; km: number }) => void;
+  projection: (mode: 'Fleet' | 'Grid' | 'Circular' | 'Fighters') => void;
   close: () => void;
 }) {
   const modal = useModal(() => props.close());
@@ -257,8 +256,6 @@ export function BattleScope(props: {
   const [pin, setPin] = createSignal<number>();
   const [panel, setPanel] = createSignal<'Allies' | 'Threats'>();
   const [filter, setFilter] = createSignal<Priority>('Any');
-  const pilots = createMemo(() => roster().filter((u) => u.kind === 'Fighter'));
-  const listed = () => props.fighters ? pilots() : roster();
   const selectedFighters = () => selected().length > 0 && selected().every((u) => u.kind === 'Fighter');
   const available = () => selected().length > 0 && !selected().some((u) => u.returning || u.kind === 'Shuttle');
   const ready = () => selectedFighters() && available();
@@ -268,53 +265,28 @@ export function BattleScope(props: {
     const flight = ready() && selectedFlight(c().game()!);
     if (flight) return flight.lead.id;
     const followed = selected().find((u) => u.id === hud().focus.id) ?? selected()[0];
-    if (props.fighters && followed?.kind !== 'Fighter') return c().game()!.flag.id;
     return followed?.id ?? hud().focus.id;
   });
   // Only Fit changes radius when ships approach or leave the encounter.
-  const [manual, setManual] = createSignal<number | undefined>(() => props.fighters ? guns * 1000 : undefined);
+  const [manual, setManual] = createSignal<number>();
   const picture = createMemo(() => {
     hud();
     return battlePicture(c().game()!, center());
   });
-  const lead = () => pilots().find((u) => u.id === picture().center.id);
-  const orderPilot = () => (ready() && lead()) || pilots().find((u) => !u.returning);
   const reach = () => manual() ?? picture().radius;
-  const enemies = createMemo(() => {
-    const contacts = picture().tracks.filter((t) => !t.friendly);
-    return props.fighters ? contacts.sort((a, b) => a.range - b.range) : contacts;
-  });
+  const enemies = createMemo(() => picture().tracks.filter((t) => !t.friendly));
   const shown = createMemo(() => enemies().filter((t) => filter() === 'Any' || threatClass(t) === filter()));
   const locked = () => enemies().find((t) => t.id === hud().target?.id);
-  // An inspection lasts until the lead takes a new assignment. Unlike
-  // the bearing plot, the assignment doesn't change on each clock tick.
-  const assignment = createMemo(() => {
-    hud();
-    const pilot = lead();
-    return props.fighters && pilot ? c().game()!.commands.tasks.get(pilot.id) : undefined;
-  });
-  const [inspect, setInspect] = createSignal<number | undefined>(() => {
-    assignment();
-    return undefined;
-  });
+  const [inspect, setInspect] = createSignal<number>();
   const mark = createMemo(() => {
     const tracks = shown();
-    const inspected = tracks.find((t) => t.id === inspect());
-    if (inspected) return inspected;
-    if (!props.fighters) return tracks.find((t) => t.id === hud().target?.id) ?? tracks[0];
-    const task = assignment();
-    if (task?.kind === 'Attack') return tracks.find((t) => t.id === task.target) ?? tracks[0];
-    if (task && 'priority' in task) {
-      const match = tracks.find((t) => t.kind !== 'Slug' && threatClass(t) === task.priority);
-      if (match) return match;
-    }
-    return tracks.find((t) => t.kind !== 'Slug') ?? tracks[0];
+    const find = (id?: number) => tracks.find((t) => t.id === id);
+    return find(inspect()) ?? find(hud().target?.id) ?? tracks[0];
   });
   const block = createMemo(() => {
     const t = mark();
     if (!t) return 'No contact';
     if (t.kind === 'Slug') return 'Nothing stops a slug';
-    if (props.fighters && !ready()) return 'Select a fighter';
     if (isRound(t) && !selectedFighters()) return 'Select fighters to intercept';
     if (!available()) return 'Select an armed unit';
     if (selectedFighters())
@@ -328,12 +300,12 @@ export function BattleScope(props: {
     if (contact.friendly) {
       if (isRound(contact)) return;
       setPin(id);
-      if (!props.fighters) setManual(contact.kind === 'Fighter' ? guns * 1000 : undefined);
-      c().select([id], false, props.fighters ? inspect() : undefined);
+      setManual(contact.kind === 'Fighter' ? guns * 1000 : undefined);
+      c().select([id]);
     } else {
       setInspect(id);
       if (filter() !== 'Any' && threatClass(contact) !== filter()) setFilter('Any');
-      if (!props.fighters && !isRound(contact)) c().lock(id);
+      if (!isRound(contact)) c().lock(id);
     }
   };
   let canvas!: HTMLCanvasElement;
@@ -345,36 +317,20 @@ export function BattleScope(props: {
     return () => observer.disconnect();
   });
   createEffect(
-    () => ({ scene: picture(), marked: mark()?.id, size: bounds(), metres: reach(), fighters: props.fighters, units: c().units() }),
-    ({ scene, marked, size, metres, fighters, units }) => {
-      hits = paintScope(canvas, size, scene, marked, metres, fighters, units);
+    () => ({ scene: picture(), marked: mark()?.id, size: bounds(), metres: reach(), units: c().units() }),
+    ({ scene, marked, size, metres, units }) => {
+      hits = paintScope(canvas, size, scene, marked, metres, units);
     },
   );
-  const groupName = () => props.fighters && !selectedFighters()
-    ? 'Select a fighter'
-    : selected().length === 1 ? selected()[0].name : selected().length + ' selected';
+  const groupName = () => (selected().length === 1 ? selected()[0].name : selected().length + ' selected');
   const scopeZoom = (factor: number) =>
     setManual(Math.min(Math.max(picture().radius, sortieView.km * 1000), Math.max(250, reach() / factor)));
-  function project(mode: 'Fleet' | 'Grid') {
-    const pilot = lead();
-    // The local cameras stop short of the sortie overview.
-    const km = Math.min(guns, Math.max(fighterViews[0].km, reach() / 1000));
-    props.projection(mode, props.fighters && pilot && ready() ? { id: pilot.id, km } : undefined);
-  }
-  function launch() {
-    const pilot = c().order('Wing');
-    if (!pilot) return;
-    setPin(pilot.id);
-    setPanel(undefined);
-    c().select([pilot.id], false, inspect());
-  }
   const changePanel = (name: 'Allies' | 'Threats') => setPanel((v) => (v === name ? undefined : name));
   return (
     <dialog
       ref={modal}
       class="bc bc-scope"
-      data-fighters={props.fighters}
-      aria-label={props.fighters ? 'Fighter control' : 'Circular battle view'}
+      aria-label="Circular battle view"
       onCancel={() => props.close()}
     >
       <header>
@@ -382,24 +338,16 @@ export function BattleScope(props: {
           <Glyph name="radar" size={23} />
           <div>
             <small>Admiral / Battle</small>
-            <strong>{props.fighters ? 'Fighter control' : 'Circular'}</strong>
+            <strong>Circular</strong>
           </div>
         </div>
         <nav>
           <Show when={hud().shared}>
-            <button onClick={() => {
-              props.projection(props.fighters ? 'Circular' : 'Fighters');
-              if (!lead()) setPin(undefined);
-              setInspect(undefined);
-              setPanel(undefined);
-              setFilter('Any');
-            }}>
-              {props.fighters ? 'Circular' : 'Fighters'}
-            </button>
+            <button onClick={() => props.projection('Fighters')}>Air</button>
           </Show>
-          <button onClick={() => project('Fleet')}>Fleet</button>
+          <button onClick={() => props.projection('Fleet')}>Fleet</button>
           <Show when={!hud().intercept}>
-            <button onClick={() => project('Grid')}>Grid</button>
+            <button onClick={() => props.projection('Grid')}>Grid</button>
           </Show>
         </nav>
         <BattleClock controls={c()} />
@@ -411,15 +359,14 @@ export function BattleScope(props: {
       <div class="bc-stage">
         <aside data-open={panel() === 'Allies'} aria-label="Command roster">
           <h3>
-            {props.fighters ? 'Fighters' : 'Allies'} <span>{listed().length}</span>
+            Allies <span>{roster().length}</span>
           </h3>
           <div class="bc-list">
-            <For each={listed()} keyed={false} fallback={<p>Launch a squadron to give your first order.</p>}>
+            <For each={roster()} keyed={false}>
               {(u) => (
                 <button
                   aria-label={'Command ' + u().name}
                   aria-pressed={u().selected ? 'true' : 'false'}
-                  disabled={props.fighters && u().returning}
                   onClick={() => aim(u().id)}
                 >
                   <BattleIcon model={u().model} size={34} />
@@ -434,10 +381,10 @@ export function BattleScope(props: {
           </div>
           <div class="bc-group">
             <strong>{groupName()}</strong>
-            <Show when={selected().some((u) => u.deck && !u.returning) && (!props.fighters || selectedFighters())}>
+            <Show when={selected().some((u) => u.deck && !u.returning)}>
               <button onClick={() => c().recall('selected')}>Recall craft</button>
             </Show>
-            <button disabled={props.fighters ? !ready() : !selected().length} onClick={() => c().issue({ kind: 'Auto' })}>
+            <button disabled={!selected().length} onClick={() => c().issue({ kind: 'Auto' })}>
               Auto
             </button>
           </div>
@@ -445,7 +392,7 @@ export function BattleScope(props: {
         <main>
           <div class="bc-heading">
             <button class="bc-mobile" onClick={() => changePanel('Allies')}>
-              {props.fighters ? 'Fighters' : 'Allies'} {listed().length}
+              Allies {roster().length}
             </button>
             <button title="Center on flagship" onClick={() => aim(c().game()!.flag.id)}>
               <Glyph name="focus" size={15} />
@@ -541,9 +488,7 @@ export function BattleScope(props: {
                       {t().lost ? 'Estimated' : t().rough ? 'Bearing only' : t().target ? '→ ' + t().target : contactClass(t())} · {c().distance(t().range)}
                     </small>
                   </div>
-                  <span data-near={props.fighters && fighterReach(t()) === 'Gun range'}>
-                    {props.fighters ? fighterReach(t()) : degrees(t().azimuth)}
-                  </span>
+                  <span>{degrees(t().azimuth)}</span>
                 </button>
               )}
             </For>
@@ -566,90 +511,48 @@ export function BattleScope(props: {
           Back to plot
         </button>
       </div>
-      <Show when={props.fighters}>
-        <footer class="bc-flight-bar">
-          <button
-            class="bc-brief"
-            disabled={!orderPilot()}
-            onClick={() => {
-              setPanel(undefined);
-              if (lead() && ready()) c().briefFighter(lead()!.id, inspect());
-              else if (orderPilot()) aim(orderPilot()!.id);
-            }}
-          >
-            <BattleIcon model={orderPilot()?.model ?? 'unknown'} size={30} />
-            <div>
-              <small>{ready() ? groupName() : 'Orders'}</small>
-              {lead() && ready() ? 'Orders' : orderPilot()?.name ?? 'No fighters'}
-            </div>
-          </button>
-          <nav aria-label="Scope radius">
-            <For each={scopes}>
-              {(level) => (
-                <button aria-pressed={manual() === 1000 * level.km ? 'true' : 'false'} onClick={() => {
-                  setManual(1000 * level.km);
-                  setPanel(undefined);
-                }}>
-                  {level.name}
-                  <small>{c().distance(1000 * level.km)}</small>
+      <footer>
+        <button
+          class="bc-lock"
+          onClick={() => {
+            c().nextTarget();
+            setInspect(undefined);
+          }}
+        >
+          <Glyph name="focus" size={18} />
+          <div>
+            <small>{hud().flagship} lock</small>
+            {locked()?.name ?? 'None'} {locked()?.lost ? '· Est.' : locked()?.hull === undefined ? '' : '· ' + locked()!.hull + '%'}
+          </div>
+        </button>
+        <For each={orders}>
+          {(item) => {
+            const remaining = () => hud().ready[item.action] - hud().time;
+            const blocked = () => hud().blocked[item.action];
+            return (
+              <Show when={!hud().intercept || item.action !== 'Wing'}>
+                <button
+                  title={blocked()}
+                  aria-pressed={item.action === 'Evade' ? (hud().evading ? 'true' : 'false') : undefined}
+                  disabled={!hud().ammo[item.action] || remaining() > 0 || !!blocked()}
+                  onClick={() => c().order(item.action)}
+                >
+                  <Glyph name={item.icon} size={16} />
+                  {item.action === 'Wing' ? 'Squadron' : item.name}
+                  <b>
+                    {item.action === 'Evade'
+                      ? hud().evading
+                        ? 'On'
+                        : 'Off'
+                      : (blocked()?.split(' · ')[0] ??
+                        (remaining() > 0 ? remaining().toFixed(1) + 's' : hud().ammo[item.action]))}
+                  </b>
                 </button>
-              )}
-            </For>
-          </nav>
-          <button
-            class="bc-launch"
-            disabled={!hud().ammo.Wing || hud().ready.Wing > hud().time || !!hud().blocked.Wing}
-            onClick={launch}
-          >
-            <Glyph name="rocket" size={16} />
-            {hud().ready.Wing > hud().time ? Math.ceil(hud().ready.Wing - hud().time) + ' s' : 'Launch squadron · ' + hud().ammo.Wing}
-          </button>
-        </footer>
-      </Show>
-      <Show when={!props.fighters}>
-        <footer>
-          <button
-            class="bc-lock"
-            onClick={() => {
-              c().nextTarget();
-              setInspect(undefined);
-            }}
-          >
-            <Glyph name="focus" size={18} />
-            <div>
-              <small>{hud().flagship} lock</small>
-              {locked()?.name ?? 'None'} {locked()?.lost ? '· Est.' : locked()?.hull === undefined ? '' : '· ' + locked()!.hull + '%'}
-            </div>
-          </button>
-          <For each={orders}>
-            {(item) => {
-              const remaining = () => hud().ready[item.action] - hud().time;
-              const blocked = () => hud().blocked[item.action];
-              return (
-                <Show when={!hud().intercept || item.action !== 'Wing'}>
-                  <button
-                    title={blocked()}
-                    aria-pressed={item.action === 'Evade' ? (hud().evading ? 'true' : 'false') : undefined}
-                    disabled={!hud().ammo[item.action] || remaining() > 0 || !!blocked()}
-                    onClick={() => c().order(item.action)}
-                  >
-                    <Glyph name={item.icon} size={16} />
-                    {item.action === 'Wing' ? 'Squadron' : item.name}
-                    <b>
-                      {item.action === 'Evade'
-                        ? hud().evading
-                          ? 'On'
-                          : 'Off'
-                        : (blocked()?.split(' · ')[0] ??
-                          (remaining() > 0 ? remaining().toFixed(1) + 's' : hud().ammo[item.action]))}
-                    </b>
-                  </button>
-                </Show>
-              );
-            }}
-          </For>
-        </footer>
-      </Show>
+              </Show>
+            );
+          }}
+        </For>
+      </footer>
     </dialog>
   );
 }

@@ -466,7 +466,7 @@ export class AdmiralDeck {
     const speeds = approachSpeeds[rig.craft];
     if (
       !this.returning(unit) &&
-      unit.deltaV <= landingReserve(rig.craft, distance) + Math.hypot(...rig.velocity)
+      unit.deltaV <= this.bingo(unit)
     ) {
       this.recall([unit]);
       this.game.message = unit.name + ' · Returning on reserve';
@@ -516,6 +516,11 @@ export class AdmiralDeck {
     if (rig.stage === 'Under orders') rig.stage = 'Form up';
     const speed = distance > pattern ? homeward(rig.craft, distance, unit.deltaV) : rig.fighter ? 210 : 90;
     return this.steer(unit, rig.station, speed, 'On station', undefined, step);
+  }
+  /** Δv at which a craft turns for home by herself: the way back, the landing and the speed she has to lose. */
+  bingo(unit: Unit) {
+    const rig = unit.deck!;
+    return landingReserve(rig.craft, Math.hypot(...rig.position)) + Math.hypot(...rig.velocity);
   }
   /** She is on her way, and nothing about the deck concerns her yet. */
   far(unit: Unit) {

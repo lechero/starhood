@@ -1,0 +1,6 @@
+/* The plot of the CAC view and its camera buttons. */
+.cac-air,.cac-plot,.cac-plot canvas {position:absolute;inset:0;width:100%;height:100%}
+.cac-plot canvas {cursor:grab;touch-action:none;outline-offset:-3px}
+.cac-plot canvas:active {cursor:grabbing}
+.cac-zoom {position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;gap:4px}
+.cac-zoom button {width:44px;height:40px;padding:0;background:#1a2029d9}

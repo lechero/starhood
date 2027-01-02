@@ -49,9 +49,16 @@ export function voyageHistory() {
 // The browser's own Escape/cancel continues to use the same close path.
 const dialogs: HTMLDialogElement[] = [];
 const handled = new WeakSet<PopStateEvent>();
+// The step of a dialog that has just closed, until this turn is over.
+let leaving: string | undefined;
 export function modalBack(dialog: HTMLDialogElement, dismiss: () => void) {
   const key = nextKey();
-  history.pushState({ ...history.state, voyageDialog: key }, '');
+  const state = { ...history.state, voyageDialog: key };
+  // One dialog can hand over to another, as the battle views do. The new one then takes the
+  // old one's step: going back for the old and forward for the new would close both.
+  if (leaving && history.state?.voyageDialog === leaving) history.replaceState(state, '');
+  else history.pushState(state, '');
+  leaving = undefined;
   dialogs.push(dialog);
   const pop = (event: PopStateEvent) => {
     if (handled.has(event) || history.state?.voyageDialog === key || !dialog.open || dialogs.at(-1) !== dialog) return;
@@ -62,6 +69,12 @@ export function modalBack(dialog: HTMLDialogElement, dismiss: () => void) {
   return () => {
     window.removeEventListener('popstate', pop);
     dialogs.splice(dialogs.indexOf(dialog), 1);
-    if (history.state?.voyageDialog === key) history.back();
+    if (history.state?.voyageDialog !== key) return;
+    leaving = key;
+    queueMicrotask(() => {
+      if (leaving !== key) return;
+      leaving = undefined;
+      if (history.state?.voyageDialog === key) history.back();
+    });
   };
 }

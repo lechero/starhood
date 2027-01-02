@@ -1,0 +1,21 @@
+/* The strips and the orders of the CAC view: our flights on the left, the contacts on the right. */
+.cac-side[data-side=theirs] .cac-card h3,[data-hostile] .cac-strip svg {color:var(--alert)}
+.cac-strips {display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.bc .cac-strip {position:relative;flex:none;justify-content:flex-start;gap:10px;min-height:50px;padding:7px 10px;text-align:left;background:#18202ad9}
+.cac-strip svg {flex:none;color:var(--mint)}
+.cac-strip span {min-width:0;flex:1}
+.cac-strip :is(strong,small) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cac-strip em {font:500 12px var(--font-mono);font-style:normal;color:#b8c7d1}
+.cac-strip[data-status=Returning] {opacity:.75}
+.cac-fuel {position:absolute;left:10px;right:10px;bottom:3px;height:2px;border-radius:2px;background:#ffffff1c}
+.cac-fuel::after {content:'';display:block;height:100%;width:calc(100% * var(--fuel));background:var(--mint);border-radius:2px}
+.cac-fuel[data-low]::after {background:#ffc562}
+.cac-facts {display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0;font:500 13px var(--font-mono)}
+.cac-facts dt {color:var(--ink);font-size:11px}
+.cac-facts dd {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cac-order {display:flex;flex-direction:column;gap:8px}
+.cac-keys {display:flex;gap:5px}
+.cac-keys button {flex:1;min-height:42px;padding-inline:6px}
+.bc .cac-send {min-height:46px;color:#190d2c;background:#c4a4ff}
+.bc .cac-send:hover:not(:disabled) {background:#dac5ff}
+.bc .cac-send:disabled {color:#b9adcb;background:#2a2435;opacity:1}

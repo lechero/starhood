@@ -2,6 +2,7 @@ import { VesselCommand } from './VesselCommand';
 import { BattleBridge } from './BattleBridge';
 import { AdmiralOrders } from './AdmiralOrders';
 import { BattleScope, FighterOrders } from './BattleCommand';
+import { CacView } from '~/components/cac/CacView';
 import { BattleMap } from './BattleMap';
 import { SpaceOperations } from './SpaceOperations';
 import { StationInspector } from './StationInspector';
@@ -27,6 +28,7 @@ export const desks = {
   AdmiralOrders,
   BattleScope,
   FighterOrders,
+  CacView,
   BattleMap,
   SpaceOperations,
   StationInspector,

@@ -54,6 +54,7 @@ export const laterDesks: Desks = {
   AdmiralOrders: later('AdmiralOrders'),
   BattleScope: later('BattleScope'),
   FighterOrders: later('FighterOrders'),
+  CacView: later('CacView'),
   BattleMap: later('BattleMap'),
   SpaceOperations: later('SpaceOperations'),
   StationInspector: later('StationInspector'),

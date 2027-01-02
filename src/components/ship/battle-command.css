@@ -210,31 +210,12 @@ dialog.bc {
 .bc-flight .bc-choice:first-of-type button {flex-direction:column;flex-wrap:nowrap;gap:5px}
 .bc-flight .bc-choice:first-of-type svg {color:#9a9da3}
 .bc-flight .bc-choice:first-of-type [aria-pressed=true] {border-color:#68edc69c;background:#382c1b}
-.bc-flight .bc-choice:first-of-type [aria-pressed=true] svg,.bc [data-near] {color:var(--mint)}
+.bc-flight .bc-choice:first-of-type [aria-pressed=true] svg {color:var(--mint)}
 .bc-flight .bc-targets em {font:500 11px var(--font-mono);white-space:nowrap}
 .bc-flight .bc-targets strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bc-flight .bc-camera {display:flex;align-items:center;gap:9px;color:#dbd7d0;font-size:13px;margin-top:12px}
 .bc-flight .bc-camera select {margin-left:auto}
-.bc-scope .bc-flight-bar {gap:12px;justify-content:space-between}
-.bc-scope .bc-flight-bar nav {gap:5px}
-.bc-scope .bc-flight-bar nav button {flex-direction:column;gap:3px;min-width:100px;border:var(--line)}
-.bc-scope .bc-flight-bar nav [aria-pressed=true] {border-color:#fbc77188;color:#fdca74}
-.bc-scope .bc-flight-bar nav [aria-pressed=true] small {color:#ffd188}
-.bc-scope .bc-flight-bar .bc-brief {background:#2f3137;color:var(--mint);text-align:left}
-.bc-scope .bc-flight-bar .bc-launch {color:#d5c8ff;background:#262930}
-.bc-scope[data-fighters] .bc-attack:disabled {color:#c9c7c2;background:#1a1c21;opacity:1;border:var(--line);font-size:12px}
-.bc-scope[data-fighters] .bc-list button[aria-pressed=true] {box-shadow:inset 3px 0 0 currentColor}
-@media (max-width:1000px) {
-  .bc-scope .bc-flight-bar nav button {min-width:72px}
-  .bc-scope .bc-flight-bar {gap:6px}
-}
 @media (max-width:760px) {
-  .bc-scope .bc-flight-bar {display:grid;grid-template-columns:1fr 1fr}
-  .bc-scope .bc-flight-bar nav {grid-row:1;grid-column:1/-1}
-  .bc-scope .bc-flight-bar nav button {min-width:0;padding:4px}
-  .bc-scope .bc-flight-bar :is(.bc-brief,.bc-launch) {flex-direction:row;padding:4px;min-height:37px;text-align:center}
-  .bc-scope .bc-flight-bar .bc-brief small {display:inline;margin-right:6px;font-size:10px}
-  .bc-scope .bc-flight-bar nav small {font-size:10px}
   .sd[data-vessel] .vb-info .bc-lenses button {padding:2px 6px;font-size:11px;min-height:40px}
 }
 @media (max-width:530px) {
@@ -270,10 +251,6 @@ dialog.bc {
   .sd[data-vessel][data-compact-battle] .vb-event .bc-switch button {padding-inline:5px}
 }
 @media (max-height:530px) and (min-width:580px) {
-  .bc-scope .bc-flight-bar {display:flex;flex-wrap:nowrap;gap:4px}
-  .bc-scope .bc-flight-bar nav button {min-width:66px}
-  .bc-scope .bc-flight-bar button {min-width:0}
-  .bc-scope .bc-flight-bar nav small {font-size:9px}
   .bc-flight .bc-camera {margin-top:5px}
   .bc-flight .bc-camera select {min-height:28px;padding-block:2px}
   .bc-flight:has(.bc-camera) .bc-targets {max-height:calc(98dvh - 242px)}

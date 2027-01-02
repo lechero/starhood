@@ -151,6 +151,11 @@ import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import './battle.css';
 import './battle-command.css';
+import '../cac/plot.css';
+import '../cac/flights.css';
+import '../cac/deck.css';
+import '../cac/calls.css';
+import '../cac/cac.css';
 import './admiral-orders.css';
 import './battle-bridge.css';
 import { AdmiralClock } from '~/engine/admiral-clock';
@@ -5055,6 +5060,14 @@ export function ShipDeck(props: {
             if (!dead && levels && zoom >= 0 && zoom <= levels.length - 1) view?.zoomStop(zoom, false);
           });
         }
+        // An address starts a practice fight at the air wing's desk: ?cac=scramble
+        // It always starts afresh, and a raid is never put aside for it.
+        const drill = props.admiral && exerciseById(params.get('cac') ?? '');
+        if (drill) {
+          if (!engaged()) toggleBattle();
+          encounter.choose(drill.id, true);
+          projection('Fighters');
+        }
         // A phone would stand still while its first picture is prepared.
         if (props.opening) {
           await view.ready();
@@ -6941,6 +6954,7 @@ export function ShipDeck(props: {
           <desks.BattleBridge
             controls={encounter}
             station={crewStation()}
+            air={() => projection('Fighters')}
             close={clearInstruments}
             overview={fitFleet}
             standDown={standDown}
@@ -6988,12 +7002,11 @@ export function ShipDeck(props: {
           close={toggleBattle}
         />
         <Show when={circular() && !encounter.hud().result}>
-          <desks.BattleScope
-            controls={encounter}
-            fighters={circular() === 'Fighters'}
-            projection={projection}
-            close={() => setCircular(undefined)}
-          />
+          <Show when={circular() === 'Fighters'} fallback={
+            <desks.BattleScope controls={encounter} projection={projection} close={() => setCircular(undefined)} />
+          }>
+            <desks.CacView controls={encounter} projection={projection} close={() => setCircular(undefined)} />
+          </Show>
         </Show>
         <Show when={showBattleTools()}>
           <Says word="tools" />
@@ -7074,6 +7087,7 @@ export function ShipDeck(props: {
             <desks.BattleBridge
               controls={encounter}
               station={crewStation()}
+              air={() => projection('Fighters')}
               overview={overview}
               expanded={compactBattle() ? battlePane() === 'orders' : undefined}
               onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}

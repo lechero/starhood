@@ -51,6 +51,8 @@ export function BattleBridge(props: {
   controls: Controls;
   station?: Station;
   close?: () => void;
+  /** Open the air plot. */
+  air: () => void;
   overview: () => void;
   standDown?: () => void;
   battle?: () => void;
@@ -345,6 +347,7 @@ export function BattleBridge(props: {
             </Show>
             <Show when={station() === 'CAC'}>
               <Show when={hud().shared}>
+                <button onClick={() => props.air()}><Glyph name="radar" size={16} /> Open the air plot</button>
                 <div class="bb-split">
                   <Show when={ready()}><button onClick={() => ops().deploy('eagles', false)}>Launch flight</button></Show>
                   <Show when={pilots().length}><button onClick={() => ops().recall('eagles')}>Recall all</button></Show>
