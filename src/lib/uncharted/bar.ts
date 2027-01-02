@@ -4,6 +4,7 @@ import { siteOf, sites, trueReserve } from './claims';
 import { hires, has, looking, stationNames } from './crew';
 import { goodsNames, listPrice } from './goods';
 import { WINDOW_DAYS, board } from './jobs';
+import { swingOn, whisperHolds, whispers, whisperWords } from './market';
 import { pay } from './money';
 import { PATROLLED_AU, RAIDER_DAYS, abroad, meetingChance } from './raiders';
 import { cr, did, no, pick, roll, dayOf, DAY, townIds, type Did, type Game, type GoodsId, type Rumour, type RumourKind, type TownId } from './types';
@@ -35,9 +36,14 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
     const best = townIds
       .filter((t) => t !== town && towns[t].wants.includes(goods))
       .sort((a, b) => listPrice(b, goods)! - listPrice(a, goods)!)[0];
-    if (best && listPrice(best, goods)! > here * 1.3)
+    // While something goes on at either end, the news tells of that instead.
+    const quiet = (t: TownId) => [0, 1].every((n) => swingOn({ ...game, at: game.at + n * 20 * DAY }, t, goods) === 1);
+    if (best && listPrice(best, goods)! > here * 1.3 && quiet(town) && quiet(best))
       add('price', goods + '>' + best, say.rumour('price', { goods: goodsNames[goods], cargo: goodsNames[goods].toLowerCase(), to: towns[best].name, here: cr(here), there: cr(listPrice(best, goods)!) }, [game.seed, town, goods, day], lately('price')), 20, best);
   }
+  // What is about to happen somewhere, before the news has it. It stays true until it is over.
+  for (const { key, swing } of whispers(game, town))
+    out.push({ id: ['price', town, key].join(':') + '@0', kind: 'price', text: whisperWords(game, swing, swing.goods.map((g) => goodsNames[g].toLowerCase())), town, target: swing.town, heard: game.at, until: swing.until });
   // Jobs: what the board at another port holds today.
   for (const other of townIds.filter((t) => t !== town)) {
     const offer = board(game, other).sort((a, b) => b.pay - a.pay)[0];
@@ -100,6 +106,7 @@ export function holdsTrue(game: Game, rumour: Rumour) {
   if (rumour.lead) return !!rumour.source && captainOf(rumour.id.split(':')[1])?.ship.name === rumour.source;
   const [kind, town, rest] = rumour.id.split(':') as [RumourKind, TownId, string];
   const key = rest.split('@')[0];
+  if (kind === 'price' && key.startsWith('swing/')) return whisperHolds(game, key);
   if (kind === 'price') {
     const [goods, to] = key.split('>') as [GoodsId, TownId];
     return listPrice(to, goods)! > listPrice(town, goods)! * 1.3;

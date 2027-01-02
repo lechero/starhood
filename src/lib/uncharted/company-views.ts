@@ -1,5 +1,5 @@
 import { wayStation } from './anchorages';
-import { balance, baseName, bays, canRest, deedAt, galleryFor, growDays, growPrice, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, kindAt, lacking, levelOf, opened, peopleIn, waitsFor } from './bays';
+import { balance, baseName, bays, canRest, deedAt, flows, galleryFor, growDays, growPrice, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, kindAt, lacking, levelOf, opened, peopleIn, waitsFor } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
@@ -11,6 +11,7 @@ import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, where
 import { working, type OldShip } from './old-hulls';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
+import { market, NOTICE, type Swing } from './market';
 import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId } from './types';
@@ -290,4 +291,19 @@ export function slipAt(game: Game, deed: Deed) {
     hull, share: hull ? Math.max(0, Math.min(1, 1 - (hull.ready - game.at) / (HULL_DAYS * DAY))) : 0, hold: hullHold(game, deed.site),
     parts: goodsIn(HULL_KIT).map((goods) => ({ goods, want: HULL_KIT[goods]!, have: Math.min(HULL_KIT[goods]!, Math.floor(inStore(deed.gallery, goods) + 1e-6)) })),
   };
+}
+
+// ── What goes on at the ports ──────────────────────────────────────────
+
+export interface MarketRow extends Swing { running: boolean; rows: { goods: GoodsId; ours?: 'makes' | 'aboard' }[]; whisper: boolean }
+/** The news of the markets, for the ports we know. What is good for a thing of ours stands in front, and then what is soonest. */
+export function marketRows(game: Game): MarketRow[] {
+  const made = new Set((game.deeds ?? []).flatMap((deed) => (deed.gallery ? flows(game, deed).filter((f) => f.in > f.out).map((f) => f.goods) : [])));
+  const aboard = new Set(game.hold.filter((lot) => !lot.job).map((lot) => lot.goods));
+  const rows = market(game).filter((one) => game.tally.visited.includes(one.town)).map((one): MarketRow => ({
+    ...one, running: one.from <= game.at, whisper: one.from > game.at + NOTICE * DAY,
+    rows: one.goods.map((goods) => ({ goods, ours: made.has(goods) ? 'makes' : aboard.has(goods) ? 'aboard' : undefined })),
+  }));
+  const good = (row: MarketRow) => (row.by > 1 && row.rows.some((r) => r.ours) ? 1 : 0);
+  return rows.map((row, i) => ({ row, i })).sort((a, b) => good(b.row) - good(a.row) || a.i - b.i).map(({ row }) => row);
 }

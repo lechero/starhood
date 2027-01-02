@@ -1,4 +1,5 @@
 import { credit, haggle } from './crew';
+import { swingOn } from './market';
 import { book, short } from './money';
 import { sheet } from './upgrades';
 import { cr, did, no, dayOf, townIds, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
@@ -263,15 +264,18 @@ export function glut(game: Game, town: TownId, goods: GoodsId) {
   if (!mark) return 0;
   return mark.pods * Math.max(0, 1 - (game.at - mark.at) / MEMORY);
 }
-const mid = (town: TownId, goods: GoodsId, pushed: number) => {
+/** The list price on the day, with what goes on at that port. */
+export const marketPrice = (game: Pick<Game, 'seed' | 'company' | 'at'>, town: TownId, goods: GoodsId) => {
   const base = prices[town][goods]?.[0];
-  if (base === undefined) return undefined;
+  return base === undefined ? undefined : base * swingOn(game, town, goods);
+};
+const mid = (town: TownId, goods: GoodsId, pushed: number, base: number) => {
   return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / depthOf(town, goods))));
 };
 /** A captain follows local scarcity but fills orders from a separate hold. */
 export function shipPrice(game: Game, town: TownId, goods: GoodsId, usual: number) {
   const base = prices[town][goods]?.[0];
-  return base ? usual * mid(town, goods, glut(game, town, goods))! / base : usual;
+  return base ? usual * mid(town, goods, glut(game, town, goods), marketPrice(game, town, goods)!) / base : usual;
 }
 export const sellsHere = (town: TownId, goods: GoodsId) => towns[town].sells.includes(goods);
 export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.includes(goods);
@@ -280,15 +284,15 @@ export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.inc
 export function quoteBuy(game: Game, town: TownId, goods: GoodsId, pods: number) {
   if (!sellsHere(town, goods)) return undefined;
   let total = 0;
-  const start = glut(game, town, goods);
-  for (let i = 0; i < pods; i++) total += mid(town, goods, start - i)! * (1 + SPREAD) * (1 - haggle(game));
+  const start = glut(game, town, goods), base = marketPrice(game, town, goods)!;
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start - i, base) * (1 + SPREAD) * (1 - haggle(game));
   return Math.round(total);
 }
 export function quoteSell(game: Game, town: TownId, goods: GoodsId, pods: number) {
   if (!wantsHere(town, goods)) return undefined;
   let total = 0;
-  const start = glut(game, town, goods);
-  for (let i = 0; i < pods; i++) total += mid(town, goods, start + i)! * (1 - SPREAD) * (1 + haggle(game));
+  const start = glut(game, town, goods), base = marketPrice(game, town, goods)!;
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start + i, base) * (1 - SPREAD) * (1 + haggle(game));
   return Math.round(total);
 }
 
@@ -375,7 +379,7 @@ export function seePrices(game: Game, town: TownId): Game {
   const day = dayOf(game.at);
   if (game.seen[town]?.day === day) return game;
   const shown: Partial<Record<GoodsId, number>> = {};
-  for (const goods of Object.keys(prices[town]) as GoodsId[]) shown[goods] = Math.round(mid(town, goods, glut(game, town, goods))!);
+  for (const goods of Object.keys(prices[town]) as GoodsId[]) shown[goods] = Math.round(mid(town, goods, glut(game, town, goods), marketPrice(game, town, goods)!));
   return { ...game, seen: { ...game.seen, [town]: { day, prices: shown } } };
 }
 /** The price on a quiet day, for the rumours and the sums. */

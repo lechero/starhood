@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { buy, freePods, goodsNames, ownPods, prices, sell } from '~/lib/uncharted/goods';
+import { swingBehind, swingSign } from '~/lib/uncharted/market';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { buyLoad, fetches, type Load } from '~/lib/uncharted/straight-run';
 import { towns } from '~/lib/uncharted/towns';
@@ -8,6 +9,7 @@ import { cr, goodsIds, townIds, type Game, type GoodsId, type TownId } from '~/l
 import { CounterTabs } from './CounterTabs';
 import { dealQuote } from './deal-quote';
 import { Icon } from './icons';
+import { MarketNews } from './MarketNews';
 import { usePlay, type Ui } from './play';
 import { Runs } from './Runs';
 import { dateAt, inDay } from '~/lib/uncharted/readings';
@@ -56,7 +58,7 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
       <Show when={view() === 'runs'}>
         <Runs game={game()} town={props.town} fuel={props.deck.status().liveFuel} pick={props.pick === 'runs'} onLoad={loadUp} />
       </Show>
-      <Show when={view() === 'prices'}><PortPrices game={game()} town={props.town} /></Show>
+      <Show when={view() === 'prices'}><MarketNews game={game()} town={props.town} /><PortPrices game={game()} town={props.town} /></Show>
       <Show when={view() === 'buy' || selling()}>
         <div class="uc-lot-size" role="group" aria-label="Pods per deal">
           Pods per deal
@@ -80,6 +82,7 @@ function Lot(props: {
 }) {
   const quote = createMemo(() => dealQuote(props.game, props.town, props.goods, props.amount, props.selling));
   const name = () => goodsNames[props.goods];
+  const goesOn = createMemo(() => swingBehind(props.game, props.town, props.goods));
   const action = () => props.selling ? 'Sell' : 'Buy';
   const elsewhere = createMemo(() => props.selling ? [] : fetches(props.game, props.town, props.goods));
   const quantity = () => quote().pods + (quote().pods === 1 ? ' pod' : ' pods');
@@ -95,6 +98,7 @@ function Lot(props: {
       <div>
         <strong>{name()}</strong>
         <small>{prices[props.town][props.goods]![1]}</small>
+        <Show when={goesOn()}>{(one) => <small class="uc-lot-news" data-sign={one().by < 1 === props.selling ? 'out' : 'in'}><b>{swingSign(one().by)}</b> {one().name}, until {dateAt(props.game, one().until)}</small>}</Show>
       </div>
       <div class="uc-lot-stock">
         <Show when={quote().owned}>{n => <span><Icon name="pod" size={16} /> {n()} yours</span>}</Show>

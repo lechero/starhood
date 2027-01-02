@@ -35,6 +35,7 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 - A stop takes two days at a port and at a base, and one at a base with a dock. Wages are 12 cr a day for a Mule, and fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
+- Prices move with what goes on at the ports ([Uncharted](UNCHARTED.md#what-goes-on-at-the-ports)). The Company page lists it, with what is good for our own goods in front.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
 
 ## Bays

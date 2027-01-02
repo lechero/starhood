@@ -767,6 +767,15 @@ The five further ports:
 | Hull sections | pays 846 (the raft grows) | · | · | · | pays 912 (no questions) |
 | Work drones | · | pays 817 (nobody works in that heat) | pays 836 (cheaper than a fourth shift) | pays 893 (nobody goes down there) | pays 855 (no questions) |
 
+### What goes on at the ports
+
+Every port has something going on for some weeks now and then, and pays by it. A **project** wants two or three goods and pays 25 to 40% more for them. A **shortage** pays 40 to 70% more. After a **flood** the port pays 25 to 40% less, and what it sells itself is as much cheaper. Near Earth a hundred ships a week even things out, and it is about half as much. At most ports something of the good kind goes on half of the time, for 50 to 80 days.
+
+- **It is known beforehand.** What happens and when follows from the save and the date, never from a throw at the moment of a sale. The news has it 120 days before, which is longer than any crossing with cargo, so a captain who casts off knows what is waiting. The bars know of some of it up to 120 days earlier still.
+- **Every price moves with it**: the Exchange, the runs, the buyers of an ore, the forecast of a line, and what our ships get. A line to **the best port** reckons with what goes on there on the day she comes in. What a tug pays is a contract, and stays as it is.
+- It begins with a company, or on day 200. A new captain has enough to read.
+- The events of each port are written out in `market.ts`: five that pay more and three that pay less. None comes twice before the others had their turn.
+
 ## Upgrades
 
 Each cell is her new number, the price, the mass it adds and the hours on the slip. Every line is grown at a yard: the bench makes parts and stores, and grows no line.
