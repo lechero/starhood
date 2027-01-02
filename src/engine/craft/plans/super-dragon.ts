@@ -60,7 +60,7 @@ export const superDragon: CraftPlan = {
     name: 'Four horn rails',
     bolt: 'rail',
     color: 0xffc46a,
-    cycle: 2.2,
+    cycle: 2,
     volleys: 3,
     gap: 0.16,
     speed: 610,

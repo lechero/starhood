@@ -439,9 +439,10 @@ export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass,
       [r * 0.9, L],
       [r * 0.9, L],
       [r * 0.5, L],
-      [r * 0.46, L - 0.14],
-      [r * 0.42, L - 0.4],
-      [0, L - 0.4],
+      // A shallow bore: the range looks for the gun right behind each muzzle.
+      [r * 0.46, L - 0.1],
+      [r * 0.42, L - 0.25],
+      [0, L - 0.25],
     ],
     (k, i) =>
       k >= 2 && k < 6
