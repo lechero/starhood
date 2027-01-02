@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, LineSegments, Matrix3, Mesh, NormalBlending, Points, Scene, ShaderMaterial,
-  SphereGeometry, Vector2, Vector3, type WebGLRenderer,
+  SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { bend, FAR_AU, kneeAt, rulerAt, SOL_AU } from '~/lib/uncharted/star-scale';
 import { bubbleAu, bubbleNose, farAt, farBodies, farPath, farProbes, probeAt } from '~/lib/uncharted/star-places';

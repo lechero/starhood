@@ -17,10 +17,11 @@ import { MarketNews } from './MarketNews';
 import { usePlay } from './play';
 import { showPart } from './RingMenu';
 import { Pips } from './ShipDesk';
+import { StarDesk } from './StarDesk';
 import type { PageProps } from './ShipPages';
 import './company.css';
 
-const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases' };
+const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases', star: 'glass' };
 
 /** The company itself: how she stands, what waits for an answer, her account, the Ring and the news. */
 export function CompanyPage(props: PageProps) {
@@ -29,7 +30,8 @@ export function CompanyPage(props: PageProps) {
   const company = createMemo(() => game().company);
   const calls = createMemo(() => alerts(game()));
   const open = (call: Alert) => {
-    if (call.about) openAbout(props.ui, game(), call.about);
+    if (call.about === 'stars') showPart(() => page, 'stars');
+    else if (call.about) openAbout(props.ui, game(), call.about);
     else showPart(() => page, 'account');
   };
   return (
@@ -62,6 +64,7 @@ export function CompanyPage(props: PageProps) {
           <Standing game={game()} open={props.open} />
           <Account game={game()} run={props.run} />
           <TheRing game={game()} run={props.run} />
+          <StarDesk game={game()} run={props.run} deck={props.deck} ui={props.ui} />
           <MarketNews game={game()} />
           <News game={game()} open={(about) => openAbout(props.ui, game(), about)} />
         </Show>

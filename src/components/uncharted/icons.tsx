@@ -93,6 +93,8 @@ const drawn = {
   bases: 'M2.500 9c3-3.500 6-5 9.500-5s6.500 1.500 9.500 5M12 4v16M12 12H6.500V9.500M12 12h5.500V9.500M12 18H5v-3m7 3h7v-3',
   // A flask, half full.
   lab: 'M9 3.500h6M10 3.500v6L5 18a1.700 1.700 0 0 0 1.500 2.500h11A1.700 1.700 0 0 0 19 18l-5-8.500v-6M7.500 14.500h9',
+  // A mirror of seven faces, and a star before it.
+  glass: 'M12 8.500l3 1.750v3.500l-3 1.750-3-1.750v-3.500zM12 8.500V5L9 3.300M12 5l3-1.700M15 10.250l3-1.750M18 8.500V5M18 8.500l3 1.700M15 13.750l3 1.750M18 15.500l3-1.700M18 15.500V19M12 15.500V19M12 19l3 1.700M12 19l-3 1.700M9 13.750L6 15.500M6 15.500V19M6 15.500l-3-1.700M9 10.250L6 8.500M6 8.500V5M6 8.500L3 10.200',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;

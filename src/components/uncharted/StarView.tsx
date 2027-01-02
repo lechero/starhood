@@ -10,8 +10,11 @@ import { farCard, type FarCard } from '~/lib/uncharted/star-cards';
 import { nearStars } from '~/lib/uncharted/star-data';
 import { farBodies, farProbes } from '~/lib/uncharted/star-places';
 import { farSay, lightSay, rulerAt, SOL_AU, trueToScale } from '~/lib/uncharted/star-scale';
+import { ownProbeAt, probes, starBook } from '~/lib/uncharted/star-work';
 import { dateOf, USUAL_JD } from '~/lib/uncharted/towns';
+import type { Did, Game } from '~/lib/uncharted/types';
 import { usePlay, type Ui } from './play';
+import { StarActs } from './StarDesk';
 import './star-view.css';
 
 const names: { id: string; name: string; kind: string; ink?: string }[] = [
@@ -26,7 +29,7 @@ const names: { id: string; name: string; kind: string; ink?: string }[] = [
 
 /** What lies past the last planet of the chart: the far scene, its names, its scale and its cards. */
 export function StarView(props: { deck: DeckFrame; ui: Ui }) {
-  const { game } = usePlay(() => props.deck, () => props.ui);
+  const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [stage, setStage] = createSignal<StarStage>();
   /** How far the chart sees, in AU, while it is past the last planet. */
   const [reach, setReach] = createSignal<number>();
@@ -36,6 +39,7 @@ export function StarView(props: { deck: DeckFrame; ui: Ui }) {
   const jd = () => dateOf(game(), props.deck.status().state.elapsed) ?? USUAL_JD;
   const shipAt = (): Vec3 => props.deck.status().state.position.map((km) => km / AU_KM) as Vec3;
   const card = createMemo(() => { const id = picked(); return id && out() ? farCard(game(), id, Math.floor(jd()), shipAt()) : undefined; }, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const ownProbe = () => { const probe = starBook(game()).probe; return probe ? probes[probe.kind].name : ''; };
   const pick = (id?: string) => { setPicked(id); props.deck.wake(); };
   let panel: HTMLElement | undefined, clear = { top: 0, right: 0, bottom: 0, left: 0 }, measured = -1, fleetAt = -1, fleet: Vec3[] = [], aside: [number, number] = [0, 0];
   /** What covers the picture, measured now and then. */
@@ -66,9 +70,13 @@ export function StarView(props: { deck: DeckFrame; ui: Ui }) {
     }));
   }
   const read = (): FarPicture => {
-    const now = performance.now();
+    const now = performance.now(), { probe, look, job } = starBook(game());
     return {
-      own: [{ id: 'ship', at: shipAt(), from: SOL_AU, to: 2500, rank: 90, gap: 10, ink: '#7ff5d2', size: 4 }],
+      own: [
+        { id: 'ship', at: shipAt(), from: SOL_AU, to: 2500, rank: 90, gap: 10, ink: '#7ff5d2', size: 4 },
+        ...(probe ? [{ id: 'own-probe', at: ownProbeAt(probe, props.deck.status().state.elapsed), from: SOL_AU, to: 30 * LY_AU, rank: 88, gap: 9, ink: '#ffd694', size: 4 }] : []),
+      ],
+      target: probe?.star ?? look?.star ?? (job?.kind === 'probe' ? job.star : undefined),
       fleet: ships(now), picked: picked(), clear: room(now), aside,
     };
   };
@@ -126,10 +134,11 @@ export function StarView(props: { deck: DeckFrame; ui: Ui }) {
           <button class="uc-far-mark" data-kind={item.kind} data-on="no" data-picked={picked() === item.id} style={item.ink ? { '--ink': item.ink } : undefined} ref={(el) => { marks.set(item.id, el); }} onClick={() => pick(item.id)}>{item.name}</button>
         }</For>
         <span class="uc-far-mark" data-kind="ship" data-on="no" ref={(el) => { marks.set('ship', el); }}>{game().name}</span>
+        <button class="uc-far-mark" data-kind="own" data-on="no" data-picked={picked() === 'own-probe'} ref={(el) => { marks.set('own-probe', el); }} onClick={() => pick('own-probe')}>{ownProbe()}</button>
         <For each={[0, 1, 2, 3, 4, 5]}>{() => <span class="uc-far-ring" hidden ref={(el) => { rings.push(el); }} />}</For>
       </div>
       <Show when={reach()}>{(au) => <Rule au={au()} />}</Show>
-      <Show when={card()}>{(c) => <Card card={c()} under={!!props.ui.board()} stage={stage()} close={() => pick()} hold={(el) => { panel = el; measured = -1; }} />}</Show>
+      <Show when={card()}>{(c) => <Card card={c()} game={game()} run={(move) => { act(move); }} under={!!props.ui.board()} stage={stage()} close={() => pick()} hold={(el) => { panel = el; measured = -1; }} />}</Show>
     </>
   );
 }
@@ -150,7 +159,7 @@ function Rule(props: { au: number }) {
   );
 }
 
-function Card(props: { card: FarCard; stage?: StarStage; under: boolean; close: () => void; hold: (el?: HTMLElement) => void }) {
+function Card(props: { card: FarCard; game: Game; run: (move: (game: Game) => Did) => void; stage?: StarStage; under: boolean; close: () => void; hold: (el?: HTMLElement) => void }) {
   let face: HTMLDivElement | undefined, body!: HTMLElement;
   createEffect(() => [props.card.id, props.card.face, props.stage, props.under] as const, ([id, shows, stage, under]) => {
     if (stage) stage.face = shows && face && !under ? { el: face, id } : undefined;
@@ -181,6 +190,7 @@ function Card(props: { card: FarCard; stage?: StarStage; under: boolean; close: 
           <h3>{props.card.planets!.length === 1 ? 'One planet known' : props.card.planets!.length + ' planets known'}</h3>
           <ul><For each={props.card.planets} keyed={(p) => p.name}>{(p) => <li data-mild={p().mild}><b>{p().name}</b><span>{p().size} · year of {p().year}</span><em>{p().warmth}</em></li>}</For></ul>
         </Show>
+        <StarActs game={props.game} id={props.card.id} run={props.run} />
         <Show when={props.card.sure}><p class="uc-far-sure">{props.card.sure}</p></Show>
       </div>
     </section>

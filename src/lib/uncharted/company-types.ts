@@ -131,3 +131,35 @@ export interface RingBook {
   given: Stock;
   pods: number;
 }
+
+// ── The stars ──────────────────────────────────────────────────────────
+
+/** Where a mirror of the Far Glass can hang. */
+export const mirrorSites = ['home', 'belt', 'deep'] as const;
+export type MirrorSite = (typeof mirrorSites)[number];
+export const probeKinds = ['needle', 'kite'] as const;
+export type ProbeKind = (typeof probeKinds)[number];
+export const airs = ['none', 'thick', 'air'] as const;
+export const waters = ['dry', 'ice', 'sea'] as const;
+/** What we found out about a star. */
+export interface StarFile {
+  /** The planet we looked at closely, by its place in the list of `planetsAt`. */
+  planet?: number;
+  air?: (typeof airs)[number];
+  water?: (typeof waters)[number];
+  /** Told to everybody, or kept. And what it is called since. */
+  told?: 'all' | 'own';
+  name?: string;
+}
+/** What is being built at Highport, one thing at a time. */
+export type StarJob = { given: Stock } & ({ kind: 'mirror'; at: MirrorSite } | { kind: 'probe'; probe: ProbeKind; star: string } | { kind: 'keel'; name: string });
+export interface StarBook {
+  /** The mirrors, and when each is in its place. */
+  mirrors: { at: MirrorSite; ready: number }[];
+  job?: StarJob;
+  /** Where the glass is pointed, and until when. With a planet it looks at that one alone. */
+  look?: { star: string; planet?: number; since: number; until: number };
+  known: Record<string, StarFile>;
+  probe?: { kind: ProbeKind; star: string; since: number };
+  keel?: { name: string; since: number };
+}

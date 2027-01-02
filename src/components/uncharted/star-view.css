@@ -11,6 +11,7 @@
 .uc-far-mark[data-kind=dwarf],.uc-far-mark[data-kind=comet],.uc-far-mark[data-kind=probe] {font-weight:500;font-size:12px}
 .uc-far-mark[data-kind=region] {color:#9fb4d8;font:500 italic 13px/1.15 var(--font-sans)}
 .uc-far-mark[data-kind=ship] {color:#8ff7d9}
+.uc-far-mark[data-kind=own] {color:#ffe0a8}
 .uc-far-mark[data-picked] {color:#ffd694}
 .uc-far-mark:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px;border-radius:5px}
 .uc-far-ring {position:absolute;left:0;top:0;padding:1px 4px;white-space:nowrap;color:#8ea4c4;font:500 11.5px/1.2 var(--font-mono);text-shadow:0 0 4px #000,0 0 2px #000;will-change:transform}

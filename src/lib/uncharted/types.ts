@@ -1,4 +1,4 @@
-import type { Company, Gallery, RingBook } from './company-types';
+import type { Company, Gallery, RingBook, StarBook } from './company-types';
 import type { Reservation } from './convoys';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
@@ -643,6 +643,8 @@ export interface Game {
   /** The company, from the day it is registered. */
   company?: Company;
   ring?: RingBook;
+  /** What the company does about the stars. Left out: nothing yet. */
+  stars?: StarBook;
   shuttle?: {
     day: number;
     served: string[];

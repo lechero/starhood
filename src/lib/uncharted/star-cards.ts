@@ -6,6 +6,8 @@ import { massOf } from './game';
 import { bubbleAu, farAt, farBody, farProbes, moonsOf, probeAt } from './star-places';
 import { ground, hue, mild, nearStar, type NearPlanet } from './star-data';
 import { farSay, lightSay, starStops } from './star-scale';
+import { ownProbeAt, probes, probeYears, starBook, worldNamed } from './star-work';
+import { dateAt } from './readings';
 import type { EngineId, Game } from './types';
 
 // What the card says of a thing past Sol. What was measured is said plainly,
@@ -126,6 +128,19 @@ export function farCard(game: Game, id: string, jd: number, ship: Vec3): FarCard
         ...(moons ? [{ name: 'Moons on our chart', text: String(moons) }] : []),
       ],
       note: body.note,
+    };
+  }
+  const own = id === 'own-probe' ? starBook(game).probe : undefined;
+  if (own) {
+    const at = ownProbeAt(own, game.at), kind = probes[own.kind], years = probeYears(own.kind, own.star);
+    return {
+      id, title: kind.name, kind: 'Our probe, on its way to ' + worldNamed(game, own.star), face: true,
+      rows: [
+        { name: 'From the Sun', text: farSay(Math.hypot(...at)) }, { name: 'A word takes', text: lightSay(away(at)) }, { name: 'Goes', text: count(kind.c * 173.14) + ' AU a day' },
+        { name: 'Left', text: dateAt(game, own.since) }, { name: 'On its way', text: years + ' years' },
+      ],
+      note: kind.word + ' ' + kind.stops,
+      sure: 'No such probe exists. The speed is what people have worked out for a small sail pushed by light.',
     };
   }
   const probe = farProbes.find((p) => p.id === id);

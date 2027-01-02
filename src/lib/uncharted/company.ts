@@ -16,6 +16,7 @@ import { magpie } from './ship';
 import { towns } from './towns';
 import { cr, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 import { isRock } from './rocks';
+import { starCalls } from './star-work';
 
 // The company: a name, an account, and the orders a captain gives it from
 // anywhere. What its ships and bases do with them is in `lines.ts` and
@@ -183,7 +184,7 @@ export interface Alert {
   id: string;
   /** What to open for it. */
   about?: string;
-  kind: 'money' | 'ship' | 'base';
+  kind: 'money' | 'ship' | 'base' | 'star';
   text: string;
 }
 /** Credits a day below which a ship had better fly something else. */
@@ -242,6 +243,7 @@ export function alerts(game: Game): Alert[] {
   for (const line of c.lines) if (!line.laid && line.loops > 1 && line.last!.cr < LITTLE * line.last!.days && !feeder(line)) list.push({ id: 'loss/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' brings in next to nothing. Another line would suit her better.' });
   const free = freeShips(game)[0];
   if (free && c.lines.length < rankOf(game).lines) list.push({ id: 'free/' + free.id, about: free.id, kind: 'ship', text: free.name + ' is hired out at ' + cr(perDay(free)) + ' a day. She could fly for us.' });
+  list.push(...starCalls(game, rankOf(game).n));
   return list;
 }
 /** The bases of the company, towns first. */
