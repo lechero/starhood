@@ -1,43 +1,68 @@
-import { collar, driveBlock, figures, house, lights, slabHull, thrusters, type Ctx } from '../kit';
+import type { Ctx } from '../kit';
 import type { Collar, SpaceHull } from '../types';
-
-// The attack boat, Flight II. So far only her bulk: a stand-in until she is drawn.
+import { bow, cutTubes, NECK } from './barracuda-ii-bow';
+import { back, belly, flanks } from './barracuda-ii-deck';
+import { body, ridge, stations, type Ridge } from './barracuda-ii-form';
+import { black } from './barracuda-ii-paint';
+import { sail } from './barracuda-ii-sail';
+import { stern } from './barracuda-ii-stern';
 
 const collars: Collar[] = [
-  { s: 128, y: 15, z: 0, out: 'port' },
-  { s: 128, y: -15, z: 0, out: 'starboard' },
+  { s: 128, y: 17.6, z: -0.6, out: 'port' },
+  { s: 128, y: -17.6, z: -0.6, out: 'starboard' },
 ];
-const black = 0x23272c;
+
+/** The deck along her back, with the hatches and the sail on it. */
+const spine: Ridge = {
+  up: 1,
+  knots: [
+    [42, 0.3, 0.02],
+    [50, 3.4, 0.5],
+    [64, 8, 1],
+    [140, 8.6, 1],
+    [184, 7.6, 1],
+    [200, 3.6, 0.5],
+    [212, 0.3, 0.02],
+  ],
+};
+/** The store along her keel that takes up her heat. */
+const store: Ridge = {
+  up: -1,
+  knots: [
+    [50, 0.3, 0.02],
+    [60, 4, 0.8],
+    [76, 7.6, 1.9],
+    [170, 7.6, 1.9],
+    [186, 4, 0.8],
+    [196, 0.3, 0.02],
+  ],
+};
+
+/** A number from 0 to 1 that is always the same for the same tile. */
+const chance = (a: number, b: number) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** Her skin is laid in tiles that soak up a radar. No two batches are quite the same black. */
+function tile(s: number, turn: number) {
+  if (s > NECK) return black.dark;
+  const row = Math.floor((turn * 96) / 6),
+    column = Math.floor((s - 24 + (row % 2) * 6) / 12),
+    n = chance(row, column);
+  return n < 0.66 ? black.skin : n < 0.9 ? black.tile : black.worn;
+}
 
 function build(c: Ctx, number: string) {
-  const hull = slabHull(
-    c,
-    [
-      [16, [3, -8], [10, -5], [12, 1], [7, 8]],
-      [70, [6, -14], [15, -8], [18, 1], [9, 13]],
-      [180, [6, -14], [15, -8], [18, 1], [9, 13]],
-      [222, [3, -8], [9, -5], [11, 0], [5, 7]],
-      [238, [0.6, -2], [1.6, -1], [2, 0], [1, 2]],
-    ],
-    black,
-    { ends: black },
-  );
-  driveBlock(c, { s1: 22, w: 26, h: 20, bells: [[0, 0, 7]], tone: black });
-  house(
-    c,
-    [
-      { z: 12, s0: 138, s1: 166, w: 9, cut: 3 },
-      { z: 28, s0: 142, s1: 162, w: 6, cut: 2 },
-    ],
-    black,
-    black,
-  );
-  for (const side of [-1, 1]) {
-    figures(c, number, 5, hull.on(2, side, 192));
-    collar(c, hull.on(1, side, 128), 2.4);
-    for (const s of [40, 200]) thrusters(c, hull.on(0, side, s), 2.2);
-  }
-  lights(c, 150, 18.4, 1, 1.4);
+  body(c, stations(c), c.fine ? 96 : 32, tile);
+  cutTubes(c);
+  ridge(c, spine, () => black.deck);
+  ridge(c, store, () => black.deck);
+  bow(c);
+  sail(c, number);
+  back(c, spine);
+  flanks(c);
+  belly(c, store);
+  stern(c);
 }
 
 export const barracudaII: SpaceHull = { build, collars };
