@@ -60,6 +60,8 @@ export function Carrier() {
 
   let page!: HTMLElement, canvas!: HTMLCanvasElement, layer!: HTMLDivElement, panel!: HTMLDivElement;
   let show: CarrierShow | undefined;
+  // What the scene last said. The page hears it once a picture, however often it speaks.
+  let told: News | undefined;
   let frame = 0,
     last = 0,
     dead = false,
@@ -73,6 +75,8 @@ export function Carrier() {
     last = now;
     if (!show) return;
     const busy = show.render(dt);
+    if (told) setNews(told);
+    told = undefined;
     const marks = show.markers();
     // The nearest stand lowest in the picture. A name that would lie over another waits behind it.
     const pins = ([...layer.children] as HTMLElement[])
@@ -92,7 +96,9 @@ export function Carrier() {
     import('~/engine/carrier/show')
       .then(({ carrierShow }) => {
         if (dead) return;
-        show = carrierShow(canvas, craft, wake, (state) => setNews(state));
+        show = carrierShow(canvas, craft, wake, (state) => {
+          told = state;
+        });
         if (import.meta.env.DEV) Object.assign(window, { carrier: show });
         const first = spot();
         applied = spotLink(first);

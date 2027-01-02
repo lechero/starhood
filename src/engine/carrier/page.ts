@@ -9,7 +9,7 @@ const fact = (label: string, value: string | number, unit?: string): Fact => ({ 
 
 /** Tip to tip over her fins, and from the guns under her keel to her masthead. */
 export const beam = 883;
-export const height = 275;
+export const height = 265;
 
 export const facts: Fact[] = [
   fact('Beam', beam, 'm'),
