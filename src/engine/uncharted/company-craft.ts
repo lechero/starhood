@@ -1,25 +1,30 @@
 import {
-  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, Quaternion, Vector3, Vector4, type Material, type PerspectiveCamera,
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, Quaternion, Vector3, Vector4, type Material, type PerspectiveCamera,
 } from 'three';
 import type { Caller } from '../../lib/uncharted/company-callers';
 import type { Arm } from '../../lib/flight/ship-docking';
 import type { MapHit } from '../ship-rendezvous';
+import { takeGear } from '../hull-gear';
 import { stock, taken } from '../shelf';
 import { bellsOf, companyHull, hullKey, nameBoards, type Bell } from './company-hull';
 import { apart, fitsArm, gazeOf, isVast, passages, piers, wayOut, type Gaze, type Place } from './company-places';
 import { lampCloud, writer } from './fresh-buffer';
+import { sunlitPaint } from './company-paint';
+import { liveGear, warmed } from './live-gear';
 import { beats, liveLamps } from './live-lamps';
 import { nameTags } from './name-tags';
 import { flameMaterial, lampMaterial } from './point-traffic';
 
 // The ships of the company where Windfall lies: each at her berth or standing
 // off, with her plume as she comes and goes. Where they lie and how they move is
-// in company-places.ts; this draws them. A hull is a draw, and the boards,
-// flames, lamps and names of all of them are four more.
+// in company-places.ts; this draws them. A hull is a draw, and the boards, what
+// moves, flames, lamps and names of all of them are five more.
 
-interface Shape { geometry: BufferGeometry; bells: Bell[]; users: number; aft: number; fore: number; port: number; wide: number; deck: number; keel: number }
-interface Craft { ship: Caller; key: string; shape: Shape; body: Mesh; boards?: BufferGeometry; sparks?: Mesh; place: Place; rest: Vector3; now: Vector3; burn: number; out: number; beat: number }
+interface Shape { geometry: BufferGeometry; gear?: BufferGeometry; plain: number; bells: Bell[]; users: number; aft: number; fore: number; port: number; wide: number; deck: number; keel: number }
+interface Craft { ship: Caller; key: string; shape: Shape; body: Mesh; boards?: BufferGeometry; sparks?: Mesh; place: Place; rest: Vector3; now: Vector3; burn: number; heat: number; out: number; beat: number }
 const MOST = 20, MOST_FLAMES = 90;
+/** A hull shorter than this part of the picture's height goes without her small things. */
+const SMALL = 0.16;
 /** Bow along +y becomes bow along +x. */
 const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
 /** A flame of one metre for `flameMaterial`, and the turn that puts it behind a hull. */
@@ -111,14 +116,14 @@ export function companyCraft(paint: Material) {
   const root = new Group();
   root.name = 'Ships of the company';
   const moves = passages(), craft = new Map<string, Craft>(), shapes = new Map<string, Shape>();
-  const boards = allBoards(), fire = flameMaterial(), light = lampMaterial(), sparks = liveLamps(), tags = nameTags();
-  const cone = flameCone();
+  const boards = allBoards(), gear = liveGear(MOST, paint), fire = flameMaterial(), light = lampMaterial(), sparks = liveLamps(), tags = nameTags();
+  const cone = flameCone(), skin = paint instanceof MeshStandardMaterial ? sunlitPaint(paint) : paint;
   const flames = new InstancedMesh(cone, fire, MOST_FLAMES);
   const fires = writer(flames.instanceMatrix);
   flames.frustumCulled = false;
   const cloud = lampCloud(MOST), lamps = new Points(cloud.geometry, light);
   lamps.frustumCulled = false;
-  root.add(flames, lamps, tags.mesh, boards.mesh);
+  root.add(flames, lamps, tags.mesh, boards.mesh, gear.mesh);
   // The view is known once it has been drawn from.
   const look = new Vector3(), back = new Quaternion();
   let gaze: Gaze | undefined, chosen: Gaze | undefined;
@@ -130,10 +135,12 @@ export function companyCraft(paint: Material) {
   function shapeOf(ship: Caller, key: string): Shape {
     let shape = shapes.get(key);
     if (!shape) {
-      const geometry = taken(key, () => companyHull(ship));
-      geometry.computeBoundingBox();
-      const { min, max } = geometry.boundingBox!;
-      shape = { geometry, bells: ship.use && !ship.works ? bellsOf(geometry) : [], users: 0, aft: min.y, fore: max.y, port: -min.x, wide: max.x - min.x, deck: max.z, keel: -min.z };
+      const whole = taken(key, () => companyHull(ship)), flies = ship.use && !ship.works, bells = flies ? bellsOf(whole) : [];
+      whole.computeBoundingBox();
+      const { min, max } = whole.boundingBox!;
+      // On a ship in the works nothing moves yet.
+      const { hull: geometry, gear, plain } = flies ? takeGear(whole) : { hull: whole, gear: undefined, plain: Infinity };
+      shape = { geometry, gear, plain, bells, users: 0, aft: min.y, fore: max.y, port: -min.x, wide: max.x - min.x, deck: max.z, keel: -min.z };
       shapes.set(key, shape);
     }
     return shape;
@@ -148,6 +155,7 @@ export function companyCraft(paint: Material) {
     // A hull that nobody wears any more leaves the card's memory with her.
     if (!--one.shape.users) {
       one.shape.geometry.dispose();
+      one.shape.gear?.dispose();
       shapes.delete(one.key);
     }
   }
@@ -165,19 +173,27 @@ export function companyCraft(paint: Material) {
     if (!place) {
       if (!shape.users) {
         shape.geometry.dispose();
+        shape.gear?.dispose();
         shapes.delete(key);
       }
       return;
     }
     shape.users++;
-    const body = new Mesh(shape.geometry, paint);
+    const body = new Mesh(shape.geometry, skin);
     body.name = ship.name;
     body.quaternion.copy(turned);
     // She lies still for days: her matrix is made when she moves.
     body.matrixAutoUpdate = false;
     body.scale.setScalar(0);
+    const long = shape.fore - shape.aft;
+    body.onBeforeRender = (_renderer, _scene, camera) => {
+      const view = camera as PerspectiveCamera, away = far.setFromMatrixPosition(body.matrixWorld).applyMatrix4(view.matrixWorldInverse).length();
+      // How much of the picture's height she would fill if she stood upright in it.
+      const tall = (long * view.projectionMatrix.elements[5] * body.matrixWorld.getMaxScaleOnAxis()) / (2 * Math.max(1, away));
+      shape.geometry.setDrawRange(0, tall < SMALL ? shape.plain : Infinity);
+    };
     gathered = false;
-    const one: Craft = { ship, key, shape, body, place, now: new Vector3(), burn: 0, out: 0, beat: craft.size * 0.31, rest: rest(shape, place, new Vector3()) };
+    const one: Craft = { ship, key, shape, body, place, now: new Vector3(), burn: 0, heat: 0, out: 0, beat: craft.size * 0.31, rest: rest(shape, place, new Vector3()) };
     if (!ship.works) one.boards = nameBoards(ship.name, shape.geometry);
     if (ship.works) body.add((one.sparks = new Mesh(yardLights(shape), sparks.material)));
     root.add(body);
@@ -226,7 +242,8 @@ export function companyCraft(paint: Material) {
     update(ships: readonly Caller[], roads: Record<Gaze, readonly Place[]>, clock: number, dt: number, still = false, free: (arm: Arm) => boolean = () => true) {
       const on = moves.step(ships, clock, dt, still);
       // Lamps and flames keep real time, however fast the clock runs, and stop when it does.
-      if (clock !== before) seconds += Math.min(0.1, dt);
+      const passed = clock !== before ? Math.min(0.1, dt) : 0;
+      seconds += passed;
       before = clock;
       if (ships !== shown) {
         // A refit or a new name is a new ship to look at.
@@ -242,6 +259,7 @@ export function companyCraft(paint: Material) {
       for (const ship of ships) if (on.has(ship.id) && !craft.has(ship.id)) bring(ship, roads[chosen ?? 'low'], free);
       if (!gathered) {
         boards.gather([...craft.values()].map((one) => one.boards));
+        gear.gather([...craft.values()].map((one) => one.shape.gear));
         gathered = true;
       }
       let n = 0, i = 0;
@@ -260,6 +278,9 @@ export function companyCraft(paint: Material) {
           body.updateMatrix();
         }
         boards.lies[i].set(one.now.x, one.now.y, one.now.z, near);
+        one.heat = warmed(one.heat, one.burn, passed);
+        gear.lies[i].copy(boards.lies[i]);
+        gear.heats[i] = one.heat;
         if (one.burn > 0)
           for (const [x, y, z, r] of shape.bells) {
             if (n >= MOST_FLAMES) break;
@@ -278,6 +299,7 @@ export function companyCraft(paint: Material) {
       tags.show(names);
       sparks.uniforms.clock.value = still ? 0 : seconds % 1000;
       sparks.uniforms.calm.value = Number(still);
+      gear.clock.value = still ? 0 : seconds % 20_000;
       // With nobody here one empty draw stays: it is how we hear where the view is from.
       root.visible = true;
     },
@@ -317,9 +339,10 @@ export function companyCraft(paint: Material) {
     },
     dispose() {
       for (const id of [...craft.keys()]) drop(id);
-      for (const { geometry } of shapes.values()) geometry.dispose();
-      for (const thing of [cone, cloud.geometry, boards, fire, light, sparks.material]) thing.dispose();
+      for (const { geometry, gear: moving } of shapes.values()) { geometry.dispose(); moving?.dispose(); }
+      for (const thing of [cone, cloud.geometry, boards, gear, fire, light, sparks.material]) thing.dispose();
       flames.dispose();
+      if (skin !== paint) skin.dispose();
       tags.dispose();
     },
   };

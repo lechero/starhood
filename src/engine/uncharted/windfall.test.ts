@@ -595,3 +595,39 @@ describe('Windfall on the main view', () => {
     she.dispose();
   });
 });
+describe('what lives on her', () => {
+  const part = (root: Object3D, name: string) => root.getObjectByName(name);
+  const settle = (she: ReturnType<typeof windfallHull.make>, seconds: number, still = false) => { for (let i = 0; i < seconds * 10; i++) she.damage.update(undefined as never, 0.1, 900, still); };
+  it('lets her bells cool behind the shutters, and leaves them dark for whoever wants nothing to move', () => {
+    showWindfall({ pods: 0, cradles: [] });
+    const she = windfallHull.make(new Texture()), embers = part(she.ship, 'Bell heat') as Mesh;
+    she.bells!(0);
+    settle(she, 1);
+    expect(embers.visible).toBe(false);
+    she.bells!(1);
+    settle(she, 4);
+    // While she burns the fire itself is seen.
+    expect(embers.visible).toBe(false);
+    she.bells!(0);
+    settle(she, 5);
+    expect(embers.visible).toBe(true);
+    settle(she, 60);
+    expect(embers.visible).toBe(false);
+    she.bells!(1);
+    settle(she, 4);
+    she.bells!(0);
+    settle(she, 0.2, true);
+    expect(embers.visible).toBe(false);
+    she.dispose();
+  });
+  it('turns the bar of her radar, and holds it still when asked', () => {
+    showWindfall({ pods: 0, cradles: [] });
+    const she = windfallHull.make(new Texture()), bar = part(she.ship, 'Radar bar') as Mesh, was = bar.rotation.z;
+    settle(she, 1);
+    const now = bar.rotation.z;
+    expect(now).not.toBe(was);
+    settle(she, 1, true);
+    expect(bar.rotation.z).toBe(now);
+    she.dispose();
+  });
+});

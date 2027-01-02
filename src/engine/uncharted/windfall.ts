@@ -39,7 +39,8 @@ import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDres
 import { smallShipPier } from './small-ship-pier';
 import { makeShuttle, shuttleParts } from './lark';
 import { makeShuttleFlight } from './shuttle-flight';
-import { radiatorHeat } from './windfall-heat';
+import { windfallAlive } from './windfall-alive';
+import { bellHeat, radiatorHeat } from './windfall-heat';
 import { stock, taken } from '../shelf';
 import { dressOf, hurtOf, windfallArm, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
@@ -297,6 +298,11 @@ function make(dot: Texture): PlayerHull {
   shutters.name = 'Bell shutters';
   shutters.visible = false;
   hull.add(shutters);
+  const embers = bellHeat();
+  embers.hang('twins', 0);
+  hull.add(embers.light);
+  const alive = windfallAlive(material);
+  hull.add(alive.root);
 
   let shown = -1,
     engine: EngineId = 'twins',
@@ -306,6 +312,7 @@ function make(dot: Texture): PlayerHull {
     // The arm works for whoever watches: once a view keeps time for her, her drive is out and her game has said what she carries.
     timed = false,
     burning = false,
+    drives = 0,
     found = false;
   // A shuttle between her cradle and where she is lost to sight: which way she flies and how far she has come.
   const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = fleet.map(() => undefined);
@@ -389,6 +396,7 @@ function make(dot: Texture): PlayerHull {
       shuttered = shut;
       shutters.geometry.dispose();
       shutters.geometry = bellShutters(engine, dress.drive);
+      embers.hang(engine, dress.drive);
     }
 
     const parts = look.fit ?? magpieStart.fit,
@@ -478,7 +486,9 @@ function make(dot: Texture): PlayerHull {
           fly(dt, still),
           deck.tick(dt, still || burning || !hull.visible, windfallArm()),
           hull.visible && radiators.tick(dt, still),
+          hull.visible && embers.tick(dt, drives, still),
         ].some(Boolean);
+        alive.tick(dt, still);
         vent.root.visible = hurt >= 3;
         if (hurt < 3 || still || !hull.visible) return flying;
         vent.tick(dt);
@@ -498,6 +508,7 @@ function make(dot: Texture): PlayerHull {
     dress: () => dressed(),
     // Her bells are dark while she is not burning: the shutters close, and the view's drive lamps go out with them.
     bells(drive: number) {
+      drives = drive;
       burning = drive > 0.001;
       shutters.visible = !burning;
       return Math.min(1, Math.max(0, drive) / 0.04);
@@ -513,6 +524,8 @@ function make(dot: Texture): PlayerHull {
       shield.material.dispose();
       vent.dispose();
       radiators.dispose();
+      embers.dispose();
+      alive.dispose();
       boards.geometry.dispose();
       deck.dispose();
       shutters.geometry.dispose();

@@ -2,8 +2,10 @@ import { TAU } from '../lib/astro/constants';
 import type { HullId } from '../lib/uncharted/old-hulls';
 import { companyHull, companyShapes, isCompanyHull } from './company-hulls';
 import { deepHull, deepShapes, isDeepHull } from './deep-hulls';
+import { details } from './hull-details';
+import type { HullNotes } from './hull-gear';
 import { refits } from './hull-refits';
-import { hullTools, paints, sides, type HullLook, type Shape } from './hull-tools';
+import { hullTools, paints, sides, type HullLook, type HullTools, type Shape } from './hull-tools';
 import { StationKit, type P } from './station-kit';
 
 export type { HullLook } from './hull-tools';
@@ -25,13 +27,21 @@ export const hullShapes: Record<HullId, Shape> = {
   ...deepShapes,
 };
 
-export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}) {
+/** Draws her, and says what of her moves. */
+export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}): HullNotes {
   const shape = hullShapes[hull];
   const t = hullTools(k, shape, look);
   if (look.fit) refits(k, hull, t, look.fit, shape.fresh);
-  if (isCompanyHull(hull)) return companyHull(k, hull, t);
-  if (isDeepHull(hull)) return deepHull(k, hull, t);
-  const { use, old, flies, sheeted, sketched, wear, coat, plain, trim, r, steps, girder, barrel, patches, lamp, lit, bell, dock, mast, wing, garden, science, sheet } = t;
+  if (isCompanyHull(hull)) companyHull(k, hull, t);
+  else if (isDeepHull(hull)) deepHull(k, hull, t);
+  else firstHull(k, hull, t, shape);
+  // Last, so that a view from afar can leave them out.
+  const plain = k.triangles * 3;
+  if (t.near) details(k, hull, t);
+  return { gears: t.gears, plain };
+}
+function firstHull(k: StationKit, hull: HullId, t: HullTools, shape: Shape) {
+  const { use, old, flies, sheeted, sketched, wear, coat, plain, trim, r, steps, girder, barrel, patches, lamp, lit, bell, dock, mast, wing, garden, science, sheet, gear } = t;
 
   if (hull === 'mule') {
     girder([0, -30, 0], [0, 30, 0], 6, trim, steps(9));
@@ -86,9 +96,11 @@ export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}) {
     k.pipe([[4, -40, 12], [5, -20, 14.6], [4, 0, 13.6], [5, 20, 14.6], [3, 36, 9]], 0.9, old ? bare : amber, { sides: 5 });
     if (use === 'tanker')
       for (const s of sides) {
-        k.truss([s * 4, -8, 10], [s * 27, 2, 17], 2.4, amber, { bays: 7 });
-        k.pipe([[s * 5, -9, 9], [s * 16, -6, 9], [s * 27, 2, 15]], 0.7, soot, { sides: 5 });
-        k.lathe([s * 27, 2, 17], [0, 1, 0], [[1, 0, steel, 0], [1.6, 2], [3.6, 6, white, 0], [3, 6, flame, 1], [0.8, 2]], steel, { steps: steps(14) });
+        gear({ how: 'swing', at: [s * 4, -8, 10], axle: [0, 0, 1], pace: 0.16, by: 0.12, phase: s > 0 ? 0 : 0.35 }, () => {
+          k.truss([s * 4, -8, 10], [s * 27, 2, 17], 2.4, amber, { bays: 7 });
+          k.pipe([[s * 5, -9, 9], [s * 16, -6, 9], [s * 27, 2, 15]], 0.7, soot, { sides: 5 });
+          k.lathe([s * 27, 2, 17], [0, 1, 0], [[1, 0, steel, 0], [1.6, 2], [3.6, 6, white, 0], [3, 6, flame, 1], [0.8, 2]], steel, { steps: steps(14) });
+        });
       }
     if (grown) garden(-41, 42, 12.8, 2.5, 7);
     if (sheeted) for (const y of [-20, 22]) sheet([0, y, 9.5], 18, 18, 9);
@@ -133,10 +145,14 @@ export function oldHull(k: StationKit, hull: HullId, look: HullLook = {}) {
       if (old) for (let i = 0; i < 4 + 7 * wear; i++) k.box(s * 29.2, -64 + r(i + s * 3) * 128, -11 + r(i * 2 + s) * 22, 0.7, 7 + 14 * r(i * 3), 5 + 9 * r(i * 4), [rust, bare, primer, steel][i % 4]);
       // Her horns: two cranes that once emptied the holds.
       if (!open) {
-        girder([s * 22, 74, 18], [s * 27, 98, 38], 4, old ? gold : amber, 6);
-        girder([s * 27, 98, 38], [s * 10, 112, 30], 3, old ? gold : amber, 5);
-        k.tube([s * 10, 112, 30], [s * 10, 112, 18], 0.4, dark, { sides: 3 });
-        k.ball(s * 10, 112, 16, 2.4, iron);
+        gear({ how: 'swing', at: [s * 22, 74, 18], axle: [0, 0, 1], pace: 0.19, by: 0.2, phase: s > 0 ? 0.1 : 0.45 }, () => {
+          girder([s * 22, 74, 18], [s * 27, 98, 38], 4, old ? gold : amber, 6);
+          girder([s * 27, 98, 38], [s * 10, 112, 30], 3, old ? gold : amber, 5);
+          k.tube([s * 10, 112, 30], [s * 10, 112, 18], 0.4, dark, { sides: 3 });
+          k.ball(s * 10, 112, 16, 2.4, iron);
+          k.pod(s * 22.6, 76, 21, 4.4, 5, 4, old ? rust : white, { round: 0.4 });
+          lit(s * 22.6, 78.6, 21.4, 3.4, 0.5, 1.6);
+        });
       }
     }
     k.box(0, 0, -19, 52, 152, 3, iron);
@@ -279,6 +295,7 @@ export function setDown(k: StationKit, at: P, size: number, turn: { x?: number; 
 
 export function oldHullGeometry(hull: HullId, look: HullLook = {}, detail = 1) {
   const k = new StationKit(detail);
-  oldHull(k, hull, look);
-  return k.geometry();
+  const notes = oldHull(k, hull, look), geometry = k.geometry();
+  geometry.userData = notes;
+  return geometry;
 }

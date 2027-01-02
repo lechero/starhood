@@ -25,7 +25,7 @@ function albatross(k: StationKit, t: HullTools) {
   lamp(0, 183, 8.6, 1, red);
   mast(4, 138, 17, 12, 0.5);
   // The crew sleeps in a ring about her neck, which turns. Six rooms, and one of them has the piano.
-  k.turning(2, () => {
+  t.gear({ how: 'spin', at: [0, 92, 0], axle: [0, 1, 0], pace: 0.24 }, () => k.turning(2, () => {
     k.lathe([0, 92, 0], 'y', [[19, -2.2], [21, -2.2], [21, 2.2], [19, 2.2]], old ? iron : alloy, { steps: steps(40), closed: true });
     for (let i = 0; i < 6; i++) {
       const a = (TAU * i) / 6, x = 20 * Math.cos(a), z = 20 * Math.sin(a);
@@ -34,7 +34,7 @@ function albatross(k: StationKit, t: HullTools) {
       k.box(x * 1.17, 92, z * 1.17, 0.4, 6.4, 5, sheeted ? dark : warm, a, sheeted ? 0 : old ? 0.3 : 1.2);
       k.tube([x * 0.42, 92, z * 0.42], [x * 0.9, 92, z * 0.9], 0.8, trim, { sides: 4 });
     }
-  });
+  }));
   // Hatches down her chest, and the lights that stevedores steer by.
   for (let i = 0; i < 7; i++) {
     const y = -66 + i * 19, w = 20 - 0.0021 * (y + 2) ** 2;
@@ -302,7 +302,7 @@ function dormouse(k: StationKit, t: HullTools) {
   k.lathe([0, -59.4, 0], 'y', [[25.4, 0, old ? iron : alloy, 0], [19, -3], [9, -4]], alloy, { steps: steps(36) });
   for (let i = 0; i < 8; i++) lamp(21 * Math.cos((TAU * i) / 8), -62.6, 21 * Math.sin((TAU * i) / 8), 0.7, i % 2 ? warm : flame, 1.5);
   k.tube([0, -58, 0], [0, -92, 0], 9, trim, { sides: steps(16) });
-  k.turning(3, () => {
+  t.gear({ how: 'spin', at: [0, back, 0], axle: [0, 1, 0], pace: 0.3 }, () => k.turning(3, () => {
     k.lathe([0, back, 0], 'y', [[34, -5, old ? plain : white, 0], [38.5, -4.2], [38.5, 4.2, old ? iron : gold, 0], [34, 5], [34, -5]], white, { steps: steps(40) });
     for (let i = 0; i < 20; i++) {
       const a = (TAU * i) / 20;
@@ -313,7 +313,7 @@ function dormouse(k: StationKit, t: HullTools) {
       if (old && i === 3) continue;
       k.tube([8 * Math.cos(a), back, 8 * Math.sin(a)], [34.4 * Math.cos(a), back, 34.4 * Math.sin(a)], 1.9, i % 2 ? alloy : coat, { sides: steps(8) });
     }
-  });
+  }));
   // Engines, and the tail: a boom for what must be far from anybody asleep.
   k.lathe([0, -92, 0], 'y', [[12, -8, old ? rust : alloy, 0], [19, -2], [18, 6], [9, 10]], alloy, { steps: steps(26) });
   if (flies) for (const [x, , z] of around(3, 10.5, 0, -Math.PI / 2)) bell(x, -99, z, 6.2);

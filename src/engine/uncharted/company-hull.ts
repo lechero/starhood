@@ -45,11 +45,13 @@ export function bellsOf(geometry: BufferGeometry): Bell[] {
   }
   const groups = new Map<number, number[]>();
   for (const i of up.keys()) { const at = top(i); groups.set(at, [...(groups.get(at) ?? []), i]); }
-  return [...groups.values()].flatMap((of): Bell[] => {
+  const round = [...groups.values()].flatMap((of): Bell[] => {
     const xs = of.map((i) => p.getX(i)), zs = of.map((i) => p.getZ(i)), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     const wide = x1 - x0, high = z1 - z0;
     return of.length >= 8 && wide > 1 && Math.abs(wide - high) < 0.2 * wide ? [[(x0 + x1) / 2, min.y, (z0 + z1) / 2, wide / 2]] : [];
-  });
+  }).sort((a, b) => b[3] - a[3]);
+  // A bell has hoops about it and a wall inside: the widest stands for them all. What is much smaller than the widest is a lamp, or the tip of a tail.
+  return round.filter(([x, , z, r], i) => r > round[0][3] * 0.45 && !round.slice(0, i).some((b) => Math.hypot(b[0] - x, b[2] - z) < b[3] * 0.5));
 }
 
 /** Her name on both sides and on her back, in the frame of the hull. Nothing when it has no letter that can be lit. */
@@ -82,6 +84,13 @@ export function nameBoards(name: string, geometry: BufferGeometry): BufferGeomet
     const box = (x: number, y: number, w: number, h: number): [number, number][] => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]];
     quad(box(0, 0, cells + 0.7, 7.7), 0.5, livery.edge);
     quad(box(0, 0, cells, 7), 0.62, livery.plate);
+    // Dark from behind as well, and two posts where there is nothing under it.
+    quad(box(0, 0, cells + 0.7, 7.7), 0.4, livery.plate);
+    for (const at of [-0.34, 0.34]) for (const [u, v] of [[0.35, 0], [0, 0.35]]) {
+      const n = xyz.length / 3;
+      for (const [turn, out] of [[1, 0.4], [-1, 0.4], [-1, -side * 0.45], [1, -side * 0.45]]) { xyz.push(...put((at * cells + u * turn) * cell, v * turn * cell, out)); rgb.push(tone.r, tone.g, tone.b); }
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
     const mark = -cells / 2 + 3;
     quad([[mark - 2, 0], [mark, -2.5], [mark + 2, 0], [mark, 2.5]], 0.74, livery.gold);
     quad([[mark - 0.8, 0], [mark, -1], [mark + 0.8, 0], [mark, 1]], 0.86, livery.plate);
