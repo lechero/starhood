@@ -1,6 +1,6 @@
 import { Matrix4 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
-import { spaceNavy } from '../../../lib/world/space-navy';
+import { spaceNavy, sternName } from '../../../lib/world/space-navy';
 import { HullBuilder } from '../../aurora/mesh';
 import * as kit from '../../classes/kit';
 import {
@@ -210,7 +210,7 @@ function flanks(c: Ctx, hull: Hull, number: string) {
 // ---- The stern ---------------------------------------------------------------
 
 /** The hole in her stern: the dock between the drives, its gate let down, and the lander who leaves next. */
-function dock(c: Ctx) {
+function dock(c: Ctx, number: string) {
   const { w, floor, top } = DOCK;
   // Her stern, round the hole.
   const stern = (y0: number, y1: number, z0: number, z1: number, y2 = y0, y3 = y1) =>
@@ -246,7 +246,7 @@ function dock(c: Ctx) {
       }
   }
   hazard(c, flat(GATE, 0, top + 1.1, 'aft'), 2 * w + 3.6, 1.5, c.fine ? 18 : 8, 0.3);
-  lettering(c, 'KEARSARGE', 3.3, flat(GATE, 0, 7.4, 'aft'));
+  lettering(c, sternName(number, 'Kearsarge'), 3.3, flat(GATE, 0, 7.4, 'aft'));
   // The gate: the lower half of a door, let down to stand on.
   const tip: Vec3 = [at(5), 0, floor - 3],
     hinge: Vec3 = [at(GATE), 0, floor];
@@ -379,7 +379,7 @@ function belly(c: Ctx, hull: Hull, number: string) {
 function build(c: Ctx, number: string) {
   const hull = body(c);
   flanks(c, hull, number);
-  dock(c);
+  dock(c, number);
   for (const side of sides) drive(c, side);
   belly(c, hull, number);
   topside(c, number, LANDER);

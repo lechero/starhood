@@ -25,7 +25,7 @@ function build(c: Ctx, number: string) {
   const { above, below } = hulls(c);
   eye(c);
   drives(c);
-  landingDeck(c);
+  landingDeck(c, number);
   const { roof, s: aftCells } = hangar(c);
   radiators(c);
 

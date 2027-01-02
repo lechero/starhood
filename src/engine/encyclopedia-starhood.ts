@@ -3,6 +3,7 @@ import type { Organisation } from '~/data/encyclopedia/organisation';
 import { classArticles, classLengths, larkArticle, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
 import { navyArticles } from '~/data/starhood/navy';
+import { navyBaseArticles } from '~/data/starhood/navy-bases';
 import { pointArticles, stillWatch } from '~/data/starhood/points';
 import { spaceNavyArticles } from '~/data/starhood/space-navy';
 import { portArticles } from '~/data/starhood/ports';
@@ -16,10 +17,11 @@ import { operatorOf } from '../lib/vessel/raid-report';
 import { FACTIONS, FACTION_IDS, initialRelations, relation, type FactionId } from '../lib/world/factions';
 import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
 import { navy, navyIds } from '../lib/world/navy';
+import { navyBaseIds, navyBases } from '../lib/world/navy-bases';
 import { pointNames, pointShipIds, pointShips } from '../lib/world/point-ships';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
-import { spaceNavy, spaceNavyIds } from '../lib/world/space-navy';
+import { shipNames, spaceNavy, spaceNavyIds } from '../lib/world/space-navy';
 import { livingSol } from '../lib/world/system';
 import { lark as larkSheet, wren as wrenSheet } from '../lib/uncharted/ship';
 import { entry, fromArticle, hex, sized, type Entry } from './encyclopedia-entry';
@@ -360,8 +362,46 @@ const spaceNavyShips = spaceNavyIds.map((id) => {
       { to: 'org/earth-navy', as: 'operated by' },
       ...(ship.before ? [{ to: ship.before, as: 'sister of', note: 'The first flight, as long as she is' } as Link] : []),
       ...(small && spaceNavyIds.includes(carrier) ? [{ to: carrier, as: 'carried by' } as Link] : []),
+      ...navyBaseIds.flatMap((base): Link[] => {
+        const here = navyBases[base].ships.filter((resident) => resident.ship === id);
+        return here.length ? [{ to: 'base/' + base, as: 'based at', note: here.map(({ number }) => shipNames[number]).join(', ') }] : [];
+      }),
     ],
     source: { model: id },
+  });
+});
+
+// Where they lie when they are not at Norfolk.
+const navyBaseEntries = navyBaseIds.map((id) => {
+  const base = navyBases[id];
+  const across: Fact = { label: 'Across', value: base.metres, unit: 'm' };
+  return fromArticle(navyBaseArticles[id], {
+    id: 'base/' + id,
+    name: base.name,
+    category: 'Stations',
+    type: base.role,
+    origin: 'Earth Navy',
+    universe: 'starhood',
+    color: '#9fb0bd',
+    ...sized(across),
+    facts: [
+      across,
+      { label: 'Where', value: base.where },
+      { label: 'People', value: base.people },
+      ...base.ships.map(({ ship, number, note }) => ({
+        label: spaceNavy[ship].role,
+        value: `EAS ${shipNames[number]}, number ${number}${note ? `. ${note}` : ''}`,
+      })),
+      { label: 'Small craft', value: base.craft },
+    ],
+    links: [
+      { to: 'org/earth-navy', as: 'operated by' },
+      // A balance point has no page, so the world that it belongs to has to do.
+      bodies.some((body) => body.id === base.world)
+        ? { to: base.world, as: 'stands at' }
+        : { to: base.world.startsWith('sun') ? 'earth' : 'moon', as: 'see also' },
+    ],
+    source: { base: id },
   });
 });
 
@@ -452,6 +492,7 @@ export const starhoodEntries: Entry[] = [
   lark,
   ...navyShips,
   ...spaceNavyShips,
+  ...navyBaseEntries,
   ...pointEntries,
   ...stations,
   ...outposts,

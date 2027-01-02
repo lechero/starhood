@@ -1,7 +1,7 @@
 import { Group, MathUtils, Mesh, type BufferGeometry, type Vector3 } from 'three';
 import { TAU } from '../../lib/astro/constants';
 import { lagrangePoint } from '../../lib/flight/lagrange';
-import { facilityKey } from '../../lib/flight/ship-stations';
+import { designFor, facilityKey } from '../../lib/flight/ship-stations';
 import { classMetres } from '../../lib/fitting/class-frames';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
@@ -30,6 +30,7 @@ import { pointTraffic, trafficParts } from './point-traffic';
 import { hostOf } from './port-host';
 import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
+import { baseParts, navyBases } from './navy-bases/scene';
 
 // Each heavy transfer arm feeds three smaller berths. A and B keep their
 // original contact planes so a booked approach and the Wren pads still line up.
@@ -158,6 +159,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       }
       if (port) {
         yield* trafficParts(port);
+        yield* baseParts(port);
         yield* companyParts(companyLook()?.at(port.id) ?? []);
       }
     },
@@ -171,10 +173,12 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const ships = new Group();
       // At a balance point there is more about: see point-rounds.ts.
       const passing = pointTraffic();
+      // Beside eight of the worlds the Navy has a base: see docs/navy/bases.md.
+      const base = navyBases(material.uniforms.sun as { value: Vector3 }, material.uniforms.clock as { value: number });
       const paint = companyPaint();
       // Our own ships take an arm that nobody lies at, or stand off ahead of her.
       const ours = companyCraft(paint), hands = portHands(paint), sign = pierSign(material);
-      root.add(dock, ships, passing.root, ours.root, hands.root);
+      root.add(dock, ships, passing.root, base.root, ours.root, hands.root);
       let oursAt = '', oursSeen = 0, lit: BufferGeometry | undefined, sparks: P[] = [];
       // Every coat of paint is a shape of its own. One is made when a ship
       // that wears it first docks, and kept for the next.
@@ -303,6 +307,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
           passing.update(port, elapsed);
+          base.update(designFor(port) === 'buoy' ? '' : port.id, elapsed);
           sign.update(root, hostOf(port), ours.seconds, !elapsed);
           ours.root.visible = hands.root.visible = elapsed !== undefined;
           for (const { path } of workboats) path.visible = !lagrangePoint(port.id);
@@ -340,6 +345,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
           hands.dispose();
           sign.dispose();
           passing.dispose();
+          base.dispose();
           dock.geometry.dispose();
           for (const geometry of coats.values()) geometry.dispose();
           shuttle.dispose();

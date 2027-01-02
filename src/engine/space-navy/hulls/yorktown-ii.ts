@@ -1,3 +1,4 @@
+import { sternName } from '../../../lib/world/space-navy';
 import { collar, flat, lettering, paint, type Ctx } from '../kit';
 import type { Collar, SpaceHull } from '../types';
 import { flightDeck } from './yorktown-ii-deck';
@@ -25,7 +26,7 @@ function build(c: Ctx, number: string) {
     flightDeck(half, number);
     flank(half);
   });
-  core(c, number, (place) => lettering(c, 'LEXINGTON', 3, place));
+  core(c, number, (place) => lettering(c, sternName(number, 'Lexington'), 3, place));
   island(c, number, 20);
   rolled(c, (below) => island(below, number, 12.4));
   for (const { s, y, z, out } of collars) {
