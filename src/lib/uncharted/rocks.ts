@@ -1,10 +1,12 @@
 import { beltReach, type ReachId } from '../flight/belt-reaches';
+import type { MoonPort } from './moons';
 import { cometIds, type CometId } from '../flight/comets';
 import type { Grade, Site } from './claims';
 import { beltClusterIds, clusterIds, clusters, type ClusterId, type Signature } from './clusters';
 import { mooredAs, nucleus } from './comet-rocks';
 import { farClusterIds } from './far-clusters';
 import { listPrice } from './goods';
+import { moonSite } from './moon-sites';
 import { roll, HOUR, type Game, type GoodsId } from './types';
 import { span } from './readings';
 
@@ -119,7 +121,7 @@ export const regions = {
 } as Record<RegionId, Region>;
 const surveyed: readonly RegionId[] = [...regionIds, ...cometIds];
 /** The place a region goes round, or drifts along with, as a captain says it. */
-export const nearName = (near: Site['near']) => beltReach(near)?.name ?? near[0].toUpperCase() + near.slice(1);
+export const nearName = (near: Site['near']) => near === 'moon' ? 'the Moon' : beltReach(near)?.name ?? near[0].toUpperCase() + near.slice(1);
 export { clusterIds };
 /** What a craft can be sent to survey from a place. */
 export const regionsOf = (world: string | undefined) => surveyed.map((id) => regions[id]).filter((r) => r.near === world);
@@ -165,7 +167,7 @@ export const isRock = (id: string) => id.startsWith('rock/');
 
 const reserves: Record<Grade, [number, number]> = { D: [40, 80], C: [110, 200], B: [300, 560], A: [800, 1_300] };
 /** A pod of platinum group is dug out of twenty of rock, and there is less still of some others. */
-const shares: Partial<Record<GoodsId, number>> = { pgm: 0.15, deuterium: 0.1, pallasite: 0.2, cobalt: 0.5, nitrogen: 0.2, tholin: 0.4, 'comet-ice': 0.07 };
+const shares: Partial<Record<GoodsId, number>> = { pgm: 0.15, deuterium: 0.1, pallasite: 0.2, cobalt: 0.5, nitrogen: 0.2, tholin: 0.4, 'comet-ice': 0.07, ilmenite: 0.5, sulfur: 1.5, methane: 2.5 };
 /** A rock of kilometres holds more, though nobody gets to the middle of it: twice as much for four times the size. */
 const LARGE = 1_000;
 export const sizeShare = (metres: number) => (metres < LARGE ? 1 : 2.2 * Math.sqrt(metres / LARGE));
@@ -178,7 +180,7 @@ export const sizeWords = (metres: number) => (metres < LARGE ? metres + ' m' : (
 /** How much of an ore a rock holds, next to what it would hold of iron. */
 export const shareOf = (ore: GoodsId | undefined) => (ore && shares[ore]) ?? 1;
 /** What deep ground gives for every pod of iron: a comet that was boiled down to half gives half. */
-export const deepShare = (site: string, ore: GoodsId | undefined) => shareOf(ore) * (rockOf(site)?.kept ?? 1);
+export const deepShare = (site: string, ore: GoodsId | undefined) => shareOf(ore) * (rockOf(site)?.kept ?? moonSite(site)?.thin ?? 1);
 
 function drawn<T>(list: [T, number][], r: number): T {
   let sum = 0;
@@ -282,7 +284,7 @@ export function rocksIn(game: Pick<Game, 'seed'>, region: RegionId): string[] {
 // Dawn measured them, Pallas and Psyche from the ships and rocks they bend.
 // A reach has nothing in it that pulls: a cluster and the buoys fall round the
 // Sun side by side, and the one stays where it is beside the other for weeks.
-const pull: Record<Exclude<Site['near'], ReachId>, number> = { ceres: 62.6, vesta: 17.3, pallas: 13.6, psyche: 1.6 };
+const pull: Record<Exclude<Site['near'], ReachId | MoonPort>, number> = { ceres: 62.6, vesta: 17.3, pallas: 13.6, psyche: 1.6 };
 /** Seconds a region takes for one round of its world, or no end of them where there is no world. */
 export const roundOf = (region: Pick<Region, 'far' | 'near'>) =>
   region.near in pull ? 2 * Math.PI * Math.sqrt((region.far * 1_000) ** 3 / pull[region.near as keyof typeof pull]) : Infinity;

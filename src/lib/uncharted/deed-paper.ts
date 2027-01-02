@@ -3,6 +3,10 @@ import { circle, line, path, shape, text, type Drawing, type Part } from './draw
 import { goodsNames } from './goods';
 import { magpie } from './ship';
 import { nearName, regions, rockOf } from './rocks';
+import { whereWords } from './moon-look';
+import { moonSite } from './moon-sites';
+import { moons } from './moons';
+import { keepers, townOn, type KeeperId } from './towns';
 import { cr, type Deed, type Game } from './types';
 import { datedAt, inDay } from './readings';
 
@@ -44,10 +48,14 @@ export function whereOf(s: Site): string {
   const rock = rockOf(s.id);
   if (rock && regions[rock.region].sign) return regions[rock.region].name + ' · by ' + nearName(s.near);
   if (rock) return regions[rock.region].name + ' · ' + regions[rock.region].far.toLocaleString('en-US') + ' km out';
+  const moon = moonSite(s.id);
+  if (moon) return moons[moon.moon].name + ' · ' + whereWords(moon);
   if (s.ring === 'ground') return 'Ceres ground · ' + degrees(s.at[0], 'N', 'S') + ' ' + s.at[1].toFixed(1) + '° E';
   if (s.ring === 'drift') return 'Ceres drift · ' + Math.round(s.at[1] * 1000) + ' km out';
   return 'Deep belt · beside ' + nearName(s.near);
 }
+/** The harbour master who keeps the cabinet of a moon signs with a letter and a name. */
+const signed = (id: KeeperId) => keepers[id].name.replace(/^(\w)\w* /, '$1. ');
 const pods = ([low, high]: [number, number]) => low + ' to ' + high + ' pods';
 // The stamp is set a little aslant, as a hand sets it.
 const TILT = -7;
@@ -99,7 +107,7 @@ export function deedPaper(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
     marks: [
       path(sheet, 'sheet'),
       text(28, 48, 'DEED OF CLAIM', 'head'),
-      text(28, 74, 'Occator Exchange · Claims office', 'office'),
+      text(28, 74, moonSite(f.site.id) ? townOn(f.site.near)!.name + ' · Ground office' : 'Occator Exchange · Claims office', 'office'),
       line(28, 88, f.look === 'back' ? 600 : 612, 88, 'rule'),
       text(28, 128, f.site.name, 'site'),
       text(28, 156, f.where, 'office'),
@@ -115,7 +123,7 @@ export function deedPaper(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
       ...field(336, 314, 'Taken out', f.taken + (f.taken === 1 ? ' pod' : ' pods')),
       line(28, 356, 612, 356, 'rule thin'),
       text(28, 381, f.back ? 'Handed back on ' + f.back.date + ' for ' + cr(f.back.paid) : 'Held by ' + f.holder + ' · ' + magpie.registry, 'foot'),
-      text(612, 381, 'A. Rao, Registrar', 'foot', 'end'),
+      text(612, 381, moonSite(f.site.id) ? signed(townOn(f.site.near)!.keepers.claims!) + ', Harbour' : 'A. Rao, Registrar', 'foot', 'end'),
     ],
   };
   const parts = [paper];

@@ -1,5 +1,5 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets,moons]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `classes`: the same for every class, on her best
@@ -16,9 +16,11 @@
 // the first day, one who has that of all of them, and one who signs for every
 // supply there is and gives it a ship; `--first=n` begins at another save. `comets`: a
 // concern that stops a comet, puts a base on it and sends one ship there, against
-// the same one that does not. Every step goes through the rule functions the
+// the same one that does not. `moons`: what a claim on each moon brings with its tug,
+// with a Mule that calls there, and with a mass driver beside that Mule; `--site=name`
+// for one of them, and `--grow=2` here too for a base with every bay enlarged twice. Every step goes through the rule functions the
 // pages call.
-import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
+import { bays, galleryFor, growBay, growHold, hasBay, orderBay, deedAt, put, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
 import { alerts, buyVi, changeStops, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
@@ -39,6 +41,10 @@ import { storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
+import { moonSites } from '../src/lib/uncharted/moon-sites';
+import { moons } from '../src/lib/uncharted/moons';
+import { aimDriver } from '../src/lib/uncharted/mass-driver';
+import { settleOutposts, tugPrice } from '../src/lib/uncharted/outposts';
 import { towns } from '../src/lib/uncharted/towns';
 import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
@@ -388,5 +394,56 @@ if (!only || only.includes('powers')) {
   for (let i = first; i < first + Math.min(SEEDS, 3); i++) for (const how of (flag('how')?.split(',') ?? ['alone', 'occator', 'earth-accord', 'jovian', 'all', 'signs']) as How[]) {
     const r = played(i, how);
     console.log('  save ' + i + ', ' + (({ alone: 'nobody in particular', all: 'a partner of them all', signs: 'signs for supplies' } as Record<string, string>)[how] ?? 'a partner of ' + how).padEnd(26) + k(r.early) + k(r.late) + '   ' + (r.mogul ? 'day ' + r.mogul : 'not yet') + (how === 'signs' ? '; ' + r.kept + ' contracts kept, ' + r.lost + ' not, ' + Math.round(r.paid).toLocaleString('en') + ' cr' : '') + '; others: ' + r.others);
+  }
+}
+
+if (!only || only.includes('moons')) {
+  const seeds = Math.min(SEEDS, 3);
+  // What stands on each: power, people, then what earns there. The driver and its power come on top.
+  const plans: Record<string, BayId[]> = {
+    moon: ['reactor', 'habitat', 'habitat', 'reactor', 'drill', 'drill', 'drill', 'drill'], phobos: ['reactor', 'habitat', 'habitat', 'drill', 'drill'], deimos: ['reactor', 'habitat', 'habitat', 'drill', 'drill', 'still'],
+    callisto: ['reactor', 'habitat', 'greenhouse', 'greenhouse', 'habitat', 'drill', 'greenhouse'], 'galileo-regio': ['reactor', 'habitat', 'habitat', 'drill', 'drill', 'smelter'], uruk: ['reactor', 'habitat', 'greenhouse', 'greenhouse', 'habitat', 'drill', 'greenhouse'],
+    io: ['habitat', 'drill', 'drill'], titan: ['reactor', 'habitat', 'drill'], enceladus: ['reactor', 'habitat', 'drill', 'drill'], damascus: ['habitat', 'drill', 'drill'],
+  };
+  console.log('\nGround on the moons, credits a day, the middle of ' + seeds + ' saves over ' + DAYS + ' days, and three times as many past the belt. A tug alone; a Mule on her best line; then what a base adds to that in the second half of those days, as it is, with a second Mule on the same line, and with a mass driver.');
+  console.log('  ' + ['ground', 'ore'].map((h) => h.padEnd(20)).join('') + ['paper', 'tug', 'Mule'].map((h) => h.padStart(7)).join('') + '  ' + 'her line'.padEnd(28) + '  base  paid after   and a Mule  paid after   and a driver  paid after   bays');
+  for (const s of moonSites) {
+    if (flag('site') && !flag('site')!.split(',').some((name) => s.id.includes(name))) continue;
+    const moon = moons[s.moon], port = Object.values(towns).find((t) => t.world === s.near)!.id, days = ['callisto', 'titan'].includes(port) ? 3 * DAYS : DAYS, spell = Math.round(days / 40) * 20;
+    const trade = (at: string): Stop => ({ at, loads: ['needs', 'trade'] }), own: Stop = { at: s.id, loads: ['makes'] };
+    const lines: Stop[][] = [[trade(port), own], [trade(BEST), own], [trade(port), own, trade(BEST)], ...(port === 'shackleton' ? [[trade('highport'), own], [trade('shackleton'), own, trade('highport')]] : [[trade(port), own, trade('highport')]])];
+    const rows = Array.from({ length: seeds }, (_, i) => {
+      const { game: first } = begin(i + 1, 'iron-nickel', 200_000, 60_000);
+      const ground = (tug: boolean): Game => ({ ...first, tally: { ...first.tally, visited: [...townIds] }, deeds: [{ site: s.id, day: 240, price: s.price, taken: 0, state: 'held', outpost: { ready: START, pods: 0, at: START, works: tug ? ['drill', 'tug'] : ['drill'], seen: 99, ...(tug ? { tug: { since: START, next: START + DAY, pods: 0, cr: 0 } } : {}) }, base: { rooms: (['shaft', 'dock'] as const).map((id) => ({ id, since: 0, ready: 1 })), cut: 1 } }] });
+      const tug = tugPrice(s) ? (settleOutposts({ ...ground(true), at: START + days * DAY }).deeds[0].outpost!.tug?.cr ?? 0) / days : 0;
+      const flown = lines.map((stops) => { const begun = ok(startLine(ground(false), VI.id, stops)); return { begun, stops, day: (total(run(begun, days)) - total(begun)) / days }; }).sort((a, b) => b.day - a.day)[0];
+      const name = flown.stops.map((p) => (p.at === s.id ? 'ground' : p.at === BEST ? 'best' : towns[p.at as TownId].name.split(' ')[0])).join('–');
+      const can = 'power' in moon.driver, far = mule(flown.begun, 1);
+      // A second Mule brings filters from Mars in every case, or, past the belt, goes up and down to the port.
+      const base = ok(startLine(far, 'ship/new1', days > DAYS ? [trade(port), own] : [trade('phobos-yard'), own, trade(port === 'phobos-yard' ? 'highport' : port)]));
+      const live = plans[s.id.slice(5)] ?? plans[s.moon], fed: BayId[] = [...live, 'reactor', 'massdriver'];
+      const built = (game: Game, plan: BayId[]) => plan.reduce((g, id) => {
+        const next = ok(orderBay(g, s.id, id)), at = deedAt(next, s.id)!, kit = bays[id].kit;
+        const cost = goodsIn(kit).reduce((sum, goods) => sum + kit[goods]! * 1.1 * (goods === 'electronics' ? 600 : storePrice(goods)), 0);
+        return { ...next, purse: next.purse - cost, deeds: [{ ...at, gallery: { ...at.gallery!, store: goodsIn(kit).reduce((store, goods) => put(store, goods, kit[goods]!), at.gallery!.store) } }] };
+      }, game);
+      const way = (start: Game) => {
+        let now = start, plain = base, paid = Infinity, late = 0;
+        for (let d = 20; d <= days; d += 20) {
+          now = run(now, 20); plain = run(plain, 20);
+          if (d === 200 || d === 400) now = enlarged(now, d / 200);
+          if (flag('ships') && hasBay(deedAt(now, s.id), 'massdriver', now.at)) now = ok(aimDriver(now, s.id, 'ships'));
+          if (total(now) < total(plain)) paid = Infinity; else if (paid === Infinity) paid = d;
+          if (d === days - spell) late = total(now) - total(plain);
+        }
+        if (flag('trace') && !i) { const deed = deedAt(now, s.id)!; console.log('    ' + deed.gallery!.bays.map((b) => b.id + ' ' + (b.ready ? b.ran : 'waits')).join(', ') + '\n    threw', deed.gallery!.bays.find((b) => b.id === 'massdriver')?.threw, 'store', JSON.stringify(deed.gallery!.store), 'short', deed.gallery!.short, 'bunker', deed.outpost!.pods, now.company!.lines.map((l) => JSON.stringify(l.last) + ' loops ' + l.loops)); }
+        return { paid, more: (total(now) - total(plain) - late) / spell, open: deedAt(now, s.id)!.gallery!.bays.filter((b) => b.ready).length };
+      };
+      const second = mule(built(base, live), 2), alone = way(built(base, live));
+      const ships = way(ok(startLine({ ...second, purse: second.purse - MULE }, 'ship/new2', flown.stops))), thrown = can ? way(built(base, fed)) : undefined;
+      return { tug, day: flown.day, name, base: alone.more, from: alone.paid, more: ships.more, paid: ships.paid, threw: thrown?.more ?? 0, over: thrown?.paid ?? 0, open: (thrown ?? ships).open, all: (can ? fed : live).length };
+    });
+    const of = (key: 'base' | 'from' | 'tug' | 'day' | 'paid' | 'more' | 'threw' | 'over' | 'open' | 'all') => Math.round(mid(rows.map((r) => r[key]))), cells = (list: (number | string)[], wide: number) => list.map((n) => String(n).padStart(wide)).join('');
+    console.log('  ' + s.name.padEnd(20) + s.ore.padEnd(20) + cells([s.price, of('tug'), of('day')], 7) + '  ' + rows[0].name.padEnd(28) + cells([of('base'), of('from'), of('more'), of('paid')], 9) + ('power' in moon.driver ? cells([of('threw'), of('over')], 9) : '        -        -') + '   ' + of('open') + ' of ' + of('all'));
   }
 }

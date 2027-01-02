@@ -37,6 +37,8 @@ import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { groundTip, townFor } from '~/lib/uncharted/moon-office';
+import { groundRead } from './MoonParts';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
@@ -109,6 +111,7 @@ import { StarView } from './StarView';
 import { farStops } from '~/lib/uncharted/star-cards';
 import { AU_KM } from '~/lib/astro/constants';
 import { RockVisit } from './RockVisit';
+import { MoonVisit } from './MoonVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
 import type { WayTab } from './way-tabs';
@@ -146,7 +149,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().watch(undefined);
     ui().setSaid('');
-    const door = place && (isStationDoor(place) || towns[here].places.includes(place)) ? place : undefined;
+    const door = place && (isStationDoor(place) || townFor(game(), here).places.includes(place)) ? place : undefined;
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
@@ -180,7 +183,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const here = town();
     if (!order.go) return 'Hint';
     if (!here || (order.at && order.at !== here)) return 'Where';
-    return order.go !== 'town' && towns[here].places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
+    return order.go !== 'town' && townFor(game(), here).places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
   }
   const where = () => {
     const g = game();
@@ -414,6 +417,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (company) return { label: company.label === 'Answer them' ? company.label : boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openStep(ui(), game(), company) };
     const offer = own && offerTip(g, offerRead());
     if (offer) return { label: boardFaces[offer.page].name, title: offer.label, hint: offer.text, run: () => openAt(ui(), offer.page, offer.about) };
+    const ground = own && groundRead() !== here && groundTip(g);
+    if (ground) return { label: placeName(towns[here], 'claims'), title: 'Go ashore to the ground office', hint: ground, run: () => ashore('claims') };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
@@ -895,7 +900,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>}>
           {port => (
             <StationPods
-              town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
+              town={townFor(game(), port())} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
               waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply(), portStation()?.key)}
               guests={portStation() ? guestsAt(game(), portStation()!.key).map(g => g.visitor) : []}
               open={props.deck.fan.open() && !ring()}
@@ -913,7 +918,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             belt: along(isBeltPlace, game(), props.deck, now()) || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length,
           }}
           port={berth() ? {
-            town: towns[berth() as TownId], station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
+            town: townFor(game(), berth() as TownId), station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
             guests: portStation() ? guestsAt(game(), portStation()!.key) : [],
           } : undefined}
           turn={props.ui.setRing}
@@ -1071,7 +1076,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         props.ui.setSaid('');
         props.ui.setPlace(event.key === '7' ? 'office' : 'lounge');
       } else if (here && /^[1-6]$/.test(event.key)) {
-        const door = towns[here].places[Number(event.key) - 1];
+        const door = townFor(game(), here).places[Number(event.key) - 1];
         if (door) {
           event.preventDefault();
           event.stopPropagation();
@@ -1328,6 +1333,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
+      <MoonVisit deck={props.deck} ui={props.ui} />
       <BeltView deck={props.deck} ui={props.ui} />
       <StarView deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />

@@ -166,6 +166,7 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
+| Mass driver | 8 machinery, 24 metals, 6 electronics, 4 power cells | 20 days | −6 | −1 | · |
 
 ### Goods of two steps
 
@@ -209,6 +210,7 @@ A bay that is open can be **enlarged** twice, in place of digging another. It th
 | Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
 | Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
 | Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+| Mass driver | 8 machinery, 18 metals, 4 electronics | 30 days | 4 electronics, 14 hard alloy, 6 hull sections | 50 days |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
@@ -232,6 +234,30 @@ The **slip** builds ships to the old drawings, with nothing worn. You choose the
 | Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.
+
+### The mass driver
+
+A moon with weight and no air can have a **mass driver**: our Moon, Callisto, Ganymede and Io. It is kilometres of rail that throw a pod so fast that it does not come down again, and the port over it catches the pod. It is the dearest bay there is and takes six units of power. For that it needs no ship, no crew, no fuel and no line.
+
+Every day it throws six pods, twelve and eighteen when it is enlarged, and the money is in the account that evening. The port pays its own price less 12% for the catching. All of it lands at one port, so the price gives way when you throw a lot. Ore the port has no use for goes to haulers who pass by, for a third of what it fetches at the best port or less.
+
+It leaves a hold full on the shelf for the largest ship of ours that loads there, so a line and a driver do not rob one another. You can also aim it at **our ships**. Then it sells nothing, and a ship of ours loads in orbit in half the time, with nothing to pay for the way up.
+
+What to take, then:
+
+| | First cost | What it asks for | What it is good at |
+| --- | --- | --- | --- |
+| A tug | small | nothing | One bunker of ore that the port nearby wants |
+| A ship on a line | a ship and a pilot | fuel for every pod, and a place among your lines | Carrying to wherever the price is best |
+| A mass driver | more than a ship | power, and a base that makes more than your ships take | Emptying a large base, day after day |
+
+### Living on a moon
+
+What a habitat holds and what a sun field gives depends on the moon: see [UNCHARTED.md](UNCHARTED.md#ground-on-a-moon). Three more things are different from a rock.
+
+- **The port sells to its tenants.** Food, filters, cells, metals, machinery, electronics and drones, at a tenth over its own price, and only for the ground it lets. A line that calls at both brings them by itself.
+- **Machines where people may not go.** On Io and Ganymede a base that is short of hands asks for work drones. One does the work of two people and lasts 60 days. Without them the plants run at the share of hands there is.
+- **The way up costs fuel.** A ship that loads at a base on a moon pays for it pod by pod, by the gravity of the moon. From Phobos and Deimos it is nothing, and a base with a still makes its own.
 
 ## The Ring
 
@@ -315,6 +341,8 @@ The eighth chapter stays as it is. Its suggestions no longer end the story: chap
 
 Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
 
+A base on a moon is seen from its own ground. The bays stand half under the soil with their lamps on, a rover makes its round between them and leaves tracks, and a hopper comes down, waits and goes up again. The pods of a mass driver run along the rail and out of sight. With reduced motion the rover and the hopper stand still.
+
 Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Go close and there is somebody aboard: hatches, rails, lit windows, and a part or two that moves. The Ox swings her cranes, the crane of the Abacus runs the length of her deck, the Dormouse turns her wheel, and a radar bar goes round on most masts. After a burn the bells and radiators of a ship stay red for a while, longest just after she comes in. A ship on a slip, and one in the works, is dark and still. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
 Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
@@ -326,6 +354,10 @@ One plain object in the save, and functions from one game to the next, as everyw
 A ship of ours is one draw call, and five more do for all of them together: moving parts, name boards, flames, lamps and tags. Her hull has 4,400 to 16,000 triangles and the moving parts up to 3,100 more. The small things stand at the end of the hull's list of triangles, so a ship that fills less than a sixth of the picture's height leaves them out, which takes a quarter to a half off. Only the Cathedral keeps nearly all of hers. All the moving parts of a view are one shader with a clock: nothing is moved by the processor. Measured on a production build in headless Chrome at 1440 × 900, with six ships at Highport: 86 draw calls and 451,000 triangles a frame, where it was 83 and 432,000 before, and 2.3 ms a frame against 2.2. A test holds nine ships at one port to 95,000 corners.
 
 `node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, also to a far port (`--only=far`), a full iron base adds about 350, and the last rank comes after two to three years.
+
+`--only=moons` does the same for the ground on moons (`--site=asgard,pele` for some of it, `--grow=2` for bays enlarged twice). Over 800 days and three saves, where the plain line from Highport to the Moon makes 296 cr a day and the best base of the belt 376: a tug on a moon makes 37 to 167 a day, and a base adds 50 to 570 to the line that serves it. A mass driver brings a base to about what a second Mule would, 290 to 370 on our Moon and 330 to 560 on Ganymede, and has paid for itself after half a year or so. A methane base on Titan loses about 130 a day until something burns what it makes.
+
+A moon base costs 39 to 60 draw calls and 200,000 to 360,000 triangles a frame, shadows and all. It is built in steps, and it shows one material a frame when it opens. Each new material makes the graphics card stop for a moment, and all of them at once stopped it for a fifth of a second.
 
 | What | File |
 | --- | --- |
@@ -348,6 +380,8 @@ A ship of ours is one draw call, and five more do for all of them together: movi
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |
 | What the page tells the 3D view about the company | `src/engine/uncharted/company-look.ts`, filled in `Frame.tsx`. `src/lib/uncharted/company-callers.ts` says which ships are where |
+| The mass driver, and what it leaves for our ships | `src/lib/uncharted/mass-driver.ts` |
+| What a port sells the bases on its moons | `src/lib/uncharted/moon-store.ts` |
 | The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, `plant-works.ts` for the plants of the second step, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
 | Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station. A hull too large for a lane (`LANE_HOLDS`) gets one of the vast places, and one too large for those (`VAST_HOLDS`) fails the test |
 | Tugs, trains of pods and welding torches at a port | `src/engine/uncharted/port-hands.ts` |

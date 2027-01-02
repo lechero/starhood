@@ -209,23 +209,23 @@ export function alerts(game: Game): Alert[] {
   }
   const makers = (goods: GoodsId, but: Deed) => game.deeds.filter((d) => d !== but && d.gallery && (inStore(d.gallery, goods) >= 20 || flows(game, d).some((f) => f.goods === goods && f.in > f.out)));
   /** Who has what a base waits for, when no ship brings it. */
-  const has = (goods: GoodsId, ours: Deed[]) => {
-    const from = sourcesOf(goods).slice(0, 2).map((f) => towns[f.town].name);
+  const has = (goods: GoodsId, ours: Deed[], base: string) => {
+    const from = sourcesOf(goods, base).slice(0, 2).map((f) => towns[f.town].name);
     return ours.length ? baseName(ours[0]) + ' has it, and no ship calls at both.' : from.length ? from.join(' and ') + (from.length > 1 ? ' sell' : ' sells') + ' it, and no ship on this line calls there.' : 'Nobody sells it, and no base of ours has it.';
   };
   // A bay that waits for something none of her ports has.
   for (const deed of game.deeds) for (const goods of goodsIn(lacking(deed))) {
-    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), from = sourcesOf(goods), ours = makers(goods, deed);
+    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), from = sourcesOf(goods, deed.site), ours = makers(goods, deed);
     if (!calls.length || calls.some((l) => l.stops.some((s) => (s.at === BEST && from.length) || from.some((f) => f.town === s.at) || ours.some((d) => d.site === s.at)))) continue;
-    if (ours.length || !from.length) { list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours) }); continue; }
+    if (ours.length || !from.length) { list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours, deed.site) }); continue; }
     list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. They are sold at ' + from.slice(0, 2).map((f) => towns[f.town].name).join(' and ') + ', and no ship on this line calls there.' });
   }
   // A plant that stands still for something no ship on its lines can bring.
   for (const deed of game.deeds) for (const { goods, in: comes, out, store } of deed.gallery && served.has(deed.site) ? flows(game, deed) : []) {
     if (comes >= out || store > 0 || isEaten(goods) || goods === siteOf(deed.site)?.ore) continue;
-    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), sold = sourcesOf(goods), ours = makers(goods, deed);
+    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), sold = sourcesOf(goods, deed.site), ours = makers(goods, deed);
     if (calls.some((l) => l.stops.some((s) => (s.at === BEST && sold.length) || sold.some((f) => f.town === s.at) || ours.some((d) => d.site === s.at)))) continue;
-    list.push({ id: 'feed/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours) });
+    list.push({ id: 'feed/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours, deed.site) });
   }
   // A shelf that is full of something none of her ports buys: the plant has stopped.
   for (const deed of game.deeds) {

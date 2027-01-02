@@ -1,7 +1,9 @@
 import { wayStation } from './anchorages';
 import { balance, baseName, bays, canRest, deedAt, flows, galleryFor, growDays, growPrice, inStore, isTown, kindAt, lacking, levelOf, opened, peopleIn, waitsFor } from './bays';
 import { kitWords } from './bases';
-import { rockUnder, siteOf } from './claims';
+import { bedUnder, siteOf } from './claims';
+import { faceOf } from './moon-look';
+import { nightAt, skyDate, warmth } from './moon-works';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
 import { lineOf, weekNet, weekOf } from './company-books';
 import { bySoon, ideas, type Forecast, type Plan } from './company-plans';
@@ -275,10 +277,10 @@ export const signed = (amount: number) => (Math.round(amount) ? (amount < 0 ? 'â
 export const signOf = (amount: number) => (Math.round(amount) ? (amount < 0 ? 'out' : 'in') : 'none');
 /** What a base is, for the head of its card. */
 export function baseView(game: Game, deed: Deed) {
-  const rock = rockUnder(deed), { light, lightWant, hands } = balance(deed, game.at);
+  const face = faceOf(deed.site), jd = skyDate(game), { light, lightWant, hands, machines } = balance(deed, game.at, jd);
   return {
-    name: baseName(deed), rock, ore: siteOf(deed.site)?.ore, people: peopleIn(deed, game.at), town: isTown(deed, game.at),
-    light, lightWant, hands, of: rock ? galleryFor(rock.metres) : 0, taken: deed.gallery?.bays.length ?? 0,
+    name: baseName(deed), face, sky: nightAt(deed.site, jd), machines, warmth: warmth(deed), ore: siteOf(deed.site)?.ore, people: peopleIn(deed, game.at), town: isTown(deed, game.at),
+    light, lightWant, hands, of: bedUnder(deed) ? galleryFor(bedUnder(deed)!.metres) : 0, taken: deed.gallery?.bays.length ?? 0,
   };
 }
 /** Our ships that call at a base. */
@@ -286,7 +288,7 @@ export const callersAt = (game: Game, site: string) => (game.company?.lines ?? [
 /** The parts a base still waits for, where each is sold, and how much of it is on its way in our ships. */
 export function wantedAt(game: Game, deed: Deed) {
   const lacks = lacking(deed), on = coming(game, deed.site);
-  return goodsIn(lacks).map((goods) => ({ goods, pods: lacks[goods]!, coming: Math.min(lacks[goods]!, on[goods] ?? 0), from: sourcesOf(goods).slice(0, 2).map((s) => ({ name: towns[s.town].name, each: s.each })) }));
+  return goodsIn(lacks).map((goods) => ({ goods, pods: lacks[goods]!, coming: Math.min(lacks[goods]!, on[goods] ?? 0), from: sourcesOf(goods, deed.site).slice(0, 2).map((s) => ({ name: towns[s.town].name, each: s.each })) }));
 }
 /** She lies by it, so pods can go over by hand. */
 export const liesBy = (game: Game, site: string) => !!game.inPort && !!game.world && game.world === siteOf(site)?.near;

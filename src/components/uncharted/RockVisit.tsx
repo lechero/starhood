@@ -5,6 +5,7 @@ import type { RockPicture, RockStage } from '~/engine/uncharted/rock-view';
 import { callersOff } from '~/lib/uncharted/company-callers';
 import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
+import { isMoonSite } from '~/lib/uncharted/moon-sites';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
@@ -22,9 +23,10 @@ export function RockVisit(props: { deck: DeckFrame; ui: Ui }) {
   /** The rock, for as long as it can be seen from here. */
   const id = createMemo(() => {
     const site = props.ui.site();
-    return site && !visitHold(game(), site) ? site : undefined;
+    return site && !isMoonSite(site) && !visitHold(game(), site) ? site : undefined;
   });
-  const gone = () => !!props.ui.site() && (!id() || props.ui.ashore() || props.ui.watching() || props.deck.preview() ||
+  // The ground of a moon has a page of its own (`MoonVisit.tsx`).
+  const gone = () => !!props.ui.site() && !isMoonSite(props.ui.site()!) && (!id() || props.ui.ashore() || props.ui.watching() || props.deck.preview() ||
     !!game().meeting || !!props.deck.sheet() || props.deck.status().planning);
   createEffect(() => gone(), (left) => { if (left) props.ui.visit(undefined); });
   return <Show when={!gone() && id()} keyed>{(site) => <Stage id={site} deck={props.deck} ui={props.ui} />}</Show>;

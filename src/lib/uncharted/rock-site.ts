@@ -2,8 +2,10 @@ import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tug
 
 import { plotsFor } from './base-ground';
 import { baseName, bays, galleryFor, isTown, levelOf, opened, peopleIn } from './bays';
-import { siteOf } from './claims';
+import { bedUnder, siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
+import { moonHold } from './moon-office';
+import { isMoonSite } from './moon-sites';
 import type { HullId } from './old-hulls';
 import { findsAt, findWord } from './prospecting';
 import { nearName, regions, rockOf, sizeWords, spinWords, type Rock } from './rocks';
@@ -17,8 +19,9 @@ import { draftOf } from './slip';
 // being done to it at a moment, and how far along that is. It is worked out
 // from the save alone, so the picture and the Belt board never disagree.
 
-export interface SiteLook {
-  rock: Rock;
+export interface SiteLook<On = Rock> {
+  /** What it stands on: a rock, or the ground of a moon (`moon-site-look.ts`). */
+  rock: On;
   /** The rig: 0 is bare ground, 1 is a rig that stands. */
   rig: number;
   /** The rig digs, or its drill is on a room. */
@@ -82,7 +85,7 @@ export function tugAt(deed: Deed, now: number): { does: TugLook['does'] | 'away'
 /** The places are worked out once for a list of bays, and this is asked for every picture. */
 const known = new WeakMap<readonly Bay[], (number | undefined)[]>();
 export function baseLook(deed: Deed, now: number): BaseLook | undefined {
-  const g: Gallery | undefined = deed.gallery, rock = rockOf(deed.site);
+  const g: Gallery | undefined = deed.gallery, rock = bedUnder(deed);
   if (!g?.bays.length || !rock) return;
   let places = known.get(g.bays);
   if (!places) known.set(g.bays, (places = plotsFor(g.bays, galleryFor(rock.metres))));
@@ -101,10 +104,11 @@ export function baseLook(deed: Deed, now: number): BaseLook | undefined {
   };
 }
 /** What stands on a slip can be looked at by itself. */
-export const hasSlip = (look: SiteLook) => !!look.base?.bays.some((bay) => bay.id === 'slip' && bay.state !== 'waits');
+export const hasSlip = (look: SiteLook<unknown>) => !!look.base?.bays.some((bay) => bay.id === 'slip' && bay.state !== 'waits');
 
 /** Why a rock cannot be looked at from here, or nothing. */
 export function visitHold(game: Game, id: string) {
+  if (isMoonSite(id)) return moonHold(game, id);
   const rock = rockOf(id);
   if (!rock) return 'That is no rock of the belt.';
   if (!game.inPort || regions[rock.region].near !== game.world) return rock.name + ' is too far off to see from here.';
@@ -113,7 +117,10 @@ export function visitHold(game: Game, id: string) {
 
 export function siteLook(game: Game, id: string, now = game.at): SiteLook | undefined {
   const rock = rockOf(id);
-  if (!rock) return;
+  return rock && lookOn(game, id, now, rock);
+}
+/** The same for any ground: what stands there is the same wherever it stands. */
+export function lookOn<On>(game: Game, id: string, now: number, rock: On): SiteLook<On> {
   const deed = deedOf(game, id);
   const o = deed?.outpost;
   const work = deed && cutting(deed);
@@ -141,14 +148,19 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
 }
 
 /** A craft that digs loads at the dock, where there is one. */
-export const docks = (look: SiteLook) => look.craft?.task === 'dig' && look.open.includes('dock');
+export const docks = (look: SiteLook<unknown>) => look.craft?.task === 'dig' && look.open.includes('dock');
 /** What the camera is turned to: one of the scouts that go round the rock, a drone that listens on it, the ground where the work is, the works of the base, its slip, or a room on its face. */
 export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | 'base' | 'slip' | RoomId;
-export const siteShot = (look: SiteLook): SiteShot =>
+export const siteShot = (look: SiteLook<unknown>): SiteShot =>
   look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.base && !look.craft && !(look.rig < 1) ? 'base' : look.rig > 0 || look.craft ? 'works' : look.drones ? 'drones' : 'rock';
 
 /** One line on what is going on there. */
 export function siteWords(game: Game, look: SiteLook, now = game.at): string {
+  const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
+  return workWords(game, look, now) ?? (find ? findWord(game, find) : sizeWords(look.rock.metres) + ' across · one turn in ' + spinWords(look.rock.spin));
+}
+/** What is being done there, if anything is. */
+export function workWords(game: Game, look: SiteLook<{ id: string; name: string; solid: boolean }>, now = game.at): string | undefined {
   const deed = deedOf(game, look.rock.id);
   const craft = game.craft.find((c) => c.away?.site === look.rock.id && c.away.task !== 'survey');
   if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + left(deed!.outpost!.ready - now);
@@ -168,16 +180,17 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
     : !look.drilling ? 'The store is full · ' + look.pods + ' pods'
     : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
   if (look.drones) return 'The drones are listening · back in ' + left(dronesOut(game)!.until - now);
-  const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
-  return find ? findWord(game, find) : sizeWords(look.rock.metres) + ' across · one turn in ' + spinWords(look.rock.spin);
 }
 const bayName = (id: string) => ((bays as Record<string, { name: string } | undefined>)[id]?.name ?? 'bay').toLowerCase();
 /** What is to be seen, for whoever cannot. */
 export function siteAlt(look: SiteLook) {
-  const names = look.open.map((id) => rooms[id].name.toLowerCase());
   return look.rock.name + ', ' + sizeWords(look.rock.metres) + ' of rock ' + (regions[look.rock.region].sign || regions[look.rock.region].comet ? 'near ' : 'over ') + nearName(regions[look.rock.region].near) + '. ' +
-    'Three scout drones go round it and sweep it with light. ' +
-    (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
+    'Three scout drones go round it and sweep it with light. ' + worksAlt(look);
+}
+/** What stands on any ground, in words. */
+export function worksAlt(look: SiteLook<unknown>) {
+  const names = look.open.map((id) => rooms[id].name.toLowerCase());
+  return (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
     baseAlt(look.base) +
     (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +

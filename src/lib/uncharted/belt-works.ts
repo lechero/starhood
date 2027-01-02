@@ -85,6 +85,9 @@ export const resources: Resource[] = [
   { goods: 'nitrogen', is: 'Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare.', where: 'Frost rock past Neptune' },
   { goods: 'tholin', is: 'Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster.', where: 'Red rock past Neptune, and old comets' },
   { goods: 'comet-ice', is: 'Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink.', where: 'Comets, if one can be stopped' },
+  { goods: 'ilmenite', is: 'Black sand of iron, titanium and oxygen. Heat it, and it gives two of them back.', where: 'The seas of our Moon' },
+  { goods: 'sulfur', is: 'Yellow, soft, and it melts on a stove. With gravel in it, it is concrete that needs no water.', where: 'Io, where the volcanoes snow it' },
+  { goods: 'methane', is: 'The sea of Titan. It burns well, for whoever brings the oxygen.', where: 'Titan, by the hose' },
 ];
 /** The ports that pay most for a good, the best first: on a quiet day, or on the day of the game. */
 export const buyersOf = (goods: GoodsId, game?: Game) =>

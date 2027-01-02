@@ -1,5 +1,8 @@
 import type { ReachId } from '../flight/belt-reaches';
 import { credit, mateAt } from './crew';
+import { letsGround } from './moon-office';
+import { groundsOf, isMoonSite, moonBed, moonOf, moonSite } from './moon-sites';
+import type { MoonPort } from './moons';
 import { flying, pilotSkill, roster, runsOf } from './shuttle-roster';
 import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
@@ -17,16 +20,17 @@ import { answer, say } from './words';
 // it, except at two sites that are better than their paper.
 //
 // A rock her own crew found is a site too, once a core says what is in it.
-// It is read from its id (`rocks.ts`), so everything below works on both.
+// It is read from its id (`rocks.ts`), so everything below works on both. So is
+// the ground of a moon (`moon-sites.ts`), which the port over it lets to a company.
 
-export type Ring = 'ground' | 'drift' | 'deep';
+export type Ring = 'ground' | 'drift' | 'deep' | 'moon';
 export type Grade = 'A' | 'B' | 'C' | 'D';
 export interface Site {
   id: string;
   name: string;
   ring: Ring;
-  /** The world or the reach of the belt it goes round the Sun with. */
-  near: 'ceres' | 'vesta' | 'pallas' | 'psyche' | ReachId;
+  /** The world or the reach of the belt it goes round the Sun with. For the ground of a moon, the world whose port serves it. */
+  near: 'ceres' | 'vesta' | 'pallas' | 'psyche' | ReachId | MoonPort;
   ore: GoodsId;
   grade: Grade;
   /** Pods, as listed. */
@@ -66,13 +70,17 @@ export const sites: Site[] = [
   site('panthia-lode', 'Panthia Lode', 'deep', 'psyche', 'pgm', 'A', [800, 1_100], 58_000, 'raided', [4, 0], 'Platinum group in a metal wall. The richest paper in this cabinet.'),
   site('the-long-pour', 'The Long Pour', 'deep', 'psyche', 'iron-nickel', 'A', [1_000, 1_500], 42_000, 'watched', [5, 0], 'A frozen river of metal. It will outlast whoever buys it.'),
 ];
-export const siteOf = (id: string): Site | undefined => sites.find((s) => s.id === id) ?? rockOf(id)?.site;
+export const siteOf = (id: string): Site | undefined => sites.find((s) => s.id === id) ?? moonSite(id) ?? rockOf(id)?.site;
 /** The rock under a deed her own crew filed, or nothing for a paper from the cabinet. */
 export const rockUnder = (deed: Pick<Deed, 'site'>): Rock | undefined => rockOf(deed.site);
+/** What rooms and bays are cut in: a rock of her own, or the ground of a moon. Nothing for a paper of the belt. */
+export const bedUnder = (deed: Pick<Deed, 'site'>): Pick<Rock, 'name' | 'metres' | 'solid'> | undefined => rockUnder(deed) ?? moonBed(deed.site);
 export const MAX_DEEDS = 8;
-/** Deeds out past Neptune and of comets are kept in a book of their own, with as many pages. */
-export const farDeed = (deed: Pick<Deed, 'site'>) => { const rock = rockOf(deed.site); return !!rock && (!!regions[rock.region].comet || isRemote(regions[rock.region].near)); };
+/** Deeds out past Neptune, of comets and on moons are kept in a book of their own, with as many pages. */
+export const farDeed = (deed: Pick<Deed, 'site'>) => { if (isMoonSite(deed.site)) return true; const rock = rockOf(deed.site); return !!rock && (!!regions[rock.region].comet || isRemote(regions[rock.region].near)); };
 export const deedsNear = (game: Pick<Game, 'deeds'>) => game.deeds.filter((d) => !farDeed(d)).length;
+/** Deeds in the same book as a site: those of the belt, or those outside it. */
+export const deedsBeside = (game: Pick<Game, 'deeds'>, site: string) => (farDeed({ site }) ? game.deeds.length - deedsNear(game) : deedsNear(game));
 export const ASSAY_SHARE = 0.05;
 export const ASSAY_HOURS = 6;
 /** Days between one site leaving the list and another coming. */
@@ -81,8 +89,11 @@ export const LISTING_DAYS = 6;
 export const LOOSE_OFF = 0.25;
 export const LOOSE_BACK = 0.4;
 
+type Here = Pick<Game, 'call'> & Partial<Pick<Game, 'company'>>;
+/** The claims office of the port she lies in, or none. A port by a moon has one once there is a company to let the ground to. */
+export const officeHere = (game: Here): TownId | undefined => (game.call && (towns[game.call.town].cabinet || letsGround(game, game.call.town)) ? game.call.town : undefined);
 /** The claims office she stands in: this port's own, or the registrar at Occator when she is anywhere else. */
-export const officeOf = (game: Pick<Game, 'call'>): TownId => (game.call && towns[game.call.town].cabinet ? game.call.town : 'occator');
+export const officeOf = (game: Here): TownId => officeHere(game) ?? 'occator';
 
 /** The true reserve of a site in this save, in pods. An assay never moves it. */
 export function trueReserve(game: Pick<Game, 'seed'>, s: Site) {
@@ -115,6 +126,8 @@ function gone(game: Pick<Game, 'seed'>, window: number) {
 export function listing(game: Game, town: TownId = officeOf(game)): Site[] {
   const window = Math.floor(dayOf(game.at) / LISTING_DAYS);
   const held = new Set([...game.deeds.map((d) => d.site), ...filedByOthers(game)]);
+  // A moon does not drift off, and nobody else asks for a hole in it: all of its papers are there every day.
+  if (letsGround(game, town)) return groundsOf(towns[town].world).filter((s) => !held.has(s.id));
   const lost = gone(game, window);
   const { rings, unchecked } = towns[town].cabinet ?? {};
   const free = order(game).filter((s) => !held.has(s.id) && !lost.has(s.id) && (!rings || rings.includes(s.ring)));
@@ -203,7 +216,7 @@ export function buyClaim(game: Game, id: string): Did {
   if (!s) return no('No such site.');
   if (game.deeds.some((d) => d.site === id)) return no('The deed is yours already.');
   if (!listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
-  if (deedsNear(game) >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
+  if (deedsBeside(game, id) >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
   const price = priceOf(game, s);
   const loose = !!towns[officeOf(game)].cabinet?.unchecked;
   const paid = pay(game, 'Claim', say.booking('deed', { site: s.name }), price);
@@ -220,7 +233,7 @@ export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(ga
   const worth = hasRoom(deed, 'shaft') ? Infinity : leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
   const value = Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
   // The office gives back part of a filing fee and no more: a rock is not found to be sold on.
-  return rockUnder(deed) ? Math.min(value, Math.round((deed.price * 0.6) / 10) * 10) : value;
+  return bedUnder(deed) ? Math.min(value, Math.round((deed.price * 0.6) / 10) * 10) : value;
 }
 export function sellBackHold(game: Game, deed: Deed) {
   const id = deed.site;
@@ -254,7 +267,7 @@ export function trip(game: Game, craft: Craft, s: Site) {
   const base = craft.kind === 'harvester' ? 3.2 : 3 / (1 + 0.1 * pilot);
   // A dock cut into the rock loads a craft while it waits. The trip is the one it sets out on.
   const docked = hasRoom(game.deeds.find((d) => d.site === s.id), 'dock', craft.away?.since ?? game.at);
-  const hours = base * (s.ring === 'ground' ? 1 : 1.5) * (docked ? 2 / 3 : 1);
+  const hours = base * (s.ring === 'ground' ? 1 : (moonOf(s.id)?.trip ?? 1.5)) * (docked ? 2 / 3 : 1);
   const pods = (craft.kind === 'harvester' ? 4 : 2) * (mateAt(game, 'prospector') ? 1.25 : 1);
   return { hours: Math.round(hours * 100) / 100, pods, aDay: Math.round((24 / hours) * pods) };
 }

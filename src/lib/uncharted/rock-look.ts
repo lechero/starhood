@@ -19,7 +19,7 @@ export const rockInks: Record<RockClass, { rock: string; edge: string; inside: s
 /** What a vein of each ore is drawn in, on the map of what lies under the ground. */
 export const oreInks: Partial<Record<GoodsId, string>> = { hydrate: '#48e0c2', ice: '#c3c8ff', 'iron-nickel': '#ff9c50', basalt: '#f58fb0', pgm: '#ffd861',
   ammonia: '#dff08a', tar: '#b08cff', cobalt: '#5d9bff', pallasite: '#8fe05a', deuterium: '#ff8df0',
-  nitrogen: '#e6eeff', tholin: '#ff5a4a', 'comet-ice': '#63f5e4',
+  nitrogen: '#e6eeff', tholin: '#ff5a4a', 'comet-ice': '#63f5e4', ilmenite: '#8a86a6', sulfur: '#ffe04a', methane: '#ffa64d',
 };
 export const oreInk = (ore: GoodsId) => oreInks[ore] ?? '#9fd8ff';
 export type Point = [number, number];

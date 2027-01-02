@@ -257,7 +257,7 @@ export const gameSchema = v.object({
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),
       })),
       gallery: v.optional(v.object({
-        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })) })), v.maxLength(BAYS_MOST)),
+        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })), aim: v.optional(v.literal('ships')), threw: v.optional(v.object({ pods: count, cr: count })) })), v.maxLength(BAYS_MOST)),
         store: partial(goodsIds, count),
         short: v.optional(v.array(v.picklist(wants))),
         hull: v.optional(v.object({ name: text, ready: n, hull: v.optional(v.picklist(hullIds)) })),

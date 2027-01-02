@@ -93,6 +93,53 @@ export const farFreight = {
     p.box(0.34, 0.12, 0.05, '#7ee0ff', [0.42, 0.55, 0.7], undefined, { glow: true });
     return p.g;
   },
+  // From the ground of moons. Ilmenite is black sand that shines like metal, with slabs of it on top.
+  ilmenite() {
+    const p = piece(); p.pallet();
+    const sand = '#3d404d', slab = '#585d70', shine = '#9aa3bd', roll = dice(97);
+    for (const z of [-0.66, 0.66]) p.box(2.06, 0.74, 0.12, orange, [0, 0.76, z], undefined, { r: 0.04 });
+    for (const x of [-0.98, 0.98]) p.box(0.12, 0.74, 1.22, orange, [x, 0.76, 0], undefined, { r: 0.04 });
+    for (const x of [-0.66, 0, 0.66]) p.box(0.12, 0.78, 0.08, '#c4560c', [x, 0.76, 0.74]);
+    p.box(1.9, 0.5, 1.2, sand, [0, 0.72, 0]); p.add(lump(0.86, 17, 0.52), sand, [0.02, 0.98, 0]);
+    for (const [x, z, s] of [[-0.56, 0.1, 0.5], [0.58, -0.1, 0.5]]) p.add(lump(s, 30 + s * 10 + x, 0.55), sand, [x, 0.98, z]);
+    // It breaks in flat plates with six sides.
+    for (const [x, y, z, r, a, b] of [[-0.22, 1.62, 0.16, 0.46, 0.5, 0.3], [0.42, 1.42, 0.3, 0.36, -0.4, 0.5], [0.16, 1.78, -0.26, 0.4, 0.9, -0.5], [-0.7, 1.32, 0.3, 0.28, 0.6, 0.7], [0.74, 1.3, -0.16, 0.28, 0.2, -0.6]]) {
+      p.tube(r, 0.15, slab, [x, y, z], [a, roll() * 3, b], { n: 6 }); p.tube(r * 0.72, 0.17, shine, [x, y, z], [a, roll() * 3, b], { n: 6 });
+    }
+    for (let i = 0; i < 9; i++) p.add(lump(0.07 + roll() * 0.06, 70 + i), i % 3 ? slab : shine, [roll() * 1.5 - 0.75, 1.3 + roll() * 0.1, 0.3 + roll() * 0.22]);
+    for (const x of [-0.98, 0.98]) for (const z of [-0.66, 0.66]) p.box(0.17, 0.86, 0.17, navy, [x, 0.78, z]);
+    return p.g;
+  },
+  // Sulfur: lumps as yellow as a warning, in a tub, and two poured blocks beside it.
+  sulfur() {
+    const p = piece(); p.pallet();
+    const pale = '#fff08a', yellow = '#ffdb1f', deep = '#eda90c', roll = dice(53);
+    p.tube(0.72, 0.84, navy, [-0.36, 0.8, -0.06], undefined, { r2: 0.82, n: 8 }); for (const y of [0.56, 1.1]) hoop(p, y < 1 ? 0.76 : 0.82, 0.05, steel, [-0.36, y, -0.06]);
+    p.add(lump(0.74, 19, 0.6), deep, [-0.36, 1.22, -0.06]);
+    for (let i = 0; i < 15; i++) { const a = roll() * 6.3, q = roll() * 0.56; p.add(lump(0.15 + roll() * 0.15, 20 + i), [yellow, pale, deep, yellow][i % 4], [-0.36 + Math.cos(a) * q, 1.5 + (0.56 - q) * 0.66, -0.06 + Math.sin(a) * q], [0, 0, 0], { lit: 0.08 }); }
+    for (const [x, y, z, a] of [[0.72, 0.56, 0.2, 0.1], [0.74, 0.92, 0.16, -0.12]]) { p.box(0.68, 0.34, 0.86, yellow, [x, y, z], [0, a, 0], { r: 0.06, lit: 0.06 }); p.box(0.7, 0.08, 0.3, navy, [x, y, z], [0, a, 0]); }
+    p.add(lump(0.24, 8), pale, [0.74, 1.26, 0.12], [0, 0, 0], { lit: 0.1 });
+    for (const [x, z, r] of [[0.16, 0.64, 0.14], [0.4, 0.7, 0.09], [-0.9, 0.66, 0.11]]) p.add(lump(r, 40 + r * 100), yellow, [x, 0.44, z]);
+    streak(p, 0.06, 0.4, 0.06, [-0.72, 0.62, 0.58], [0, -0.44, 0]);
+    return p.g;
+  },
+  // Methane, as cold as Titan: a round tank in a cradle, with frost on the lower half.
+  methane() {
+    const p = piece(); p.pallet();
+    const skin = '#eef3f7', cold = '#9fd4f4', band = '#2f9ad0';
+    for (const x of [-0.8, 0.8]) { p.box(0.16, 0.66, 1.3, navy, [x, 0.68, 0]); p.box(0.12, 0.5, 0.12, navy, [x * 0.9, 1.02, 0.5], [0, 0, x < 0 ? -0.5 : 0.5]); p.box(0.12, 0.5, 0.12, navy, [x * 0.9, 1.02, -0.5], [0, 0, x < 0 ? -0.5 : 0.5]); }
+    p.ball(0.88, skin, [0, 1.32, 0]);
+    p.add(new T.SphereGeometry(0.895, 36, 14, 0, 2 * Math.PI, Math.PI * 0.64, Math.PI * 0.36), cold, [0, 1.32, 0], [0, 0, 0], { lit: 0.2 });
+    hoop(p, 0.885, 0.06, band, [0, 1.32, 0]); hoop(p, 0.885, 0.045, steel, [0, 1.32, 0], [0, Math.PI / 4, 0]);
+    // A flame on the plate: this is the one that burns.
+    const at = [0.34, 1.02, 0.84], face = [0.24, 0.38, 0]; p.box(0.46, 0.46, 0.06, gold, [0.34, 1.0, 0.8], [0.24, 0.38, Math.PI / 4], { r: 0.04 });
+    p.add(new T.ConeGeometry(0.11, 0.3, 12), '#e5383b', [at[0] + 0.01, at[1] + 0.03, at[2] + 0.01], face, { flat: true }); p.ball(0.1, '#e5383b', [at[0] + 0.015, at[1] - 0.09, at[2] + 0.0], { flat: true });
+    p.tube(0.2, 0.16, navy, [0, 2.22, 0]); p.tube(0.08, 0.3, steel, [0, 2.4, 0]); p.tube(0.045, 0.56, '#e5383b', [0, 2.5, 0], [0, 0, H]); hoop(p, 0.17, 0.035, '#e5383b', [0, 2.58, 0]);
+    hoop(p, 0.46, 0.05, orange, [0.42, 1.98, -0.1], [0, 0, -0.5], { arc: 2.4 });
+    for (const [x, z, h] of [[-0.5, 0.62, 0.22], [-0.2, 0.74, 0.3], [0.08, 0.76, 0.18]]) p.add(new T.ConeGeometry(0.06, h, 8), '#dff5ff', [x, 0.72 - h * 0.1, z * 0.7], [Math.PI, 0, 0], { lit: 0.3 });
+    streak(p, 0.09, 0.4, 0.1, [-0.5, 1.6, 0.66], [-0.3, -0.5, 0.1]);
+    return p.g;
+  },
 };
 
 export const farDetails = {

@@ -39,6 +39,9 @@ import { openAt } from './company-open';
 import { atPart, isDesk } from './ring-options';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { ClaimsOffice } from './ClaimsOffice';
+import { isMoonTown, letsGround, townFor } from '~/lib/uncharted/moon-office';
+import { groundGreetings } from '~/lib/uncharted/moon-words';
+import { GroundDoor } from './MoonParts';
 import { Bar } from './Bar';
 import { Exchange } from './Exchange';
 import { Harbour } from './Harbour';
@@ -60,7 +63,7 @@ import './port-panel.css';
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
   const { game, act, change, now, fuel, plot, passTime, watchLoad } = usePlay(() => props.deck, () => props.ui);
   const stepBack = useBack(() => props.deck, () => props.ui);
-  const town = (): TownData => towns[props.town];
+  const town = (): TownData => townFor(game(), props.town);
   const place = () => {
     const door = props.ui.place();
     if (door === 'lounge') return props.station && door;
@@ -430,7 +433,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 <div>
                   <Show when={!localJobs() && props.ui.said()} fallback={
                     <p>“{office() ? owner().greeting : localJobs() ? 'A quick run around the orbit? I’ll take fuel out of the pay when your shuttle gets back.'
-                      : greeting(keeper().id, props.town, game().call?.since ?? 0, game())}”</p>
+                      : place() === 'claims' && isMoonTown(props.town) ? groundGreetings[props.town] : greeting(keeper().id, props.town, game().call?.since ?? 0, game())}”</p>
                   }>
                     <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
                     <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
@@ -459,6 +462,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
             <Show when={!place() && !map()}>
               <div class="uc-station-doors">
+                <Show when={street() && letsGround(game(), props.town)}><GroundDoor town={props.town} enter={() => open('claims')} /></Show>
                 <OfficeDoor owner={owner()} ready={waits('office')} enter={() => open('office')} />
                 <Show when={props.station}><LoungeDoor count={guests().length} ready={waits('lounge')} enter={() => open('lounge')} /></Show>
               </div>
@@ -472,7 +476,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                       <span>
                         <b>{placeName(town(), p)}</b>
                         <small>{keepers[town().keepers[p] ?? 'agent'].name}</small>
-                        <small>{placeLines[p]}</small>
+                        <small>{p === 'claims' && isMoonTown(props.town) ? 'Ground on the moons here, for a company' : placeLines[p]}</small>
                       </span>
                       <kbd>{i() + 1}</kbd>
                       <Show when={waits(p)}>

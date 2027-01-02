@@ -1,9 +1,11 @@
 import { For, Show, createMemo } from 'solid-js';
 import { baseOf } from '~/lib/uncharted/bases';
+import { faceOf, groundShape } from '~/lib/uncharted/moon-look';
+import { skyDate } from '~/lib/uncharted/moon-works';
 import { CUT, chambers, outline, pits, rockInks, smooth, surfaceAt } from '~/lib/uncharted/rock-look';
 import type { Rock } from '~/lib/uncharted/rocks';
-import { classes, sizeWords } from '~/lib/uncharted/rocks';
 import type { Deed, Game, RoomId } from '~/lib/uncharted/types';
+import { MoonSky } from './MoonDrawing';
 
 /** A rock from outside, as the survey saw it. */
 export function RockFace(props: { rock: Rock; size?: number }) {
@@ -21,12 +23,12 @@ export function RockFace(props: { rock: Rock; size?: number }) {
 }
 
 const sides = Object.keys(chambers) as Exclude<RoomId, 'shaft'>[];
-/** A rock of hers cut open: the rig on top, the shaft, and the rooms off it. */
+/** A rock of hers cut open: the rig on top, the shaft, and the rooms off it. The ground of a moon is cut the same way, and has a sky. */
 export function RockCut(props: { game: Game; deed: Deed; pick?: string }) {
   const base = createMemo(() => baseOf(props.game, props.deed)!);
-  const rock = () => base().rock;
-  const ink = () => rockInks[rock().cls];
-  const edge = createMemo(() => outline(rock(), CUT.cx, CUT.cy, CUT.rx, CUT.ry, 34));
+  const rock = createMemo(() => faceOf(props.deed.site)!);
+  const ink = () => rock().ink;
+  const edge = createMemo(() => groundShape(rock().id, CUT.cx, CUT.cy, CUT.rx, CUT.ry, 34));
   const top = createMemo(() => surfaceAt(edge(), CUT.cx));
   const room = (id: RoomId) => base().rooms.find((r) => r.id === id)!;
   const rig = () => (!props.deed.outpost ? 'none' : props.deed.outpost.ready > props.game.at ? 'building' : 'stands');
@@ -44,8 +46,9 @@ export function RockCut(props: { game: Game; deed: Deed; pick?: string }) {
   };
   return (
     <svg class="uc-cut" viewBox={'0 0 ' + CUT.w + ' ' + CUT.h} role="img" aria-label={label()}>
+      <Show when={rock().moon}>{(site) => <MoonSky site={site()} jd={skyDate(props.game)} w={CUT.w} ground={top()} />}</Show>
       <path d={smooth(edge())} fill={ink().rock} stroke={ink().edge} stroke-width="1.6" />
-      <path d={smooth(outline(rock(), CUT.cx, CUT.cy + 1, CUT.rx - 9, CUT.ry - 8, 34))} fill={ink().inside} />
+      <path d={smooth(groundShape(rock().id, CUT.cx, CUT.cy + 1, CUT.rx - 9, CUT.ry - 8, 34))} fill={ink().inside} />
       <Show when={rock().solid} fallback={
         // Boulders with gaps between them: what a core that comes up in crumbs means.
         <For each={pits(rock(), CUT.cx, CUT.cy, CUT.rx * 1.12, CUT.ry * 1.08, 26)}>{(p) =>
@@ -80,7 +83,7 @@ export function RockCut(props: { game: Game; deed: Deed; pick?: string }) {
         <path d="M-34 3V-9h15V3M22 3v-8h13v8" />
         <Show when={rig() === 'stands'}><circle cx="0" cy="-35" r="2.6" /></Show>
       </g>
-      <text class="uc-cut-size" x="8" y="17">{classes[rock().cls].name} · {sizeWords(rock().metres)}</text>
+      <text class="uc-cut-size" x="8" y="17">{rock().words}</text>
     </svg>
   );
 }

@@ -7,6 +7,7 @@ import { captainOf } from '~/lib/uncharted/captains';
 import { alerts, COMPANY_TOWN } from '~/lib/uncharted/company';
 import { companyShown, pressing } from '~/lib/uncharted/company-views';
 import { listing } from '~/lib/uncharted/claims';
+import { isMoonTown } from '~/lib/uncharted/moon-office';
 import { looking, stationNames } from '~/lib/uncharted/crew';
 import { cutOut, faces, pipPortrait } from '~/lib/uncharted/faces';
 import { ownPods, usedPods } from '~/lib/uncharted/goods';
@@ -123,6 +124,11 @@ const counters: Record<Door, (game: Game, port: Port) => RingItem[]> = {
   },
   claims(game, { town }) {
     const sites = listing(game).length, finds = findsAt(game).length;
+    // A port by a moon keeps its own moons and nothing else: no rock is filed there, and there is no belt to map.
+    if (isMoonTown(town.id)) return [
+      { key: 'sites', label: 'Ground', note: sites ? sites + ' to let' : 'None left', title: 'Ground on the moons here · ' + sites, icon: 'claim', lamp: '#d3a2ff', globe: town.world },
+      { key: 'deeds', label: 'Deeds', note: count(game.deeds.length, 'deed'), title: 'Our deeds · ' + game.deeds.length, icon: 'deed', lamp: '#ffd974', thing: detailOf('psyche-deep').small },
+    ];
     return [
       { key: 'sites', label: 'Sites', note: sites ? sites + ' for sale' : 'None today', title: 'Claims for sale · ' + sites, icon: 'claim', lamp: '#d3a2ff', thing: freightOf('iron-nickel').small },
       { key: 'finds', label: 'Finds', note: finds ? finds + ' on file' : 'None yet', title: 'Rocks we found · ' + finds, icon: 'bench', lamp: '#8ff0b4', thing: detailOf('pallas-freehold').small },

@@ -1,3 +1,4 @@
+import { groundVoices } from './moon-words';
 import type { Keeper } from './words';
 
 // The thirteen who keep the counters beyond the belt. The rules of a line are
@@ -9,7 +10,8 @@ type Dock = Keeper<'yard', 'craft' | 'craftSold' | 'cradles'>;
 
 // Solveig Marchbank, landing master of Valhalla Landing.
 // Habit: the dose. Everybody near Jupiter wears a badge, and she reads it first.
-const solveig: Keeper<'harbour'> = {
+const solveig: Keeper<'harbour' | 'claims'> = {
+  claims: groundVoices.callisto,
   greet: [
     'Badge on the counter, Captain. First the dose, then the ship.',
     'A dose, and a small one. So you came in from the right side. Most people find out which side that is.',
@@ -67,7 +69,8 @@ const bettina: Keeper<'bar'> = {
 
 // Ebbe Haugland, ferry master of Kraken Harbour. The Keel dock is his too.
 // Habit: the haze. It is under everything he does, and he has given up waiting for it to clear.
-const ebbe: Keeper<'harbour'> & Dock = {
+const ebbe: Keeper<'harbour' | 'claims'> & Dock = {
+  claims: groundVoices.titan,
   greet: [
     'The haze is closed today. It has been closed for four billion years. Sign here.',
     'You can see Saturn from this window. You cannot see Titan from any window, for the haze.',

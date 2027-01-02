@@ -8,6 +8,9 @@ import { baseView, bayRows, callersAt, growWords, handOvers, liesBy, sizedName, 
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { listed } from '~/lib/uncharted/partners';
+import { moons } from '~/lib/uncharted/moons';
+import { fullHere, onMoon } from '~/lib/uncharted/moon-works';
+import { rockUnder } from '~/lib/uncharted/claims';
 import { sizeWords } from '~/lib/uncharted/rocks';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
@@ -18,6 +21,8 @@ import { bringUp, Sure } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
 import { Icon, type IconName } from './icons';
 import { usePlay } from './play';
+import { MoonFace } from './MoonDrawing';
+import { Driver, MoonVitals } from './MoonParts';
 import { RockFace } from './RockDrawing';
 import { showPart } from './RingMenu';
 import type { PageProps } from './ShipPages';
@@ -78,10 +83,11 @@ function BaseCard(props: CardProps) {
         <article class="uc-supply uc-co-card uc-co-base" data-part={props.id} data-open={props.open}>
           <div class="uc-co-top">
             <button class="uc-co-head" aria-expanded={props.open ? 'true' : 'false'} onClick={() => props.turn()}>
-              <Show when={view().rock}>{(rock) => <RockFace rock={rock()} size={54} />}</Show>
+              <Show when={rockUnder(deed())}>{(rock) => <RockFace rock={rock()} size={54} />}</Show>
+              <Show when={view().face?.moon}>{(site) => <MoonFace site={site()} size={54} />}</Show>
               <span>
                 <strong>{view().name}</strong>
-                <small>{view().ore ? goodsNames[view().ore!] : 'No ore'}{view().rock ? ' · ' + sizeWords(view().rock!.metres) : ''}</small>
+                <small>{view().ore ? goodsNames[view().ore!] : 'No ore'}{view().face ? ' · ' + (view().face!.moon ? moons[view().face!.moon!.moon].name : sizeWords(view().face!.metres)) : ''}</small>
                 <em>{view().town ? 'A town of ' + view().people + ' people' : view().people ? view().people + ' people live here' : view().taken ? 'Nobody lives here yet' : 'A rig and a bunker'}</em>
               </span>
               <Show when={calls()}>{(n) => <i class="uc-co-alarm" role="img" aria-label={many(n(), 'thing') + ' to look at'}>{n()}</i>}</Show>
@@ -90,7 +96,7 @@ function BaseCard(props: CardProps) {
           </div>
           <Show when={props.open}>
             <div class="uc-co-body">
-              <Show when={view().rock}>{(rock) => <GalleryCut game={game()} deed={deed()} rock={rock()} />}</Show>
+              <Show when={view().face}>{(rock) => <GalleryCut game={game()} deed={deed()} rock={rock()} />}</Show>
               <Show when={deed().gallery}>
                 <Show when={naming()} fallback={
                   <button class="uc-co-rename" onClick={() => { setDraft(''); name(true); }}><Icon name="deed" size={16} />{deed().gallery!.name ? 'Another name' : 'Give it a name'}</button>
@@ -109,6 +115,7 @@ function BaseCard(props: CardProps) {
                 </div>
               }>
                 <Vitals game={game} deed={deed()} />
+                <Driver game={game()} deed={deed()} run={props.run} />
                 <BaseTrade game={game()} deed={deed()} />
                 <Wanted game={game} deed={deed()} lines={() => props.go('lines')} />
                 <BayRows {...props} game={game} deed={deed()} />
@@ -131,8 +138,9 @@ function Vitals(props: PartProps) {
   return (
     <div class="uc-co-vitals">
       <Vital icon="heat" name="Light" have={view().light} want={view().lightWant} />
-      <Vital icon="crew" name="People" have={view().people} want={view().hands} />
+      <Vital icon="crew" name="People" have={view().people + view().machines.hands} want={view().hands} />
       <Show when={short().length}><p data-warn>Short of {short().map((want) => wantWords[want]).join(', ')}. Everything here goes at a slower pace.</p></Show>
+      <MoonVitals game={props.game()} deed={props.deed} />
       <Show when={!view().town && view().people}><p>With {TOWN} people it is a town, and ships that are not ours pay for a berth.</p></Show>
     </div>
   );
@@ -199,11 +207,11 @@ function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
           }</For>
         </ul>
       </Show>
-      <Show when={!full()} fallback={<p class="uc-hint">This rock has no room for more bays.</p>}>
+      <Show when={!full()} fallback={<p class="uc-hint">{fullHere(site()) ?? 'This rock has no room for more bays.'}</p>}>
         <button class="uc-counter-action" aria-expanded={picking() ? 'true' : 'false'} onClick={() => setPicking((on) => !on)}><Icon name="bases" size={17} />{picking() ? 'Put the list away' : 'Order a bay'}</button>
         <Show when={picking()}>
           <div class="uc-co-picker">
-            <For each={bayList}>{(kind) => {
+            <For each={bayList.filter((kind) => kind.id !== 'massdriver' || fullHere(site())).map((kind) => onMoon(site(), kind))}>{(kind) => {
               const hold = createMemo(() => bayHold(props.game(), site(), kind.id));
               return (
                 <button disabled={!!hold()} onClick={() => order(kind.id)}>

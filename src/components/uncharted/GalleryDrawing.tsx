@@ -2,19 +2,21 @@ import { For, Repeat, Show, createMemo } from 'solid-js';
 import { bays, levelOf } from '~/lib/uncharted/bays';
 import { baseView, bayState, bayWord, cutShare, growing } from '~/lib/uncharted/company-views';
 import { bayMarks, crown, CUTAWAY, groundAt, hallOf, landings, placed } from '~/lib/uncharted/gallery-look';
-import { oreInk, pits, rockInks, smooth } from '~/lib/uncharted/rock-look';
-import { classes, sizeWords, type Rock } from '~/lib/uncharted/rocks';
+import { groundShape, type Face } from '~/lib/uncharted/moon-look';
+import { skyDate } from '~/lib/uncharted/moon-works';
+import { oreInk, pits, smooth } from '~/lib/uncharted/rock-look';
 import { cutting, hasRoom, rooms } from '~/lib/uncharted/rooms';
 import type { Deed, Game, RoomId } from '~/lib/uncharted/types';
+import { MoonSky } from './MoonDrawing';
 
 const { w, h, cx, shaft, foot, hall, hallTall } = CUTAWAY;
 const sides = Object.keys(landings) as Exclude<RoomId, 'shaft'>[];
 
 /** A base cut open. What runs glows, what is being cut is hatched and fills up, what waits for parts is an outline. */
-export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
-  const ink = () => rockInks[props.rock.cls];
+export function GalleryCut(props: { game: Game; deed: Deed; rock: Face }) {
+  const ink = () => props.rock.ink;
   const view = createMemo(() => baseView(props.game, props.deed));
-  const ground = createMemo(() => crown(props.rock));
+  const ground = createMemo(() => (props.rock.moon ? groundShape(props.rock.id, cx, 150, 0, 86) : crown(props.rock)));
   const top = createMemo(() => groundAt(ground(), cx));
   const open = () => hasRoom(props.deed, 'shaft');
   const layout = createMemo(() => placed(props.deed.gallery?.bays ?? [], view().of, ground()));
@@ -30,6 +32,7 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
       <defs>
         <pattern id="uc-co-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" /></pattern>
       </defs>
+      <Show when={props.rock.moon}>{(site) => <MoonSky site={site()} jd={skyDate(props.game)} w={w} ground={top()} key="-in" />}</Show>
       <path d={smooth(ground())} fill={ink().inside} stroke={ink().edge} stroke-width="1.8" />
       <g fill={oreInk(view().ore ?? 'basalt')} fill-opacity=".34"><For each={ore()}>{(p) => <circle cx={p.x} cy={p.y} r={Math.max(1.2, p.r / 4)} />}</For></g>
       <Show when={open() && tunnel()}>{(way) => <rect class="uc-co-hall" x={way().from} y={hall} width={way().to - way().from} height={hallTall} rx="3" />}</Show>
@@ -72,7 +75,7 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
         <path d="M-34 3V-9h15V3M22 3v-8h13v8" />
         <Show when={rig() === 'stands'}><circle cx="0" cy="-35" r="2.6" /></Show>
       </g>
-      <text class="uc-cut-size" x="9" y="18">{classes[props.rock.cls].name} · {sizeWords(props.rock.metres)}</text>
+      <text class="uc-cut-size" x="9" y="18">{props.rock.words}</text>
       <text class="uc-cut-size" x={w - 9} y="18" style={{ 'text-anchor': 'end' }}>{view().taken + ' of ' + view().of + ' bays'}</text>
     </svg>
   );

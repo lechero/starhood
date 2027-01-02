@@ -122,7 +122,7 @@ export interface Town {
   ink: string;
   yard: 0 | 1 | 2 | 3;
   places: PlaceId[];
-  /** What each place is called here. */
+  /** What each place is called here. A port by a moon has a ground office as well, once there is a company to let ground to (`moon-office.ts`). */
   names: Partial<Record<PlaceId, string>>;
   keepers: Record<PlaceId, KeeperId | undefined>;
   fuelPerTonne: number;
@@ -140,7 +140,7 @@ export interface Town {
   /** Pods that move a price here by a third. A steady buyer takes more. Left out: 48. */
   depth?: number;
   /** Its claims office: the rings its cabinet holds (left out: all three), and whether anybody checks the paper. */
-  cabinet?: { rings?: ('ground' | 'drift' | 'deep')[]; unchecked?: boolean };
+  cabinet?: { rings?: ('ground' | 'drift' | 'deep' | 'moon')[]; unchecked?: boolean };
 }
 
 const base = ['harbour', 'exchange', 'yard', 'bar', 'jobs'] as const satisfies readonly PlaceId[];
@@ -170,7 +170,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 60,
     provisionsPerHeadDay: 2,
     sells: ['machinery', 'food', 'optics', 'electronics'],
-    wants: ['ice', 'metals', 'iron-nickel', 'pgm', 'filters', 'ceramics', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'sections', 'alloy', 'plastics', 'helium3', 'nitrogen', 'tholin', 'comet-ice'],
+    wants: ['ice', 'metals', 'iron-nickel', 'pgm', 'filters', 'ceramics', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'sections', 'alloy', 'plastics', 'helium3', 'nitrogen', 'tholin', 'comet-ice', 'ilmenite', 'sulfur', 'methane'],
     au: 1,
     lanes: ['shackleton', 'phobos-yard', 'occator'],
     far: ['ishtar', 'terminator'],
@@ -185,13 +185,13 @@ export const towns: Record<TownId, Town> = {
     ink: '#d9dde6',
     yard: 2,
     places: [...base],
-    names: { bar: 'Canteen' },
-    keepers: { harbour: 'petra-ilves', exchange: 'broker', yard: 'iris-kowalczyk', bar: 'babajide-stroud', jobs: 'agent', claims: undefined },
+    names: { bar: 'Canteen', claims: 'Ground office' },
+    keepers: { harbour: 'petra-ilves', exchange: 'broker', yard: 'iris-kowalczyk', bar: 'babajide-stroud', jobs: 'agent', claims: 'petra-ilves' },
     fuelPerTonne: 60,
     berthFee: 40,
     provisionsPerHeadDay: 3,
     sells: ['propellant', 'metals', 'cells'],
-    wants: ['machinery', 'food', 'hydrate', 'basalt', 'optics', 'electronics', 'filters', 'ammonia', 'cobalt', 'deuterium', 'sheet', 'bits', 'sections', 'drones', 'glass', 'helium3', 'nitrogen', 'tholin', 'comet-ice'],
+    wants: ['machinery', 'food', 'hydrate', 'basalt', 'optics', 'electronics', 'filters', 'ammonia', 'cobalt', 'deuterium', 'sheet', 'bits', 'sections', 'drones', 'glass', 'helium3', 'nitrogen', 'tholin', 'comet-ice', 'ilmenite', 'sulfur'],
     au: 1,
     lanes: ['highport', 'phobos-yard', 'occator'],
     far: ['ishtar', 'terminator'],
@@ -206,13 +206,13 @@ export const towns: Record<TownId, Town> = {
     ink: '#ff8a5c',
     yard: 3,
     places: [...base],
-    names: {},
-    keepers: { harbour: 'lucan-mbeki', exchange: 'broker', yard: 'emeka-solheim', bar: 'rosalind-achterberg', jobs: 'agent', claims: undefined },
+    names: { claims: 'Ground office' },
+    keepers: { harbour: 'lucan-mbeki', exchange: 'broker', yard: 'emeka-solheim', bar: 'rosalind-achterberg', jobs: 'agent', claims: 'lucan-mbeki' },
     fuelPerTonne: 83,
     berthFee: 50,
     provisionsPerHeadDay: 2,
     sells: ['food', 'filters'],
-    wants: ['machinery', 'propellant', 'ice', 'metals', 'iron-nickel', 'cells', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'medicine', 'sections', 'drones', 'glass', 'plastics', 'helium3', 'nitrogen', 'tholin'],
+    wants: ['machinery', 'propellant', 'ice', 'metals', 'iron-nickel', 'cells', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'medicine', 'sections', 'drones', 'glass', 'plastics', 'helium3', 'nitrogen', 'tholin', 'ilmenite', 'sulfur', 'methane'],
     au: 1.52,
     lanes: ['highport', 'shackleton', 'occator'],
     far: ['ishtar', 'rheasilvia'],
@@ -234,7 +234,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 30,
     provisionsPerHeadDay: 4,
     sells: ['ice', 'hydrate'],
-    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'nitrogen', 'tholin', 'comet-ice'],
+    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'nitrogen', 'tholin', 'comet-ice', 'ilmenite', 'sulfur', 'methane'],
     au: 2.77,
     lanes: ['highport', 'shackleton', 'phobos-yard'],
     far: ['rheasilvia', 'psyche-deep', 'pallas-freehold'],
@@ -277,7 +277,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 45,
     provisionsPerHeadDay: 4,
     sells: ['metals', 'ceramics', 'optics'],
-    wants: ['iron-nickel', 'hydrate', 'basalt', 'pgm', 'food', 'ice', 'machinery', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'drones', 'alloy', 'helium3'],
+    wants: ['iron-nickel', 'hydrate', 'basalt', 'pgm', 'food', 'ice', 'machinery', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'drones', 'alloy', 'helium3', 'ilmenite'],
     au: 0.39,
     lanes: ['highport', 'shackleton', 'ishtar'],
     depth: 144,
@@ -299,7 +299,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 40,
     provisionsPerHeadDay: 4,
     sells: ['metals', 'basalt', 'ceramics', 'glass'],
-    wants: ['food', 'machinery', 'ice', 'propellant', 'iron-nickel', 'basalt', 'pgm', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'sheet', 'bits', 'medicine', 'drones', 'plastics'],
+    wants: ['food', 'machinery', 'ice', 'propellant', 'iron-nickel', 'basalt', 'pgm', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'sheet', 'bits', 'medicine', 'drones', 'plastics', 'sulfur'],
     au: 2.36,
     lanes: ['occator', 'phobos-yard', 'psyche-deep', 'pallas-freehold'],
     cabinet: { rings: ['deep'] },
@@ -357,13 +357,13 @@ export const towns: Record<TownId, Town> = {
     ink: '#d98e5f',
     yard: 0,
     places: [...base],
-    names: { harbour: 'Landing office', exchange: 'League market', yard: 'Ice dock', bar: 'Mess hall' },
-    keepers: { harbour: 'solveig-marchbank', exchange: 'broker', yard: 'ansgar-quaye', bar: 'bettina-osei', jobs: 'agent', claims: undefined },
+    names: { harbour: 'Landing office', exchange: 'League market', yard: 'Ice dock', bar: 'Mess hall', claims: 'Ground office' },
+    keepers: { harbour: 'solveig-marchbank', exchange: 'broker', yard: 'ansgar-quaye', bar: 'bettina-osei', jobs: 'agent', claims: 'solveig-marchbank' },
     fuelPerTonne: 72,
     berthFee: 35,
     provisionsPerHeadDay: 6,
     sells: ['propellant', 'ice', 'helium3'],
-    wants: ['food', 'machinery', 'electronics', 'metals', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'alloy', 'plastics', 'glass', 'tholin', 'nitrogen', 'comet-ice'],
+    wants: ['food', 'machinery', 'electronics', 'metals', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'alloy', 'plastics', 'glass', 'tholin', 'nitrogen', 'comet-ice', 'sulfur', 'basalt', 'methane'],
     au: 5.2,
     lanes: ['occator', 'phobos-yard', 'psyche-deep', 'titan'],
   },
@@ -377,14 +377,14 @@ export const towns: Record<TownId, Town> = {
     ink: '#f5a83c',
     yard: 0,
     places: [...base],
-    names: { harbour: 'Ferry office', exchange: 'Shore market', yard: 'Keel dock', bar: 'The Low Tide' },
+    names: { harbour: 'Ferry office', exchange: 'Shore market', yard: 'Keel dock', bar: 'The Low Tide', claims: 'Ground office' },
     // The keels are his as well. There are not that many of them.
-    keepers: { harbour: 'ebbe-haugland', exchange: 'marisol-ekwueme', yard: 'ebbe-haugland', bar: 'fenwick-sorley', jobs: 'agent', claims: undefined },
+    keepers: { harbour: 'ebbe-haugland', exchange: 'marisol-ekwueme', yard: 'ebbe-haugland', bar: 'fenwick-sorley', jobs: 'agent', claims: 'ebbe-haugland' },
     fuelPerTonne: 70,
     berthFee: 35,
     provisionsPerHeadDay: 6,
     sells: ['helium3', 'tholin', 'plastics', 'propellant'],
-    wants: ['food', 'machinery', 'metals', 'electronics', 'alloy', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'glass', 'comet-ice'],
+    wants: ['food', 'machinery', 'metals', 'electronics', 'alloy', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'glass', 'comet-ice', 'methane', 'sulfur', 'deuterium'],
     au: 9.6,
     lanes: ['callisto', 'highport', 'phobos-yard', 'titania'],
   },

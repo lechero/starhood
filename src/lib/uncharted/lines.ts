@@ -11,6 +11,8 @@ import { beginRefit, refitOf, yardDays, yardName } from './refit-orders';
 import { board, isLiner, land, people, robbed } from './passengers';
 import { clerkFor, riskFor, trimOf } from './refits';
 import { digTo, riskOf } from './outposts';
+import { tenantPrice, tenantSource } from './moon-store';
+import { liftCost, throwsFor } from './moon-works';
 import { clerkShare, escortShare, fed, fuelShare, laneShare, priceShare, ringStage, riskShare } from './powers-standing';
 import { brought, extraFor, owes } from './powers-signed';
 import { PATROLLED_AU } from './raiders';
@@ -29,9 +31,9 @@ import { nearTownIds } from './far-ports';
 
 /** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
 export const HAUL = hullClasses.mule.trim!.pods;
-export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice')];
+export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice'), 'methane'];
 /** What an ore train takes: whatever can lie in an open barge. */
-export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', ...charted('nitrogen', 'tholin', 'comet-ice')];
+export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', ...charted('nitrogen', 'tholin', 'comet-ice'), 'ilmenite', 'sulfur'];
 export const STOPS_MOST = 4;
 /** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;
@@ -98,7 +100,7 @@ export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & 
   const fuel = own || hasBay(deedAt(game, from), 'still', at) ? 0 : Math.round(trim.fuel * (40 + 3 * awake) * ((town ? towns[town].fuelPerTonne : 90) / 80) * fuelShare(game, town));
   return { ...(own ? { ice } : {}), wages: Math.round((trim.wage + (line.escort ? ESCORT * escortShare(game) : 0)) * (awake + stay) + (trim.wage * share + (line.escort ? ESCORT * escortShare(game) : 0)) * asleep), fuel };
 }
-const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
+const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') || throwsFor(deedAt(game, place), game.at) ? DOCK_DAYS : BASE_DAYS);
 
 // ── Prices ─────────────────────────────────────────────────────────────
 
@@ -116,13 +118,16 @@ function laneCost(game: Game, town: TownId, goods: GoodsId, pods: number, clerk 
   const pushed = (-glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
   return Math.round(pods * marketPrice(game, town, goods)! * (1 + swingOf(town) * Math.max(-1, Math.min(1, pushed))) * (1 + CLERK * clerk * clerkShare(game, town)));
 }
-/** What a pod costs a line at a port. For a base it takes what the outfitters have as well, at their price. */
-export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Game): number | undefined {
+/** What a pod costs a line at a port. For a base it takes what the outfitters have as well, at their price, and for a named one on a moon what its port has for it. */
+export function laneBuy(town: TownId, goods: GoodsId, forBase: boolean | string = false, game?: Game): number | undefined {
   if (sellsHere(town, goods)) return (game ? marketPrice(game, town, goods)! : listPrice(town, goods)!) * (1 + CLERK);
-  return forBase && sellsParts(town) ? partPrices[goods] : undefined;
+  return forBase && sellsParts(town) ? partPrices[goods] : typeof forBase === 'string' ? tenantPrice(town, goods, forBase) : undefined;
 }
-/** The ports that have something a base wants, the cheapest first. */
-export const sourcesOf = (goods: GoodsId) => nearTownIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
+/** The ports that have something a base wants, the cheapest first. A base on a moon can ask its own port too. */
+export const sourcesOf = (goods: GoodsId, base?: string) => {
+  const list = nearTownIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; });
+  return [...list, ...(base ? tenantSource(goods, base).filter((own) => !list.some((s) => s.town === own.town)) : [])].sort((a, b) => a.each - b.each);
+};
 
 // ── A stop ─────────────────────────────────────────────────────────────
 
@@ -155,7 +160,7 @@ export function coming(game: Game, site: string, soon?: { by: number; but: strin
 }
 
 /** What a plant of ours made, and ore that was sold, each on its own count. */
-const made = (game: Game, goods: GoodsId, pods: number): Game => (isMade(goods)
+export const made = (game: Game, goods: GoodsId, pods: number): Game => (isMade(goods)
   ? { ...game, company: { ...game.company!, made: game.company!.made + pods } }
   : { ...game, tally: { ...game.tally, oreSold: game.tally.oreSold + pods } });
 function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Game {
@@ -219,7 +224,7 @@ function feedRoom(game: Game, line: Line, ship: OldShip, site: string, need: { g
 /** What another ship of ours can buy for it at her own ports goes to the end of the list: the hold is for what only this one can bring. */
 function othersLast<T extends { goods: GoodsId }>(game: Game, line: Line, site: string, rows: T[]): T[] {
   const ports = game.company!.lines.flatMap((l) => (l.ship !== line.ship && !l.laid && l.stops.some((s) => s.at === site) ? l.stops.flatMap((s) => (isTownId(s.at) ? s.at : [])) : []));
-  const theirs = (row: T) => ports.some((town) => laneBuy(town, row.goods, true));
+  const theirs = (row: T) => ports.some((town) => laneBuy(town, row.goods, site));
   return [...rows.filter((row) => !theirs(row)), ...rows.filter(theirs)];
 }
 /** Days of stores a base must have from now to last until the ship after this one: her way there, and once round her loop. */
@@ -281,7 +286,7 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
   };
   if (town) {
     const buy = (goods: GoodsId, most: number, site?: string) => {
-      const each = laneBuy(town, goods, !!site, { ...next, at: t });
+      const each = laneBuy(town, goods, site ?? false, { ...next, at: t });
       const pods = each ? Math.floor(Math.min(most, free, Math.max(0, next.company!.account) / each)) : 0;
       if (pods < 1 || !takesGoods(ship, goods)) return;
       const cost = sellsHere(town, goods) ? Math.min(laneCost({ ...next, at: t }, town, goods, pods, clerkFor(ship)), Math.max(0, next.company!.account)) : Math.round(pods * each!);
@@ -317,6 +322,8 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
     if (pods > shelf && o) deed = { ...deed, outpost: { ...o, pods: o.pods - (pods - shelf), at: Math.max(o.at, t) } };
     next = swap(next, deed);
     take(goods, pods, 0, site);
+    // Up from a moon every pod costs fuel, unless it is thrown up, or the fuel is our own.
+    if (!throwsFor(deed, t) && !hasBay(deed, 'still', t)) next = enterFor(next, id, 'fuel', -liftCost(place, pods), t);
     return pods;
   };
   if (what === 'trade' || what === 'needs') return swap(next, deed);

@@ -1,6 +1,7 @@
 import { designFor, designs, facilitiesFor, facilityKey, type Design, type Port } from '../flight/ship-stations';
 import { dressOf, figureOf, groundOf } from './port-kit';
 import { ownerAt, type StationOwner } from './owners';
+import { roomPicture } from './pictures';
 import { townOn, towns, type KeeperId } from './towns';
 import { pick, roll, townIds, type PlaceId, type TownId } from './types';
 
@@ -151,7 +152,7 @@ export function conversation(station: StationScene, door: Door, answered = false
   return {
     speaker, standing,
     portrait: standing ? figureOf(speaker).file : '/uncharted/speakers/' + pose + '.webp',
-    background: door === 'office' ? '/uncharted/interiors/hub-exchange.webp'
+    background: door === 'claims' && local ? roomPicture(station.town, 'claims')?.file : door === 'office' ? '/uncharted/interiors/hub-exchange.webp'
       : local ? '/uncharted/interiors/' + room + '-' + place + '.webp' : undefined,
   };
 }

@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import {
-  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, deedsNear, assay, assayed, assayFee, buyClaim, claimBudget,
+  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, deedsBeside, deedsNear, assay, assayed, assayFee, buyClaim, claimBudget,
   knownRange, listing, look, priceOf, sellBackHold, sellBackValue, siteOf, type Site,
 } from '~/lib/uncharted/claims';
 import { whereOf, type HandedBack } from '~/lib/uncharted/deed-paper';
@@ -13,8 +13,10 @@ import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE, addWork, buildOutpost, bunker, collect,
   collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, tugName, warnings, workDoes, workHold, works,
 } from '~/lib/uncharted/outposts';
-import { tugLine } from '~/lib/uncharted/rock-site';
+import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { freightOf } from '~/lib/uncharted/port-kit';
+import { isMoonTown } from '~/lib/uncharted/moon-office';
+import { moonOf, moonSite } from '~/lib/uncharted/moon-sites';
 import { isRock } from '~/lib/uncharted/rocks';
 import { canMine } from '~/lib/uncharted/ship';
 import { spotName } from '~/lib/uncharted/anchorages';
@@ -29,6 +31,8 @@ import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { Deed } from './Deed';
 import { Finds } from './Finds';
 import { Icon } from './icons';
+import { MoonFace } from './MoonDrawing';
+import { GroundFacts, MoonGroups, setGroundRead } from './MoonParts';
 import { usePlay, type Ui } from './play';
 import { left, span, spoken } from '~/lib/uncharted/readings';
 
@@ -40,8 +44,8 @@ const tabs = [
 ] as const;
 type View = typeof tabs[number]['id'];
 const risks = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' };
-const locationOf = (site: Site) => site.ring === 'deep' ? 'Near ' + spotName(site.near)
-  : site.ring === 'ground' ? 'Ceres ground' : 'Ceres drift';
+const locationOf = (site: Site) => moonOf(site.id)?.name ?? (site.ring === 'deep' ? 'Near ' + spotName(site.near)
+  : site.ring === 'ground' ? 'Ceres ground' : 'Ceres drift');
 
 /** What a site can be given, the tug before the rest: she is what makes it earn. */
 const shelf = [...outpostWorks].sort((a, b) => +(b === 'tug') - +(a === 'tug'));
@@ -64,6 +68,7 @@ export function ClaimsOffice(props: OfficeProps) {
   const [pin, pick] = createSignal<string>();
   const [chosen, choose] = createSignal<string>();
   const sites = createMemo(() => listing(game()));
+  onSettled(() => { if (isMoonTown(props.town)) setGroundRead(props.town); });
   const alerts = createMemo(() => warnings(game()));
   const selected = createMemo(() => game().deeds.find(d => d.site === chosen()) ?? game().deeds[0]);
   const mapped = createMemo(() => sites().find(s => s.id === pin()));
@@ -91,7 +96,7 @@ export function ClaimsOffice(props: OfficeProps) {
   }
   return (
     <div ref={office} class="uc-office uc-counter uc-claims">
-      <CounterTabs label={placeName(towns[props.town], 'claims')} tabs={tabs} active={view()} onTab={onTab} ui={props.ui} />
+      <CounterTabs label={placeName(towns[props.town], 'claims')} tabs={isMoonTown(props.town) ? tabs.filter((tab) => tab.id === 'sites' || tab.id === 'deeds') : tabs} active={view()} onTab={onTab} ui={props.ui} />
       <Show when={props.town === COMPANY_TOWN}>
         <div class="uc-co uc-co-counter" data-part="register">
           <Show when={game().company} fallback={<CharterCard game={game()} run={act} />}>{company => <>
@@ -121,11 +126,11 @@ export function ClaimsOffice(props: OfficeProps) {
         <Show when={towns[props.town].cabinet?.unchecked}>
           <p class="uc-counter-note">Deeds here are unregistered. Only this table takes them back.</p>
         </Show>
-        <div class="uc-office-grid">
-          <For each={sites()} fallback={<p class="uc-counter-note">No sites for sale today. Listings change every {LISTING_DAYS} days.</p>}>{site =>
+        <MoonGroups sites={sites()} on={isMoonTown(props.town)}>{some => <div class="uc-office-grid">
+          <For each={some()} fallback={<p class="uc-counter-note">{isMoonTown(props.town) ? 'All the ground here is ours.' : 'No sites for sale today. Listings change every ' + LISTING_DAYS + ' days.'}</p>}>{site =>
             <article class="uc-office-card uc-contract uc-site" data-pick={props.pick === site.id} aria-label={site.name}>
               <div class="uc-job-preview">
-                <img src={freightOf(site.ore).small} alt="" />
+                <Show when={moonSite(site.id)} fallback={<img src={freightOf(site.ore).small} alt="" />}>{moon => <MoonFace site={moon()} size={60} />}</Show>
                 <div class="uc-job-pay"><b>{cr(priceOf(game(), site))}</b><small>Grade {site.grade}</small></div>
               </div>
               <div class="uc-job-name">
@@ -142,7 +147,7 @@ export function ClaimsOffice(props: OfficeProps) {
               </button>
             </article>
           }</For>
-        </div>
+        </div>}</MoonGroups>
       </Show>
       <Show when={view() === 'finds'}><Finds deck={props.deck} ui={props.ui} pick={props.pick} onFiled={showDeed} onBrowse={() => onTab('sites')} /></Show>
       <Show when={view() === 'map'}>
@@ -157,7 +162,7 @@ export function ClaimsOffice(props: OfficeProps) {
         }</Show>
       </Show>
       <Show when={view() === 'deeds'}>
-        <Show when={deedsNear(game())}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
+        <Show when={isMoonTown(props.town) ? game().deeds.length - deedsNear(game()) : deedsNear(game())}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds{isMoonTown(props.town) ? ' outside the belt' : ''}</p>}</Show>
         <Show when={game().deeds.length > 1}>
           <label class="uc-deed-select">Site
             <select value={selected()?.site} onChange={event => choose(event.currentTarget.value)}>
@@ -189,7 +194,7 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
   const site = () => props.site;
   const budget = createMemo(() => claimBudget(game(), site()));
   const unchecked = () => towns[props.office.town].cabinet?.unchecked;
-  const blocked = () => !props.listed ? 'This site is no longer for sale.' : game().deeds.length >= MAX_DEEDS
+  const blocked = () => !props.listed ? 'This site is no longer for sale.' : deedsBeside(game(), site().id) >= MAX_DEEDS
     ? 'Deed limit reached. Hand one back first.' : budget().price > game().purse ? cr(budget().price - game().purse) + ' short for the deed.' : undefined;
   const [reply, setReply] = createSignal('');
   function run(move: typeof look) {
@@ -198,6 +203,14 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
     if (made && move === buyClaim) return props.onBuy();
     const answer = apart(last());
     setReply(answer.figure || answer.words);
+  }
+  /** To the bridge, and from there down to the ground. */
+  function see() {
+    const { id } = site(), { ui } = props.office;
+    close();
+    props.office.onLeave();
+    ui.setBoard(undefined);
+    ui.visit(id);
   }
   const close = () => dialog.close();
   onSettled(() => {
@@ -220,6 +233,10 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
           <small data-risk={site().risk}>{risks[site().risk]}</small>
         </div>
         <Show when={reply()}><p aria-live="polite">{reply()}</p></Show>
+        <GroundFacts site={site().id} />
+        <Show when={moonSite(site().id) && !visitHold(game(), site().id)}>
+          <CounterOrder icon="seen" label="Look at the ground" note="From where the rig would stand. The office is open when you come back." onOrder={see} />
+        </Show>
         <CounterOrder icon="deed" label="Read the paper" note={game().assays[site().id] ? 'Review the original listing.' :
           'A prospector aboard can narrow the range for free.'} onOrder={() => run(look)} />
         <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site(), game())} purse={game().purse}
