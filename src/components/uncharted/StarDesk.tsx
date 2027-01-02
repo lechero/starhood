@@ -8,6 +8,7 @@ import { freightOf } from '~/lib/uncharted/port-kit';
 import { many } from '~/lib/uncharted/ship-desks';
 import { planetRow } from '~/lib/uncharted/star-cards';
 import { ground, mild, nearStar } from '~/lib/uncharted/star-data';
+import { magpie } from '~/lib/uncharted/ship';
 import { farSay } from '~/lib/uncharted/star-scale';
 import {
   airWords, beginKeel, beginMirror, beginProbe, fileOf, giveStars, GLASS, jobAboard, jobRows, keel, keelHold, KEEL_RANK, keepWorld, lookAt, lookCloser, lookDays, lookHold, MIRRORS_LEAST,
@@ -169,7 +170,7 @@ function Keel(props: { game: Game; rank: number; run: Run }) {
       <svg class="uc-stars-keel" viewBox="0 0 320 96" role="img" aria-label="A drawing of a starship, of which only the keel is there">
         <g data-laid={!!laid()}><path d="M56 48H272M56 44H272M56 52H272" /><path d={ribs.map((x) => 'M' + x + ' 42v12').join('') + 'M74 54v12M128 54v12M200 54v12M254 54v12M66 66h196'} /></g>
         <path class="uc-stars-plan" d="M272 34h14l16 14-16 14h-14zM92 48a10 34 0 1 0 20 0a10 34 0 1 0-20 0M146 48a10 34 0 1 0 20 0a10 34 0 1 0-20 0M186 30h72v36h-72zM204 30v36M222 30v36M240 30v36M56 38L30 22v52l26-16M30 28L12 16M30 68L12 80" />
-        <path class="uc-stars-us" d="M14 90h15M14 88v4M29 88v4" /><text x="34" y="93">Windfall, to scale</text>
+        <path class="uc-stars-us" d="M14 90h15M14 88v4M29 88v4" /><text x="34" y="93">{magpie.name + ', to scale'}</text>
       </svg>
       <Show when={!laid()} fallback={<p>A keel of two kilometres, and that is all of her. She has no engine, no crew and no date. Nobody can build the rest yet. That is what the next part of our lives is for.</p>}>
         <p>The {probes[starBook(props.game).probe!.kind].name} will never say what the air smells like. A keel can be laid now. An engine for it does not exist, so she flies nowhere, and everybody at the yard knows it.</p>

@@ -11,12 +11,12 @@
 }
 .uc-far-mark[data-on=yes] {opacity:1;visibility:visible;transition:opacity .3s}
 .uc-far-mark[data-kind=dwarf],.uc-far-mark[data-kind=comet],.uc-far-mark[data-kind=probe] {font-weight:500;font-size:12px}
-.uc-far-mark[data-kind=region] {color:#9fb4d8;font:500 italic 13px/1.15 var(--font-sans)}
+.uc-far-mark[data-kind=region] {color:#b4b8c0;font:500 italic 13px/1.15 var(--font-sans)}
 .uc-far-mark[data-kind=ship] {color:#8ff7d9}
 .uc-far-mark[data-kind=own] {color:#ffe0a8}
 .uc-far-mark[data-picked] {color:#ffd694}
 .uc-far-mark:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px;border-radius:5px}
-.uc-far-ring {position:absolute;left:0;top:0;padding:1px 4px;white-space:nowrap;color:#8ea4c4;font:500 11.5px/1.2 var(--font-mono);text-shadow:0 0 4px #000,0 0 2px #000;will-change:transform}
+.uc-far-ring {position:absolute;left:0;top:0;padding:1px 4px;white-space:nowrap;color:#a4a8b0;font:500 11.5px/1.2 var(--font-mono);text-shadow:0 0 4px #000,0 0 2px #000;will-change:transform}
 .uc-far-ring[hidden] {display:none}
 .sd-space[data-far-hit] {cursor:pointer}
 
@@ -26,10 +26,10 @@
 }
 .uc-far-rule p {display:flex;justify-content:center;align-items:baseline;gap:7px;margin:0 0 5px;white-space:nowrap}
 .uc-far-rule p b {color:#f7f6f4;font:650 14.5px/1.2 var(--font-sans);font-variant-numeric:tabular-nums}
-.uc-far-rule div {position:relative;height:22px;border-top:1px solid #a9bbd8aa}
-.uc-far-rule div::before,.uc-far-rule div i {content:'';position:absolute;top:-4px;left:0;width:1px;height:7px;background:#a9bbd8}
+.uc-far-rule div {position:relative;height:22px;border-top:1px solid #bcc0c8aa}
+.uc-far-rule div::before,.uc-far-rule div i {content:'';position:absolute;top:-4px;left:0;width:1px;height:7px;background:#bcc0c8}
 .uc-far-rule div::before {width:7px;border-radius:50%;translate:-3px 0;background:#ffe2ae}
-.uc-far-rule div i small {position:absolute;top:8px;left:0;translate:-50% 0;white-space:nowrap;color:#a9b6cc;font:500 11px/1.2 var(--font-sans);letter-spacing:0;text-transform:none}
+.uc-far-rule div i small {position:absolute;top:8px;left:0;translate:-50% 0;white-space:nowrap;color:#b3b6bd;font:500 11px/1.2 var(--font-sans);letter-spacing:0;text-transform:none}
 .uc-far-rule p i {font-style:normal}
 /* The corner says the same of the chart before it. */
 .sd[data-far] .sd-radii {visibility:hidden}
@@ -68,12 +68,12 @@
 .uc-far-body li[data-mild] em {color:#8ff0c2}
 .uc-far-body .uc-far-sure {margin:12px 0 0;color:#a9abae;font-size:12.5px}
 /* Beside an open card Pip and the jobs wait. */
-.sd:has(> .uc-far-card:not([data-under])) :is(.uc-bubble,[data-tool=jobs]) {display:none}
+.sd[data-has-far-card] :is(.uc-bubble,[data-tool=jobs]) {display:none}
 
 /* On a phone the card stands at the bottom beside the rail, as the belt does. */
 @media (max-width:760px) {
   .uc-far-card {left:8px;right:calc(var(--edge-x,12px) + 52px);width:auto;top:auto;bottom:calc(var(--foot,10px) + 148px);max-height:42%}
-  .sd:has(> .uc-far-card:not([data-under])) .am-zoom .ad-back {display:none}
+  .sd[data-has-far-card] .am-zoom .ad-back {display:none}
   .uc-far-face {height:96px}
   .uc-far-rule {width:200px;left:calc(50% - 22px)}
   .uc-far-rule p span {font-size:11.5px}
@@ -82,8 +82,8 @@
 @media (max-height:560px) and (min-width:761px) {
   .uc-far-card {max-height:calc(100% - var(--edge-y,12px) - 76px - 12px)}
   .uc-far-face {height:96px}
-  .sd:has(> .uc-far-card:not([data-under])) .uc-far-rule {left:calc(50% + 110px);width:210px}
-  .sd:has(> .uc-far-card:not([data-under])) .uc-far-rule p i {display:none}
+  .sd[data-has-far-card] .uc-far-rule {left:calc(50% + 110px);width:210px}
+  .sd[data-has-far-card] .uc-far-rule p i {display:none}
 }
 @media (prefers-reduced-motion:reduce) {.uc-far,.uc-far-mark {transition:none}}
 }

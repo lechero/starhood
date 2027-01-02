@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import type { FarPicture, StarStage } from '~/engine/uncharted/star-view';
 import type { Vec3 } from '~/lib/astro/kepler';
@@ -166,6 +167,7 @@ function Card(props: { card: FarCard; game: Game; run: (move: (game: Game) => Di
     if (stage) stage.face = shows && face && !under ? { el: face, id } : undefined;
     return () => { if (stage) stage.face = undefined; };
   });
+  useDeckWord('far-card', () => !props.under);
   onSettled(() => {
     props.hold(body);
     return () => props.hold();
