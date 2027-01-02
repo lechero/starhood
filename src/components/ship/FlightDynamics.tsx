@@ -6,6 +6,7 @@ import { gasDemand, outlets } from '~/engine/ship-effects';
 import { referenceFrame, referenceName, speedBodiesOf, speedReading } from '~/engine/ship-speed';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { Propagator } from '~/lib/flight/propagator';
+import { farWorld } from '~/lib/flight/far-worlds';
 import { lagrangePoint, voyageSol } from '~/lib/flight/lagrange';
 import { flightSystem } from '~/lib/flight/ship-belt';
 import { livingSol } from '~/lib/world/system';
@@ -89,9 +90,9 @@ export function FlightDynamics(props: {
   automatic: boolean;
   select: (id: string) => void;
 }) {
-  // A balance point is only in the system of the game that sails to them.
+  // A balance point and a far port are only in the system of the game that sails to them.
   const charted = createMemo(() =>
-    [props.frame, props.status.reference, props.status.local?.port.id].some(lagrangePoint) ? voyageSol : livingSol);
+    [props.frame, props.status.reference, props.status.local?.port.id].some((id) => lagrangePoint(id) || farWorld(id)) ? voyageSol : livingSol);
   const gravity = createMemo(() => new Propagator(charted(), props.epoch));
   const system = createMemo(() => (props.status.course ? flightSystem(props.status.course) : charted()));
   const field = createMemo(() => (system() === charted() ? gravity() : new Propagator(system(), props.epoch)));

@@ -196,6 +196,11 @@
 .sd-planet[data-id=pallas] { background: url(/worlds/pallas-small.webp) center/220% 110%; }
 .sd-planet[data-id=psyche] { background: url(/worlds/psyche-small.webp) center/220% 110%; }
 .sd-planet[data-id=sun] { background: url(/worlds/sun-small.webp) center/220% 110%; }
+.sd-planet[data-id=callisto] { background: url(/worlds/callisto-small.webp) center/220% 110%; }
+.sd-planet[data-id=titan] { background: url(/worlds/titan-small.webp) center/220% 110%; }
+.sd-planet[data-id=titania] { background: url(/worlds/titania-small.webp) center/220% 110%; }
+.sd-planet[data-id=triton] { background: url(/worlds/triton-small.webp) center/220% 110%; }
+.sd-planet[data-id=pluto] { background: url(/worlds/pluto-small.webp) center/220% 110%; }
 .sd-planet[data-id=saturn]::after { content:''; position:absolute; inset:32% -30%; transform: rotate(-24deg); border: .17em solid #e8c999ad; border-top-color: transparent; border-radius: 50%; }
 /* A balance point has no globe: its buoy, a core in two gimbal rings. */
 .sd-planet:is([data-id$='-l1'],[data-id$='-l2'],[data-id$='-l3'],[data-id$='-l4'],[data-id$='-l5']) {

@@ -2,6 +2,7 @@ import type { Berth } from '../lib/flight/ship-docking';
 import { TAU } from '../lib/astro/constants';
 import type { Port } from './ship-ports';
 import { hasModule } from './facilities';
+import { attachFarModules } from './far-stations';
 import { attachLagrangeModules } from './lagrange-modules';
 import { attachLagrangeDress } from './lagrange-dress';
 import { attachLagrangeWorks } from './lagrange-works';
@@ -48,6 +49,7 @@ export function attachModules(port: Port, ring: number, k: StationKit, reserveSl
   attachLagrangeModules(port, k);
   attachLagrangeWorks(port, k);
   attachLagrangeDress(port, k);
+  attachFarModules(port, k);
   if (hasModule(port, 'wards')) {
     // Six isolation wards hang from a ring main, each a windowed pressure
     // vessel with its own capsule port and a lifeboat alongside.

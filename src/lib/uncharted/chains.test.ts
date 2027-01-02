@@ -5,6 +5,7 @@ import { chainFor, chains, finished, tradeOf } from './company-chains';
 import { settleCompany } from './company-clock';
 import { ideas, suggestLines } from './company-plans';
 import { bayIds, type BayId, type Stop } from './company-types';
+import { isFarTown } from './far-ports';
 import { newGame } from './game';
 import { commonWants, listPrice, ores, plantGoods, sellsHere, storePrice, wantsHere } from './goods';
 import { procurement } from './procurement';
@@ -66,8 +67,10 @@ describe('goods of two steps', () => {
   test('sell in the belt or at the yards, and the halfway ones can be bought at one far port', () => {
     for (const goods of plantGoods) expect(townIds.filter((t) => wantsHere(t, goods)).length, goods).toBeGreaterThan(3);
     const bought = plantGoods.map((goods) => townIds.filter((t) => sellsHere(t, goods)));
-    expect(bought.map((list) => list.length)).toEqual([1, 1, 1, 0, 0, 0, 0, 0]);
-    for (const [town] of bought) if (town) expect(firstTownIds).not.toContain(town);
+    // Kraken Harbour makes plastics too, out of what the sky of Titan is full of.
+    expect(bought[1]).toContain('titan');
+    expect(bought.map((list) => list.filter((t) => !isFarTown(t)).length)).toEqual([1, 1, 1, 0, 0, 0, 0, 0]);
+    for (const town of bought.flat()) expect(firstTownIds).not.toContain(town);
   });
   test('no station order and no lift asks a captain for them', () => {
     for (const town of townIds) {

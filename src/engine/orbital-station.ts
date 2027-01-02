@@ -530,6 +530,8 @@ export function stationMaterial(sunlight: Vector3) {
         float noise=hash(floor(tile));
         float edge=max(lines.x,lines.y)*(1.-smoothstep(.2,.8,max(pixel.x,pixel.y)));
         float panel=mix(.75,1.,noise)*(1.-edge*.35);
+        // Ice has no plates. It says so with a glow nothing else has: far-stations.ts.
+        if(abs(emissive-.032)<.0015)panel=1.;
         if(cells)panel*=.54+.33*noise;
         float shadow=smoothstep(22.,64.,length(spot.xz)+abs(spot.y-194.)*.25);
         vec3 base=paint;

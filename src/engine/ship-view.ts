@@ -18,6 +18,7 @@ import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { isLagrange } from '../lib/flight/lagrange';
+import { farCompanions } from './far-sky';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
 import { earthFrame, norm, type Course } from '../lib/flight/navigation';
@@ -3930,7 +3931,8 @@ export function shipView(
         return beyond >= 0 ? 1 + 0.22 * beyond : Math.max(0.5, 1 + 0.1 * beyond - ((globe?.size ?? 0) + p.size) / focal);
       };
       const seats = new Map(ranged && clear ? sites.filter((p) => p.kind === 'world').map((p) => [p.key, p]) : []);
-      for (const { body, position } of s.bodies) {
+      const farMoons = farCompanions(s);
+      for (const { body, position } of [...s.bodies, ...farMoons]) {
         delta.fromArray(position).sub(origin);
         const radius = body.radiusKm / delta.length();
         const seat = seats.get(body.id);
@@ -4026,7 +4028,7 @@ export function shipView(
         world.pole.visible = size > 1e-5;
         // A world can fill much more than its label's hit area. Keep chart
         // marks ahead of the backdrop and raycast only on an actual tap.
-        if (locked && !battle && world.pole.visible) places.set(world.pole, 'host/' + body.id);
+        if (locked && !battle && world.pole.visible && !farMoons.some((moon) => moon.body === body)) places.set(world.pole, 'host/' + body.id);
         const resolved = !!marker?.visible && (marker.size > 48 || (detail > 0 && body.id === local?.id));
         world.rotate(
           s.jd,

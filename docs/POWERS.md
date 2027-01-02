@@ -19,12 +19,12 @@ People and companies here are made up. What is true: there is no wind in orbit, 
 | Ironvale Security | a desk at Phobos Yard | Fear, by the month | power cells, electronics | Freehold | Ulrike Quist |
 | Ishtar Co-operative | Ishtar Aerostat | Propellant, filters and plastics, out of thin air | machinery, metals, water ice | Selene | Tove Adeleke |
 | Freehold Shipbreakers | Pallas Freehold | Wrecks, and no questions | medicine, electronics, power cells | Ironvale | Keziah Marrable |
-| Jovian League | a desk at Occator Exchange | Helium out of the clouds, and heavy ice | machinery, food, solar sheet | Assembly | Ansgar Olufemi |
-| Titan Assembly | a desk at Occator Exchange | Nitrogen, and tar by the lake | medicine, glass, work drones | League | Solveig Anand |
-| Longline Deep Space | a desk at Rheasilvia Works | Long hauls nobody else would quote for | power cells, electronics, food | Meridian | Farrow Vanterpool |
-| The Far Wardens | a desk at Pallas Freehold | What ships leave them | medicine, power cells, water ice | · | Hollis Amundrud |
+| Jovian League | Valhalla Landing, a desk at Occator Exchange | Helium out of the clouds, and heavy ice | machinery, food, solar sheet | Assembly | Ansgar Olufemi |
+| Titan Assembly | Kraken Harbour, a desk at Occator Exchange | Nitrogen, and tar by the lake | medicine, glass, work drones | League | Solveig Anand |
+| Longline Deep Space | Messina Station, Cipango Dock, a desk at Rheasilvia Works | Long hauls nobody else would quote for | power cells, electronics, food | Meridian | Farrow Vanterpool |
+| The Far Wardens | Tombaugh Halt, a desk at Pallas Freehold | What ships leave them | medicine, power cells, water ice | · | Hollis Amundrud |
 
-Four of them belong to the far system, and have a desk at a port in the belt. A port in `ports.ts` with one of them as its `owner` is theirs without another line, and the desk stays.
+Four of them run the five ports beyond the belt, and keep a desk at a port in the belt as well, for a captain who never goes out there. A contract only asks for a port where we have been.
 
 ## Standing
 

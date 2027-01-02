@@ -17,6 +17,7 @@ import { market, NOTICE, type Swing } from './market';
 import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId } from './types';
+import { talkedOf } from './far-ports';
 
 // What the pages of the company read off the game. The rules are in
 // `company.ts`, `lines.ts` and `bays.ts`. Nothing here changes a game.
@@ -185,7 +186,7 @@ export function placesFor(game: Game, ship?: Pick<OldShip, 'use'>) {
   return [
     { name: 'Our bases', places: liner ? [] : basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
     { name: 'Ports we know', places: [...(liner ? [] : [{ at: BEST as string, name: 'The best port on the day' }]), ...townIds.filter((t) => known.has(t)).map(port)] },
-    { name: 'Other ports', places: townIds.filter((t) => !known.has(t)).map(port) },
+    { name: 'Other ports', places: talkedOf(game).filter((t) => !known.has(t)).map(port) },
   ].filter((group) => group.places.length);
 }
 /** A loop to begin with on an empty table: the port she lies at or the one we know best, and the base that stands first. */

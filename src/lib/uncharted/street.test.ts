@@ -5,13 +5,14 @@ import { captainPictures } from '~/components/uncharted/captain-art';
 import { wayPictures } from './anchorages';
 import { callers } from './captains';
 import { faces, pipPortrait } from './faces';
+import { farStationArt, isFarTown } from './far-ports';
 import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
 import { hullPictures } from './old-hulls';
 import { portPictures } from './pictures';
 import { envoyPictures } from './powers-views';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
 import { decorations, exchangeNotice, marketCargo, serviceDetail } from './street';
-import { stationFiles } from './stations';
+import { stationFiles, stations } from './stations';
 import { deskPictures } from './ship-desks';
 import { lying, ok } from './test-kit';
 import { towns } from './towns';
@@ -26,6 +27,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...wayPictures,
     ...captainPictures,
     ...hullPictures,
+    ...stations.filter((s) => isFarTown(s.town)).map((s) => farStationArt(s.key)),
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
     ...deskPictures(),
@@ -86,7 +88,8 @@ it('quotes the exchange on the deck plan and leaves contracted cargo alone', () 
     expect(buyHere).toContain(exchangeNotice(id, game, 'arm'));
     const delivering = { ...game, hold: stow(game.hold, goods, 1, 0, 'contract') };
     expect(buyHere).toContain(exchangeNotice(id, delivering, 'arm'));
-    const loaded = { ...game, hold: stow(game.hold, goods, 1) };
+    // At a far port she keeps the food for the way home, and only the rest is for sale.
+    const loaded = { ...game, hold: stow(game.hold, goods, isFarTown(id) ? 99 : 1) };
     expect(exchangeNotice(id, loaded, 'arm')).toBe('Sell ' + goodsNames[goods].toLowerCase() + ' · ' + cr(quoteSell(loaded, id, goods, 1)!) + '/pod');
   }
 });

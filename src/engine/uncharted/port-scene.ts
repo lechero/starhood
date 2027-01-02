@@ -24,9 +24,9 @@ import {
 import { classMetres } from '../../lib/fitting/class-frames';
 import { displayDesign, registry, type Class } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
-import { facilitiesFor, designFor, stationWorlds, type Design, type Port } from '../../lib/flight/ship-stations';
+import { facilitiesFor, designFor, portWorlds, type Design, type Port } from '../../lib/flight/ship-stations';
 import type { TownId } from '../../lib/uncharted/types';
-import { livingSol } from '../../lib/world/system';
+import { voyageSol } from '../../lib/flight/lagrange';
 import { hullGeometry, hullMaterial } from '../hull-material';
 import { makeStation } from '../orbital-station';
 import { Parts, disposeModel, type XYZ } from '../outposts/parts';
@@ -222,6 +222,59 @@ const specs: Record<TownId, Spec> = {
     ],
     pods: 3,
   },
+  // The five beyond the belt. Each is its own station, and the giant it goes round with stands behind it.
+  callisto: {
+    design: 'icehall',
+    camera: { at: [640, -760, -180], look: [-260, 1250, 330], fov: 52 },
+    worlds: [
+      { id: 'callisto', right: -9, up: -42, away: 1.75, face: [16, -52] },
+      { id: 'jupiter', right: -25, up: 13, away: 12, face: [-16, 40], roll: 0.1 },
+      { id: 'ganymede', right: -6, up: 21, away: 120, face: [0, 0] },
+    ],
+    callers: [{ hull: 'Tanker', at: [720, 1500, -420], turn: 2.7, load: 1 }, { hull: 'Cutter', at: [-520, 620, -120], turn: 0.5 }],
+    pods: 20,
+  },
+  titan: {
+    design: 'ferryhead',
+    camera: { at: [1300, -600, 500], look: [-250, 1500, 60], fov: 50 },
+    worlds: [
+      { id: 'titan', right: -10, up: -47, away: 1.55, face: [6, 20], sun: [0.5, 0.45, -0.7] },
+      { id: 'saturn', right: -24, up: 15, away: 12, face: [16, 0], roll: 0.34 },
+    ],
+    callers: [{ hull: 'Tanker', at: [840, 1800, 380], turn: 2.9, load: 1 }],
+    pods: 22,
+  },
+  titania: {
+    design: 'pumpmast',
+    camera: { at: [1700, -700, 420], look: [-300, 2200, 200], fov: 50 },
+    worlds: [
+      { id: 'titania', right: -12, up: -44, away: 1.7, face: [-20, -12] },
+      { id: 'uranus', right: -24, up: 12, away: 9.5, face: [24, 0], roll: 1.5 },
+    ],
+    callers: [{ hull: 'Hauler', at: [-620, 1500, -200], turn: 0.8, load: 1 }],
+    pods: 16,
+  },
+  triton: {
+    design: 'longdock',
+    camera: { at: [1500, -500, 620], look: [-240, 2150, 30], fov: 54 },
+    worlds: [
+      { id: 'triton', right: -8, up: -38, away: 1.9, face: [-38, 30] },
+      { id: 'neptune', right: -27, up: 13, away: 9, face: [-20, 20], roll: 0.5 },
+    ],
+    callers: [{ hull: 'Cutter', at: [900, 1400, 560], turn: 2.1 }],
+    sparks: [[210, 4420, 100], [150, 3370, 0]],
+    pods: 12,
+  },
+  pluto: {
+    design: 'lamphouse',
+    camera: { at: [1000, -460, 430], look: [-250, 1650, 120], fov: 48 },
+    worlds: [
+      { id: 'pluto', right: -10, up: -26, away: 2.3, face: [14, 176] },
+      { id: 'charon', right: -24, up: 13, away: 17, face: [50, 20] },
+    ],
+    pods: 9,
+    stars: 0.95,
+  },
 };
 
 /**
@@ -230,7 +283,7 @@ const specs: Record<TownId, Spec> = {
  * stands at the origin and looks the same way.
  */
 export function skyGlobe(globe: Globe, view: PerspectiveCamera, wake: () => void) {
-  const body = livingSol.bodies.find((b) => b.id === globe.id)!;
+  const body = voyageSol.bodies.find((b) => b.id === globe.id)!;
   const world = planet(body, wake);
   const rad = Math.PI / 180,
     // In the camera's own frame: right, up, and away along -Z.
@@ -302,7 +355,7 @@ export function skyGlobe(globe: Globe, view: PerspectiveCamera, wake: () => void
 
 /** Any station of the flight side that is built from this kit. Its name and colour are given anew. */
 function stationOf(design: Design, name: string, color: number): Port {
-  for (const world of stationWorlds)
+  for (const world of portWorlds)
     for (const port of facilitiesFor(world)) if (designFor(port) === design) return { ...port, name, color };
   throw new Error('No station is a ' + design);
 }

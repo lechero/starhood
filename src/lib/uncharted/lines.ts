@@ -3,7 +3,7 @@ import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
 import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
-import { depthOf, glut, listPrice, marketPrice, push, sellsHere, storePrice, wantsHere } from './goods';
+import { depthOf, glut, listPrice, marketPrice, push, sellsHere, storePrice, swingOf, wantsHere } from './goods';
 import { berthsFor, boils, charted, daysUnder, deepOf, drinks, netMost, roped, stillGoods, watches, type Flown } from './far-lanes';
 import { leg } from './legs';
 import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
@@ -20,6 +20,7 @@ import { jobLeft, starTakes } from './star-work';
 import { hasRoom } from './rooms';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type TownId } from './types';
+import { nearTownIds } from './far-ports';
 
 // A line: an old ship of ours that goes round the same few stops, for as long
 // as nobody tells her otherwise. How long she is under way is how far apart
@@ -106,14 +107,14 @@ export function laneSale(game: Game, town: TownId, goods: GoodsId, pods: number,
   const base = marketPrice(game, town, goods);
   if (!base || !wantsHere(town, goods)) return 0;
   const pushed = (glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
-  return Math.round(pods * base * (1 - Math.max(-1, Math.min(1, pushed)) / 3) * (1 - CLERK * clerk * clerkShare(game, town)) * priceShare(game, town, goods));
+  return Math.round(pods * base * (1 - swingOf(town) * Math.max(-1, Math.min(1, pushed))) * (1 - CLERK * clerk * clerkShare(game, town)) * priceShare(game, town, goods));
 }
 /** The same with what a contract of ours adds to it. */
 const laneWorth = (game: Game, town: TownId, goods: GoodsId, pods: number, clerk = 1) => laneSale(game, town, goods, pods, clerk) + extraFor(game, town, goods, pods);
 /** What so many pods cost a line at a port that sells them. Buying more brings the price up. */
 function laneCost(game: Game, town: TownId, goods: GoodsId, pods: number, clerk = 1) {
   const pushed = (-glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
-  return Math.round(pods * marketPrice(game, town, goods)! * (1 + Math.max(-1, Math.min(1, pushed)) / 3) * (1 + CLERK * clerk * clerkShare(game, town)));
+  return Math.round(pods * marketPrice(game, town, goods)! * (1 + swingOf(town) * Math.max(-1, Math.min(1, pushed))) * (1 + CLERK * clerk * clerkShare(game, town)));
 }
 /** What a pod costs a line at a port. For a base it takes what the outfitters have as well, at their price. */
 export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Game): number | undefined {
@@ -121,7 +122,7 @@ export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Ga
   return forBase && sellsParts(town) ? partPrices[goods] : undefined;
 }
 /** The ports that have something a base wants, the cheapest first. */
-export const sourcesOf = (goods: GoodsId) => townIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
+export const sourcesOf = (goods: GoodsId) => nearTownIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
 
 // ── A stop ─────────────────────────────────────────────────────────────
 

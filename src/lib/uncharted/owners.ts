@@ -1,6 +1,7 @@
 import { designFor, type Port } from '../flight/ship-stations';
 import { FACTIONS, FAR_FACTION_IDS, FAR_FACTIONS } from '../world/factions';
-import { PORTS } from '../world/ports';
+import { portOf } from '../world/ports';
+import { isFarTown } from './far-ports';
 import type { TownId } from './types';
 
 export const ownerIds = [
@@ -45,8 +46,9 @@ export const owners: Record<OwnerId, StationOwner> = {
  * Keep the main stop under the port flag. Private terminals and depots can
  * share a charter across worlds without changing local laws or market prices. */
 export function ownerAt(town: TownId, port?: Port): StationOwner {
-  const home = PORTS[town];
-  if (port && port.id === home.bodyId && port.slot !== null && port.slot !== 0) {
+  const home = portOf(town);
+  // Out there one flag pays for everything that turns round the world.
+  if (port && !isFarTown(town) && port.id === home.bodyId && port.slot !== null && port.slot !== 0) {
     switch (designFor(port)) {
       case 'terminal': case 'logistics': return owners.meridian;
       case 'drydock': return owners.ironvale;
@@ -61,7 +63,8 @@ export function ownerAt(town: TownId, port?: Port): StationOwner {
   return owners[id];
 }
 
-export const officeName = (owner: StationOwner) => owner.kind === 'government' ? 'Government office' : 'Corporate office';
+/** The wardens are neither. They have a table. */
+export const officeName = (owner: StationOwner) => owner.id === 'far-wardens' ? 'The wardens’ table' : owner.kind === 'government' ? 'Government office' : 'Corporate office';
 
 /** The named client signs the manifest, even when the delivery ends elsewhere. */
 export function ownerForClient(client: string) {

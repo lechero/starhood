@@ -6,7 +6,8 @@ import { burnOf, leg } from './legs';
 import { have, type HullId } from './old-hulls';
 import { towns, townOn } from './towns';
 import type { Game, GoodsId, TownId } from './types';
-import { sheet } from './upgrades';
+import { nearTownIds } from './far-ports';
+import { storesReach } from './larder';
 
 // The way stations at the balance points. There is no town, no exchange and no
 // job board, and mooring is free. All of them sell what a ship on her way
@@ -55,7 +56,7 @@ export interface Anchorage {
 }
 
 // A camp on Jupiter's orbit sees the inner worlds come and go: which port is near changes by the year.
-const everywhere = Object.keys(towns) as TownId[];
+const everywhere = [...nearTownIds];
 
 const table: Record<string, Anchorage> = {
   'earth-moon-l1': {
@@ -346,7 +347,7 @@ export interface WayOn {
  * farther than her stores last, it is the quickest: short rations are better than a camp for life. */
 export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: number): WayOn | undefined {
   let best: WayOn | undefined;
-  const { provisionsDays } = sheet(game);
+  const reach = storesReach(game);
   const ends = [
     ...stop.ports.map((town) => ({ to: towns[town].world, name: towns[town].name, town })),
     ...(stop.next ?? []).map((to) => ({ to, name: spotName(to) })),
@@ -356,8 +357,8 @@ export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: numbe
       const { days, deltaV } = leg(stop.id, end.to, jd, drive, mass.pace);
       const fuelKg = Math.ceil(burnOf(deltaV, mass, mass.tankKg, drive) * 1.1);
       if (!days || fuelKg > mass.tankKg) continue;
-      const late = days > provisionsDays;
-      const better = !best || (best.days > provisionsDays ? !late || days < best.days : !late && fuelKg < best.fuelKg);
+      const late = days > reach;
+      const better = !best || (best.days > reach ? !late || days < best.days : !late && fuelKg < best.fuelKg);
       if (better) best = { ...end, days, drive, fuelKg };
     }
   return best;

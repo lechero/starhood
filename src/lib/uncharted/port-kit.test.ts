@@ -89,9 +89,9 @@ describe('the lots of a ground', () => {
 });
 
 describe('the dresses', () => {
-  it('give every port one of three, three ports each', () => {
+  it('give every port one of three, and every dress its share', () => {
     expect(Object.keys(dressOf).sort()).toEqual([...townIds].sort());
-    for (const dress of dresses) expect(townIds.filter((id) => dressOf[id] === dress), dress).toHaveLength(3);
+    expect(dresses.map((dress) => townIds.filter((id) => dressOf[id] === dress).length)).toEqual([4, 5, 5]);
   });
 
   it('need a post for every place a port of that dress has, and no other', () => {
@@ -115,11 +115,11 @@ describe('the files of the kit', () => {
   const all = kitFiles();
   const names = all.flatMap((one) => [one.file, one.small]);
 
-  it('are 97 paintings in two sizes, each named once in lower case with hyphens', () => {
+  it('are 120 paintings in two sizes, each named once in lower case with hyphens', () => {
     const count = (kind: string) => all.filter((one) => one.kind === kind).length;
-    expect([count('ground'), count('post'), count('keeper'), count('prop'), count('room')]).toEqual([18, 17, 30, 15, 17]);
-    expect(all).toHaveLength(97);
-    expect(new Set(names).size).toBe(194);
+    expect([count('ground'), count('post'), count('keeper'), count('prop'), count('room')]).toEqual([28, 17, 43, 15, 17]);
+    expect(all).toHaveLength(120);
+    expect(new Set(names).size).toBe(240);
     for (const name of names) expect(name).toMatch(/^\/uncharted\/[a-z]+\/[a-z0-9]+(-[a-z0-9]+)*\.webp$/);
     expect(all.filter((one) => one.kind === 'keeper').map((one) => one.file).sort()).toEqual(
       Object.keys(keepers).map((id) => `/uncharted/keepers/${id}.webp`).sort(),
@@ -152,7 +152,7 @@ describe('the files of the kit', () => {
     // Each file with its row, and whether it is the full picture (1) or the small one (2).
     const rows = new Map<string, KitFile & { half: number }>();
     for (const one of paintings()) rows.set(one.file, { ...one, half: 1 }).set(one.small, { ...one, half: 2 });
-    expect(rows.size).toBe(276);
+    expect(rows.size).toBe(338);
     for (const file of rows.keys()) expect(existsSync(onDisk(file)), file).toBe(true);
     for (const folder of kitFolders) {
       const where = onDisk('/uncharted/' + folder);

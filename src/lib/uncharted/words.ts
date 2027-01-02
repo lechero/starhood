@@ -2,6 +2,7 @@ import { note } from './money';
 import { cr, roll, HOUR, type FareId, type Game, type PlaceId, type RumourKind, type TownId } from './types';
 import { towns, type KeeperId } from './towns';
 import { clockAt } from './readings';
+import { farVoices } from './far-words';
 
 // Every line a person says on /uncharted, and every line the log writes,
 // grouped by who speaks, so the tone is one and a translator can find them.
@@ -79,9 +80,9 @@ export const results = {
 } as const satisfies Record<PlaceId, readonly string[]>;
 export type Result<P extends PlaceId = PlaceId> = (typeof results)[P][number];
 
-type Greetings = readonly [string, string, string];
+export type Greetings = readonly [string, string, string];
 /** A keeper of a place: greetings, and a line for every result there but the ones that cannot happen at their port. */
-type Keeper<P extends PlaceId, Not extends string = never> = { greet: Greetings } & {
+export type Keeper<P extends PlaceId, Not extends string = never> = { greet: Greetings } & {
   [K in P]: Record<Exclude<Result<K>, Not>, Lines>;
 };
 
@@ -733,6 +734,8 @@ export const keeperVoices = {
   'ephraim-dunmore': ephraim,
   broker,
   agent,
+  // Beyond the belt: `far-words.ts`.
+  ...farVoices,
 } satisfies Record<KeeperId, { greet: Greetings }>;
 
 // ── The four officers ──────────────────────────────────────────────────
@@ -993,6 +996,7 @@ export const logPatterns = {
   patched: ['{part} let go. A patch plate holds it: {patches} left in the locker.'],
   lashed: ['{part} let go, and there is no patch plate aboard. It is lashed up: {hours} of work at the next berth.'],
   signal: ['A signal: the liner Calliope asks you to relay her mail to Mars.'],
+  larder: ['The store room is empty. The cook has opened {pods} of food from the hold.'],
   shortRations: ['The stores are empty. Short rations until the next port: every skill counts one lower.'],
   dose: ['Every badge aboard is darker than it was. Jupiter did that: every skill counts one lower until the next port away from here.'],
   unanswered: ['Nobody answered. {what}'],

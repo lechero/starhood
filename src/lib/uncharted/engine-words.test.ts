@@ -59,9 +59,10 @@ describe('what is said about the engines', () => {
     expect(text).toContain(lines[pick!].name.toLowerCase());
     expect(text).toContain(trips === 1 ? 'One full trip' : trips + ' full trips');
     expect(lineCounsel(game({ purse: 2_000 }), 'highport').pick).toBeUndefined();
-    // Once nothing pays for itself the lane is what is left.
-    const done = lineCounsel(game({ purse: 90_000, upgrades: { hold: 3, cabins: 3, sickbay: 3 } }), 'highport');
-    expect(done.text).toMatch(/lane/);
+    // Once nothing pays for itself, what is left is to go farther, and for who has the stores the lane.
+    const paid = { hold: 3, cabins: 3, sickbay: 3 } as const, done = (upgrades: Game['upgrades']) => lineCounsel(game({ purse: 90_000, upgrades }), 'highport');
+    expect(done(paid)).toMatchObject({ pick: 'provisions', text: expect.stringContaining(towns.callisto.name) });
+    expect(done({ ...paid, provisions: 4 }).text).toMatch(/lane/);
   });
 });
 

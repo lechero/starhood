@@ -2,7 +2,8 @@ import { burnOf, leg } from './legs';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { DAY, type Game, type GoodsId, type PlaceId, type TownId } from './types';
 
-// The four ports of the first release, and five more from Mercury to Psyche.
+// The four ports of the first release, five more from Mercury to Psyche, and
+// the five beyond the belt, from Jupiter out (`far-ports.ts`).
 // Each is one row: what it has, what it charges, who keeps its counters.
 //
 // Two names for one place, decided: the flight side calls its stations round
@@ -39,6 +40,19 @@ export type KeeperId =
   | 'quillon-mbatha'
   | 'nan-kettleby'
   | 'ephraim-dunmore'
+  | 'solveig-marchbank'
+  | 'ansgar-quaye'
+  | 'bettina-osei'
+  | 'ebbe-haugland'
+  | 'marisol-ekwueme'
+  | 'fenwick-sorley'
+  | 'ulrike-penhallow'
+  | 'domingo-stensrud'
+  | 'kazimir-oduwole'
+  | 'inga-batbayar'
+  | 'celestine-mwale'
+  | 'hedda-torvik'
+  | 'barnaby-adisa'
   | 'broker'
   | 'agent';
 
@@ -78,6 +92,19 @@ export const keepers: Record<KeeperId, Keeper> = {
   'quillon-mbatha': { id: 'quillon-mbatha', name: 'Quillon Mbatha', role: 'Floor dealer', about: 'Has never asked where a pod came from and will not start with yours.' },
   'nan-kettleby': { id: 'nan-kettleby', name: 'Nan Kettleby', role: 'Barkeeper', about: 'Pours for raider crews and freighter crews at one counter, a table apart.' },
   'ephraim-dunmore': { id: 'ephraim-dunmore', name: 'Ephraim Dunmore', role: 'Deed seller', about: 'Sells deeds from a folding table. The seal is real. He does not say whose it was.' },
+  'solveig-marchbank': { id: 'solveig-marchbank', name: 'Solveig Marchbank', role: 'Landing master', about: 'Reads every hull’s dose badge before its papers. Four moons send her their sick and their mail.' },
+  'ansgar-quaye': { id: 'ansgar-quaye', name: 'Ansgar Quaye', role: 'Dock foreman', about: 'Patches hulls with ice first and steel second, and will tell you which of the two has never leaked.' },
+  'bettina-osei': { id: 'bettina-osei', name: 'Bettina Osei', role: 'Mess cook', about: 'Feeds the crews who work under the belts. They get the big spoon.' },
+  'ebbe-haugland': { id: 'ebbe-haugland', name: 'Ebbe Haugland', role: 'Ferry master', about: 'Has taken the ferry down through the haze four thousand times and has yet to see the ground before he was on it.' },
+  'marisol-ekwueme': { id: 'marisol-ekwueme', name: 'Marisol Ekwueme', role: 'Market steward', about: 'Buys metal by the gram and sells sea by the tonne.' },
+  'fenwick-sorley': { id: 'fenwick-sorley', name: 'Fenwick Sorley', role: 'Barkeeper', about: 'Sailed the methane for twenty years. He talks about the tide as others talk about their in-laws.' },
+  'ulrike-penhallow': { id: 'ulrike-penhallow', name: 'Ulrike Penhallow', role: 'Station manager', about: 'Runs Messina for Longline, by a timetable with nine lines on it. Seven say “winter”.' },
+  'domingo-stensrud': { id: 'domingo-stensrud', name: 'Domingo Stensrud', role: 'Cook', about: 'Keeps one table for thirty people. Who comes late to it has come forty years too late for a second one.' },
+  'kazimir-oduwole': { id: 'kazimir-oduwole', name: 'Kazimir Oduwole', role: 'Dock captain', about: 'Commanded a long ship for three voyages. That took him twenty-six years, and he sat down after it.' },
+  'inga-batbayar': { id: 'inga-batbayar', name: 'Inga Batbayar', role: 'Rigger', about: 'Has every spare there is within twenty AU, and knows them by their first names.' },
+  'celestine-mwale': { id: 'celestine-mwale', name: 'Celestine Mwale', role: 'Barkeeper', about: 'Warns you when the geysers are due, so that you can hold your glass.' },
+  'hedda-torvik': { id: 'hedda-torvik', name: 'Hedda Torvik', role: 'Warden of the lamp', about: 'Keeps the light on at the end of the map. Nobody pays her for it, and nobody has dared to ask why.' },
+  'barnaby-adisa': { id: 'barnaby-adisa', name: 'Barnaby Adisa', role: 'Warden of the kettle', about: 'Cook, doctor and shopkeeper. Three jobs, one apron.' },
   broker: { id: 'broker', name: 'The broker', role: 'Broker', about: 'A clerk in the grey of the exchange.' },
   agent: { id: 'agent', name: 'The shipping agent', role: 'Shipping agent', about: 'A clerk in the blue of the shipping office.' },
 };
@@ -143,7 +170,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 60,
     provisionsPerHeadDay: 2,
     sells: ['machinery', 'food', 'optics', 'electronics'],
-    wants: ['ice', 'metals', 'iron-nickel', 'pgm', 'filters', 'ceramics', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'sections', 'alloy', 'plastics'],
+    wants: ['ice', 'metals', 'iron-nickel', 'pgm', 'filters', 'ceramics', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'sections', 'alloy', 'plastics', 'helium3', 'nitrogen', 'tholin', 'comet-ice'],
     au: 1,
     lanes: ['shackleton', 'phobos-yard', 'occator'],
     far: ['ishtar', 'terminator'],
@@ -164,7 +191,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 40,
     provisionsPerHeadDay: 3,
     sells: ['propellant', 'metals', 'cells'],
-    wants: ['machinery', 'food', 'hydrate', 'basalt', 'optics', 'electronics', 'filters', 'ammonia', 'cobalt', 'deuterium', 'sheet', 'bits', 'sections', 'drones', 'glass'],
+    wants: ['machinery', 'food', 'hydrate', 'basalt', 'optics', 'electronics', 'filters', 'ammonia', 'cobalt', 'deuterium', 'sheet', 'bits', 'sections', 'drones', 'glass', 'helium3', 'nitrogen', 'tholin', 'comet-ice'],
     au: 1,
     lanes: ['highport', 'phobos-yard', 'occator'],
     far: ['ishtar', 'terminator'],
@@ -185,7 +212,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 50,
     provisionsPerHeadDay: 2,
     sells: ['food', 'filters'],
-    wants: ['machinery', 'propellant', 'ice', 'metals', 'iron-nickel', 'cells', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'medicine', 'sections', 'drones', 'glass', 'plastics'],
+    wants: ['machinery', 'propellant', 'ice', 'metals', 'iron-nickel', 'cells', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'medicine', 'sections', 'drones', 'glass', 'plastics', 'helium3', 'nitrogen', 'tholin'],
     au: 1.52,
     lanes: ['highport', 'shackleton', 'occator'],
     far: ['ishtar', 'rheasilvia'],
@@ -207,7 +234,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 30,
     provisionsPerHeadDay: 4,
     sells: ['ice', 'hydrate'],
-    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy'],
+    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'nitrogen'],
     au: 2.77,
     lanes: ['highport', 'shackleton', 'phobos-yard'],
     far: ['rheasilvia', 'psyche-deep', 'pallas-freehold'],
@@ -230,7 +257,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 20,
     provisionsPerHeadDay: 3,
     sells: ['propellant', 'filters', 'plastics'],
-    wants: ['machinery', 'food', 'ice', 'metals', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'sheet', 'medicine', 'sections', 'glass'],
+    wants: ['machinery', 'food', 'ice', 'metals', 'ceramics', 'optics', 'electronics', 'ammonia', 'tar', 'sheet', 'medicine', 'sections', 'glass', 'tholin'],
     au: 0.72,
     lanes: ['highport', 'shackleton', 'phobos-yard', 'terminator'],
   },
@@ -250,7 +277,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 45,
     provisionsPerHeadDay: 4,
     sells: ['metals', 'ceramics', 'optics'],
-    wants: ['iron-nickel', 'hydrate', 'basalt', 'pgm', 'food', 'ice', 'machinery', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'drones', 'alloy'],
+    wants: ['iron-nickel', 'hydrate', 'basalt', 'pgm', 'food', 'ice', 'machinery', 'electronics', 'cells', 'filters', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'drones', 'alloy', 'helium3'],
     au: 0.39,
     lanes: ['highport', 'shackleton', 'ishtar'],
     depth: 144,
@@ -314,10 +341,112 @@ export const towns: Record<TownId, Town> = {
     provisionsPerHeadDay: 5,
     // The black market: dearer to buy, better to sell, and no paper asked for.
     sells: ['machinery', 'food', 'propellant', 'optics'],
-    wants: ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'metals', 'electronics', 'cells', 'ceramics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'medicine', 'sections', 'drones', 'glass', 'plastics', 'alloy'],
+    wants: ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'metals', 'electronics', 'cells', 'ceramics', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'bits', 'medicine', 'sections', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'tholin', 'comet-ice'],
     au: 2.77,
     lanes: ['occator', 'rheasilvia', 'psyche-deep'],
     cabinet: { unchecked: true },
+  },
+  // ── Five beyond the belt. They are small and far apart, so they buy a little of everything, and pay for the months. ──
+  callisto: {
+    id: 'callisto',
+    name: 'Valhalla Landing',
+    world: 'callisto',
+    worldName: 'Callisto',
+    owner: 'Jovian League',
+    line: 'The harbour of four moons. It stands at Callisto because that is the only large one where Jupiter does not kill you by Tuesday.',
+    ink: '#d98e5f',
+    yard: 0,
+    places: [...base],
+    names: { harbour: 'Landing office', exchange: 'League market', yard: 'Ice dock', bar: 'Mess hall' },
+    keepers: { harbour: 'solveig-marchbank', exchange: 'broker', yard: 'ansgar-quaye', bar: 'bettina-osei', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 72,
+    berthFee: 35,
+    provisionsPerHeadDay: 6,
+    sells: ['propellant', 'ice', 'helium3'],
+    wants: ['food', 'machinery', 'electronics', 'metals', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'alloy', 'plastics', 'glass', 'tholin', 'nitrogen', 'comet-ice'],
+    au: 5.2,
+    lanes: ['occator', 'phobos-yard', 'psyche-deep', 'titan'],
+  },
+  titan: {
+    id: 'titan',
+    name: 'Kraken Harbour',
+    world: 'titan',
+    worldName: 'Titan',
+    owner: 'Titan Assembly',
+    line: 'Moored above the orange haze, with a ferry down to the only sea outside Earth that you can sail. It is methane, at 180 below.',
+    ink: '#f5a83c',
+    yard: 0,
+    places: [...base],
+    names: { harbour: 'Ferry office', exchange: 'Shore market', yard: 'Keel dock', bar: 'The Low Tide' },
+    // The keels are his as well. There are not that many of them.
+    keepers: { harbour: 'ebbe-haugland', exchange: 'marisol-ekwueme', yard: 'ebbe-haugland', bar: 'fenwick-sorley', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 70,
+    berthFee: 35,
+    provisionsPerHeadDay: 6,
+    sells: ['helium3', 'tholin', 'plastics', 'propellant'],
+    wants: ['food', 'machinery', 'metals', 'electronics', 'alloy', 'optics', 'filters', 'cells', 'ceramics', 'medicine', 'sections', 'drones', 'glass', 'comet-ice'],
+    au: 9.6,
+    lanes: ['callisto', 'highport', 'phobos-yard', 'titania'],
+  },
+  titania: {
+    id: 'titania',
+    name: 'Messina Station',
+    world: 'titania',
+    worldName: 'Titania',
+    owner: 'Longline Deep Space',
+    line: 'Longline’s pumping station at Uranus, above a canyon fifteen hundred kilometres long. The planet lies on its side in the window. Nobody has told it.',
+    ink: '#6fe3dc',
+    yard: 0,
+    places: [...base],
+    names: { harbour: 'Line office', exchange: 'Tank market', yard: 'Tender dock', bar: 'Long table' },
+    keepers: { harbour: 'ulrike-penhallow', exchange: 'broker', yard: 'ulrike-penhallow', bar: 'domingo-stensrud', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 88,
+    berthFee: 45,
+    provisionsPerHeadDay: 8,
+    sells: ['helium3', 'ice', 'propellant'],
+    wants: ['food', 'machinery', 'metals', 'electronics', 'alloy', 'optics', 'filters', 'cells', 'plastics', 'medicine', 'sections', 'drones', 'glass', 'comet-ice'],
+    au: 19.2,
+    lanes: ['titan', 'callisto', 'highport', 'triton'],
+  },
+  triton: {
+    id: 'triton',
+    name: 'Cipango Dock',
+    world: 'triton',
+    worldName: 'Triton',
+    owner: 'Longline Deep Space',
+    line: 'Where Longline lays up its long ships. Triton goes round Neptune the wrong way, and now and then it spits nitrogen eight kilometres high.',
+    ink: '#8fb0ff',
+    yard: 0,
+    places: [...base],
+    names: { harbour: 'Dock office', exchange: 'Chandlery', yard: 'Long dock', bar: 'The Geyser' },
+    keepers: { harbour: 'kazimir-oduwole', exchange: 'broker', yard: 'inga-batbayar', bar: 'celestine-mwale', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 96,
+    berthFee: 50,
+    provisionsPerHeadDay: 9,
+    sells: ['nitrogen', 'tholin', 'propellant'],
+    wants: ['food', 'machinery', 'metals', 'electronics', 'alloy', 'helium3', 'optics', 'filters', 'cells', 'plastics', 'medicine', 'sections', 'drones', 'glass', 'comet-ice'],
+    au: 30.1,
+    lanes: ['titania', 'titan', 'phobos-yard', 'pluto'],
+  },
+  pluto: {
+    id: 'pluto',
+    name: 'Tombaugh Halt',
+    world: 'pluto',
+    worldName: 'Pluto',
+    owner: 'The Far Wardens',
+    line: 'A lamp, a kettle and eleven wardens, over the white heart of Pluto. Sunlight takes five and a half hours to get here and warms nothing when it does.',
+    ink: '#e8c3a6',
+    yard: 0,
+    places: ['harbour', 'exchange', 'bar', 'jobs'],
+    names: { harbour: 'Lamp room', exchange: 'Swap table', bar: 'The Kettle', jobs: 'The door' },
+    keepers: { harbour: 'hedda-torvik', exchange: 'barnaby-adisa', yard: undefined, bar: 'barnaby-adisa', jobs: 'hedda-torvik', claims: undefined },
+    fuelPerTonne: 102,
+    berthFee: 25,
+    provisionsPerHeadDay: 9,
+    sells: ['nitrogen', 'tholin', 'comet-ice'],
+    wants: ['food', 'machinery', 'electronics', 'helium3', 'optics', 'filters', 'cells', 'plastics', 'medicine', 'drones', 'glass'],
+    au: 39.5,
+    lanes: ['triton', 'phobos-yard', 'highport', 'titan'],
   },
 };
 

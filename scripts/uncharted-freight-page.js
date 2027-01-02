@@ -1,13 +1,15 @@
 import * as T from 'three';
+import { farDetails, farFreight } from './uncharted-far-pieces.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // Nine pieces of freight, each on a pallet, in the light, the ink and the three
 // tones of the painted ones. `uncharted-freight.ts` opens this page and keeps
-// what it draws. A new good is one more entry in `pieces`.
+// what it draws. A new good is one more entry in `pieces`, or in
+// `uncharted-far-pieces.js` for what comes from beyond the belt.
 const navy = '#26374f', steel = '#aeb6c4', white = '#eceae6', gold = '#ffc21f', orange = '#f07a1c', blue = '#3f7fdc';
 let id = 0;
 const tones = new T.DataTexture(new Uint8Array([105, 105, 168, 168, 222, 222, 255, 255]), 8, 1, T.RedFormat); tones.minFilter = tones.magFilter = T.NearestFilter; tones.needsUpdate = true;
-function piece() {
+export function piece() {
   const g = new T.Group();
   const add = (geo, color, at = [0, 0, 0], turn = [0, 0, 0], o = {}) => {
     const m = new T.Mesh(geo, o.glow ? new T.MeshBasicMaterial({ color }) : new T.MeshToonMaterial({ color, gradientMap: tones, side: o.both ? T.DoubleSide : T.FrontSide, emissive: o.lit ? color : '#000', emissiveIntensity: o.lit ?? 0 }));
@@ -28,7 +30,7 @@ function piece() {
 }
 /** A flat figure pressed out of the plane. */
 const pressed = (points, deep) => { const s = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y))); return new T.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false }); };
-const streak = (p, w, h, lean, at, turn, color = '#ffffff') => p.add(pressed([[0, 0], [w, 0], [w + lean, h], [lean, h]], 0.004), color, at, turn, { flat: true, glow: true });
+export const streak = (p, w, h, lean, at, turn, color = '#ffffff') => p.add(pressed([[0, 0], [w, 0], [w + lean, h], [lean, h]], 0.004), color, at, turn, { flat: true, glow: true });
 
 export const pieces = {
   helium3() {
@@ -282,6 +284,8 @@ export function draw(name) {
   const url = gl.domElement.toDataURL('image/png'); gl.dispose(); gl.forceContextLoss(); return url;
 }
 
-const only = (new URLSearchParams(location.hash.slice(1)).get('only') ?? '').split(',').filter(Boolean);
+const asked = new URLSearchParams(location.hash.slice(1)), only = (asked.get('only') ?? '').split(',').filter(Boolean);
+/** With `details`, the things on the quays instead of the freight. */
+if (asked.has('details')) { for (const name of Object.keys(pieces)) delete pieces[name]; Object.assign(pieces, farDetails); } else Object.assign(pieces, farFreight);
 for (const name of Object.keys(pieces)) if (!only.length || only.includes(name)) { const pre = document.createElement('pre'); pre.id = name; try { pre.textContent = draw(name); } catch (e) { pre.textContent = 'ERR ' + e.stack; } document.body.append(pre); }
 document.title = 'done';

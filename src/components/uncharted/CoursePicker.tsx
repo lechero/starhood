@@ -16,6 +16,7 @@ import { burnOf, leg } from '~/lib/uncharted/legs';
 import { portPictures } from '~/lib/uncharted/pictures';
 import { detailOf } from '~/lib/uncharted/port-kit';
 import { daysBy, halfway, windowOn, windowWords } from '~/lib/uncharted/straight-run';
+import { isFarTown } from '~/lib/uncharted/far-ports';
 import { townOn, towns } from '~/lib/uncharted/towns';
 import { DAY, daysOf, type Game } from '~/lib/uncharted/types';
 import { awaits } from '~/lib/uncharted/old-ships';
@@ -26,6 +27,7 @@ import type { RingItem } from './PodArt';
 import { RingMenu, type RingSide, type RingView } from './RingMenu';
 import { steady } from './ring-seats';
 import { span, tonnes } from '~/lib/uncharted/readings';
+import { storesReach } from '../../lib/uncharted/larder';
 import './course-picker.css';
 
 /** The two figures that matter of a span of time. */
@@ -73,7 +75,9 @@ export function CoursePicker(props: CoursePickerProps) {
   const game = () => props.deck.played() as Game;
   const status = () => props.deck.status();
   const aboard = createMemo(() => status().liveFuel);
-  const stores = createMemo(() => sheet(game()).provisionsDays);
+  const stores = createMemo(() => storesReach(game()));
+  /** From a far port no way is too long for the food aboard. It is only a hungry one. */
+  const sails = createMemo(() => isFarTown(townOn(game().world)?.id ?? ''));
   const tank = createMemo(() => sheet(game()).tankKg);
   const mass = createMemo(() => massOf(game()));
   const day = createMemo(() => Math.floor(status().voyage.epoch + status().now / DAY));
@@ -114,13 +118,13 @@ export function CoursePicker(props: CoursePickerProps) {
   const beyond = (trip?: Trip) => (trip?.seconds ?? 0) / DAY > stores();
 
   const rowPod = (row: Row): RingItem => {
-    const trip = row.trip ?? row.rough, far = beyond(trip);
+    const trip = row.trip ?? row.rough, hungry = beyond(trip) && sails(), far = beyond(trip) && !hungry;
     // Short of fuel, the days are still worth knowing: fuel can be bought.
     const needs = row.short && tonnes(row.short, 'up');
     const cost = row.reason ? 'No way' : needs ? (row.rough ? span(Math.round(row.rough.seconds / DAY) * DAY) + ' · ' : 'Needs ') + needs : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
     return {
       key: row.id, label: row.world || row.name, note: cost,
-      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? (needs ? (row.rough ? 'About ' + daysOf(Math.round(row.rough.seconds / DAY)) + '. ' : '') + 'Needs ' + needs + ' of fuel' : cost)].filter(Boolean).join(' · '),
+      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? (needs ? (row.rough ? 'About ' + daysOf(Math.round(row.rough.seconds / DAY)) + '. ' : '') + 'Needs ' + needs + ' of fuel' : cost), hungry && 'Short rations on the way'].filter(Boolean).join(' · '),
       icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : row.dark ? 'belt' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
       ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : row.dark ? { thing: detailOf('pallas-freehold').small } : { globe: row.id }),
       bare: !row.job, waits: !!row.job, dim: !!row.reason || !!row.short || far,

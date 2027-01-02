@@ -20,6 +20,11 @@ export const travellers: Partial<Record<TownId, number>> = {
   rheasilvia: 0.8,
   'psyche-deep': 0.6,
   'pallas-freehold': 0.6,
+  callisto: 1,
+  titan: 0.8,
+  titania: 0.3,
+  triton: 0.25,
+  pluto: 0.1,
 };
 /** A port that is not in the list yet. */
 const FEW = 0.5;
