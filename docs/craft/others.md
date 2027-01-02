@@ -1,8 +1,8 @@
-# The Halberd, the Rapier, the Drover and the Mastiff
+# The Corinari, the Takaran, the Reaper and the Cobra
 
-Four craft of our own design. Two fly from Aurora, and two are larger than her fighters.
+Four craft with names from the books and hulls of our own design. Two fly from Aurora, and two are larger than her fighters.
 
-| | Halberd | Rapier | Drover | Mastiff |
+| | Corinari | Takaran | Reaper | Cobra |
 | --- | --- | --- | --- | --- |
 | Id | `corinari` | `takaran` | `reaper` | `cobra` |
 | Kind | Strike fighter | Interceptor | Multirole jump craft | Fast attack gunship |
@@ -15,13 +15,13 @@ Four craft of our own design. Two fly from Aurora, and two are larger than her f
 | Triangles | 50,300 | 45,200 | 55,200 | 58,600 |
 | Hull | [`corinari.ts`](../../src/engine/aurora/corinari.ts) | [`takaran.ts`](../../src/engine/aurora/takaran.ts) | [`reaper.ts`](../../src/engine/craft/hulls/reaper.ts) | [`cobra.ts`](../../src/engine/craft/hulls/cobra.ts) |
 
-Their plans are in [`src/engine/craft/plans`](../../src/engine/craft/plans), and what their hulls share is in [`others-kit.ts`](../../src/engine/craft/others-kit.ts). On the weapons range the Mastiff fires her torpedo cannons only. Her turrets and twin mounts are drawn and do not shoot.
+Their plans are in [`src/engine/craft/plans`](../../src/engine/craft/plans), and what their hulls share is in [`others-kit.ts`](../../src/engine/craft/others-kit.ts). On the weapons range the Cobra fires her torpedo cannons only. Her turrets and twin mounts are drawn and do not shoot.
 
 ## What is drawn and what is ours
 
-**All of it is ours:** the class names, the shapes, the colors, the sizes, the crews, the guns and the bays. No craft here is a model of a drawing, and no page may say that one is.
+**The names are the author’s. The rest is ours:** the shapes, the colors, the sizes, the crews, the guns and the bays. No craft here is a model of a drawing, and no page may say that one is.
 
-That is a choice for the Halberd. The author has published [a drawing of the Corinari fighter](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). We did not open it, measure it or trace it for this hull, so no test compares the two. If Miguel wants a model of the drawing instead, that is a new piece of work, done as [CANON-FLEET.md](../CANON-FLEET.md) did the Jung fighter.
+For the Corinari that leaves something to do. The author has published [a drawing of the Corinari fighter](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). We did not open it, measure it or trace it for this hull, so no test compares the two. Her page links to the drawing and says that our shape is another. A hull measured from it is a piece of work of its own, done as [CANON-FLEET.md](../CANON-FLEET.md) did the Jung fighter.
 
 The other three have no drawing to follow. On 2 January 2027 the author’s [concept art page](https://frontierssaga.com/concept-art/) had none of a Takaran fighter, a Reaper or a Cobra.
 
@@ -34,9 +34,9 @@ These few facts from the sources shaped the designs:
 | A gunship is smaller than a scout and carries many guns | [The author](https://frontierssaga.com/community/frontiers-saga-ship-designs/scout-ships-fast-attack-craft/) |
 | The Cobra is 100 by 50 by 20 m | A reader, in the same thread |
 
-The ids stay as they were, because saves hold them. Shared tables still speak of the Corinari and the Takaran wing: those are the people who fly the craft. The class name is on her own page.
+The ids stay as they were, because saves hold them. On their own branch the four had names of our own for a day. Miguel chose the names of the books on 2 January 2027.
 
-## How long the Mastiff is, and why
+## How long the Cobra is, and why
 
 66 m. Three things set it:
 
@@ -46,28 +46,28 @@ The ids stay as they were, because saves hold them. Shared tables still speak of
 
 `others.test.ts` keeps her between the two.
 
-## The Halberd
+## The Corinari
 
 - **Look.** Bone white with coal and marigold. From above she is an axe: a chisel nose, small canards and wings swept forward.
 - **Gun pods.** Each wing ends in a pod with a blade along it and two barrels in one brake. They stand far apart, so the heat stays clear of the crew.
 - **Engines.** One nacelle on each side, with a ducted intake that has a fan deep inside. The fins lean outward.
 - **Bays.** Two in line down the keel, so a load never pulls her to one side.
 
-## The Rapier
+## The Takaran
 
 - **Look.** Indigo and platinum with mint edges. One curve runs from a needle nose to the wing tips.
 - **Lances.** One in the root of each wing, close to the pilot’s line of sight.
 - **Engines.** The intakes lie on her back beside the cockpit. One swept fin stands between the engines.
 - **Bay.** One under the keel. The hull is too thin for a second.
 
-## The Drover
+## The Reaper
 
 - **Look.** Moss green with signal orange. Two hulls lie side by side and a tail joins them like a goalpost. A cab for two hangs ahead of the gap.
-- **The pod.** It lies in the open between the hulls on four latches, and it can be seen from above, below and behind. `droverPod` builds it alone and `podSeat` and `podLatches` say where it goes, so another pod can take its place. The one she is drawn with is a cabin for twelve with a ramp at the back.
+- **The pod.** It lies in the open between the hulls on four latches, and it can be seen from above, below and behind. `reaperPod` builds it alone and `podSeat` and `podLatches` say where it goes, so another pod can take its place. The one she is drawn with is a cabin for twelve with a ramp at the back.
 - **Pods we would build next:** a sensor house, a case of missiles and a sick bay. None is built.
 - **Bays.** One in the belly of each hull, clear of the pod, so changing a pod never touches a weapon.
 
-## The Mastiff
+## The Cobra
 
 - **Look.** Storm gray with a mustard collar. A heavy head, a narrow neck and broad haunches: a small warship and not a large fighter.
 - **Guns.** Four torpedo cannons in her cheeks, a quad turret on each side of her neck, and eight twin mounts spread over the hull against what comes close.
@@ -80,16 +80,16 @@ The rooms are as large as the modules are made for: 4.5 by 1.2 by 1 m for XS, 8 
 
 | Craft | Bay | Size | Doors | First choice | Second choice |
 | --- | --- | --- | --- | --- | --- |
-| Halberd | `bay-fore` | XS | split | `bay-rack`: she goes for ships | `bay-railpod`: she already aims with her nose |
+| Corinari | `bay-fore` | XS | split | `bay-rack`: she goes for ships | `bay-railpod`: she already aims with her nose |
 | | `bay-aft` | XS | split | `bay-rack` | `bay-decoy`, to get home |
-| Rapier | `bay-keel` | XS | split | `bay-swarm`: many small targets, and she meets them first | `bay-recon`, as the eyes of a patrol |
-| Drover | `bay-starboard` | S | fold | `bay-rotary` | `bay-torpedo` |
+| Takaran | `bay-keel` | XS | split | `bay-swarm`: many small targets, and she meets them first | `bay-recon`, as the eyes of a patrol |
+| Reaper | `bay-starboard` | S | fold | `bay-rotary` | `bay-torpedo` |
 | | `bay-port` | S | fold | `bay-rotary` | `bay-torpedo` |
-| Mastiff | `bay-keel-fore` | S | split | `bay-rotary` | `bay-torpedo` |
+| Cobra | `bay-keel-fore` | S | split | `bay-rotary` | `bay-torpedo` |
 | | `bay-keel-aft` | S | split | `bay-rotary` | `bay-torpedo` |
 | | `bay-deck` | S | slide, opens upward | `bay-lance`: a clear field over the bow | `bay-rotary` |
 
-Load both bays of the Drover alike. They are 7.3 m apart, and one torpedo on one side would turn her.
+Load both bays of the Reaper alike. They are 7.3 m apart, and one torpedo on one side would turn her.
 
 ## What the flight deck counts on
 

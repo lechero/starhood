@@ -4,16 +4,22 @@ import type { CraftPlan, WeaponBay } from '../types';
 // 8 by 2.4 by 1.6 m, at 1.571 m to the unit.
 const room = { length: 5.09, width: 1.53, depth: 1.02, stations: 1, size: 'S' } satisfies Partial<WeaponBay>;
 
-// Starhood's own design. See docs/craft/others.md for how long she is, and why.
+// The name is from the books, the design is Starhood's own. docs/craft/others.md
+// says how long she is, and why.
 export const cobra: CraftPlan = {
-  name: 'Mastiff',
+  name: 'Cobra',
   faction: 'EDF',
   kind: 'Fast attack gunship',
-  role: 'A guard dog with a crew of six. Four torpedo cannons in her cheeks, two quad turrets on her neck and eight twin mounts.',
+  role: 'A small warship with a crew of six. Four torpedo cannons in her cheeks, two quad turrets on her neck and eight twin mounts. No drawing of her is known: this shape is our own.',
   color: 0xffd56b,
   metres: 66,
   basis: 'ours',
-  sources: [],
+  sources: [
+    {
+      title: 'The author on scout ships and fast attack craft',
+      url: 'https://frontierssaga.com/community/frontiers-saga-ship-designs/scout-ships-fast-attack-craft/',
+    },
+  ],
   mesh: 42,
   guns: [0.7, -0.7].flatMap((z) => pair(18.5, 0, z, 3.55)),
   weapon: {

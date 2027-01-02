@@ -24,8 +24,8 @@ import {
 import { cobra as plan } from '../plans/cobra';
 import type { HullOptions } from '../types';
 
-// The Mastiff, a fast attack gunship. She is Starhood's own design: a guard
-// dog. A broad head holds four torpedo cannons in its cheeks, a narrow neck
+// The Cobra, a fast attack gunship. The name is from the books and the shape
+// is Starhood's own: a guard dog. A broad head holds four torpedo cannons in its cheeks, a narrow neck
 // gives the two beam turrets their field of fire, and the haunches are four
 // engines. She is a small warship, so she has a bridge with a watch on it, a
 // docking collar, ports along her decks and turrets on real mounts.
@@ -37,7 +37,7 @@ const storm = 0x76838f,
   lit = 0xffd797;
 
 /** Her skin: the keel body, the cheeks, the haunches, the bridge deck and the belt. */
-export const mastiffSkin = blended(
+export const cobraSkin = blended(
   [
     {
       crown: 3.2,
@@ -210,7 +210,7 @@ const stand = ([x, y, z]: Vec3, yaw: number, under = false) => {
   return m.multiply(new Matrix4().makeRotationZ(under ? -yaw : yaw));
 };
 
-/** The Mastiff. */
+/** The Cobra. */
 export const cobraGeometry = ({ detail = 1, openBays = false }: HullOptions = {}) =>
   coarse(detail, () => {
     const b = new HullBuilder();
@@ -219,13 +219,13 @@ export const cobraGeometry = ({ detail = 1, openBays = false }: HullOptions = {}
   });
 
 function ship(b: HullBuilder, openBays: boolean) {
-  const { z } = mastiffSkin,
+  const { z } = cobraSkin,
     fine = level() >= 0.6;
   const top: On = { z, grain: 3 },
     keel: On = { z, face: -1, grain: 3 };
   lay(
     b,
-    mastiffSkin,
+    cobraSkin,
     (x, _, up) =>
       x > 21.4
         ? pitch
@@ -662,17 +662,17 @@ function ship(b: HullBuilder, openBays: boolean) {
 /** How far out the skin stands at a station and a height above the waterline. */
 function edgeAt(x: number, up: number) {
   let low = 0,
-    high = mastiffSkin.half(x);
+    high = cobraSkin.half(x);
   // Walk in from the edge to the first place that is high enough.
   for (let y = high; y > 0; y -= 0.05)
-    if (mastiffSkin.z(x, y, 1) >= up) {
+    if (cobraSkin.z(x, y, 1) >= up) {
       low = y;
       break;
     }
   high = low + 0.05;
   for (let i = 0; i < 12; i++) {
     const mid = (low + high) / 2;
-    if (mastiffSkin.z(x, mid, 1) >= up) low = mid;
+    if (cobraSkin.z(x, mid, 1) >= up) low = mid;
     else high = mid;
   }
   return low;

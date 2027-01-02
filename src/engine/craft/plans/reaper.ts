@@ -1,12 +1,12 @@
 import { pair } from '../pair';
 import type { CraftPlan } from '../types';
 
-// Starhood's own design. See docs/craft/others.md.
+// The name is from the books, the design is Starhood's own. See docs/craft/others.md.
 export const reaper: CraftPlan = {
-  name: 'Drover',
+  name: 'Reaper',
   faction: 'EDF',
   kind: 'Multirole jump craft',
-  role: 'Two hulls with a pod in the open between them. Change the pod and she scouts, strikes or lands twelve soldiers.',
+  role: 'Two hulls with a pod in the open between them. Change the pod and she scouts, strikes or lands twelve soldiers. No drawing of her is known: this shape is our own.',
   color: 0xa8ffb0,
   metres: 28,
   basis: 'ours',

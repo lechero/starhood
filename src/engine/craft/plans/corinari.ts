@@ -2,16 +2,21 @@ import { lengthM } from '../../aurora/airframes';
 import { pair } from '../pair';
 import type { CraftPlan } from '../types';
 
-// Starhood's own design, flown by the Corinari. See docs/craft/others.md.
+// The author has drawn her. This shape is Starhood's own: see docs/craft/others.md.
 export const corinari: CraftPlan = {
-  name: 'Halberd',
+  name: 'Corinari',
   faction: 'Corinair',
   kind: 'Strike fighter',
-  role: 'The axe of the Corinari wing. Forward-swept wings end in bladed gun pods, and two bays in line run down her keel.',
+  role: 'Forward-swept wings end in bladed gun pods, and two weapons bays in line run down her keel. The author has drawn his Corinari fighter; this shape is our own.',
   color: 0xff946a,
   metres: lengthM.corinari,
   basis: 'ours',
-  sources: [],
+  sources: [
+    {
+      title: 'The author’s drawing of the Corinari fighter',
+      url: 'https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg',
+    },
+  ],
   mesh: 14.315,
   guns: pair(3.37, 0, 0.08, 4),
   weapon: {

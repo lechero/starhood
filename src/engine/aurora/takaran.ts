@@ -26,8 +26,8 @@ import { gunLength } from '../gun-points';
 import { black, HullBuilder, ice, navy, red, silver, slate, steel } from './mesh';
 import { block, body, coarse, level, wing } from './surfaces';
 
-// The Rapier, the interceptor that the Takaran wing flies. She is Starhood's
-// own design: a blade. Needle, body, engines and wing are one skin, and its
+// The Takaran, an interceptor. The name is from the books and the shape is
+// Starhood's own: a blade. Needle, body, engines and wing are one skin, and its
 // edge runs from the nose to the wing tip in a single curve. She breathes
 // over her back, carries a lance in the root of each wing, and stands on one
 // swept fin. The engines, the guns and the catapult shoes stand where
@@ -39,7 +39,7 @@ const indigo = 0x3d4684,
   rose = 0xd4567c;
 
 /** Her skin: the needle, the two engines, the spine and the wing. */
-export const rapierSkin = blended(
+export const takaranSkin = blended(
   [
     {
       crown: 2.2,
@@ -126,7 +126,7 @@ const pit: Cockpit = {
   spine: true,
 };
 
-/** The Rapier. A parked row asks for a coarser build: see surfaces.ts. */
+/** The Takaran fighter. A parked row asks for a coarser build: see surfaces.ts. */
 export function takaranGeometry(detail = 1, openBays = false) {
   return coarse(detail, () => airframe(openBays));
 }
@@ -134,12 +134,12 @@ export function takaranGeometry(detail = 1, openBays = false) {
 function airframe(openBays: boolean) {
   const b = new HullBuilder(),
     fine = level() >= 0.6;
-  const { z, half } = rapierSkin,
+  const { z, half } = takaranSkin,
     top = { z },
     belly = { z, face: -1 as const };
   lay(
     b,
-    rapierSkin,
+    takaranSkin,
     (x, _, up) => (x > 5.9 ? (x > 7.2 ? steel : platinum) : x > 5.78 ? mint : up ? indigo : platinum),
     {
       n: 128,

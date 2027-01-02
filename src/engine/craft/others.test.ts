@@ -5,12 +5,12 @@ import { HullBuilder } from '../aurora/mesh';
 import { makeCapital } from '../capital-model';
 import { craft } from '../capital-table';
 import { craftGeometry } from './hulls';
-import { droverPod, podLatches, podSeat } from './hulls/reaper';
+import { reaperPod, podLatches, podSeat } from './hulls/reaper';
 import { craftPlans } from './plans';
 import type { WeaponBay } from './types';
 
-// The four craft of docs/craft/others.md. No drawing stands behind them, so
-// these are the promises the designs make, and not a comparison with a sheet.
+// The four craft of docs/craft/others.md. No drawing stands behind their hulls,
+// so these are the promises the designs make, and not a comparison with a sheet.
 const ids = ['corinari', 'takaran', 'reaper', 'cobra'] as const;
 const skin = new MeshBasicMaterial({ side: DoubleSide });
 
@@ -50,10 +50,10 @@ describe.each(ids)('%s', (id) => {
     }
   });
 
-  it('goes by our own name and claims no drawing', () => {
-    expect(plan.name.toLowerCase()).not.toBe(id);
+  it('goes by her name in the books and says that the shape is ours', () => {
+    expect(plan.name.toLowerCase()).toBe(id);
     expect(plan.basis).toBe('ours');
-    expect(plan.sources).toEqual([]);
+    expect(plan.role).toContain('this shape is our own');
   });
 });
 
@@ -80,9 +80,9 @@ it('tells the four apart by their plan view alone', () => {
   );
 });
 
-it('keeps the pod of the Drover a piece of its own, clear of both hulls', () => {
+it('keeps the pod of the Reaper a piece of its own, clear of both hulls', () => {
   const b = new HullBuilder();
-  droverPod(b);
+  reaperPod(b);
   const pod = b.geometry();
   pod.computeBoundingBox();
   const { min, max } = pod.boundingBox!;
@@ -95,7 +95,7 @@ it('keeps the pod of the Drover a piece of its own, clear of both hulls', () => 
   expect(min.y).toBeGreaterThan(-inner);
 });
 
-it('keeps the Mastiff between the fighters and the scout', () => {
+it('keeps the Cobra between the fighters and the scout', () => {
   const { cobra, ...rest } = Object.fromEntries(ids.map((id) => [id, craftPlans[id].metres]));
   expect(cobra).toBeGreaterThan(Math.max(...Object.values(rest)) * 2);
   // The author puts a gunship under a scout.

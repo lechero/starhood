@@ -2,12 +2,12 @@ import { lengthM } from '../../aurora/airframes';
 import { pair } from '../pair';
 import type { CraftPlan } from '../types';
 
-// Starhood's own design, flown by the Takaran wing. See docs/craft/others.md.
+// The name is from the books, the design is Starhood's own. See docs/craft/others.md.
 export const takaran: CraftPlan = {
-  name: 'Rapier',
+  name: 'Takaran',
   faction: 'Ta’Akar',
   kind: 'Interceptor',
-  role: 'The blade of the Takaran wing. One curve runs from her needle nose to her wing tips, with a lance in the root of each wing.',
+  role: 'One curve runs from her needle nose to her wing tips, with a lance in the root of each wing and a weapons bay under the keel. No drawing of her is known: this shape is our own.',
   color: 0x76fff1,
   metres: lengthM.takaran,
   basis: 'ours',

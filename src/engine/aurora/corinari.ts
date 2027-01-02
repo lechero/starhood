@@ -26,8 +26,8 @@ import { gunLength } from '../gun-points';
 import { black, HullBuilder, ice, navy, red, silver, slate, steel } from './mesh';
 import { block, body, coarse, foil, level, spin, wing, type Rib } from './surfaces';
 
-// The Halberd, the strike fighter that the Corinari wing flies. She is
-// Starhood's own design: an axe. The haft is a flat-nosed fuselage that
+// The Corinari, the strike fighter of Aurora's allies from Corinair. The name
+// is from the books and the shape is Starhood's own: an axe. The haft is a flat-nosed fuselage that
 // spreads into one skin with the engines. Her wings sweep forward to two gun
 // pods, and each pod stands between an upper and a lower blade. The engines,
 // the guns and the catapult shoes stand where Aurora's tubes expect them.
@@ -38,7 +38,7 @@ const bone = 0xd9d2c0,
   ember = 0x9c3d1c;
 
 /** Her skin: the fuselage, the two engines, the spine and the shoulders that join them. */
-export const halberdSkin = blended([
+export const corinariSkin = blended([
   {
     crown: 2.3,
     belly: 4.4,
@@ -124,7 +124,7 @@ const podKnots = [
   [2.9, 0.34, 0.42, -0.27],
 ];
 
-/** The Halberd. A parked row asks for a coarser build: see surfaces.ts. */
+/** The Corinari fighter. A parked row asks for a coarser build: see surfaces.ts. */
 export function corinariGeometry(detail = 1, openBays = false) {
   return coarse(detail, () => airframe(openBays));
 }
@@ -132,9 +132,9 @@ export function corinariGeometry(detail = 1, openBays = false) {
 function airframe(openBays: boolean) {
   const b = new HullBuilder(),
     fine = level() >= 0.6;
-  const top = { z: halberdSkin.z },
-    belly = { z: halberdSkin.z, face: -1 as const };
-  lay(b, halberdSkin, (x, _, up) => (x > 6.9 ? marigold : x > 6.78 ? coal : up ? bone : x > 5.2 ? ash : coal), {
+  const top = { z: corinariSkin.z },
+    belly = { z: corinariSkin.z, face: -1 as const };
+  lay(b, corinariSkin, (x, _, up) => (x > 6.9 ? marigold : x > 6.78 ? coal : up ? bone : x > 5.2 ? ash : coal), {
     n: 120,
     step: 0.22,
     at: [5.2, 6.78, 6.9],
@@ -292,7 +292,7 @@ function airframe(openBays: boolean) {
   // Louvres over the reactor, along the spine.
   for (let i = 0; i < 5; i++) {
     const x = -2.1 - i * 0.42;
-    block(b, x, 0, halberdSkin.z(x, 0, 1) + 0.01, 0.2, 0.54, 0.1, i % 2 ? steel : slate, { n: 8 });
+    block(b, x, 0, corinariSkin.z(x, 0, 1) + 0.01, 0.2, 0.54, 0.1, i % 2 ? steel : slate, { n: 8 });
   }
   lamp(b, [-0.35, 0, 1.46], 0.2, 0.13, 0.12, ice, 1.3);
   // The tail between the engines: a faired boom with the fuel port and a white lamp.
@@ -459,8 +459,8 @@ function airframe(openBays: boolean) {
     lamp(b, [-5.5, s * 2.76, 2.76], 0.34, 0.07, 0.07, ice, 1.5);
 
     // Turning jets stand where their flares are drawn.
-    jet(b, [-2.5, y, halberdSkin.z(-2.5, y, 1)], 'z', 1);
-    jet(b, [-2.16, y, halberdSkin.z(-2.16, y, -1)], 'z', -1);
+    jet(b, [-2.5, y, corinariSkin.z(-2.5, y, 1)], 'z', 1);
+    jet(b, [-2.16, y, corinariSkin.z(-2.16, y, -1)], 'z', -1);
     jet(b, [-1.55, s * 2.98, 0.16], 'y', s, 0.09);
     jet(b, [3.54, s * 0.8, -0.16], 'x', 1, 0.09);
     block(b, 3.3, s * 0.78, -0.16, 0.44, 0.2, 0.2, coal, { n: 8 });

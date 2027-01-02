@@ -28,8 +28,8 @@ import {
 import { reaper as plan } from '../plans/reaper';
 import type { HullOptions } from '../types';
 
-// The Drover, a jump craft that carries her work between two hulls. She is
-// Starhood's own design. A cab for two stands ahead, a hull with an engine
+// The Reaper, a jump craft that carries her work between two hulls. The name
+// is from the books and the shape is Starhood's own. A cab for two stands ahead, a hull with an engine
 // and a deep bay runs aft from each of its shoulders, and a tail on two fins
 // ties them together behind. The pod hangs in the open between them on four
 // latches. It is built by itself, so another pod can take its place.
@@ -42,7 +42,7 @@ const moss = 0x55654f,
 
 const HULL = 2.45;
 /** Her cab, with the shoulders that the two hulls grow out of. */
-export const droverCab = blended(
+export const reaperCab = blended(
   [
     {
       crown: 2.6,
@@ -75,7 +75,7 @@ export const droverCab = blended(
   3.6,
 );
 /** One of the two hulls, drawn about its own middle line. */
-export const droverHull = blended([
+export const reaperHull = blended([
   {
     crown: 2.5,
     belly: 5,
@@ -119,7 +119,7 @@ export const podSeat = { aft: -5, fore: 2.3, half: 1.2, top: 1.05, bottom: -1.5 
 export const podLatches: Vec3[] = [1.2, -4.1].flatMap((x) => sides.map((s): Vec3 => [x, s * 1.28, 0.42]));
 
 /** The pod she is drawn with: a cabin for twelve, with a ramp at the after end. */
-export function droverPod(b: HullBuilder) {
+export function reaperPod(b: HullBuilder) {
   const { aft, fore, half, top, bottom } = podSeat;
   const pod = blended([
     {
@@ -198,20 +198,20 @@ export function droverPod(b: HullBuilder) {
   lamp(b, [aft - 0.06, 0, 0.64], 0.08, 0.5, 0.07, 0xfff0c8, 1.4);
 }
 
-/** The Drover with her pod. */
+/** The Reaper with her pod. */
 export const reaperGeometry = ({ detail = 1, openBays = false }: HullOptions = {}) =>
   coarse(detail, () => {
     const b = new HullBuilder();
     frame(b, openBays);
-    droverPod(b);
+    reaperPod(b);
     return b.geometry();
   });
 
 function frame(b: HullBuilder, openBays: boolean) {
   const fine = level() >= 0.6;
-  const top: On = { z: droverCab.z },
-    belly: On = { z: droverCab.z, face: -1 };
-  lay(b, droverCab, (x, _, up) => (x > 8.9 ? pine : x > 8.76 ? signal : up ? moss : bone), {
+  const top: On = { z: reaperCab.z },
+    belly: On = { z: reaperCab.z, face: -1 };
+  lay(b, reaperCab, (x, _, up) => (x > 8.9 ? pine : x > 8.76 ? signal : up ? moss : bone), {
     n: 100,
     step: 0.26,
     at: [8.76, 8.9],
@@ -219,7 +219,7 @@ function frame(b: HullBuilder, openBays: boolean) {
     fore: pine,
   });
   for (const s of sides)
-    lay(b, droverHull, (x, _, up) => (x < -6.5 ? steel : x < -6.36 ? signal : up ? moss : bone), {
+    lay(b, reaperHull, (x, _, up) => (x < -6.5 ? steel : x < -6.36 ? signal : up ? moss : bone), {
       n: 48,
       step: 0.34,
       at: [-6.5, -6.36],
@@ -324,7 +324,7 @@ function frame(b: HullBuilder, openBays: boolean) {
     block(b, x, y, z, l, w, 0.12, slate, { n: 16, round: 5, bevel: 0.04 });
     for (let i = -2; i <= 2; i++) b.box(x + (i * l) / 6, y, z - 0.066, 0.05, w * 0.8, 0.02, black);
   };
-  foot([6.5, 0, droverCab.z(6.5, 0, -1)], 1, 0.6);
+  foot([6.5, 0, reaperCab.z(6.5, 0, -1)], 1, 0.6);
 
   // The bar behind the pod, and the tail: two fins with a plane across their tips.
   wing(
@@ -363,8 +363,8 @@ function frame(b: HullBuilder, openBays: boolean) {
 
   for (const s of sides) {
     const y = s * HULL,
-      hull: On = { z: moved(droverHull, y) },
-      keel: On = { z: moved(droverHull, y), face: -1 };
+      hull: On = { z: moved(reaperHull, y) },
+      keel: On = { z: moved(reaperHull, y), face: -1 };
     const at = (x: number, out: number): [number, number] => [x, y + s * out];
     // Hull markings: a pale band, plates, hatches and her number.
     decal(b, hull, [at(0.9, -0.74), at(1.5, -0.74), at(0.9, 0.84), at(0.3, 0.84)], bone);
@@ -378,13 +378,13 @@ function frame(b: HullBuilder, openBays: boolean) {
     numerals(b, hull, '34', at(-3.45, 0.3), 0.6, s, bone);
     for (const x of [-7.2, -6.98, -6.76])
       decal(b, hull, [at(x, -0.46), at(x + 0.1, -0.46), at(x + 0.1, 0.46), at(x, 0.46)], black, { lift: 0.018 });
-    foot([-5.7, y, droverHull.z(-5.7, 0, -1)], 1.1, 0.7);
+    foot([-5.7, y, reaperHull.z(-5.7, 0, -1)], 1.1, 0.7);
 
     // The jump field stands on a row of small domes along each hull.
     for (const x of [-4.95, -3, -1, 0.5])
       spin(
         b,
-        [x, y - s * 0.78, droverHull.z(x, 0.78, 1) - 0.02],
+        [x, y - s * 0.78, reaperHull.z(x, 0.78, 1) - 0.02],
         [
           [0.15, 0],
           [0.15, 0.05],
@@ -492,8 +492,8 @@ function frame(b: HullBuilder, openBays: boolean) {
       barrel(b, [6.6, s * o, -0.26], gunLength, 0.088, { band: signal, sleeve: pine, n: 12 });
 
     // Turning jets, in fours, at the corners.
-    jet(b, [5.9, s * 0.5, droverCab.z(5.9, 0.5, -1)], 'z', -1, 0.12);
-    for (const x of [-6.1, -5.2]) jet(b, [x, y - s * 0.62, droverHull.z(x, 0.62, 1)], 'z', 1, 0.1);
+    jet(b, [5.9, s * 0.5, reaperCab.z(5.9, 0.5, -1)], 'z', -1, 0.12);
+    for (const x of [-6.1, -5.2]) jet(b, [x, y - s * 0.62, reaperHull.z(x, 0.62, 1)], 'z', 1, 0.1);
     jet(b, [-5.9, s * 3.5, 0], 'y', s, 0.12);
     lamp(b, [7.9, s * 1.17, 0.06], 0.7, 0.06, 0.07, ice, 1.1);
     lamp(b, [-2, s * 1.34, 0.72], 2.2, 0.05, 0.06, ice, fine ? 1 : 1.4);

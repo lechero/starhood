@@ -4,7 +4,7 @@ import { block, level, spin, type P2, type Turn } from '../aurora/surfaces';
 import { ease, stops } from '../jung/kit';
 import type { WeaponBay } from './types';
 
-// The fine parts of the Halberd, the Rapier, the Drover and the Mastiff: skins
+// The fine parts of the Corinari, the Takaran, the Reaper and the Cobra: skins
 // that blend several bodies into one surface, markings that follow a skin,
 // cockpits you can look into, ducts, nozzles and turrets. +X is forward, +Y
 // port and +Z up. docs/craft/others.md says what each craft makes of them.
