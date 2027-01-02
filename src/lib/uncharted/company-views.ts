@@ -9,6 +9,7 @@ import { BEST, loadKinds, sums, type Bay, type BayId, type Line, type Load, type
 import { goodsNames, ownPods, sellsHere } from './goods';
 import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
 import { working, type OldShip } from './old-hulls';
+import { isLiner } from './passengers';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
 import { goodsIn } from './rooms';
@@ -77,7 +78,7 @@ export const charterSteps = (game: Game) => [
 // ── The account ────────────────────────────────────────────────────────
 
 export const sumNames: Record<Sum, string> = {
-  sold: 'Cargo sold', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
+  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
 };
 export interface WeekBar {
   n: number;
@@ -169,25 +170,27 @@ export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) =
 export const loadsWords = (loads: readonly Load[]) => loads.map((load) => (load === 'ring' ? 'for the Ring' : loadName(load).toLowerCase())).join(', ');
 const loadNames: Record<(typeof loadKinds)[number], string> = { needs: 'What our bases need', ring: 'For the Ring', makes: 'What the base can spare', trade: 'What pays more further on' };
 export const loadName = (load: Load) => loadNames[load as keyof typeof loadNames] ?? goodsNames[load as GoodsId];
-/** A stop as it is first put down: with what a line usually loads there. */
-export const newStop = (at: string): Stop => ({ at, loads: at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
-/** Where a stop can be: our bases, the ports we know, and the rest of them. */
-export function placesFor(game: Game) {
+/** A stop as it is first put down: with what a line usually loads there. A liner loads nothing, people walk. */
+export const newStop = (at: string, ship?: Pick<OldShip, 'use'>): Stop => ({ at, loads: ship && isLiner(ship) ? [] : at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
+/** Where a stop can be: our bases, the ports we know, and the rest of them. A liner has the ports. */
+export function placesFor(game: Game, ship?: Pick<OldShip, 'use'>) {
   const known = new Set<string>(game.tally.visited), port = (at: (typeof townIds)[number]) => ({ at: at as string, name: towns[at].name });
+  const liner = !!ship && isLiner(ship);
   return [
-    { name: 'Our bases', places: basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
-    { name: 'Ports we know', places: [{ at: BEST as string, name: 'The best port on the day' }, ...townIds.filter((t) => known.has(t)).map(port)] },
+    { name: 'Our bases', places: liner ? [] : basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
+    { name: 'Ports we know', places: [...(liner ? [] : [{ at: BEST as string, name: 'The best port on the day' }]), ...townIds.filter((t) => known.has(t)).map(port)] },
     { name: 'Other ports', places: townIds.filter((t) => !known.has(t)).map(port) },
   ].filter((group) => group.places.length);
 }
 /** A loop to begin with on an empty table: the port she lies at or the one we know best, and the base that stands first. */
-export function firstLoop(game: Game): Stop[] {
-  const port = game.tally.visited.at(-1) ?? RING_TOWN, base = basesOf(game)[0]?.site;
+export function firstLoop(game: Game, ship?: Pick<OldShip, 'use'>): Stop[] {
+  const port = game.tally.visited.at(-1) ?? RING_TOWN, base = ship && isLiner(ship) ? undefined : basesOf(game)[0]?.site;
   const other = base ?? game.tally.visited.find((t) => t !== port) ?? (port === RING_TOWN ? 'shackleton' : RING_TOWN);
-  return [newStop(port), newStop(other)];
+  return [newStop(port, ship), newStop(other, ship)];
 }
 /** What she can be told to load at one stop of a loop. What is ordered already stays on the list. */
 export function loadsFor(game: Game, ship: Pick<OldShip, 'hull' | 'use'>, stops: readonly Stop[], i: number): Load[] {
+  if (isLiner(ship)) return [];
   const stop = stops[i], town = asTown(stop.at), list: Load[] = [];
   if (town || stop.at === BEST) {
     if (stops.some((s) => s.at !== BEST && !asTown(s.at))) list.push('needs');
@@ -206,7 +209,7 @@ export function loadsFor(game: Game, ship: Pick<OldShip, 'hull' | 'use'>, stops:
 export const withLoad = (stop: Stop, load: Load): Stop => ({ ...stop, loads: stop.loads.includes(load) ? stop.loads.filter((l) => l !== load) : [...stop.loads, load] });
 
 /** Loops to look at for a ship. A worker reckons them, so they may be more than `suggestLines` looks at. */
-export const loopsToTry = (game: Game, most = 48) => ideas(game).slice(0, most);
+export const loopsToTry = (game: Game, most = 48, ship?: Pick<OldShip, 'use'>) => ideas(game, ship).slice(0, most);
 /** The best few once they are reckoned, as `suggestLines` picks them. */
 export const bestPlans = (tried: readonly Stop[][], said: readonly (Forecast | undefined)[], count = 3): Plan[] =>
   tried.flatMap((stops, i) => (said[i] && said[i].perDay > 0 ? [{ stops, said: said[i] }] : [])).sort(bySoon).slice(0, count);

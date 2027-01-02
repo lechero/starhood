@@ -8,7 +8,7 @@ import { bestPlans, firstLoop, fleetOf, liesAt, loadsWords, loopOf, loopsToTry, 
 import { aboard, cargoWords, carries, ESCORT, shipOf } from '~/lib/uncharted/lines';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
-import { cr, daysOf } from '~/lib/uncharted/types';
+import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
 import { bringUp, Sure } from './CompanyKeys';
 import { Icon } from './icons';
@@ -17,6 +17,7 @@ import { createPlanner } from './line-plans';
 import { LineLoop } from './LineLoop';
 import { usePlay } from './play';
 import { showPart } from './RingMenu';
+import { hallWord, isLiner } from '~/lib/uncharted/passengers';
 import { Refits } from './Refits';
 import type { PageProps } from './ShipPages';
 import { ShipTrim } from './ShipTrim';
@@ -76,10 +77,10 @@ function ShipCard(props: Omit<PageProps, 'open'> & { id: string; open: boolean; 
       return (
         <article class="uc-supply uc-co-card" data-part={props.id} data-open={props.open && can()} data-state={state()} data-laid={!!line()?.laid}>
           <button class="uc-co-head" disabled={!can()} aria-expanded={can() ? (props.open ? 'true' : 'false') : undefined} onClick={() => props.turn()}>
-            <img src={hullPicture(ship().hull, state() === 'busy' ? undefined : ship().use)} alt="" />
+            <img src={hullPicture(ship().hull, state() === 'busy' && !ship().refit?.until ? undefined : ship().use)} alt="" />
             <span>
               <strong>{ship().name}</strong>
-              <small>{hullName(ship())}{can() ? ' · ' + carries(ship()) + ' pods' : ship().use ? ' · ' + uses[ship().use!].name : ''}</small>
+              <small>{hullName(ship())}{can() ? ' · ' + carries(ship()) + (isLiner(ship()) ? ' berths' : ' pods') : ship().use ? ' · ' + uses[ship().use!].name : ''}</small>
               <em>{word()}</em>
             </span>
             <Show when={can()}>
@@ -118,7 +119,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
       <Show when={!table()} fallback={<LineEditor game={game} ship={props.ship} from={table()!} run={props.run} done={() => edit(undefined)} />}>
         <LineLoop stops={loop().stops} at={loop().at} state={loop().state} label={props.ship.name + '. ' + loop().text + '. Her stops: ' + stopNames(game(), props.line.stops).join(', ') + '.'} />
         <dl class="uc-co-facts">
-          <div data-wide><dt>Aboard, {aboard(props.line)} of {carries(props.ship)} pods</dt><dd>{cargoWords(props.line)}</dd></div>
+          <div data-wide><dt>Aboard, {isLiner(props.ship) ? (props.line.guests?.n ?? 0) + ' of ' + carries(props.ship) + ' berths' : aboard(props.line) + ' of ' + carries(props.ship) + ' pods'}</dt><dd>{cargoWords(props.line)}</dd></div>
           <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={signOf(last().cr)}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
           <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
@@ -126,7 +127,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
         <Refits game={game} ship={props.ship} stops={props.line.stops} run={props.run} />
         <ol class="uc-co-stops" aria-label="Her stops">
           <For each={props.line.stops} keyed={false}>{(stop, i) =>
-            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + loadsWords(stop().loads) : 'Loads nothing'}</small></span></li>
+            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{isLiner(props.ship) ? hallWord(game(), stop().at as TownId) : stop().loads.length ? 'Loads: ' + loadsWords(stop().loads) : 'Loads nothing'}</small></span></li>
           }</For>
         </ol>
         <div class="uc-co-orders">
@@ -137,7 +138,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
           <button class="uc-counter-action" aria-pressed={props.line.escort ? 'true' : 'false'} onClick={() => { const ship = id(), on = !props.line.escort; props.run((game) => escortLine(game, ship, on)); }}>
             <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : cr(ESCORT) + ' a day, and nobody raids her'}</small></span>
           </button>
-          <Sure label="Take her off the line" icon="docking" ask={aboard(props.line) ? 'Her cargo goes for half.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
+          <Sure label="Take her off the line" icon="docking" ask={aboard(props.line) ? 'Her cargo goes for half.' : props.line.guests ? 'Her passengers will not pay.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
         </div>
       </Show>
     </>
@@ -153,7 +154,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
   const planner = createPlanner();
   // Reckoned once, when her card is opened. The clock does not ask again.
   onSettled(() => {
-    const now = game(), lists = loopsToTry(now);
+    const now = game(), lists = loopsToTry(now, undefined, props.ship);
     if (!lineHold(now, props.ship.id)) planner.reckon(now, props.ship.id, lists, (said) => setPlans(bestPlans(lists, said)));
     return () => planner.stop();
   });
@@ -174,7 +175,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
         }</Show>
         <ShipTrim ship={props.ship} />
         <Refits game={game} ship={props.ship} stops={plans()?.[0]?.stops} run={props.run} />
-        <button class="uc-counter-action" data-quiet onClick={() => edit(plans()?.[0]?.stops ?? firstLoop(game()))}><Icon name="lines" size={17} />Another line</button>
+        <button class="uc-counter-action" data-quiet onClick={() => edit(plans()?.[0]?.stops ?? firstLoop(game(), props.ship))}><Icon name="lines" size={17} />Another line</button>
       </Show>
     </Show>
   );

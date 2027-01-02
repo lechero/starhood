@@ -1,5 +1,5 @@
 import type { HullId } from './old-hulls';
-import type { GoodsId } from './types';
+import type { GoodsId, TownId } from './types';
 
 // What the save keeps of the company: its account, its ships on lines, the
 // galleries of its bases and the order book of the Ring. Only shapes here, so
@@ -32,6 +32,8 @@ export interface Cargo {
   /** The port it was bought at, which does not get it back. */
   from?: string;
 }
+/** Who is aboard a liner, and what each of them pays at the end of the trip. */
+export interface Guests { n: number; fare: number }
 export interface Line {
   /** The old ship that flies it. */
   ship: string;
@@ -44,6 +46,7 @@ export interface Line {
   from: string;
   left: number;
   cargo: Cargo[];
+  guests?: Guests;
   /** What this trip costs. Her crew and the fuel are paid when she comes in. */
   bill?: { wages: number; fuel: number };
   since: number;
@@ -92,7 +95,7 @@ export interface Gallery {
 
 // ── The company ────────────────────────────────────────────────────────
 
-export const sums = ['sold', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
+export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
 export type Sum = (typeof sums)[number];
 export interface Week extends Partial<Record<Sum, number>> {
   n: number;
@@ -113,6 +116,8 @@ export interface Company {
   /** The newest last, a dozen kept. */
   weeks: Week[];
   news: News[];
+  /** For each port a liner of ours has called at, when its departure hall would have been empty. */
+  halls?: Partial<Record<TownId, number>>;
   /** Pods of our own make that were sold, and people who moved in. */
   made: number;
 }

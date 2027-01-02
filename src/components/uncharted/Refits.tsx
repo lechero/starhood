@@ -63,7 +63,7 @@ export function Refits(props: { game: () => Game; ship: OldShip; stops?: Stop[];
       <Show when={picked()}>{(slot) =>
         <Show when={offer()} fallback={<p class="uc-hint">{stepIn(props.ship, slot())?.name}. There is nothing better to be had for her {slots[slot()].name.toLowerCase()}.</p>}>{(offer) =>
           <div class="uc-co-step" aria-live="polite">
-            <header><strong>{offer().step.name}</strong><small>{offer().step.word}</small></header>
+            <div class="uc-co-what"><b>{offer().step.name}</b><small>{offer().step.word}</small></div>
             <Show when={!now()}>
               <dl class="uc-co-trim">
                 <For each={facts()} keyed={(fact) => fact.name}>{(fact) => <div><dt>{fact().name}</dt><dd><Show when={fact().was}><s>{fact().was}</s> </Show>{fact().text}</dd></div>}</For>

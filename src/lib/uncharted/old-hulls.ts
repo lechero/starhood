@@ -36,6 +36,8 @@ export interface HullClass {
   uses: UseId[];
   /** How she flies a line. Left out: she stays where she is put. */
   trim?: Trim;
+  /** Berths, where she takes people and there are fewer of them than pods. */
+  berths?: number;
   /** Only what can lie in the open. */
   bulk?: boolean;
   /** What she is good for, in a line. */
@@ -125,6 +127,7 @@ export const hullClasses: Record<HullId, HullClass> = {
     price: 3_600,
     uses: ['freighter', 'liner'],
     trim: { pods: 50, pace: 2.2, wage: 13, fuel: 1.2, turn: 0.5 },
+    berths: 22,
     suits: 'Little of it, dear, and there by Tuesday.',
     lore: [
       'She outran every customs boat but one. That one had a better lunch.',

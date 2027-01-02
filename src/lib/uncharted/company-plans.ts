@@ -4,7 +4,9 @@ import { lineOf } from './company-books';
 import { settleCompany } from './company-clock';
 import { BEST, type Line, type Stop } from './company-types';
 import { asTown, firstStop, sail, shipOf, worldAt } from './lines';
+import type { OldShip } from './old-hulls';
 import { isDeep } from './outposts';
+import { isLiner } from './passengers';
 import { hasRoom } from './rooms';
 import { DAY, type Game, type TownId } from './types';
 
@@ -27,7 +29,7 @@ const NOTHING: Forecast = { days: 0, cr: 0, perDay: 0, loops: 0, there: 0 };
 /** A line from today, with the other ships on theirs and no raiders on it. `funds` is what the account holds to buy with. */
 export function forecast(game: Game, id: string, stops: Stop[], funds = game.company?.account ?? 0): Forecast {
   const ship = shipOf(game, id);
-  if (!ship || !game.company || stopsHold(game, stops)) return NOTHING;
+  if (!ship || !game.company || stopsHold(game, stops, ship)) return NOTHING;
   const old = lineOf(game, id), from = old?.to ?? ship.berth ?? ship.works;
   const line: Line = { ship: id, stops, next: -1, to: from, due: game.at, from, left: game.at, cargo: [], since: game.at, loops: 0, sum: 0, began: game.at };
   const others = game.company.lines.filter((l) => l.ship !== id), called = new Set([...stops, ...others.flatMap((l) => l.stops)].map((s) => s.at));
@@ -59,11 +61,12 @@ export interface Plan { stops: Stop[]; said: Forecast }
 const SEASON = 180;
 const season = ({ perDay, there }: Forecast) => perDay * Math.max(0.1, 1 - there / SEASON);
 export const bySoon = (a: Plan, b: Plan) => season(b.said) - season(a.said);
-/** Loops worth looking at for a ship: every base with the ports we know, and the ports among themselves. */
-export function ideas(game: Game): Stop[][] {
+/** Loops worth looking at for a ship: every base with the ports we know, and the ports among themselves. For a liner only those. */
+export function ideas(game: Game, ship?: Pick<OldShip, 'use'>): Stop[][] {
   const ports = game.tally.visited, bases = game.deeds.filter((d) => d.outpost && !d.outpost.tug && (leftIn(game, d) > 0 || isDeep(game, d)));
   const port = (at: TownId | typeof BEST): Stop => ({ at, loads: ['needs', 'trade'] });
   const list: Stop[][] = [];
+  if (ship && isLiner(ship)) return ports.flatMap((a, i) => ports.slice(i + 1).map((b): Stop[] => [{ at: a, loads: [] }, { at: b, loads: [] }]));
   for (const base of bases) {
     const load: Stop = { at: base.site, loads: ['ring', 'makes'] };
     for (const at of ports) list.push([port(at), load]);
@@ -74,7 +77,7 @@ export function ideas(game: Game): Stop[][] {
 }
 /** The best few of them today. `most` keeps a page from thinking for too long. */
 export function suggestLines(game: Game, id: string, count = 3, most = 24): Plan[] {
-  return ideas(game).slice(0, most).map((stops) => ({ stops, said: forecast(game, id, stops) })).filter((p) => p.said.perDay > 0)
+  return ideas(game, shipOf(game, id)).slice(0, most).map((stops) => ({ stops, said: forecast(game, id, stops) })).filter((p) => p.said.perDay > 0)
     .sort(bySoon).slice(0, count);
 }
 export const portsOf = (stops: Stop[]) => stops.flatMap((s) => asTown(s.at) ?? []);

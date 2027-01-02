@@ -1,7 +1,8 @@
 import { baseName, lacking } from './bays';
 import { alerts, buyVi, charterHold, CHARTER, rankOf, register, startLine, transfer, VI, viForSale } from './company';
 import { suggestLines } from './company-plans';
-import { canFly, freeShips } from './lines';
+import { freeShips, hauls } from './lines';
+import { isLiner } from './passengers';
 import { kitPods } from './rooms';
 import { nextOrder } from './story';
 import { cr, no, type Did, type Game } from './types';
@@ -33,15 +34,17 @@ export function companyStep(game: Game): CompanyStep | undefined {
   const thin = Math.min(4_000, Math.max(AWAY, c.account / 10));
   if (game.call && game.purse - game.owed < thin && c.account >= AWAY)
     return { page: 'company', move: 'draw', label: 'Draw some out', text: 'The purse is thin, Captain, and the company has ' + cr(c.account) + '. Let’s draw some out before we leave.' };
-  const ships = (game.oldShips ?? []).some(canFly);
+  const ships = (game.oldShips ?? []).some(hauls);
   if (!ships && viForSale(game) && game.call?.town === 'occator' && game.purse + Math.min(c.account, FIRST) >= VI.price + AWAY + FIRST)
     return { page: 'company', move: 'vi', label: 'Meet ' + VI.name, text: VI.name + ' is still for sale, at ' + cr(VI.price) + '. She has carried ore longer than I have counted it.' };
-  const free = freeShips(game)[0];
+  const idle = freeShips(game), free = idle.find(hauls), liner = idle.find(isLiner);
   if (free && !c.lines.length && c.account < FIRST)
     return game.call && game.purse >= AWAY + FIRST
       ? { page: 'company', move: 'fund', label: 'Pay in', text: free.name + ' buys her cargo from the company’s account, and there’s ' + cr(Math.max(0, c.account)) + ' in it. Let’s pay in ' + cr(FIRST) + ' to start her off.' } : undefined;
   if (free && c.lines.length < rankOf(game).lines)
     return { page: 'lines', move: 'line', about: free.id, label: 'Give her a line', text: free.name + ' has nowhere to be. Give her a line, and she earns while we’re elsewhere. I’ve worked out a few loops.' };
+  if (liner && c.lines.length && c.lines.length < rankOf(game).lines)
+    return { page: 'lines', move: 'line', about: liner.id, label: 'Give her a line', text: liner.name + ' shows people the view and brings them back. There are halls full of them who would rather arrive somewhere.' };
   const [worst] = alerts(game).filter((a) => a.kind !== 'ship' || a.id.startsWith('laid/'));
   if (worst) {
     if (worst.kind === 'money') return game.call && game.purse > KEEP * 2 ? { page: 'company', label: 'Pay in', text: worst.text } : undefined;

@@ -4,6 +4,8 @@ import { siteOf } from './claims';
 import { papersFor } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
+import { carries } from './lines';
+import { isLiner } from './passengers';
 import { riskFor, slots, trimOf } from './refits';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, DAY, daysOf, did, no, roll, type Did, type Game, type TownId } from './types';
@@ -160,13 +162,13 @@ export function plans(ship: Pick<OldShip, 'hull' | 'sound'>, stop: WayStation) {
   });
 }
 /** How a ship flies a line of ours, for a card. Nothing for a class that flies none. */
-export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit'>) {
+export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit' | 'use'>) {
   const { trim: flies, uses: able } = hullClasses[ship.hull];
   if (!flies) return [];
   const trim = trimOf(ship), risk = riskFor(ship), times = (n: number) => '× ' + Math.round(100 * n) / 100;
-  const berths = !able.some((use) => use === 'freighter' || use === 'tanker');
+  const berths = ship.use ? isLiner(ship) : !able.some((use) => use === 'freighter' || use === 'tanker');
   return [
-    { name: 'Carries', text: trim.pods + (berths ? ' berths' : ' pods') },
+    { name: 'Carries', text: carries(ship) + (berths ? ' berths' : ' pods') },
     { name: 'Speed', text: times(trim.pace) },
     { name: 'Crew a day', text: cr(Math.round(trim.wage)) },
     { name: 'Fuel', text: times(trim.fuel) },

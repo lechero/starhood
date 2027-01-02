@@ -7,6 +7,7 @@ import { DEPTH, glut, listPrice, push, sellsHere, wantsHere } from './goods';
 import { leg } from './legs';
 import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
 import { beginRefit, refitOf, yardDays, yardName } from './refit-orders';
+import { board, isLiner, land, people, robbed } from './passengers';
 import { clerkFor, riskFor, trimOf } from './refits';
 import { digTo, riskOf } from './outposts';
 import { PATROLLED_AU } from './raiders';
@@ -14,7 +15,7 @@ import { RING_TOWN, ringLeft, ringPays, supply } from './ring-orders';
 import { nearName } from './rocks';
 import { hasRoom } from './rooms';
 import { dateOf, towns, USUAL_JD } from './towns';
-import { daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type TownId } from './types';
+import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type TownId } from './types';
 
 // A line: an old ship of ours that goes round the same few stops, for as long
 // as nobody tells her otherwise. How long she is under way is how far apart
@@ -42,8 +43,14 @@ export const LANE_RISK = 0.08, LANE_SHARE = 1 / 3;
 
 const isTownId = (place: string): place is TownId => (townIds as readonly string[]).includes(place);
 export const asTown = (place: string): TownId | undefined => (isTownId(place) ? place : undefined);
-export const carries = (ship: Pick<OldShip, 'hull' | 'fit'>) => trimOf(ship).pods;
-export const canFly = (ship: Pick<OldShip, 'use'>) => ship.use === 'freighter' || ship.use === 'tanker';
+/** Pods, or the berths of a liner. */
+export function carries(ship: Pick<OldShip, 'hull' | 'fit' | 'use'>) {
+  const { trim, berths } = hullClasses[ship.hull], { pods } = trimOf(ship);
+  return isLiner(ship) && berths ? Math.round((pods * berths) / trim!.pods) : pods;
+}
+/** A ship that takes cargo round, and one that flies a line at all: a liner takes people. */
+export const hauls = (ship: Pick<OldShip, 'use'>) => ship.use === 'freighter' || ship.use === 'tanker';
+export const canFly = (ship: Pick<OldShip, 'use'>) => hauls(ship) || isLiner(ship);
 export const takesGoods = (ship: Pick<OldShip, 'hull' | 'use'>, goods: GoodsId) =>
   (ship.use !== 'tanker' || tankGoods.includes(goods)) && (!hullClasses[ship.hull].bulk || bulkGoods.includes(goods));
 export const aboard = (line: Pick<Line, 'cargo'>) => line.cargo.reduce((n, c) => n + c.pods, 0);
@@ -323,8 +330,9 @@ export function sail(game: Game, id: string, from: string, at: number, stay: num
     if (!to || to === from) continue;
     const left = at + stay * DAY, days = daysBetween(game, from, to, left, trim.pace), cost = legCost(game, ship, line, from, days, stay, at);
     // Round once more: what the last loop brought is settled when she leaves its first stop. What was paid for the cargo aboard belongs to the next one.
+    const town = isLiner(ship) ? asTown(from) : undefined, on = town ? board(game, line, town, carries(ship), daysBetween(game, from, to, left), at) : { game };
     const round = next <= line.next && line.next >= 0, held = round ? line.cargo.reduce((cost, c) => cost + c.cost, 0) : 0;
-    return putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
+    return putLine(on.game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, guests: on.guests, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
   }
   return tell(putLine(game, { ...line, laid: true, rest: true }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
 }
@@ -333,7 +341,9 @@ export function arrive(game: Game, id: string, dry = false): Game {
   const ship = shipOf(game, id), t = lineOf(game, id)!.due;
   if (!ship) return { ...game, company: { ...game.company!, lines: game.company!.lines.filter((l) => l.ship !== id) } };
   let next = game, line = lineOf(game, id)!;
-  if (!dry && aboard(line) && roll(game.seed, 'lane', id, Math.round(line.left)) < legRisk(game, line, line.from, line.to)) {
+  if (!dry && (aboard(line) || line.guests) && roll(game.seed, 'lane', id, Math.round(line.left)) < legRisk(game, line, line.from, line.to)) {
+    next = robbed(next, ship, LANE_SHARE, t);
+    line = lineOf(next, id)!;
     const lots = line.cargo.map((c) => ({ ...c, lost: Math.floor(c.pods * LANE_SHARE) })), lost = lots.reduce((n, c) => n + c.lost, 0);
     if (lost) {
       line = { ...line, cargo: lots.map(({ lost: gone, ...c }) => ({ ...c, pods: c.pods - gone })).filter((c) => c.pods > 0) };
@@ -344,11 +354,11 @@ export function arrive(game: Game, id: string, dry = false): Game {
   const stop = line.stops[line.next] ?? { at: line.to, loads: [] }, town = asTown(line.to);
   const calls = stands(next, line.to);
   if (calls) next = town ? sellAt(next, id, town, stop, t) : leaveHere(next, id, line.to, t);
-  next = settleTrip(next, id, t);
+  next = settleTrip(land(next, id, t), id, t);
   // What was ordered for her is fitted before she loads.
   if (calls) next = beginRefit(next, id, line.to, t);
   const fitted = shipOf(next, id)!;
-  if (calls) {
+  if (calls && !isLiner(fitted)) {
     for (const what of stop.loads) next = load(next, id, fitted, line.to, stop, what, t);
   }
   const now = lineOf(next, id)!;
@@ -368,6 +378,6 @@ export function whereIs(game: Game, line: Line) {
     text: yard ? 'In the yard at ' + yardName(game, line.laid ? line.to : line.from) + ', ' + daysOf(Math.max(1, Math.ceil((yard - game.at) / DAY))) : line.laid ? 'Waits at ' + placeName(game, line.to) : moving ? 'To ' + placeName(game, line.to) + ', ' + daysOf(Math.max(1, Math.ceil((line.due - game.at) / DAY))) : 'Loads at ' + placeName(game, line.from),
   };
 }
-export const cargoWords = (line: Pick<Line, 'cargo'>) => line.cargo.map((c) => podWords(c.goods, c.pods)).join(', ') || 'Empty';
+export const cargoWords = (line: Pick<Line, 'cargo' | 'guests'>) => (line.guests ? people(line.guests.n) + ', at ' + cr(line.guests.fare) + ' each' : undefined) ?? (line.cargo.map((c) => podWords(c.goods, c.pods)).join(', ') || 'Empty');
 /** Our ships that could fly a line and do not. */
 export const freeShips = (game: Game) => (game.oldShips ?? []).filter((s) => canFly(s) && working(game, s) && !lineOf(game, s.id));

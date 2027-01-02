@@ -4,7 +4,7 @@ import { trimFacts } from '~/lib/uncharted/old-ships';
 import './company-fleet.css';
 
 /** How a ship flies a line of ours, in five figures. Speed and fuel are those of a Mule, times so much. */
-export function ShipTrim(props: { ship: Pick<OldShip, 'hull' | 'fit'> }) {
+export function ShipTrim(props: { ship: Pick<OldShip, 'hull' | 'fit' | 'use'> }) {
   const facts = createMemo(() => trimFacts(props.ship));
   return (
     <Show when={facts().length}>

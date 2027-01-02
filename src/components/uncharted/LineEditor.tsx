@@ -7,6 +7,7 @@ import { BEST, loadKinds, type Load, type Stop } from '~/lib/uncharted/company-t
 import { loadName, loadsFor, newStop, placesFor, shortPlace, withLoad } from '~/lib/uncharted/company-views';
 import { asTown, STOPS_MOST } from '~/lib/uncharted/lines';
 import type { OldShip } from '~/lib/uncharted/old-hulls';
+import { hallWord, isLiner } from '~/lib/uncharted/passengers';
 import { ringClosed, RING_TOWN } from '~/lib/uncharted/ring-orders';
 import { cr, daysOf, type Did, type Game } from '~/lib/uncharted/types';
 import { Icon } from './icons';
@@ -29,9 +30,9 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
   const planner = createPlanner();
   onSettled(() => () => planner.stop());
   const old = createMemo(() => !!lineOf(props.game(), props.ship.id));
-  const wrong = createMemo(() => stopsHold(props.game(), stops()));
+  const wrong = createMemo(() => stopsHold(props.game(), stops(), props.ship));
   const hold = createMemo(() => (old() ? undefined : lineHold(props.game(), props.ship.id)) ?? wrong());
-  const places = createMemo(() => placesFor(props.game()));
+  const places = createMemo(() => placesFor(props.game(), props.ship));
   // The clock does not ask again: what is reckoned is the loop on the table, on the day it was put there.
   createEffect(() => [stops(), wrong()] as const, ([list, bad]) => {
     if (bad) {
@@ -47,7 +48,7 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
   const add = () => setStops((list) => {
     // The nearest thing to a next stop: a port she does not call at yet.
     const free = places().flatMap((group) => group.places).find((place) => place.at !== BEST && !list.some((stop) => stop.at === place.at));
-    return [...list, newStop(free?.at ?? BEST)];
+    return [...list, newStop(free?.at ?? (isLiner(props.ship) ? RING_TOWN : BEST), props.ship)];
   });
   const give = () => {
     const { id } = props.ship, list = stops(), change = old();
@@ -75,7 +76,7 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
             <li>
               <div class="uc-co-place">
                 <b aria-hidden="true">{i + 1}</b>
-                <select aria-label={'Stop ' + (i + 1)} value={stop().at} onChange={(event) => { const at = event.currentTarget.value; change(i, () => newStop(at)); }}>
+                <select aria-label={'Stop ' + (i + 1)} value={stop().at} onChange={(event) => { const at = event.currentTarget.value; change(i, () => newStop(at, props.ship)); }}>
                   <For each={places()} keyed={(group) => group.name}>{(group) =>
                     <optgroup label={group().name}>
                       <For each={group().places} keyed={(place) => place.at}>{(place) => <option value={place().at} selected={place().at === stop().at}>{place().name}</option>}</For>
@@ -86,12 +87,13 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
                   <button class="uc-co-off" aria-label={'Take stop ' + (i + 1) + ' off'} onClick={() => setStops((list) => list.filter((_, n) => n !== i))}><Glyph name="close" size={15} /></button>
                 </Show>
               </div>
-              <div class="uc-co-chips" role="group" aria-label={'What she loads at stop ' + (i + 1)}>
+              <Show when={isLiner(props.ship) && asTown(stop().at)}>{(town) => <p class="uc-hint">{hallWord(props.game(), town())}</p>}</Show>
+              <Show when={!isLiner(props.ship)}><div class="uc-co-chips" role="group" aria-label={'What she loads at stop ' + (i + 1)}>
                 <For each={kinds()}>{(load) => chip(i, () => load, loads)}</For>
                 <Show when={stop().at === RING_TOWN && !ringClosed(props.game())}>
                   <button class="uc-co-chip" aria-pressed={stop().ring === false ? 'false' : 'true'} onClick={() => change(i, (now) => ({ ...now, ring: now.ring === false ? undefined : false }))}>The Ring is served first</button>
                 </Show>
-              </div>
+              </div></Show>
               <Show when={goods().length}>
                 <details open={stop().loads.some((load) => !loadKinds.includes(load as never))}>
                   <summary>Or one kind of goods</summary>

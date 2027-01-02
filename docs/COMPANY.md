@@ -16,7 +16,7 @@ From then on an old ore carrier lies for sale at Occator for 3,600 cr: **Auntie 
 
 ## Lines
 
-An old ship made into a **freighter** or a **fuel tender** can fly a line in place of being hired out. A line is a loop of two to four stops. A stop is a port, a base of ours, or **the best port on the day**, which is chosen when she sails: the one that pays most for the days there and back.
+An old ship made into a **freighter** or a **fuel tender** can fly a line in place of being hired out, and so can a **liner**, with [people](#passengers) in place of pods. A line is a loop of two to four stops. A stop is a port, a base of ours, or **the best port on the day**, which is chosen when she sails: the one that pays most for the days there and back.
 
 | At a stop | What happens |
 | --- | --- |
@@ -54,6 +54,27 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 | Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
 
 A Centipede carries ore, metals, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
+
+## Passengers
+
+A liner flies a line too, between ports only. People gather in the departure hall of every port, a few a day, and wait sixty days at most. She takes as many as she has berths for to the next port of her line, and they pay when they get there: 20 cr for the berth and 2.5 cr for every day a Mule would have taken. So a fast ship sells the same ticket more often, and a second liner on the same line finds fewer people in the hall.
+
+| Port | People a day | A full hall |
+| --- | --- | --- |
+| Highport | 4 | 240 |
+| Phobos Yard | 2 | 120 |
+| Shackleton Port | 1.5 | 90 |
+| Occator Exchange | 1.4 | 84 |
+| Ishtar Aerostat | 1 | 60 |
+| Terminator Foundry | 0.6 | 36 |
+| Rheasilvia Works | 0.8 | 48 |
+| Psyche Deep | 0.6 | 36 |
+| Pallas Freehold | 0.6 | 36 |
+
+- A Starling has 60 berths. On a good line she brings in 160 to 190 cr a day, against 99 for hire. A Whippet has 22 berths, and is there twice as often.
+- Racks on her sides are cabins on a liner. Every refit works for her as it does for a freighter.
+- Raiders go through the cabins past the patrols, and everybody aboard then pays a third less.
+- Who is taken off a line in the middle of a trip has passengers who pay nothing.
 
 ## Refits
 
@@ -168,6 +189,7 @@ One plain object in the save, and functions from one game to the next, as everyw
 | Types | `src/lib/uncharted/company-types.ts` |
 | Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
 | How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |
+| People in the halls, and what they pay | `src/lib/uncharted/passengers.ts` |
 | The slip and the keel on it | `src/lib/uncharted/slip.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |

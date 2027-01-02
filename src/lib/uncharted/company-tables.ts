@@ -5,8 +5,10 @@ import { hullClasses, hullIds, uses } from './old-hulls';
 import { slotIds, slots, STEPS, type Step } from './refits';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
+import { PATIENCE, travellers } from './passengers';
 import { drafts } from './slip';
-import { cr, daysOf } from './types';
+import { towns } from './towns';
+import { cr, daysOf, type TownId } from './types';
 
 // The rows of the tables in docs/COMPANY.md, from the rules themselves. A test
 // compares them, so a number that changes here cannot stay behind there.
@@ -30,3 +32,5 @@ const times = (n: number | undefined, word: string) => (n === undefined ? [] : [
 const does = (s: Step) => [...times(s.pace, 'speed'), ...times(s.pods, 'pods'), ...times(s.turn, 'time at a stop'), ...times(s.fuel, 'fuel'), ...times(s.wage, 'wages'), ...times(s.risk, 'raiders'), ...times(s.clerk, 'the clerks’ share')].join(', ');
 export const refitRows = () => slotIds.flatMap((slot) => slots[slot].steps.map((s, i) => '| ' + [slots[slot].name + ' ' + (i + 1) + ' of ' + STEPS, s.name, does(s), cr(s.price), daysOf(s.days)].join(' | ') + ' |'));
 export const draftRows = () => drafts.map((d) => '| ' + [hullClasses[d.hull].name, uses[d.use].name.toLowerCase(), low(d.kit), daysOf(d.days), ranks[d.rank].name].join(' | ') + ' |');
+/** Who wants to leave where. */
+export const hallRows = () => (Object.entries(travellers) as [TownId, number][]).map(([town, n]) => '| ' + [towns[town].name, n, PATIENCE * n].join(' | ') + ' |');

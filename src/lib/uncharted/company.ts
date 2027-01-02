@@ -3,6 +3,7 @@ import { bays, baseName, bayWorth, isTown, lacking, makes, needs, peopleIn, shel
 import { siteOf } from './claims';
 import { enter, lineOf, tell } from './company-books';
 import { BEST, type Line, type Stop } from './company-types';
+import { isLiner } from './passengers';
 import { aboard, canFly, firstStop, freeShips, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
 import { book, note, pay } from './money';
 import { hullClasses, working, type OldShip } from './old-hulls';
@@ -96,12 +97,13 @@ export function buyVi(game: Game): Did {
 
 // ── Orders for the ships ───────────────────────────────────────────────
 
-/** What is wrong with a list of stops, or nothing. */
-export function stopsHold(game: Game, stops: Stop[]): string | undefined {
+/** What is wrong with a list of stops, or nothing. A liner is told that she is one. */
+export function stopsHold(game: Game, stops: Stop[], ship?: Pick<OldShip, 'use'>): string | undefined {
   if (stops.length < 2) return 'A line has two stops at least.';
   if (stops.length > STOPS_MOST) return 'Four stops is as much as a crew remembers.';
   if (stops.some((s, i) => s.at === stops[(i + 1) % stops.length].at)) return 'Two stops in a row are the same place.';
   if (stops.every((s) => s.at === BEST)) return 'She has to know one place.';
+  if (ship && isLiner(ship) && !stops.every((s) => asTown(s.at))) return 'Nobody buys a ticket to a rock, or to wherever it pays best. A liner calls at ports we can name.';
   const gone = stops.find((s) => !stands(game, s.at));
   if (gone) return 'Nothing of ours stands on ' + placeName(game, gone.at) + '.';
   if (!stops.some((s) => s.at === BEST || asTown(s.at))) return 'Somebody has to buy it. A line needs a port.';
@@ -111,13 +113,13 @@ export function lineHold(game: Game, id: string): string | undefined {
   const ship = shipOf(game, id);
   if (!game.company) return 'The company comes first. The registrar at Occator Exchange enters it.';
   if (!ship || !working(game, ship)) return 'She is not ready to fly.';
-  if (!canFly(ship)) return 'Only a freighter or a fuel tender flies a line.';
+  if (!canFly(ship)) return 'Only a freighter, a fuel tender or a liner flies a line.';
   if (lineOf(game, id)) return ship.name + ' has a line already.';
   const { lines, name, next } = rankOf(game);
   if (game.company.lines.length >= lines) return name + ' has ' + lines + ' ships on lines at most.' + (next ? ' More come with a worth of ' + cr(next.worth) + '.' : '');
 }
 export function startLine(game: Game, id: string, stops: Stop[]): Did {
-  const hold = lineHold(game, id) ?? stopsHold(game, stops);
+  const hold = lineHold(game, id) ?? stopsHold(game, stops, shipOf(game, id));
   if (hold) return no(hold);
   const ship = shipOf(game, id)!;
   // What she earned for others until today is ours, and ends here.
@@ -133,7 +135,7 @@ export const opensStores = (game: Game, stops: Stop[]): Game => ({ ...game, deed
 const change = (game: Game, id: string, to: (line: Line, ship: OldShip) => Line): Game => ({ ...game, company: { ...game.company!, lines: game.company!.lines.map((l) => (l.ship === id ? to(l, shipOf(game, id)!) : l)) } });
 /** New stops for a ship under way. She finishes the leg she is on, sells what she can there, and begins the new loop. */
 export function changeStops(game: Game, id: string, stops: Stop[]): Did {
-  const line = lineOf(game, id), hold = line ? stopsHold(game, stops) : 'She flies no line.';
+  const line = lineOf(game, id), hold = line ? stopsHold(game, stops, shipOf(game, id)) : 'She flies no line.';
   if (hold) return no(hold);
   const at = stops.findIndex((s) => s.at === line!.to);
   const next = keepOrder(opensStores(change(game, id, (l) => ({ ...l, stops, next: at, rest: undefined })), stops), id);
@@ -158,7 +160,7 @@ export function endLine(game: Game, id: string): Did {
   const free = Math.max(game.at, refitOf(game, ship)?.until ?? 0);
   const next = enter(settleTrip({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, ...(free > game.at ? { ready: free } : {}), paid: free, berth: worldAt(line.to) } : s)) }, id, game.at), 'sold', back);
   return did(keepOrder({ ...next, company: { ...next.company!, lines: next.company!.lines.filter((l) => l !== line && l.ship !== id) } }, id),
-    ship.name + ' is for hire again, at ' + cr(perDay(ship)) + ' a day.' + (aboard(line) ? ' Her cargo went for ' + cr(back) + '.' : ''));
+    ship.name + ' is for hire again, at ' + cr(perDay(ship)) + ' a day.' + (aboard(line) ? ' Her cargo went for ' + cr(back) + '.' : line.guests ? ' Her passengers got off, and paid nothing.' : ''));
 }
 
 // ── What others owe, and what waits for an answer ──────────────────────
