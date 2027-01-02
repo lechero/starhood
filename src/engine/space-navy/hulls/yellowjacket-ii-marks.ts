@@ -144,7 +144,7 @@ export function marks(c: Ctx, number: string) {
     if (!c.fine) continue;
     nightStrip(c, onFin(35.5, 6.6, k), 14, 1.3);
     nightStrip(c, off(onFlank(184, 1.2, k)), 9, 1.1);
-    word(c, number, 3.4, onFin(24, 30.2, k, false), paint.white);
+    figures(c, number, 3.4, onFin(24, 30.2, k, false), false);
     word(c, 'LX', 5, onFin(38, 18, k, false), paint.white);
     word(c, 'EAS LEXINGTON', 1.7, onFlank(163, -3, k), ink);
     // Who to help first, and where: an arrow to the handle that opens the canopy.

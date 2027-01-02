@@ -8,6 +8,7 @@ import {
   STARBOARD,
   at,
   bay,
+  bell,
   coat,
   flat,
   lettering,
@@ -92,7 +93,7 @@ export function drives(c: Ctx) {
       }
     }
   // From afar the small ones need no more than their outline.
-  for (const [y, z, r] of [...mains, ...small]) kit.bell(c.fine || r > 3 ? c : { ...c, mid: false }, y, r, { z: axis + z, frame: paint.belt, hot: paint.hot, root: 2 + r * (r > 3 ? 1.7 : 2.6) });
+  for (const [y, z, r] of [...mains, ...small]) bell(c.fine || r > 3 ? c : { ...c, mid: false }, y, r, { z: axis + z, frame: paint.belt, hot: paint.hot, root: 2 + r * (r > 3 ? 1.7 : 2.6) });
   beams(c, w, h, cut);
   plating(c, w, h, cut);
 }
@@ -240,9 +241,7 @@ export function radiators(c: Ctx) {
         s0 = s1 - 13.6;
       const leaf = (root: [number, number], tip: [number, number]) => {
         const p = (s: number, [y, z]: [number, number]): Vec3 => [at(s), side * y, z];
-        // Away from a point just behind the middle of the leaf.
-        const from = ([x, y, z]: Vec3): Vec3 => [x - at((s0 + s1) / 2), y - side * ((root[0] + tip[0]) / 2 - 0.2), z - (root[1] + tip[1]) / 2];
-        facing(c, from, (b) => radiator(b, [p(s1, root), p(s1, tip), p(s0, tip), p(s0, root)], 0.5, 9));
+        radiator(c, [p(s1, root), p(s1, tip), p(s0, tip), p(s0, root)], 0.5, 9);
       };
       leaf([17.2, 2.4], [16.2, 9.1]);
       leaf([16.4, -4.6], [14.5, -11]);

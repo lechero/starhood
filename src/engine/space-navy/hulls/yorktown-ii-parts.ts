@@ -23,15 +23,18 @@ export function offset(plan: Flat[], by: number): Flat[] {
   });
 }
 
-/** A flat face of any outline, with holes: `spot` says where a point of the outline lies. */
-export function face(c: Ctx, outline: Flat[], spot: (p: Flat) => Vec3, hex: number, o: { holes?: Flat[][]; glow?: number } = {}) {
+/**
+ * A flat face of any outline, with holes: `spot` says where a point of the outline lies.
+ * `turn` is for one that is seen from the other side: it lets the front look there.
+ */
+export function face(c: Ctx, outline: Flat[], spot: (p: Flat) => Vec3, hex: number, o: { holes?: Flat[][]; glow?: number; turn?: boolean } = {}) {
   const holes = o.holes ?? [];
   const all = [outline, ...holes].flat();
   const v2 = (ring: Flat[]) => ring.map(([a, b]) => new Vector2(a, b));
   for (const [i, j, k] of ShapeUtils.triangulateShape(v2(outline), holes.map(v2)))
     c.b.patch(
       [
-        [spot(all[i]), spot(all[j])],
+        o.turn ? [spot(all[j]), spot(all[i])] : [spot(all[i]), spot(all[j])],
         [spot(all[k]), spot(all[k])],
       ],
       hex,
@@ -39,13 +42,14 @@ export function face(c: Ctx, outline: Flat[], spot: (p: Flat) => Vec3, hex: numb
     );
 }
 
-/** The walls between one outline and the next, each side a flat of its own. */
-export function walls(c: Ctx, rings: Vec3[][], tone: number | ((ring: number, side: number) => number), o: { open?: boolean; glow?: number } = {}) {
+/** The walls between one outline and the next, each side a flat of its own. `turn` as for a face. */
+export function walls(c: Ctx, rings: Vec3[][], tone: number | ((ring: number, side: number) => number), o: { open?: boolean; glow?: number; turn?: boolean } = {}) {
   for (let j = 0; j + 1 < rings.length; j++) {
     const n = rings[j].length;
     for (let i = 0; i < (o.open ? n - 1 : n); i++) {
       const k = (i + 1) % n;
-      c.b.quad(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i], typeof tone === 'number' ? tone : tone(j, i), o.glow);
+      const [a, b] = o.turn ? [k, i] : [i, k];
+      c.b.quad(rings[j][a], rings[j][b], rings[j + 1][b], rings[j + 1][a], typeof tone === 'number' ? tone : tone(j, i), o.glow);
     }
   }
 }
@@ -97,8 +101,8 @@ export function beam(c: Ctx, a: Vec3, b: Vec3, w: number, h: number, hex: number
       ] as const
     ).map(([x, y]) => p.clone().addScaledVector(side, (x * w) / 2).addScaledVector(top, (y * h) / 2).toArray() as Vec3);
   const [r, q] = [ring(from), ring(to)];
-  walls(c, [r, q], hex, { glow });
-  for (const end of [r, q]) c.b.quad(end[0], end[1], end[2], end[3], hex, glow);
+  walls(c, [q, r], hex, { glow });
+  for (const end of [r, [...q].reverse()]) c.b.quad(end[0], end[1], end[2], end[3], hex, glow);
 }
 
 /** A box that stands on a place, so long, so wide and so tall, a little smaller at its head. */
@@ -153,7 +157,8 @@ export function hazard(c: Ctx, place: Place, long: number, wide: number, n: numb
 export function greatBell(c: Ctx, y: number, z: number, r: number, root: number) {
   const n = c.fine ? 40 : 10,
     along = (t: number) => kit.outlet + (root - kit.outlet) * t;
-  const turn = (profile: number[][], hex: number, o: kit.Turned = {}) => kit.turn(c, y, z, profile, hex, { seg: n, ...o });
+  // The profiles run down the outside and back up the inside. Laid from the other end, all of it looks outwards.
+  const turn = (profile: number[][], hex: number, o: kit.Turned = {}) => kit.turn(c, y, z, [...profile].reverse(), hex, { seg: n, ...o });
   if (!c.fine) {
     turn([[along(0.9), r * 0.42], [along(0.4), r * 0.8], [along(0), r]], paint.belt);
     turn([[along(0), r * 0.94], [along(0.5), r * 0.56]], paint.tar);

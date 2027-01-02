@@ -2,8 +2,8 @@ import { Vector3 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { HullBuilder, type Tone } from '../../aurora/mesh';
 import { body } from '../../aurora/surfaces';
-import { font, sides, strokes } from '../../classes/kit';
-import { coat, paint, raised, turned, type Ctx, type Place } from '../kit';
+import { sides } from '../../classes/kit';
+import { coat, paint, raised, spelled, turned, type Ctx, type Place } from '../kit';
 
 // What the smooth parts of the fighter are made with, and the kit does not have: the
 // same part on both sides of her, a round part on any axis, a pipe through points, and
@@ -324,22 +324,10 @@ export const seam = (c: Ctx, place: Place, spots: Spot[], closed = true, wide = 
 /** A word in the Navy's square capitals that bends with the skin under it. The kit has one for flat sides. */
 export function word(c: Ctx, text: string, size: number, place: Place, hex: number, n = 3, lift?: number) {
   const cell = size / 5;
-  [...text].forEach((letter, i) => {
-    const x0 = ((i - (text.length - 1) / 2) * 4 - 1.5) * cell;
-    for (const [col, row, w, h] of font[letter] ? strokes(font[letter]) : [])
-      decal(
-        c,
-        place,
-        [
-          [x0 + col * cell, (2.5 - row - h) * cell],
-          [x0 + (col + w) * cell, (2.5 - row - h) * cell],
-          [x0 + (col + w) * cell, (2.5 - row) * cell],
-          [x0 + col * cell, (2.5 - row) * cell],
-        ],
-        hex,
-        { n, lift, cell: 2 },
-      );
-  });
+  for (const [x, y, w, h] of spelled(text)) {
+    const [a, b, lo, hi] = [x, x + w, y, y + h].map((v) => v * cell);
+    decal(c, place, [[a, lo], [b, lo], [b, hi], [a, hi]], hex, { n, lift, cell: 2 });
+  }
 }
 /** A small bell that stands in the skin: a rim, and a dark throat. */
 export function nostril(c: Ctx, place: Place, r: number) {

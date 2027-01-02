@@ -137,19 +137,20 @@ export function slabHull(
   };
   for (const side of kit.sides)
     for (let i = 0; i + 1 < n; i++)
-      strip(i, side, ({ s, corners }) => [
-        [at(s), side * corners[i][0], corners[i][1]],
-        [at(s), side * corners[i + 1][0], corners[i + 1][1]],
-      ]);
+      strip(i, side, ({ s, corners }) => {
+        const [lo, hi] = [i, i + 1].map((k): Vec3 => [at(s), side * corners[k][0], corners[k][1]]);
+        // From the keel up on one side and down on the other, so that both look outwards.
+        return side > 0 ? [lo, hi] : [hi, lo];
+      });
   for (const [face, i] of [
     ['keel', 0],
     ['deck', n - 1],
   ] as const)
     if (rows.some((r) => r.corners[i][0] > 0.01))
-      strip(face, 0, ({ s, corners }) => [
-        [at(s), corners[i][0], corners[i][1]],
-        [at(s), -corners[i][0], corners[i][1]],
-      ]);
+      strip(face, 0, ({ s, corners }) => {
+        const [port, starboard] = [1, -1].map((side): Vec3 => [at(s), side * corners[i][0], corners[i][1]]);
+        return face === 'deck' ? [port, starboard] : [starboard, port];
+      });
   const [aft, fore] = Array.isArray(o.ends) ? o.ends : [o.ends ?? paint.shaded, o.ends ?? paint.haze];
   const ring = ({ s, corners }: (typeof rows)[number]): Vec3[] => [
     ...corners.map(([y, z]): Vec3 => [at(s), y, z]),
@@ -236,19 +237,29 @@ export function raised(c: Ctx, place: Place, w: number, h: number, lift: number,
   }
   c.b.quad(top[0], top[1], top[2], top[3], hex, o.glow);
 }
-/** A word in the Navy's square capitals, as on a stern: letters and digits only. */
+type Bar = [col: number, row: number, w: number, h: number];
+/** In three cells an M is an H to whoever reads it. These two have the room that they need. */
+const broad: Record<string, { wide: number; bars: Bar[] }> = {
+  M: { wide: 5, bars: [[0, 0, 1, 5], [4, 0, 1, 5], [1, 1, 1, 1], [3, 1, 1, 1], [2, 2, 1, 1]] },
+  N: { wide: 4, bars: [[0, 0, 1, 5], [3, 0, 1, 5], [1, 1, 1, 1], [2, 2, 1, 1]] },
+};
+/** A word as bars in cells: a letter is five cells tall, and the middle of the word is at 0, 0. */
+export function spelled(text: string): [x: number, y: number, w: number, h: number][] {
+  const letters = [...text].map((letter) => broad[letter] ?? { wide: 3, bars: kit.font[letter] ? kit.strokes(kit.font[letter]) : [] });
+  let x = -letters.reduce((sum, { wide }) => sum + wide + 1, -1) / 2;
+  return letters.flatMap(({ wide, bars }) => {
+    const from = x;
+    x += wide + 1;
+    return bars.map(([col, row, w, h]): Bar => [from + col, 2.5 - row - h, w, h]);
+  });
+}
+/** A word in the Navy's square capitals, as on a stern: letters only. */
 export function lettering(c: Ctx, text: string, size: number, place: Place, hex: number = paint.white) {
   const cell = size / 5;
-  [...text].forEach((letter, i) => {
-    const rows = kit.font[letter];
-    if (!rows) return;
-    const x0 = ((i - (text.length - 1) / 2) * 4 - 1.5) * cell;
-    for (const [col, row, w, h] of kit.strokes(rows)) {
-      const [a, b] = [x0 + col * cell, x0 + (col + w) * cell],
-        [lo, hi] = [(2.5 - row - h) * cell, (2.5 - row) * cell];
-      c.b.quad(place(a, lo, 0.16), place(b, lo, 0.16), place(b, hi, 0.16), place(a, hi, 0.16), hex, sea.coat(3));
-    }
-  });
+  for (const [x, y, w, h] of spelled(text)) {
+    const [a, b, lo, hi] = [x, x + w, y, y + h].map((v) => v * cell);
+    c.b.quad(place(a, lo, 0.16), place(b, lo, 0.16), place(b, hi, 0.16), place(a, hi, 0.16), hex, sea.coat(3));
+  }
 }
 /** Lit ports in a row across a place, each so wide. */
 export function ports(c: Ctx, place: Place, long: number, n: number, size = 0.6) {
@@ -301,7 +312,7 @@ export function thrusters(c: Ctx, place: Place, size = 2) {
     const ring = (r: number, out: number): Vec3[] =>
       Array.from({ length: n + 1 }, (_, i) => {
         const a = (i * 2 * Math.PI) / n;
-        return way(r * Math.cos(a), out, size * 0.42 + r * Math.sin(a));
+        return way(-r * Math.cos(a), out, size * 0.42 + r * Math.sin(a));
       });
     c.b.patch([ring(size * 0.16, size * 0.55), ring(size * 0.3, size * 1.02)], paint.belt);
     c.b.patch([ring(size * 0.27, size * 1), ring(0.01, size * 0.7)], paint.tar);
@@ -344,7 +355,7 @@ export function bay(c: Ctx, place: Place, w: number, h: number, deep: number, o:
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     c.b.quad(mouth[i], mouth[j], back[j], back[i], i === 0 && o.floor !== 'none' ? paint.deck : paint.belt, 0.1);
-    c.b.quad(inner[i], inner[j], outer[j], outer[i], o.rim ?? paint.pale);
+    c.b.quad(inner[j], inner[i], outer[i], outer[j], o.rim ?? paint.pale);
   }
   c.b.quad(back[0], back[1], back[2], back[3], paint.belt, 0.12);
   // Strips of light under the ceiling, and a warm glow at the back.
@@ -364,6 +375,26 @@ export function bay(c: Ctx, place: Place, w: number, h: number, deep: number, o:
 }
 
 // ---- Parts with a place of their own -------------------------------------
+
+type Shell = Parameters<HullBuilder['shell']>;
+/** Lays what is turned about the keel from its other end, which lets the front of it look the other way. */
+class OtherEnd extends HullBuilder {
+  override shell(rings: Vec3[][], hex: Shell[1], o: Shell[2] = {}) {
+    if (!rings.every((ring) => ring.every((p) => p[0] === ring[0][0]))) return super.shell(rings, hex, o);
+    const last = rings.length - 2;
+    const back = (tone: Shell[1]): Shell[1] => (typeof tone === 'number' ? tone : (j, i) => tone(last - j, i));
+    super.shell([...rings].reverse(), back(hex), { ...o, glow: o.glow === undefined ? undefined : back(o.glow) });
+  }
+}
+/**
+ * A drive bell. It is the one that every ship of the game has, and that one is wound
+ * inside out: nobody sees it from afar, but up close its shadows are on the wrong side.
+ */
+export const bell: typeof kit.bell = (c, ...rest) => {
+  const b = new OtherEnd();
+  kit.bell({ ...c, b }, ...rest);
+  c.b.graft(b, new Matrix4());
+};
 
 /**
  * The block at her stern: eight-sided armor about bells that stand back in it. The
@@ -398,15 +429,15 @@ export function driveBlock(
   const faces = (rings: Vec3[][], tone: (j: number) => number) => {
     for (let i = 0; i < 8; i++) {
       const k = (i + 1) % 8;
-      for (let j = 0; j + 1 < rings.length; j++) c.b.quad(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i], tone(j));
+      for (let j = 0; j + 1 < rings.length; j++) c.b.quad(rings[j][k], rings[j][i], rings[j + 1][i], rings[j + 1][k], tone(j));
     }
   };
   faces(walls, (j) => (j ? paint.shaded : (o.tone ?? paint.haze)));
   faces([walls[2], inner[0]], () => paint.pale);
   faces(inner, () => paint.gap);
-  kit.cap(c, inner[1], paint.tar);
+  kit.cap(c, [...inner[1]].reverse(), paint.tar);
   kit.cap(c, walls[0], o.tone ?? paint.haze);
-  for (const [v, u, r] of o.bells) kit.bell(c, y + v, r, { z: z + u, frame: paint.belt, hot: paint.hot });
+  for (const [v, u, r] of o.bells) bell(c, y + v, r, { z: z + u, frame: paint.belt, hot: paint.hot });
 }
 
 /**
@@ -419,8 +450,10 @@ export function radiator(c: Ctx, [rootFore, tipFore, tipAft, rootAft]: [Vec3, Ve
   const out = v(tipFore).sub(v(rootFore)).cross(v(rootAft).sub(v(rootFore))).normalize();
   const spot = (t: number, u: number, k: number): Vec3 =>
     v(rootFore).lerp(v(rootAft), t).lerp(v(tipFore).lerp(v(tipAft), t), u).addScaledVector(out, k).toArray() as Vec3;
-  const face = (k: number, t0: number, t1: number, u0: number, u1: number, hex: number, glow = 0) =>
-    c.b.quad(spot(t0, u0, k), spot(t1, u0, k), spot(t1, u1, k), spot(t0, u1, k), hex, glow);
+  const face = (k: number, t0: number, t1: number, u0: number, u1: number, hex: number, glow = 0) => {
+    const [a, b] = k < 0 ? [t0, t1] : [t1, t0];
+    c.b.quad(spot(a, u0, k), spot(b, u0, k), spot(b, u1, k), spot(a, u1, k), hex, glow);
+  };
   const half = thick / 2;
   for (const k of [-half, half]) {
     face(k, 0, 1, 0, 1, paint.panel);

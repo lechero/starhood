@@ -37,12 +37,12 @@ const end = (side: number) => {
 function slab(c: Ctx) {
   const inner = offset(plan, -1.9);
   face(c, plan, ([s, y]) => [at(s), y, TOP], paint.deck);
-  walls(c, [level(plan, TOP), level(rim, 13.9), level(rim, 12.1), level(inner, UNDER)], (j) => [paint.pale, paint.haze, paint.shaded][j]);
-  face(c, inner, ([s, y]) => [at(s), y, UNDER], paint.belt);
+  walls(c, [level(plan, TOP), level(rim, 13.9), level(rim, 12.1), level(inner, UNDER)], (j) => [paint.pale, paint.haze, paint.shaded][j], { turn: true });
+  face(c, inner, ([s, y]) => [at(s), y, UNDER], paint.belt, { turn: true });
   // The gallery under it, where her people live and the wires run.
   const [head, foot] = [offset(whole, -5), offset(whole, -6)];
-  walls(c, [level(head, UNDER), level(foot, GALLERY)], paint.shaded);
-  face(c, foot, ([s, y]) => [at(s), y, GALLERY], paint.belt);
+  walls(c, [level(head, UNDER), level(foot, GALLERY)], paint.shaded, { turn: true });
+  face(c, foot, ([s, y]) => [at(s), y, GALLERY], paint.belt, { turn: true });
 }
 
 function markings(c: Ctx, number: string) {
@@ -100,7 +100,7 @@ function catapults(c: Ctx) {
       }
       const up = (p: Flat, d: number, z: number): Vec3 => [at(back(p, d)[0]), back(p, d)[1], TOP + z];
       c.b.quad(up(a, 0, 0), up(b, 0, 0), up(b, 2, 3), up(a, 2, 3), paint.shaded);
-      c.b.quad(up(a, 0.4, 0), up(b, 0.4, 0), up(b, 2.3, 2.9), up(a, 2.3, 2.9), paint.gap);
+      c.b.quad(up(b, 0.4, 0), up(a, 0.4, 0), up(a, 2.3, 2.9), up(b, 2.3, 2.9), paint.gap);
       if (c.fine) for (const p of [on(-5, side - 0.5), on(-5, side + 0.5)]) beam(c, up(p, 4.2, 0), up(p, 1.8, 2.2), 0.25, 0.25, paint.pale);
     }
   }
@@ -248,8 +248,8 @@ function border_(c: Ctx) {
       const side = Math.sign(v);
       const shelf = (k: number, h: number): Vec3[] =>
         ([[x - 4.4 + k, v - side * 3], [x + 4.4 - k, v - side * 3], [x + 2.8 - k, v + side * (2.9 - k)], [x - 2.8 + k, v + side * (2.9 - k)]] as Flat[]).map(([p, q]) => [at(p), q, h]);
-      walls(c, [shelf(2, 8.6), shelf(0, 10), shelf(0, z)], (j) => (j ? paint.haze : paint.shaded));
-      const top = shelf(0, z);
+      walls(c, [shelf(2, 8.6), shelf(0, 10), shelf(0, z)], (j) => (j ? paint.haze : paint.shaded), { turn: side < 0 });
+      const top = side > 0 ? shelf(0, z) : shelf(0, z).reverse();
       c.b.quad(top[0], top[1], top[2], top[3], paint.deck);
     } else raised(c, flat(x, v, z, 'up'), 7, 7.4, 0.5, paint.haze, { bevel: 0.5, rim: paint.shaded });
     gun(c, x, v, z === 11 ? z : z + 0.5, aim);
@@ -263,9 +263,11 @@ function shade(c: Ctx) {
   const posts = [gates[0][1] + 1.75, gates[1][1] + 1.75, gates[2][1] + 1.75, gates[3][1] + 1.9];
   for (const s of posts) {
     const tip = reach(Math.min(s, 156)) - (s > 164 ? 11 : 4.4);
-    for (const side of [-0.7, 0.7]) c.b.quad([at(s + side), hangar.y, 1.2], [at(s + side), hangar.y, UNDER], [at(s + side), tip, UNDER], [at(s + side), tip, UNDER - 1.3], paint.haze);
-    c.b.quad([at(s - 0.7), hangar.y, 1.2], [at(s + 0.7), hangar.y, 1.2], [at(s + 0.7), tip, UNDER - 1.3], [at(s - 0.7), tip, UNDER - 1.3], paint.pale);
-    c.b.quad([at(s - 0.7), tip, UNDER - 1.3], [at(s + 0.7), tip, UNDER - 1.3], [at(s + 0.7), tip, UNDER], [at(s - 0.7), tip, UNDER], paint.shaded);
+    const [aft, fore] = [at(s - 0.7), at(s + 0.7)];
+    const sheet = (x: number): Vec3[] => [[x, hangar.y, 1.2], [x, hangar.y, UNDER], [x, tip, UNDER], [x, tip, UNDER - 1.3]];
+    for (const [a, b, d, e] of [sheet(aft), sheet(fore).reverse()]) c.b.quad(a, b, d, e, paint.haze);
+    c.b.quad([fore, hangar.y, 1.2], [aft, hangar.y, 1.2], [aft, tip, UNDER - 1.3], [fore, tip, UNDER - 1.3], paint.pale);
+    c.b.quad([fore, tip, UNDER - 1.3], [aft, tip, UNDER - 1.3], [aft, tip, UNDER], [fore, tip, UNDER], paint.shaded);
   }
   // A lamp over every opening, on both sides of her.
   for (const [a, b] of gates) {

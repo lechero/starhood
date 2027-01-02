@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { at, coat, flat, moved, paint, patch, sides, slabHull, type Ctx, type Frame, type Hull } from '../kit';
-import { away, block, facing } from './decatur-ii-parts';
+import { block, facing } from './decatur-ii-parts';
 
 // Her hull: a ship above and a smaller one below it, upside down, with a dark waist
 // between them where the water would be. One straight stem cuts through both, and every
@@ -51,22 +51,17 @@ const frames = (c: Ctx, lines: Line[], last: number): Frame[] => {
 export const alcove = [110, 124] as const;
 
 export function hulls(c: Ctx): { above: Hull; below: Hull } {
-  // `slabHull` winds her starboard side inside out, so both are turned here.
-  const above = facing(c, away(5), (b) =>
-    slabHull(
-      b,
-      frames(c, upper, tip.s),
-      (face, s) => (face === 'keel' || (face === 2 && s > alcove[0] && s < alcove[1]) ? -1 : face === 'deck' ? paint.deck : paint.haze),
-      { marks: [...alcove], step: c.fine ? 5 : 20 },
-    ),
+  const above = slabHull(
+    c,
+    frames(c, upper, tip.s),
+    (face, s) => (face === 'keel' || (face === 2 && s > alcove[0] && s < alcove[1]) ? -1 : face === 'deck' ? paint.deck : paint.haze),
+    { marks: [...alcove], step: c.fine ? 5 : 20 },
   );
-  const below = facing(c, away(-9), (b) =>
-    slabHull(
-      b,
-      frames(c, lower, lower[3].end),
-      (face) => (face === 'deck' ? -1 : face === 0 || face === 'keel' ? paint.belt : paint.haze),
-      { step: c.fine ? 5 : 20 },
-    ),
+  const below = slabHull(
+    c,
+    frames(c, lower, lower[3].end),
+    (face) => (face === 'deck' ? -1 : face === 0 || face === 'keel' ? paint.belt : paint.haze),
+    { step: c.fine ? 5 : 20 },
   );
   waist(c);
   return { above, below };

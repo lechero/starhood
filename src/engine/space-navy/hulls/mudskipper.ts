@@ -94,11 +94,11 @@ function hold(c: Ctx) {
       room([[at(a), y, FLOOR], [at(b), y, FLOOR], [at(b), y, CEILING], [at(a), y, CEILING]], paint.shaded, 0.12);
     // Under the sill of the door, and the frame about it.
     room([[at(DOOR[0]), y, FLOOR], [at(DOOR[1]), y, FLOOR], [at(DOOR[1]), y, -10], [at(DOOR[0]), y, -10]], paint.shaded);
-    c.b.quad([at(DOOR[0]), hull, -10], [at(DOOR[1]), hull, -10], [at(DOOR[1]), y, -10], [at(DOOR[0]), y, -10], paint.deck, 0.1);
-    c.b.quad([at(DOOR[0]), hull, 16], [at(DOOR[1]), hull, 16], [at(DOOR[1]), y, CEILING], [at(DOOR[0]), y, CEILING], paint.belt, 0.1);
-    for (const s of DOOR) c.b.quad([at(s), hull, -10], [at(s), y, -10], [at(s), y, CEILING], [at(s), hull, 16], paint.shaded, 0.1);
+    room([[at(DOOR[0]), hull, -10], [at(DOOR[1]), hull, -10], [at(DOOR[1]), y, -10], [at(DOOR[0]), y, -10]], paint.deck, 0.1);
+    room([[at(DOOR[0]), hull, 16], [at(DOOR[1]), hull, 16], [at(DOOR[1]), y, CEILING], [at(DOOR[0]), y, CEILING]], paint.belt, 0.1);
+    for (const s of DOOR) facing(c, [at(2 * s - (DOOR[0] + DOOR[1]) / 2), y, 0], [[at(s), hull, -10], [at(s), y, -10], [at(s), y, CEILING], [at(s), hull, 16]], paint.shaded, 0.1);
     // The inside of her cheek, up to the lip.
-    c.b.quad([at(HINGE), y, -22.2], [at(LIP - 1), y, 2], [at(LIP - 1), y, 5.4], [at(HINGE), y, CEILING], paint.shaded, 0.12);
+    room([[at(HINGE), y, -22.2], [at(LIP - 1), y, 2], [at(LIP - 1), y, 5.4], [at(HINGE), y, CEILING]], paint.shaded, 0.12);
     // Lamps along the ceiling, and arches of them that somebody sees who looks in at the mouth or the door.
     patch(c, flat(118, side * 11, CEILING, 'down'), 3, 152, paint.warm, 1.7, 0.3);
     for (const s of c.fine ? [52, 76, 100, 134, 158, 182, 206] : [76, 158, 206]) {

@@ -50,15 +50,19 @@ export function bowSide(s: number, side: number, half: number, u = 0.5): Place {
 function bow(c: Ctx) {
   const n = c.fine ? 20 : 9;
   const rows = Array.from({ length: n + 1 }, (_, i) => (3 * i) / n);
-  for (const half of [-1, 1]) c.b.shell(rows.map((r) => (c.fine ? [0, 0.5, 1] : [0, 1]).map((u) => bowPoint(r, u, 1, half))), paint.haze, { open: true });
+  for (const half of [-1, 1]) {
+    const up = c.fine ? [0, 0.5, 1] : [0, 1];
+    // From the lower edge to the upper one, above the knuckle and below it.
+    c.b.shell(rows.map((r) => (half > 0 ? up : [...up].reverse()).map((u) => bowPoint(r, u, 1, half))), paint.haze, { open: true });
+  }
   c.b.shell(rows.map((r) => [bowPoint(r, 0, 1, -1), bowPoint(r, 0, 1, 1)]), paint.belt, { open: true });
   // The stem, and a raked plate above and below it that looks ahead. Only the half to port is drawn here.
   for (const half of [-1, 1]) {
-    const [x, y] = [bowPoint(3, 1, 1, half), bowPoint(3, 0, 1, half)];
-    c.b.quad(y, [y[0], 0, y[2]], [x[0], 0, x[2]], x, paint.pale);
+    const [lo, hi] = (half > 0 ? [0, 1] : [1, 0]).map((u) => bowPoint(3, u, 1, half));
+    c.b.quad([lo[0], 0, lo[2]], lo, hi, [hi[0], 0, hi[2]], paint.pale);
   }
   const [lo, hi] = [bowPoint(3, 0, 1, -1), bowPoint(3, 0, 1, 1)];
-  c.b.quad(lo, [lo[0], 0, lo[2]], [hi[0], 0, hi[2]], hi, paint.belt);
+  c.b.quad([lo[0], 0, lo[2]], lo, hi, [hi[0], 0, hi[2]], paint.belt);
   /** A spot in the band between the two knuckles. */
   const band = (r: number): Place => onWall(bowPoint(r + 0.1, 0, 1, -1), bowPoint(r - 0.1, 0, 1, -1), bowPoint(r + 0.1, 0, 1, 1), bowPoint(r - 0.1, 0, 1, 1));
   thrusters(c, band(1.5), 2.6);
@@ -76,13 +80,13 @@ function gateWall(c: Ctx) {
   const spot =
     (out: number) =>
     ([s, z]: Flat): Vec3 => [at(s), y + out, z];
-  face(c, [[s0, -UNDER], [s1, -UNDER], [s1, UNDER], [s0, UNDER]], spot(0), paint.haze, { holes });
-  c.b.quad([at(s0), 14.6, -UNDER], [at(s0), y, -UNDER], [at(s0), y, UNDER], [at(s0), 14.6, UNDER], paint.haze);
+  face(c, [[s0, -UNDER], [s1, -UNDER], [s1, UNDER], [s0, UNDER]], spot(0), paint.haze, { holes, turn: true });
+  c.b.quad([at(s0), y, -UNDER], [at(s0), 14.6, -UNDER], [at(s0), 14.6, UNDER], [at(s0), y, UNDER], paint.haze);
   gates.forEach(([a, b], i) => {
     const m = (a + b) / 2;
     const lip = (k: number, out: number) => eight(a - k, b + k, -h - k, h + k, 3.6 + k * 0.6).map(spot(out));
-    if (c.fine) walls(c, [lip(1, 0), lip(0.8, 0.5), lip(0, 0.5), lip(0, -3.2)], (j) => [paint.shaded, paint.pale, paint.haze][j]);
-    else walls(c, [lip(0, 0), lip(0, -3.2)], paint.pale);
+    if (c.fine) walls(c, [lip(1, 0), lip(0.8, 0.5), lip(0, 0.5), lip(0, -3.2)], (j) => [paint.shaded, paint.pale, paint.haze][j], { turn: true });
+    else walls(c, [lip(0, 0), lip(0, -3.2)], paint.pale, { turn: true });
     const post = flat(b + 1.75, y, 0, 'port');
     if (c.fine) figures(c, String(i + 1), 2, moved(post, 0, 0.4), false);
     if (c.fine) for (const z of [-5.4, 5.4]) lens(c, moved(post, 0, z), 0.34, paint.warm, 2);
@@ -111,25 +115,27 @@ function gill(c: Ctx, s: number, y: number, first: boolean) {
   if (first) {
     const plate = (u: number, v: number): Vec3 => spot(u, v, 0.9);
     c.b.quad(plate(0, -1), plate(0.96, -1), plate(0.96, 1), plate(0, 1), paint.haze);
-    c.b.quad(plate(0.96, -1), plate(0.96, 1), spot(1, 1, 0.25), spot(1, -1, 0.25), paint.pale);
+    c.b.quad(plate(0.96, 1), plate(0.96, -1), spot(1, -1, 0.25), spot(1, 1, 0.25), paint.pale);
   }
   for (const k of [-0.25, 0.25]) {
-    heat.forEach(([u, hex, glow], i) => {
-      const end = heat[i + 1]?.[0] ?? 1;
-      c.b.quad(spot(u, -1, k), spot(end, -1, k), spot(end, 1, k), spot(u, 1, k), hex, glow);
-    });
+    // The front of each side looks away from the other.
+    const sheet = (u0: number, u1: number, v0: number, v1: number, lift: number, hex: number, glow = 0) => {
+      const [a, b] = k > 0 ? [u0, u1] : [u1, u0];
+      c.b.quad(spot(a, v0, lift), spot(b, v0, lift), spot(b, v1, lift), spot(a, v1, lift), hex, glow);
+    };
+    heat.forEach(([u, hex, glow], i) => sheet(u, heat[i + 1]?.[0] ?? 1, -1, 1, k, hex, glow));
     if (c.fine) for (let i = 1; i < 6; i++) {
       const v = (i / 6) * 2 - 1;
-      c.b.quad(spot(0.3, v - 0.03, k * 1.5), spot(0.97, v - 0.03, k * 1.5), spot(0.97, v + 0.03, k * 1.5), spot(0.3, v + 0.03, k * 1.5), paint.shaded);
+      sheet(0.3, 0.97, v - 0.03, v + 0.03, k * 1.5, paint.shaded);
     }
   }
-  for (const v of [-1, 1]) c.b.quad(spot(0, v, -0.25), spot(1, v, -0.25), spot(1, v, 0.25), spot(0, v, 0.25), paint.shaded);
+  for (const v of [-1, 1]) c.b.quad(spot(0, v, -0.25 * -v), spot(1, v, -0.25 * -v), spot(1, v, 0.25 * -v), spot(0, v, 0.25 * -v), paint.shaded);
   c.b.quad(spot(1, -1, -0.25), spot(1, 1, -0.25), spot(1, 1, 0.25), spot(1, -1, 0.25), paint.shaded);
 }
 /** Behind the hangar: gills that lose her heat, deep in the shade of the decks. */
 function gills(c: Ctx) {
   const y = 14.6;
-  c.b.quad([at(50), y, -UNDER], [at(hangar.s0), y, -UNDER], [at(hangar.s0), y, UNDER], [at(50), y, UNDER], paint.gap);
+  c.b.quad([at(hangar.s0), y, -UNDER], [at(50), y, -UNDER], [at(50), y, UNDER], [at(hangar.s0), y, UNDER], paint.gap);
   const n = c.fine ? 10 : 4;
   for (let i = 0; i < n; i++) gill(c, 86 - (i * 28) / (n - 1), y, i === 0);
   // The mains that feed them, above and below.
@@ -143,11 +149,11 @@ function drives(c: Ctx) {
   const ring = (s: number, k: number, y0 = y - w / 2, y1 = y + w / 2, z = h / 2, cut = 6) =>
     eight(y0 + k, y1 - k, -z + k, z - k, cut - k * 0.5).map(([v, u]): Vec3 => [at(s), v, u]);
   const rings = [ring(60, 0, 11.4, 20.6, 9.2, 3), ring(s1, 0.9), ring(s1 - 0.9, 0), ring(5.4, 0), ring(3.2, 1.2)];
-  walls(c, rings, (j) => [paint.shaded, paint.pale, paint.haze, paint.shaded][j]);
+  walls(c, rings, (j) => [paint.shaded, paint.pale, paint.haze, paint.shaded][j], { turn: true });
   const inner = [ring(3.2, 2.1), ring(15.5, 2.7)];
-  walls(c, [rings[4], inner[0]], paint.pale);
-  walls(c, inner, paint.gap);
-  kit.cap(c, inner[1], paint.tar);
+  walls(c, [rings[4], inner[0]], paint.pale, { turn: true });
+  walls(c, inner, paint.gap, { turn: true });
+  kit.cap(c, [...inner[1]].reverse(), paint.tar);
   for (const z of [-6.3, 6.3]) greatBell(c, y, z, 5.8, 15);
   // A wall between the two bells, and ribs in the mouth.
   c.b.box(at(10), y, 0, 10, w - 5.4, 0.7, paint.belt);
@@ -178,8 +184,8 @@ function sternGate(c: Ctx, name: (place: Place) => void) {
     (out: number) =>
     ([y, z]: Flat): Vec3 => [at(s - out), y, z];
   const hole = (k: number) => eight(-w - k, w + k, -FLOOR - k, FLOOR + k, 3.4 + k * 0.6);
-  face(c, [[-wide, -UNDER - 1], [wide, -UNDER - 1], [wide, UNDER + 1], [-wide, UNDER + 1]], spot(0), paint.haze, { holes: [hole(0)] });
-  walls(c, [hole(1).map(spot(0)), hole(0.8).map(spot(0.6)), hole(0).map(spot(0.6)), hole(0).map(spot(-0.5)), hole(0).map(spot(-4))], (j) => [paint.shaded, paint.pale, paint.yellow, paint.belt][j]);
+  face(c, [[-wide, -UNDER - 1], [wide, -UNDER - 1], [wide, UNDER + 1], [-wide, UNDER + 1]], spot(0), paint.haze, { holes: [hole(0)], turn: true });
+  walls(c, [hole(1).map(spot(0)), hole(0.8).map(spot(0.6)), hole(0).map(spot(0.6)), hole(0).map(spot(-0.5)), hole(0).map(spot(-4))], (j) => [paint.shaded, paint.pale, paint.yellow, paint.belt][j], { turn: true });
   for (const k of [-1, 1]) {
     hazard(c, flat(s - 0.6, 0, k * (FLOOR + 0.4), 'aft'), 2 * w - 7, 0.6, 14, 0.12);
     // Her name, on a board under the end of each deck.
@@ -207,7 +213,7 @@ function inside(c: Ctx) {
   // The wall of the tunnel to port, the corner where it opens, and the bulkhead forward.
   c.b.quad([at(tunnel.s0), w, -FLOOR], [at(s0), w, -FLOOR], [at(s0), w, FLOOR], [at(tunnel.s0), w, FLOOR], paint.belt, glow);
   c.b.quad([at(s0), w, -FLOOR], [at(s0), wall, -FLOOR], [at(s0), wall, FLOOR], [at(s0), w, FLOOR], paint.haze, glow);
-  c.b.quad([at(s1), 0, -FLOOR], [at(s1), wall, -FLOOR], [at(s1), wall, FLOOR], [at(s1), 0, FLOOR], paint.haze, glow);
+  c.b.quad([at(s1), wall, -FLOOR], [at(s1), 0, -FLOOR], [at(s1), 0, FLOOR], [at(s1), wall, FLOOR], paint.haze, glow);
   // Ribs on the tunnel wall with lamps between them.
   const n = c.fine ? 10 : 4;
   for (let i = 0; i < n; i++) {

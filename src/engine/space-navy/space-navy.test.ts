@@ -4,6 +4,7 @@ import { navy } from '../../lib/world/navy';
 import { everySpaceNavyId, spaceNavy, spaceNavyIds } from '../../lib/world/space-navy';
 import { entryOf } from '../encyclopedia';
 import { usualMate } from '../company';
+import { insideOut } from './faces';
 import { collarsOf, spaceHulls, spaceNavyGeometry } from './hulls';
 
 const triangles = (shape: BufferGeometry) => (shape.index?.count ?? shape.attributes.position.count) / 3;
@@ -36,6 +37,11 @@ describe('the second flight of the Navy', () => {
     // She is as long as the ship of the sea that lies beside her, and has a number of her own.
     if (before) expect(metres).toBe(navy[before].metres);
     expect(Object.values(navy).some((old) => old.number === number)).toBe(false);
+  });
+  // A hole that somebody looks into from behind counts too, so it is never quite nothing.
+  it.each(everySpaceNavyId)('has %s with the front of her faces outwards, or her shadows are wrong', (id) => {
+    for (const detail of ['display', 'flight'] as const)
+      expect(insideOut(spaceNavyGeometry(id, detail)), detail).toBeLessThan(0.015);
   });
   it.each(everySpaceNavyId)('can moor %s on both sides, or carry her', (id) => {
     const collars = collarsOf(id);
