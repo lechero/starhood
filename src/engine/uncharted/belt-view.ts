@@ -766,12 +766,17 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
         continue;
       }
       mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
-      const wide = (Number(mark.dataset.long) || 9) * 7.1 + 22, box = { x: spot.x + 6, y: spot.y - 13, w: wide, h: 26 };
-      const left = box.x + wide > rect.width - p.clear.right - 4;
-      if (left) box.x = spot.x - 6 - wide;
-      const hit = taken.some((o) => o.x < box.x + box.w && o.x + o.w > box.x && o.y < box.y + box.h && o.y + o.h > box.y);
-      mark.dataset.side = left ? 'left' : 'right';
+      const wide = (Number(mark.dataset.long) || 9) * 7.1 + 22;
+      const beside = (side: string) => ({ side, x: side === 'left' ? spot.x - 6 - wide : spot.x + 6, y: spot.y - 13, w: wide, h: 26 });
+      const fits = (b: { x: number }) => b.x >= p.clear.left + 2 && b.x + wide <= rect.width - p.clear.right - 4;
+      const free = (b: { x: number; y: number }) => !taken.some((o) => o.x < b.x + wide && o.x + o.w > b.x && o.y < b.y + 26 && o.y + o.h > b.y);
+      // It stays on the side it is on for as long as there is room, then tries the other.
+      const held = beside(mark.dataset.side ?? 'right'), other = beside(held.side === 'left' ? 'right' : 'left');
+      const box = [held, other].find((b) => fits(b) && free(b)) ?? [beside('right'), beside('left')].find(fits) ?? beside('right'), hit = !free(box);
+      mark.dataset.side = box.side;
       mark.dataset.bare = hit ? 'true' : 'false';
+      // Of two lights on top of each other, a tap is for the one that has its name.
+      mark.style.zIndex = hit ? '' : '1';
       taken.push(hit ? { x: spot.x - 7, y: spot.y - 7, w: 14, h: 14 } : box);
     }
   }

@@ -161,6 +161,9 @@
    moves under a thumb. Pip's card leaves the key its place, or on the narrowest phones takes it. */
 @media (min-width:351px) and (max-width:600px) and (orientation:portrait) {
   .sd[data-hud][data-has-dock][data-has-back][data-has-back] .uc-ai-brief {max-width:calc(100vw - var(--edge-x) * 2 - 106px)}
+  /* There is no room for the arrow as well beside a long name. */
+  .sd[data-hud][data-has-dock][data-has-back][data-has-back] .uc-ai-brief .uc-pip-action {gap:7px;padding-right:6px}
+  .sd[data-hud][data-has-dock][data-has-back][data-has-back] .uc-ai-brief .uc-pip-action > svg {display:none}
 }
 @media (max-width:350px) and (orientation:portrait),(max-width:530px) and (orientation:landscape) {
   .sd[data-hud][data-has-dock][data-has-dock][data-has-advice] .am-zoom .ad-options .ad-back {visibility:hidden}

@@ -120,8 +120,9 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
     const low = card?.height ? Math.max(0, all.bottom - card.top) : 0, strip = document.querySelector('.am-leg')?.getBoundingClientRect();
     // Pip stands under the panel, and taller while he speaks.
     panel.style.setProperty('--under', Math.max(84, (pip?.height ? all.bottom - pip.top : 0) + 10, low + 10) + 'px');
-    // The names of the stops stand beside the rail.
-    const right = rail?.height ? all.right - rail.left + (narrow ? 0 : 68) : 0;
+    // The names of the stops stand beside the rail, and the key that leads back.
+    const back = narrow ? undefined : document.querySelector('.am-zoom .ad-back')?.getBoundingClientRect();
+    const right = Math.max(rail?.height ? all.right - rail.left + (narrow ? 0 : 68) : 0, back?.width ? all.right - back.left + 6 : 0);
     return (clear = narrow
       ? { top: 64, right, bottom: box.height ? Math.max(0, all.bottom - box.top) : 0, left: 0 }
       : { top: 62, right, bottom: all.height < 560 ? 0 : Math.max(Math.min(low, 110), strip?.height ? all.bottom - strip.top : 0), left: Math.max(0, box.right - all.left) });
@@ -305,7 +306,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
           <span class="uc-bv-mark" data-kind="ship" data-long={game().name.length} data-off={lies() !== undefined && level() !== 'reach'} ref={(el) => { marks.set('ship', el); }}><b>{game().name}</b></span>
         </div>
       </div>
-      <section class="uc-bv-panel" ref={panel} aria-label={title()} data-folded={folded()} data-under={!!props.ui.board()}>
+      <section class="uc-bv-panel" ref={panel} data-part={partOf(pick())} aria-label={title()} data-folded={folded()} data-under={!!props.ui.board()}>
         <header class="uc-head">
           <i aria-hidden="true"><Icon name={reach()?.arm === 'comet' ? 'comet' : 'belt'} size={20} /></i>
           <div>

@@ -54,23 +54,30 @@ button.uc-bv-mark:hover b {background:#24272ee6}
 .uc-bv-panel > .uc-head p {white-space:normal}
 .uc-bv-panel > .uc-head .uc-bv-fold {display:none}
 .uc-bv-panel button:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px}
+.uc-bv-body > .sc-plan {margin-top:10px}
 .uc-bv-body {overflow:auto;overscroll-behavior:contain;padding:12px 14px 14px;scrollbar-width:thin}
 .uc-bv-round {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin-bottom:10px}
 .uc-bv-round > button {min-height:44px;display:grid;place-items:center;padding:0;border:1px solid #c3c0b845;border-radius:11px;background:#1c1e24;color:#dcdbd6;cursor:pointer}
 .uc-bv-round > button:hover {background:#2f3239;color:#fff}
 .uc-bv-round .bd {max-width:186px}
 
-/* Where the window is low the panel goes down to the keys, and Pip stands beside it. */
-@media (max-height:720px) and (min-width:761px) {.uc-bv-panel {max-height:calc(100% - var(--edge-y,12px) - 76px - 84px);z-index:8}}
+/* Where the window is low the panel goes down to the keys, over what Pip would say. He stands under it. */
+@media (max-height:720px) and (min-width:761px) {
+  .sd[data-belt] .uc-bubble {display:none}
+  .uc-bv-panel {max-height:calc(100% - var(--edge-y,12px) - 76px - 84px);z-index:8}}
 /* On a phone the panel stands where Pip speaks, beside the rail and over the clock. What he would say is on its keys,
    and its cross does what the key beside the rail would. */
 @media (max-width:760px) {
   .sd[data-belt] :is(.uc-bubble,.am-zoom .ad-back) {display:none}
   .uc-bv-panel {left:8px;right:calc(var(--edge-x,12px) + 52px);width:auto;top:auto;bottom:calc(var(--foot,10px) + var(--leg-clear,108px));max-height:44%}
+  /* Skip ahead stands over the clock while something is under way. */
+  .sd[data-has-port-clock][data-has-skip-key]:not([data-has-advice][data-has-skip-advice]) .uc-bv-panel {bottom:calc(var(--foot,10px) + 152px)}
   .uc-bv-panel > .uc-head .uc-bv-fold {display:grid}
   .uc-bv-panel[data-folded] .uc-bv-body {display:none}
   .uc-bv-round {gap:0}
   .uc-bv-round .bd {max-width:216px}
 }
+/* A far port is not on the dial. Where there is little room, the way there comes first. */
+@media (max-width:760px),(max-height:720px) {.uc-bv-panel[data-part=port] .uc-bv-round {display:none}}
 @media (prefers-reduced-motion:reduce) {.uc-bv {transition:none}}
 }
