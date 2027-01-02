@@ -76,7 +76,7 @@ function faceOf(h: House, storey: number, face: number): { place: Place; w: numb
   return { place: (a, u, l) => h.on(storey, face, 0.5 + a / w, 0.5 + u / tall, l), w, tall };
 }
 
-/** Under the deck: a lit walk right round her, 1.2 kilometers of it, where somebody is always running. */
+/** Under the deck: a lit walk right round her, 1.4 kilometers of it, where somebody is always running. */
 function track(c: Ctx) {
   const IN = 7.2;
   solid(c, [level(TRACK, IN), level(DECK - 2.4, IN)], paint.shaded, { ends: [false, false], glow: 0.14 });

@@ -123,7 +123,7 @@ function hold(c: Ctx) {
   truck(c, 166);
 }
 
-/** One of the two vehicles that fit: six wheels, a blunt nose and a hoist. */
+/** The truck that she brings: six wheels, a blunt nose and a hoist. */
 function truck(c: Ctx, s: number) {
   const z = FLOOR,
     shape = (w: number, pts: [number, number][]): Vec3[][] =>
@@ -151,7 +151,7 @@ function ramp(c: Ctx) {
   plate(c, [on(2, -27.4, -2), on(2, 27.4, -2), on(long - 3, 26, -2), on(long - 3, -26, -2)], [dz, 0, -dx], 1, paint.belt, { bevel: 0.5 });
   const face = (d: number) => (a: number, u: number, lift: number) => on(d + u, -a, 0.4 + lift);
   hazard(c, face(long - 5), 50, 4, 12);
-  for (const side of sides) patch(c, face(20), 0.9, 30, paint.yellow, coat(1), 0.1);
+  patch(c, face(20), 0.9, 30, paint.yellow, coat(1), 0.1);
   if (c.fine) for (let d = 5; d < long - 9; d += 3.4) for (const y of sides) c.b.box(...on(d, y * 10.4, 0.6), 0.8, 14, 0.5, paint.shaded);
   for (const side of sides) {
     patch(c, moved(face(20), side * 20, 0), 0.9, 30, paint.yellow);
@@ -378,7 +378,7 @@ function flanks(c: Ctx, hull: Hull, number: string) {
     for (const d of [-1.2, 1.2]) kit.tube(c, [at(s + d), side * 38, 0.6], [at(s + d), side * 54, 0.6], 0.7, paint.gap, { seg: c.fine ? 8 : 4 });
     figures(c, number, 13.5, hull.on(1, side, 148, 0.66));
     star(c, 7.4, hull.on(2, side, 66, 0.5));
-    lettering(c, 'MARINES', 8.6, hull.on(2, side, 118, 0.5));
+    lettering(c, 'MARINES', 8.6, hull.on(2, side, 118, 0.5), paint.gap);
     // Thrusters at her four corners, and a radar on each cheek.
     thrusters(c, hull.on(2, side, 30, 0.5), 5);
     radar(c, hull.on(1, side, 208, 0.52), 13, 12);

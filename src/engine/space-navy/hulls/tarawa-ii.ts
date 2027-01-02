@@ -161,10 +161,12 @@ function alcove(c: Ctx, hull: Hull, s: number, side: number, number: number, hom
   if (c.fine) figures(c, String(number), 2.5, hull.on(LINTEL, side, s - side * (WIDE / 2 - 3), 0.64));
 }
 
+/** The wall about the windows is dark, so that the lit ones can be counted in full sun. */
+const FACADE = 0x4a535b;
 /** The flats of eighteen hundred marines: a frame over each alcove, with three rows of windows in it. Not everybody is at home. */
 function flats(c: Ctx, hull: Hull, s: number, side: number, n: number) {
   const place = hull.on(WALL, side, s, 0.47);
-  raised(c, place, WIDE + 0.6, 7.6, 0.4, paint.pale, { bevel: 0.2, rim: paint.shaded });
+  raised(c, place, WIDE + 0.6, 7.6, 0.4, FACADE, { bevel: 0.2, rim: paint.pale });
   for (let row = 0; row < 3; row++) {
     const y = (row - 1) * 2.3;
     if (!c.fine) {
