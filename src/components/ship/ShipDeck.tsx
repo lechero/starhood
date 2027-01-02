@@ -770,6 +770,9 @@ export function ShipDeck(props: {
   const [belt, setBelt] = createSignal(layer('belt'));
   const [focused, setFocused] = createSignal(false);
   const [freeView, setFreeView] = createSignal(false);
+  // A free look from a chart is taken at the ship's side, and ends on the chart.
+  const [freeLook, setFreeLook] = createSignal(false);
+  let lookedFromChart = false;
   const inactiveCanvas = () =>
     freeView() ||
     (!!snapshot() && courseView()) ||
@@ -781,8 +784,18 @@ export function ShipDeck(props: {
     visiting() ||
     watching();
   let freeButton: HTMLButtonElement | undefined;
+  function openFreeLook() {
+    if (!view) return;
+    const ship = scale()?.admiral?.fits.find((fit) => fit.name === 'Ship');
+    lookedFromChart = !cinematic() && mode() !== 'ship' && !!ship;
+    if (lookedFromChart) frameView(ship!);
+    else if (mode() !== 'ship') camera('ship');
+    openFreeView();
+    setFreeLook(true);
+  }
   function openFreeView() {
     if (!view) return;
+    setFreeLook(false);
     setBattlePane(undefined);
     setPanel(false);
     setOpen(false);
@@ -797,7 +810,9 @@ export function ShipDeck(props: {
     if (flown()) releaseControl();
     encounter.watch(undefined);
     setFreeView(false);
-    requestAnimationFrame(() => freeButton?.focus({ preventScroll: true }));
+    if (freeLook() && lookedFromChart) goBack();
+    // A frame with a View menu keeps the button out of sight.
+    requestAnimationFrame(() => (freeButton?.checkVisibility({ visibilityProperty: true }) ? freeButton : canvas).focus({ preventScroll: true }));
   }
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
@@ -4595,6 +4610,13 @@ export function ShipDeck(props: {
           else lookFrom(OWN_SHIP, lookAhead(OWN_SHIP, boundFor()));
         },
       },
+      free: {
+        on: false,
+        press() {
+          setTray(undefined);
+          openFreeLook();
+        },
+      },
       angle: { on: perspective() === 'top', hold: cinematic() ? 'The camera finds its own angles' : undefined, press: toggleView },
       grid: { on: !!localGrid(), hold: gridHold(), press: toggleGrid },
       paths: { on: navigationInk(), press: () => toggleOverlay('navigation') },
@@ -4632,7 +4654,7 @@ export function ShipDeck(props: {
     const place = visitCamera();
     if (place) {
       // The chart's own tools wait until she is back at it.
-      for (const key of ['look', 'grid', 'ranges', 'inspect'] as const) tools[key] = { ...tools[key], on: false, hold: 'Go back to the ship for that' };
+      for (const key of ['look', 'free', 'grid', 'ranges', 'inspect'] as const) tools[key] = { ...tools[key], on: false, hold: 'Go back to the ship for that' };
       tools.angle = { on: place.above(), press: () => place.lie(!place.above()) };
       tools.cinema = { on: place.drifting(), press: () => place.drift(!place.drifting()) };
       tools.route = {
@@ -7468,6 +7490,8 @@ export function ShipDeck(props: {
         <FreeView
           mount={(surface) => view!.inspectShip(surface, encounter.watch)}
           close={closeFreeView}
+          start={freeLook() ? 'look' : 'orbit'}
+          names={labels()}
           battle={engaged() ? encounter : undefined}
           pilot={seat()}
           take={canTake() ? () => takeControl(escort()!) : undefined}

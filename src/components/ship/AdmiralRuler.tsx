@@ -143,7 +143,7 @@ export function AdmiralRuler(props: {
   );
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
-      <div class="ad-options" data-open={props.camera?.open}
+      <div class="ad-options" data-open={props.camera?.open} data-full={props.camera && props.camera.menu.length > 5}
         style={props.camera && { '--keys': props.camera.menu.length + 1 }}>
         <Show when={props.vertical && !props.camera}>
           <div class="ad-layers">

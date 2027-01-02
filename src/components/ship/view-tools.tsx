@@ -21,6 +21,7 @@ interface Face {
 
 export const viewFaces = {
   look: { name: () => 'Look', word: 'Look from one place towards another', ink: '#ffda8b', icon: (_, size) => <Glyph name="focus" size={size} /> },
+  free: { name: () => 'Free look', word: 'Stay where you are and look any way you like', ink: '#9fe8ff', once: true, icon: (_, size) => <DeckIcon name="gaze" size={size} /> },
   angle: { name: on => on ? 'Top' : 'Tilt', word: 'Tilted, or from straight above', ink: '#dedbd3', once: true, icon: (on, size) => <AngleIcon above={on()} size={size} /> },
   grid: { name: () => 'Grid', word: 'A 3D grid round the nearest world', ink: '#87efcd', icon: (_, size) => <Glyph name="cube" size={size} /> },
   paths: { name: () => 'Paths', word: 'Your course and where things go', ink: '#cdcac2', icon: (_, size) => <Glyph name="route" size={size} /> },
