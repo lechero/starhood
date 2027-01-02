@@ -38,6 +38,10 @@ export type Launcher = {
   holds: number;
   cycle: number;
   rounds: readonly Ammo[];
+  /** Kilometres that small rounds can fly. The others reach as far as a fight is wide. */
+  reach?: number;
+  /** The share of its chance that point defense keeps against a round let go cold. */
+  seen?: number;
 };
 export type Battle = {
   guns: Gun[];
@@ -47,6 +51,8 @@ export type Battle = {
   /** Missiles, mines or drones that point defense stops in one pass. */
   stops: number;
   decoys: number;
+  /** The share of seekers that lose her in the noise of a jammer. */
+  jams?: number;
   /** One field for the whole ship, spread thinner over a hull too large for it. */
   shield: {
     strength: number;
@@ -65,6 +71,8 @@ export type Battle = {
   pull: number;
   /** Sensor reach gained, and the share of her own signature that is left. */
   sensors: number;
+  /** A share better at aim, from a sensor pod that lays her guns. */
+  lays?: number;
   quiet: number;
   links: boolean;
   /** A ship's mind: a share better at aim, at defense and at repairs. */
@@ -179,11 +187,17 @@ export function battleOf(
         holds: e.holds,
         cycle: e.cycle,
         rounds: e.rounds,
+        ...(e.reach ? { reach: partReach[e.reach] } : {}),
+        ...(e.seen ? { seen: e.seen } : {}),
       });
       b.missiles += e.holds;
     } else if (e.kind === 'magazine') b.missiles += e.missiles;
     else if (e.kind === 'defense') b.stops += e.stops;
-    else if (e.kind === 'decoy') b.decoys += e.packs;
+    else if (e.kind === 'decoy') {
+      b.decoys += e.packs;
+      // Two jammers shout on the same bands, so the second adds nothing.
+      if (e.jams) b.jams = Math.max(b.jams ?? 0, e.jams);
+    }
     else if (e.kind === 'shield') {
       b.shield.strength += e.strength;
       b.shield.climb += e.climb;
@@ -205,7 +219,10 @@ export function battleOf(
     else if (e.kind === 'probes') b.probes = (b.probes ?? 0) + e.count;
     else if (e.kind === 'thrust' && e.plume) b.plume = Math.min(b.plume ?? 1, e.plume);
     else if (e.kind === 'burner') b.burner = { times: e.times, seconds: e.seconds };
-    else if (e.kind === 'sensor') b.sensors += e.gain;
+    else if (e.kind === 'sensor') {
+      b.sensors += e.gain;
+      if (e.aim) b.lays = Math.max(b.lays ?? 0, e.aim);
+    }
     else if (e.kind === 'quiet') b.quiet *= 1 - e.cut;
     else if (e.kind === 'link') b.links = true;
     else if (e.kind === 'mind') minds.push(e);

@@ -1,11 +1,12 @@
 // Every hull of the live fleet as plain data: names, spans and stations. It
 // loads no three.js, so a page can list the ships without drawing one. Where
 // they are at a given moment is in capitals.ts.
-import { lengthM } from './aurora/airframes';
+import { craftPlans, isCraftId, readyCraft, type CraftId } from './craft/plans';
 import type { MerchantId } from './uncharted/merchant-plans';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { hullDrives } from '../lib/flight/ranges';
 import type { Port } from './ship-ports';
+import { metres as simurghMetres } from './carrier/ship';
 import { canonFleet, type CanonHull } from './canon-fleet';
 import { jungFighter, seiiki } from './canon-craft';
 import {
@@ -25,17 +26,18 @@ export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
 // Starhood reconstructs the mobile base before its jump systems were salvaged.
 export const driveCount = 32;
 // Also used by the examples in Karuzara’s repair slips and flight line.
-export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60000 };
+export const modelMetres = { vigil: 720, wayfarer: 630, falcon: craftPlans.falcon.metres, karuzara: 60000 };
 export type FieldTest = 'idle' | 'linked' | 'isolated';
-export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
-export type Fighter = Wing | 'falcon' | 'jung' | JungCraft;
+/** 'Doors' looks into the weapons bays of a small craft. 'Bays' is older, and shows her drives. */
+export type Detail = (typeof details)[number] | 'Section' | 'Weapons' | 'Doors';
+export type Fighter = CraftId | 'jung' | JungCraft;
 // Every small craft shown in the hangar. The yacht carries no guns and fits
 // no wing, so she is not a fighter.
 export type Craft = Fighter | 'seiiki';
-export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | JungShip | Craft;
+export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'simurgh' | 'karuzara' | CanonHull | JungShip | Craft;
 export const isCanon = (h: Hull): h is CanonHull => h in canonFleet;
 export const isFighter = (h: Hull): h is Fighter =>
-  h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon' || h === 'jung' || isJungCraft(h);
+  isCraftId(h) || h === 'jung' || isJungCraft(h);
 // Hostile small craft are shown for recognition. Aurora has no wing of them to fit.
 export const isHostile = (h: Hull): h is 'jung' | JungCraft => h === 'jung' || isJungCraft(h);
 export const isCraft = (h: Hull): h is Craft => h === 'seiiki' || isFighter(h);
@@ -196,6 +198,19 @@ export const capitals: Capital[] = [
     orbit: 1.4,
     phase: -1.9,
   },
+  // The carrier of our own side. She is Starhood's own design: see docs/craft/carrier.md.
+  {
+    id: 'earth',
+    hull: 'simurgh',
+    name: 'Simurgh',
+    faction: 'Alliance',
+    kind: 'Fleet carrier',
+    role: 'A carrier for every small craft of our side. Thirty launch tubes lie in her wings like feathers, and one open lane runs down her back from stern to bow.',
+    color: 0x8fe0ff,
+    span: simurghMetres,
+    orbit: 1.59,
+    phase: -2.72,
+  },
   // The Jung line. These hulls are Starhood's own designs: see jung-fleet.ts.
   ...jungShips.map((hull): Capital => {
     const { name, kind, role, color, orbit, phase } = jungFleet[hull];
@@ -205,46 +220,10 @@ export const capitals: Capital[] = [
 // Display the embarked aircraft separately. They do not occupy orbital slots.
 const hangar = { id: 'earth', orbit: 0, phase: 0 };
 export const fighters: Capital[] = [
-  {
-    ...hangar,
-    hull: 'eagle',
-    name: 'Eagle',
-    faction: 'EDF',
-    kind: 'Carrier fighter',
-    role: 'Folding wingtips clear Aurora’s launch tubes and deploy after the nose clears the hull.',
-    color: 0x74d5ff,
-    span: lengthM.eagle,
-  },
-  {
-    ...hangar,
-    hull: 'corinari',
-    name: 'Corinari',
-    faction: 'Corinair',
-    kind: 'Strike fighter',
-    role: 'Fixed, forward-swept wings carry two long strike pods. Twin canted fins frame the armored spine.',
-    color: 0xff946a,
-    span: lengthM.corinari,
-  },
-  {
-    ...hangar,
-    hull: 'takaran',
-    name: 'Takaran',
-    faction: 'Ta’Akar',
-    kind: 'Interceptor',
-    role: 'A narrow fixed delta with a glazed cockpit, twin intake shoulders and paired pursuit guns.',
-    color: 0x76fff1,
-    span: lengthM.takaran,
-  },
-  {
-    ...hangar,
-    hull: 'falcon',
-    name: 'Falcon',
-    faction: 'Karuzari',
-    kind: 'Jump fighter',
-    role: 'Twin field spines surround a tandem cockpit. This heavy craft uses Karuzara’s dedicated launch tunnel.',
-    color: 0xcea4ff,
-    span: modelMetres.falcon,
-  },
+  ...readyCraft.map((hull): Capital => {
+    const { name, faction, kind, role, color, metres } = craftPlans[hull];
+    return { ...hangar, hull, name, faction, kind, role, color, span: metres };
+  }),
   {
     ...hangar,
     hull: 'jung',

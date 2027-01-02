@@ -10,12 +10,12 @@ import { apron, bay, deckScale, fighterDeck, fighterPadZ, parking } from '../air
 import { drawn, fixtures, spec, units } from '../canon';
 import { cells, missileBanks } from '../launchers';
 import { letterHeight, lettering, registry } from '../paint';
-import { eagleParts } from '../eagles';
+import { eagleParts, wingsIn } from '../eagles';
 import { domes, thrustPorts } from '../fittings';
 import { breadth, driveOffsets, halfBeam, metresPerUnit, plating, section } from '../shell';
 import { bridgeShell, cabinLift, overhead } from './bridge';
 import { machinery, maintenanceGallery } from './engineering';
-import { highBay, opened, parkedWing, wingFold } from './cutaway';
+import { highBay, opened, parkedWing } from './cutaway';
 import { decks, roomFloor, engineSpaces, stations, well } from './layout';
 import { bridgeIndex, choices, closer, parentOf, type InteriorFocus } from './navigation';
 import { deckPlan, deckSlice } from './rooms';
@@ -149,7 +149,7 @@ it.each(['eagle', 'corinari', 'takaran'] as const)('fits the entire %s wing in t
   if (wing === 'eagle') {
     for (const [i, panel] of parts.wings.entries()) {
       panel.computeBoundingBox();
-      frame.union(panel.boundingBox!.clone().applyMatrix4(wingFold[i]));
+      frame.union(panel.boundingBox!.clone().applyMatrix4(wingsIn[i]));
     }
   }
   const scale = deckScale(wing),

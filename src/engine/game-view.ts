@@ -19,7 +19,7 @@ import {
 import { sol } from '~/data/sol';
 import type { Layout, View } from '~/lib/game/layout';
 import { ports, type Patrol } from '~/lib/game/patrol';
-import { eagleGeometry } from './aurora/eagles';
+import { eagleGeometry, jets } from './aurora/eagles';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
@@ -140,11 +140,14 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
   }
   for (const y of driveOffsets) engine(ship, -120, y, 1);
   const small = auroraMaterial();
-  const eagle = eagleGeometry(false, 0.5);
+  // Her outer wings are in for space flight.
+  const eagle = eagleGeometry(true, 0.5);
   const wing = [0, 1].map(() => {
     const craft = new Group();
-    craft.add(new Mesh(eagle, small));
-    for (const y of [-1.72, 1.72]) engine(craft, -6.4, y, 0.16);
+    const hull = new Mesh(eagle, small);
+    hull.position.z = -jets.eagle.main[2];
+    craft.add(hull);
+    engine(craft, jets.eagle.main[0], 0, 0.22);
     ship.add(craft);
     return craft;
   });

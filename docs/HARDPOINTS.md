@@ -36,9 +36,11 @@ Nothing in `src/lib/fitting` knows three.js, Solid or the page. `src/engine/fitt
 
 A smaller part always fits a larger mount of the same type. A few very large parts also name the shortest hull that takes them (`minHull`).
 
+The weapons bay of a small craft is a `bay` with doors: its mount is marked `indoors`. It takes only the eight modules made for it, which are marked the same way, and no open bay takes those. See [weapons bays](craft/weapons-bays.md).
+
 ## The rule
 
-`fits(frame, loadout, id, part, lookup)` returns `''` when the part fits, or one sentence that says why not. It stops at the first problem: built in, wrong mount type, too big, hull too short, power, heat, mass.
+`fits(frame, loadout, id, part, lookup)` returns `''` when the part fits, or one sentence that says why not. It stops at the first problem: built in, wrong mount type, doors or none, too big, hull too short, power, heat, mass.
 
 - **Power, heat and cooling are points.** They are made for play. No source gives megawatts, so nothing here pretends to.
 - Parts that run all the time must stay inside the cooling. Guns are marked `burst`: with every gun firing, a ship may go to 1.5 times her cooling.
@@ -58,6 +60,7 @@ Write one row for each mount, or for each row of equal mounts:
 - `mirror` lays the same row on the starboard side. `count` and `step` make a row. Together they give ids such as `flank-port-3`. **Ids are in saves. Never rename or renumber them.**
 - `part` is what sits there as built. Leave it out for a free mount.
 - `builtIn` means part of the hull: shown and never removed.
+- A small craft writes no rows. Her mounts come from `guns` and `bays` in her plan, through `craftRows` in `fleet-frames.ts`.
 
 `frameOf(name, length, rows, lookup)` writes the mounts out, builds the standard loadout, and sizes power, cooling and mass so that the standard loadout uses four fifths of them. The length comes from the ship tables. Never type it a second time.
 
@@ -75,7 +78,7 @@ Write one row for each mount, or for each row of equal mounts:
    - Seen close it has 300 to 3,000 triangles, or up to 6,000 at XL. Seen from afar it has 200 at most.
    - Return where its shots leave only when the effect is a gun, a launcher or a defense. Other parts return nothing.
    - `node --import tsx scripts/part-views.ts <output directory> <id>` draws it.
-9. The range picks what a part fires by its family, in `salvo.ts`. A part that throws something new needs a row there too, or in `parts/black-ship/index.ts`.
+9. The range picks what a part fires by its family, in `salvo.ts`. A part that throws something new needs a row there too, or in `parts/black-ship/index.ts`. A module for a weapons bay has its own shots, in `src/engine/craft/bays/actions.ts`.
 10. Run `pnpm exec vitest run src/lib/fitting src/engine/fitting`. The recipe, the price, the page in the encyclopedia and the place on the fitting screen follow from the row.
 
 An agent that had never seen the code tried this page on 2026-12-25 with a grapple launcher, a part with a new effect. The page fell short on steps 3, 8 and 9, which are better now.
@@ -182,6 +185,7 @@ Fits of equal cost on the same hull, fought against each other with `src/lib/fit
 - A weaker generator was tried too, in six steps from 60 points of field down to 20 and from 0.3 points a second down to 0.03. The best Frigate then won 64 to 78% and the best Courier 86 to 98%, so its figures stayed. A Frigate has one free M room inside, and no other part for that room helps as much in a fight. A second good part for it is the next thing to try.
 - A Courier cannot break another Courier's field in half an hour. The hull that is left decides every one of those fights, so read her table with care.
 - No figure in the catalog was changed for this table.
+- `node --import tsx scripts/balance.ts bays` does the same for the modules of the small craft. Its table is in [weapons bays](craft/weapons-bays.md#balance).
 - The duel does not count sensors, baffles or tactical links, so those parts look worse here than they may be.
 
 ## Tactical reach
@@ -198,6 +202,7 @@ Gun reach is muzzle speed times the useful flight time, which scales with the fo
 | Plasma XS, M, L | 2,800 / 5,300 / 6,900 |
 | Pulse XS, S | 1,900 / 2,700 |
 | Chain, twin chain, autocannon | 610 / 720 / 140 |
+| Weapons bays: dart, cold torpedo, plasma lance | 2,000 / 4,000 / 10,000 |
 
 ## Older tables that stay
 

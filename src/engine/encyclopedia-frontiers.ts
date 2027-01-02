@@ -7,6 +7,8 @@ import { rounds } from './aurora/ordnance-flight';
 import { canonFleet, inferredLength } from './canon-fleet';
 import { jungFighter, seiiki } from './canon-craft';
 import { capitals, craft, fleetRuns, isCanon, isCraft, isHostile, plies, squadrons, type Capital } from './capital-table';
+import * as simurgh from './carrier/page';
+import { craftPlans, isCraftId } from './craft/plans';
 import { entry, hex, sized, type Entry } from './encyclopedia-entry';
 import { frontiersPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
@@ -20,6 +22,7 @@ const world = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ??
 const official = (title: string, url: string): Source => ({ title, url, tier: 'official' });
 function lengthOf(c: Capital): Tier {
   if (isCanon(c.hull)) return inferredLength(c.hull) ? 'worked' : 'measured';
+  if (isCraftId(c.hull)) return craftPlans[c.hull].basis;
   return 'ours';
 }
 function sheetOf(c: Capital): Source[] {
@@ -35,8 +38,15 @@ function sheetOf(c: Capital): Source[] {
       official('Cover of Rescue, Part 2 Episode 2', seiiki.source),
       { title: 'The author on her floor area', url: seiiki.statement, tier: 'author' },
     ];
-  if (c.hull === 'eagle' || c.hull === 'corinari' || c.hull === 'takaran')
-    return [official('Concept art on the author’s site', sheets.concept)];
+  if (c.hull === 'simurgh')
+    return [
+      {
+        title: 'The author on carriers, in answer to readers',
+        url: 'https://frontierssaga.com/community/frontiers-saga-ship-designs/carrier-class/',
+        tier: 'author',
+      },
+    ];
+  if (isCraftId(c.hull)) return craftPlans[c.hull].sources.map(({ title, url }) => official(title, url));
   return [];
 }
 
@@ -60,14 +70,18 @@ const fleet = [...capitals, ...craft].map((c): Entry => {
   ];
   const links: Link[] = page ? [{ to: page, as: 'operated by' }] : [];
   if (c.orbit) links.push({ to: c.id, as: 'stands at' });
+  if (c.hull === 'simurgh') {
+    facts.push(...simurgh.facts);
+    links.push(...simurgh.links);
+  }
   return entry({
     id: c.hull,
     name: c.name,
     category: isCraft(c.hull) ? 'Small craft' : 'Ships',
     type: c.kind,
     origin: c.faction,
-    // Two frigates of the Earth fleet are our own. The rest come from the books.
-    universe: c.hull === 'vigil' || c.hull === 'wayfarer' ? 'starhood' : 'frontiers',
+    // Two frigates and the carrier of the Earth fleet are our own. The rest come from the books.
+    universe: c.hull === 'vigil' || c.hull === 'wayfarer' || c.hull === 'simurgh' ? 'starhood' : 'frontiers',
     description: c.role,
     color: hex(c.color),
     ...sized(length),
@@ -75,7 +89,7 @@ const fleet = [...capitals, ...craft].map((c): Entry => {
     aliases: c.hull === 'vigil' ? 'Talon' : c.hull === 'wayfarer' ? 'Rook' : undefined,
     facts,
     named: classmates(sisters(c.hull)),
-    sections:
+    sections: c.hull === 'simurgh' ? simurgh.sections :
       isJungShip(c.hull) || (isHostile(c.hull) && c.hull !== 'jung')
         ? [
             {

@@ -46,8 +46,9 @@ describe('the scenarios', () => {
   it('put different ships against her, and different ships beside her', () => {
     const sides = exercises.map((e) => listShips(e.hostiles) + ' / ' + listShips(e.allies));
     expect(new Set(sides).size).toBe(exercises.length);
+    // The carrier stays out of the exercises: nobody has given her a flight deck to fight with yet.
     expect(new Set(exercises.flatMap((e) => [...e.hostiles, ...e.allies].map((s) => s.hull)))).toEqual(
-      new Set(capitals.map((c) => c.hull)),
+      new Set(capitals.map((c) => c.hull).filter((hull) => hull !== 'simurgh')),
     );
     expect(listShips(exerciseById('torpedo-run')!.hostiles)).toBe('2 Jung strike destroyers, 2 Jung corvettes');
   });

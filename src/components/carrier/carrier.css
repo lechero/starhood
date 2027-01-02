@@ -1,0 +1,124 @@
+/* The Simurgh and her gallery: one picture over the whole screen, with what
+   belongs to it on top. */
+body:has(.cv) .sh-header { display: none; }
+
+.cv {
+  --edge: #98c9ef2b;
+  --edge-strong: #98c9ef55;
+  --ice: #83e5ff;
+  --muted: #a7bad0;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #020711;
+  color: #edf6ff;
+  font: 450 15px/1.5 var(--font-sans);
+  isolation: isolate;
+}
+.cv :is(h1, p, dl, dd, ol) { margin: 0; padding: 0; }
+.cv button { font: inherit; color: inherit; cursor: pointer; }
+.cv :focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.cv canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.cv canvas:active { cursor: grabbing; }
+.cv canvas:focus-visible { outline-offset: -3px; }
+.cv::before { position: absolute; inset: 0 0 auto; z-index: 1; height: 150px; content: ''; pointer-events: none; background: linear-gradient(180deg, #030913b8, transparent); }
+
+/* ---- Names over the picture. */
+.cv-pins { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.cv-pins button { position: absolute; top: 0; left: 0; width: 0; height: 0; padding: 0; border: 0; background: none; visibility: hidden; }
+.cv-pins span { position: absolute; left: 0; bottom: 10px; translate: calc(-50% + var(--in, 0px)) 0; padding: 5px 11px; border: 1px solid var(--edge-strong); border-radius: 99px; background: #061424d9; font-size: 13px; font-weight: 550; line-height: 1.3; white-space: nowrap; pointer-events: auto; transition: background 0.15s, color 0.15s; }
+.cv-pins span::before { position: absolute; inset: -9px -6px -12px; content: ''; }
+.cv-pins span::after { position: absolute; top: 100%; left: calc(50% - var(--in, 0px)); width: 1px; height: 10px; content: ''; background: var(--ice); }
+.cv-pins button:hover span { background: var(--ice); color: #03121e; }
+
+/* ---- The name of what is on show. */
+.cv-top { position: absolute; inset: max(16px, env(safe-area-inset-top)) auto auto max(20px, env(safe-area-inset-left)); z-index: 2; display: grid; justify-items: start; gap: 12px; max-width: min(520px, calc(100% - 40px)); pointer-events: none; text-shadow: 0 2px 10px #030912; }
+.cv-top h1 { font-size: clamp(27px, 3vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
+.cv-top p { margin-top: 4px; color: #c6d8ea; }
+.cv-back { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px 0 11px; border: 1px solid var(--edge); border-radius: 10px; background: #061424d9; color: #dcebf9; font-size: 14px; font-weight: 550; text-decoration: none; text-shadow: none; pointer-events: auto; }
+.cv-back:hover { background: #1b3a52; }
+
+/* ---- Until it is built. */
+.cv-wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 18px; background: #020711; color: #cfe2f5; }
+.cv-wait .en-silhouette { width: min(460px, 70vw); max-height: 40dvh; color: var(--ice); fill: currentColor; opacity: 0.2; }
+.cv-wait i { width: min(240px, 50vw); height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--ice), var(--ice)) 0 / calc(var(--done) * 100%) 100% no-repeat #98c9ef2b; transition: background-size 0.3s; }
+.cv-wait button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--edge-strong); border-radius: 9px; background: #10202f; }
+
+/* ---- What can be done with it. */
+.cv-panel { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 2; display: grid; gap: 10px; width: min(370px, calc(100% - 36px)); }
+.cv-card, .cv-trip { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--edge); border-radius: 14px; background: #06121fe6; }
+.cv-role { color: #dbe8f5; text-wrap: pretty; }
+.cv-card dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; }
+.cv-card dt { color: var(--muted); font-size: 12px; }
+.cv-card dd { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cv-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-do button, .cv-row button, .cv-demo button { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 9px; background: #10202f; font-size: 14px; font-weight: 550; white-space: nowrap; }
+.cv-do button:hover, .cv-row button:hover, .cv-demo button:hover { background: #1b3a52; }
+.cv-do button:disabled { opacity: 0.5; cursor: default; }
+.cv-do button[aria-pressed='true'], .cv-row button[aria-pressed='true'] { border-color: var(--ice); color: var(--ice); }
+.cv-do .cv-main { flex-basis: 100%; min-height: 46px; border: 0; background: var(--ice); color: #03121e; font-size: 15px; font-weight: 650; }
+.cv-do .cv-main:hover { background: #b4f0ff; }
+.cv-row, .cv-demo { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-row button, .cv-demo button { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.cv-note { color: var(--muted); font-size: 13px; text-wrap: pretty; }
+.cv-note a { color: #b9eaff; text-underline-offset: 3px; text-decoration: underline #83e5ff66; }
+
+/* ---- The craft, all at one scale. */
+.cv-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 34dvh; overflow: auto; }
+.cv-pick button { display: grid; grid-template-rows: 30px auto auto; align-content: end; justify-items: start; padding: 10px 11px; border: 1px solid var(--edge); border-radius: 11px; background: #06121fe6; text-align: left; line-height: 1.3; }
+.cv-pick button:hover { background: #16304a; }
+.cv-pick button[aria-current] { border-color: var(--ice); }
+.cv-pick span { align-self: center; min-width: 14px; }
+.cv .en-silhouette { display: block; width: 100%; }
+.cv-pick .en-silhouette { display: block; width: 100%; max-height: 28px; fill: var(--ice); opacity: 0.85; }
+.cv-pick b { margin-top: 5px; font-size: 13px; font-weight: 600; }
+.cv-pick small { color: var(--muted); font-size: 12px; }
+
+/* Nobody chosen yet: all of them along the foot of the picture. */
+@media (min-width: 721px) {
+  .cv[data-deck='gallery'][data-craft='no'] .cv-panel { right: auto; left: 50%; width: max-content; max-width: calc(100% - 36px); translate: -50% 0; }
+  .cv[data-deck='gallery'][data-craft='no'] .cv-pick { display: flex; }
+  .cv[data-deck='gallery'][data-craft='no'] .cv-pick button { flex: 0 1 124px; min-width: 94px; }
+}
+
+/* ---- A launch. */
+.cv-trip p { min-height: 3em; font-size: 16px; text-wrap: pretty; }
+.cv-play { display: flex; align-items: center; gap: 12px; }
+.cv-round { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ice); }
+.cv-go { width: 0; height: 0; margin-left: 4px; border: 9px solid transparent; border-right-width: 0; border-left: 14px solid #03121e; }
+.cv-hold { width: 14px; height: 16px; border: solid #03121e; border-width: 0 5px; }
+.cv-line { position: relative; flex: 1; min-width: 0; }
+.cv-line input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--ice); }
+.cv-line ol { position: absolute; inset: auto 8px 0; height: 4px; list-style: none; pointer-events: none; }
+.cv-line li { position: absolute; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #98c9ef70; }
+.cv-line li[data-now='yes'] { background: var(--ice); }
+.cv-time { min-width: 2.6em; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+
+@media (max-width: 720px) {
+  .cv-top { inset: max(12px, env(safe-area-inset-top)) 14px auto; display: flex; align-items: center; gap: 12px; max-width: none; }
+  .cv-top h1 { font-size: 21px; }
+  .cv-top p { margin-top: 1px; font-size: 13px; line-height: 1.35; }
+  .cv-back { min-width: 44px; min-height: 44px; padding: 0 13px; }
+  .cv-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cv-panel { right: 0; bottom: 0; left: 0; width: auto; gap: 8px; padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+  .cv-card, .cv-trip { gap: 10px; padding: 12px; }
+  .cv-role { font-size: 14px; line-height: 1.4; }
+  .cv-do { gap: 6px; }
+  .cv-do button { min-height: 44px; }
+  .cv-do .cv-main { flex: 1 1 100%; }
+  .cv-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .cv-row button { flex: 0 0 auto; min-height: 44px; }
+  .cv-note { font-size: 12.5px; line-height: 1.4; }
+  .cv-pick { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; }
+  .cv-pick button { flex: 0 0 104px; min-height: 84px; }
+  .cv-trip p { min-height: 2.8em; font-size: 15px; }
+}
+/* A phone on its side: the panel goes beside the picture and stays low. */
+@media (max-height: 480px) {
+  .cv-panel { width: min(330px, 46%); max-height: calc(100dvh - 20px); overflow: auto; }
+  .cv-top h1 { font-size: 20px; }
+  .cv-note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv *, .cv *::before { transition: none !important; }
+}

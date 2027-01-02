@@ -12,8 +12,10 @@ import type { DeckStatus } from './ship-ports';
 import { commandable, fleetHost, rosterFor } from './vessel-roster';
 
 // Vigil is Aurora's physical escort in the battle simulation. The other
-// armed command hulls can leave the home fleet independently.
-const responders = rosterFor(fleetHost).filter((v) => commandable(v) && v.battery && v.id !== 'vigil');
+// armed command hulls can leave the home fleet independently. The Simurgh
+// stays home: a carrier does not go after a raider without her wing.
+const posted = ['vigil', 'simurgh'];
+const responders = rosterFor(fleetHost).filter((v) => commandable(v) && v.battery && !posted.includes(v.id));
 export type Patrol = {
   order: Intercept;
   ship: Capital;

@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
+import { ofCraft } from './craft/plans';
 import { isArmed, type ArmedHull } from './fleet-armed';
 import { isJung, jungWeapons, type JungArmed } from './jung-fleet';
 import { salvoDuration } from './exhibit';
@@ -18,6 +19,9 @@ import {
   gunReach,
   pair,
   platformRails,
+  simurghGuns,
+  simurghReach,
+  simurghSpacing,
 } from './gun-points';
 import { jungMuzzles } from './jung/hulls';
 
@@ -61,50 +65,7 @@ const rails = Object.fromEntries(
 ) as Record<JungArmed, Profile>;
 export const arsenal: Record<ArmedHull, Profile> = {
   ...rails,
-  eagle: {
-    name: 'Twin railguns',
-    bolt: 'rail',
-    color: 0xffbe55,
-    cycle: 1,
-    volleys: 5,
-    gap: 0.19,
-    speed: 556,
-    range: 255,
-    size: 1.04,
-  },
-  corinari: {
-    name: 'Strike pod cannons',
-    bolt: 'rail',
-    color: 0xff8046,
-    cycle: 1.33,
-    volleys: 4,
-    gap: 0.26,
-    speed: 480,
-    range: 285,
-    size: 1.24,
-  },
-  takaran: {
-    name: 'Pursuit cannons',
-    bolt: 'plasma',
-    color: 0x39ffdf,
-    cycle: 0.82,
-    volleys: 6,
-    gap: 0.13,
-    speed: 459,
-    range: 277,
-    size: 1.02,
-  },
-  falcon: {
-    name: 'Four field-spine guns',
-    bolt: 'pulse',
-    color: 0xb89aff,
-    cycle: 1.33,
-    volleys: 4,
-    gap: 0.13,
-    speed: 537,
-    range: 280,
-    size: 1.02,
-  },
+  ...ofCraft((plan) => plan.weapon),
   jung: {
     name: 'Nose rail cannon',
     bolt: 'rail',
@@ -193,6 +154,17 @@ export const arsenal: Record<ArmedHull, Profile> = {
     range: 216,
     size: 0.92,
   },
+  simurgh: {
+    name: 'Shoulder and keel rails',
+    bolt: 'rail',
+    color: 0x9ce9ff,
+    cycle: 1.3,
+    volleys: 4,
+    gap: 0.12,
+    speed: 510,
+    range: 206,
+    size: 0.8,
+  },
   'ton-emora': {
     name: 'Radial rail batteries',
     bolt: 'rail',
@@ -219,6 +191,8 @@ export function portsFor(hull: ArmedHull) {
     points = citadelGuns.slice(0, 2).flatMap(([x, y, z]) => pair(x + citadelReach, y, z, citadelSpacing));
   } else if (hull === 'battleship') {
     points = bastionGuns.slice(0, 6).flatMap(([x, y, z]) => pair(x + bastionReach, y, z, bastionSpacing));
+  } else if (hull === 'simurgh') {
+    points = simurghGuns.flatMap(([x, y, z]) => pair(x + simurghReach, y, z, simurghSpacing));
   } else if (hull === 'vigil' || hull === 'wayfarer') {
     points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
   } else if (hull === 'defender' || hull === 'intrepid' || hull === 'cruiser') {

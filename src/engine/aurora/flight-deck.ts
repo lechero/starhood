@@ -11,10 +11,11 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
+import type { Vec3 } from '../../lib/astro/kepler';
 import { plumeMaterial } from '../ship-effects';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { wingName } from '../capitals';
-import { eagleParts, makeEagle } from './eagles';
+import { eagleParts, jets, makeEagle } from './eagles';
 import { deckFreight } from './pod-rack';
 import { doorEdge, laneDoor, liftPlatform, lockDoor } from './deck-markings';
 import { makePetrel } from './petrel';
@@ -183,13 +184,15 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     const glow = new Sprite(lamp);
     glow.position.copy(jet.position);
     parent.add(jet, glow);
-    return (power: number, time: number) => {
+    const burn = (power: number, time: number) => {
       jet.visible = glow.visible = power > 0.003;
       jet.material.uniforms.power.value = Math.sqrt(power);
       jet.material.uniforms.phase.value = time * 5;
       jet.material.uniforms.reach.value = main ? 113 : 58;
       glow.scale.setScalar((main ? 5.4 : 2.4) * Math.sqrt(power));
     };
+    const move = (...to: Vec3) => void (jet.position.set(...to), glow.position.set(...to));
+    return Object.assign(burn, { move });
   }
   // The same local force components drive the exhaust in both the flight
   // reel and the freight viewer, including the braking and attitude jets.
@@ -201,9 +204,18 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       retro: pods ? engine(body, 2.72, s * 1.49, -0.02, 'retro') : engine(body, 3.54, s * 0.72, -0.16, 'retro'),
       side: pods ? engine(body, 2.31, s * 1.56, 0, 'side') : engine(body, -1.55, s * 2.98, 0.28, 'side'),
     }));
+    // The jets of a fighter sit where the type on deck has them: see eagles.ts.
+    let fitted: Wing | undefined;
     return (p: ReturnType<Maneuver['pose']>, time: number) => {
+      if (!pods && fitted !== wing) {
+        fitted = wing;
+        for (const [i, nozzle] of outlets.entries())
+          for (const [name, [x, y, z]] of Object.entries(jets[wing]) as [keyof typeof nozzle, Vec3][])
+            nozzle[name]?.move(x, sides[i] * y, z);
+      }
+      const single = !pods && !jets[wing].main[1];
       for (const [i, nozzle] of outlets.entries()) {
-        nozzle.main(p.thrust, time);
+        nozzle.main(single && i ? 0 : p.thrust, time);
         nozzle.lift?.(p.lift, time);
         nozzle.down(p.down, time);
         nozzle.retro(p.brake, time);
