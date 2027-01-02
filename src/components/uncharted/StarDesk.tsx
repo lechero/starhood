@@ -11,7 +11,7 @@ import { ground, mild, nearStar } from '~/lib/uncharted/star-data';
 import { farSay } from '~/lib/uncharted/star-scale';
 import {
   airWords, beginKeel, beginMirror, beginProbe, fileOf, giveStars, GLASS, jobAboard, jobRows, keel, keelHold, KEEL_RANK, keepWorld, lookAt, lookCloser, lookDays, lookHold, MIRRORS_LEAST,
-  MIRRORS_MOST, mirrorHold, mirrorsUp, planetOf, planetsAt, probeFar, probeHold, probes, probeStars, probeYears, seesTo, sites, STAR_TOWN, starBook, starsOpen, tellAll, tellPays, undecided, waterWords, worldNamed,
+  MIRRORS_MOST, mirrorHold, mirrorsUp, planetOf, planetsAt, probeFar, probeHold, probeLeft, probes, probeStars, probeYears, seesTo, sites, STAR_TOWN, starBook, starsOpen, tellAll, tellPays, undecided, waterWords, worldNamed,
 } from '~/lib/uncharted/star-work';
 import { cr, daysOf, DAY, type Did, type Game } from '~/lib/uncharted/types';
 import { CounterOrder } from './CounterTools';
@@ -69,7 +69,7 @@ export function StarDesk(props: { game: Game; run: Run; deck: DeckFrame; ui: Ui 
           <For each={goals().slice(0, 2)}>{(id) => <Goal game={props.game} star={id} run={props.run} />}</For>
         </Show>
         <Show when={book().probe}>{(probe) => <>
-          <p class="uc-stars-now"><Icon name="away" size={18} /><span>The <b>{probes[probe().kind].name}</b> is {farSay(probeFar(probe(), props.game.at))} out, on its way to {worldNamed(props.game, probe().star)}. It is there in {probeYears(probe().kind, probe().star)} years, and its first word takes {Math.round(nearStar(probe().star)!.ly)} more.</span></p>
+          <p class="uc-stars-now"><Icon name="away" size={18} /><span>The <b>{probes[probe().kind].name}</b> is {farSay(probeFar(probe(), props.game.at))} out, on its way to {worldNamed(props.game, probe().star)}. It is there in {Math.ceil(probeLeft(probe(), props.game.at))} years, and its first word takes {Math.round(nearStar(probe().star)!.ly)} more.</span></p>
           <Keel game={props.game} rank={rank()} run={props.run} />
         </>}</Show>
       </section>
@@ -85,7 +85,7 @@ const says = (game: Game, id: string) => {
 function Spread(props: { game: Game }) {
   const r = (at: MirrorSite) => 12 + sites[at].au * 11.5;
   // Each new one goes to the far side of the one before.
-  const spots = createMemo(() => starBook(props.game).mirrors.map((m, i) => { const a = [-0.5, 2.75, 1.35, 4.3][i], d = r(m.at); return { x: 160 + 2 * d * Math.cos(a), y: 74 + d * 0.92 * Math.sin(a), up: m.ready <= props.game.at, days: Math.ceil((m.ready - props.game.at) / DAY) }; }));
+  const spots = createMemo(() => starBook(props.game).mirrors.map((m, i) => { const a = [-0.5, 2.75, 0.62, 3.95][i], d = r(m.at); return { x: 160 + 2 * d * Math.cos(a), y: 74 + d * 0.92 * Math.sin(a), up: m.ready <= props.game.at, days: Math.ceil((m.ready - props.game.at) / DAY) }; }));
   const ties = createMemo(() => { const on = spots().filter((s) => s.up); return on.flatMap((a, i) => on.slice(i + 1).map((b) => 'M' + a.x + ' ' + a.y + 'L' + b.x + ' ' + b.y)).join(''); });
   return (
     <svg class="uc-stars-map" viewBox="0 0 320 148" role="img" aria-label={spots().length + (spots().length === 1 ? ' mirror' : ' mirrors') + ' round the Sun, ' + spots().filter((s) => s.up).length + ' of them in place'}>
@@ -169,9 +169,9 @@ function Keel(props: { game: Game; rank: number; run: Run }) {
       <svg class="uc-stars-keel" viewBox="0 0 320 96" role="img" aria-label="A drawing of a starship, of which only the keel is there">
         <g data-laid={!!laid()}><path d="M56 48H272M56 44H272M56 52H272" /><path d={ribs.map((x) => 'M' + x + ' 42v12').join('') + 'M74 54v12M128 54v12M200 54v12M254 54v12M66 66h196'} /></g>
         <path class="uc-stars-plan" d="M272 34h14l16 14-16 14h-14zM92 48a10 34 0 1 0 20 0a10 34 0 1 0-20 0M146 48a10 34 0 1 0 20 0a10 34 0 1 0-20 0M186 30h72v36h-72zM204 30v36M222 30v36M240 30v36M56 38L30 22v52l26-16M30 28L12 16M30 68L12 80" />
-        <path class="uc-stars-us" d="M14 90h9M14 88v4M23 88v4" /><text x="28" y="93">Windfall, to scale</text>
+        <path class="uc-stars-us" d="M14 90h15M14 88v4M29 88v4" /><text x="34" y="93">Windfall, to scale</text>
       </svg>
-      <Show when={!laid()} fallback={<p>A keel of four hundred metres, and that is all of her. She has no engine, no crew and no date. Nobody can build the rest yet. That is what the next part of our lives is for.</p>}>
+      <Show when={!laid()} fallback={<p>A keel of two kilometres, and that is all of her. She has no engine, no crew and no date. Nobody can build the rest yet. That is what the next part of our lives is for.</p>}>
         <p>The {probes[starBook(props.game).probe!.kind].name} will never say what the air smells like. A keel can be laid now. An engine for it does not exist, so she flies nowhere, and everybody at the yard knows it.</p>
         <Show when={!starBook(props.game).job}>
           <Show when={props.rank >= KEEL_RANK} fallback={<p class="uc-hint">{keelHold(props.game, props.rank)}</p>}>

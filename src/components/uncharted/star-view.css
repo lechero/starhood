@@ -72,7 +72,7 @@
 @media (max-width:760px) {
   .uc-far-card {left:8px;right:calc(var(--edge-x,12px) + 52px);width:auto;top:auto;bottom:calc(var(--foot,10px) + 148px);max-height:42%}
   .sd:has(> .uc-far-card:not([data-under])) .am-zoom .ad-back {display:none}
-  .uc-far-face {height:112px}
+  .uc-far-face {height:96px}
   .uc-far-rule {width:200px;left:calc(50% - 22px)}
   .uc-far-rule p span {font-size:11.5px}
   .uc-far-rule p i {display:none}

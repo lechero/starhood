@@ -179,6 +179,7 @@ function Card(props: { card: FarCard; game: Game; run: (move: (game: Game) => Di
       <div class="uc-far-body">
         <Show when={props.card.note}><p>{props.card.note}</p></Show>
         <dl><For each={props.card.rows} keyed={(r) => r.name}>{(r) => <div><dt>{r().name}</dt><dd>{r().text}</dd></div>}</For></dl>
+        <StarActs game={props.game} id={props.card.id} run={props.run} />
         <Show when={props.card.trip}>{(trip) =>
           <div class="uc-far-trip">
             <h3>Going there</h3>
@@ -190,7 +191,6 @@ function Card(props: { card: FarCard; game: Game; run: (move: (game: Game) => Di
           <h3>{props.card.planets!.length === 1 ? 'One planet known' : props.card.planets!.length + ' planets known'}</h3>
           <ul><For each={props.card.planets} keyed={(p) => p.name}>{(p) => <li data-mild={p().mild}><b>{p().name}</b><span>{p().size} · year of {p().year}</span><em>{p().warmth}</em></li>}</For></ul>
         </Show>
-        <StarActs game={props.game} id={props.card.id} run={props.run} />
         <Show when={props.card.sure}><p class="uc-far-sure">{props.card.sure}</p></Show>
       </div>
     </section>

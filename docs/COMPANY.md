@@ -202,6 +202,35 @@ A pod pays: machinery 480, food 320, propellant 340, metals 360, heat tiles 360.
 | The frames | 60 machinery, 60 propellant, 160 metals | 28,000 cr |
 | The last plate | 80 machinery, 60 food, 240 metals, 80 heat tiles | 60,000 cr |
 
+## The Far Glass
+
+From the rank of a concern the company's page has one more section, and until then nothing speaks of it. It is what the company is for once everything else runs: to look at the worlds of other stars, to send something there, and to begin what nobody can finish yet. It costs more than it brings in.
+
+**Mirrors.** The Far Glass is two to four mirrors that look as one. Each is ordered from the account and built at Highport out of 12 optics, 10 solar sheet, 6 hull sections. A line that calls there brings what our plants made, and your own hold can bring anything, bought or not. Then the mirror flies to its place. The two that hang farthest out say how far the glass sees, and each one more makes every look shorter.
+
+| Where it hangs | There in | Two of them see | Price |
+| --- | --- | --- | --- |
+| Beside Highport | 10 days | 6.2 light-years | 15,000 cr |
+| Over Ceres | 45 days | 12 light-years | 21,000 cr |
+| Out with the Trojans | 110 days | 17 light-years | 33,000 cr |
+
+**Looking.** Press **Pick a star to look at**, and tap one on the chart. The first look counts its planets. The second looks at one of them for air, and you say which. Where there is air, a third looks for water. A look takes two weeks to four months, by the distance and the number of mirrors, and what it found is in the news. Hot worlds are mostly bare, and so are some that should not be.
+
+**A world with air** waits for your word. Look for water first, or not. **Tell everybody**, and the Accord pays 15,000 cr, 25,000 cr with ice and 60,000 cr with a sea, half as much for each one after, and a committee finds the name. Or **keep it**, earn nothing, and name it yourself.
+
+**The probe** goes to a world you have told of or named. There is one, and it is either of these:
+
+| Probe | Speed | Built of | Price | There |
+| --- | --- | --- | --- | --- |
+| Needle | a fifth of light | 12 electronics, 30 solar sheet | 80,000 cr | It cannot stop |
+| Kite | a twentieth of light | 20 electronics, 60 solar sheet, 12 hull sections | 120,000 cr | It slows down and stays |
+
+It is on the chart from **Edge** outwards, with a card of its own. The Needle is past Voyager 1 within a week. Nobody will hear from it at the other end before twenty-five years have gone by.
+
+**The keel** is for a Mogul whose probe is under way: a slip at Highport for 250,000 cr, and 60 hard alloy, 120 hull sections on it. You name her. She has no engine, no crew and no date, and the page says so.
+
+The planets that are known are the real ones. Everything else the glass finds is made up, and the card says which is which: [Past Sol](STAR-VIEW.md#what-is-measured-and-what-is-made-up).
+
 ## Ranks
 
 By worth: the purse, the account, the ships, the bases and what is in store.
@@ -248,6 +277,7 @@ One plain object in the save, and functions from one game to the next, as everyw
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
+| The Far Glass, the probe and the keel | `src/lib/uncharted/star-work.ts`, and `StarDesk.tsx` for the page |
 | Types | `src/lib/uncharted/company-types.ts` |
 | Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
 | How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |

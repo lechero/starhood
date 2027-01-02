@@ -83,7 +83,10 @@ const own: Record<string, Own> = {
 
 export const nearStars: readonly NearStar[] = (near as unknown as (Omit<NearStar, 'at' | 'mates'> & { ra: number; dec: number })[]).map(({ ra, dec, ...star }) => {
   const words = own[star.id] ?? {};
-  return { mates: [], ...star, ...words, name: words.name ?? star.name, at: raDecToEcliptic(ra, dec, star.ly * LY_AU) };
+  const name = words.name ?? star.name;
+  // A planet is called after its star, by the name we use for it.
+  const planets = star.planets.map((p) => { const letter = / ([b-h])$/.exec(p.name)?.[1]; return letter ? { ...p, name: name + ' ' + letter } : p; });
+  return { mates: [], ...star, ...words, name, planets, at: raDecToEcliptic(ra, dec, star.ly * LY_AU) };
 });
 const byId = new Map(nearStars.map((star) => [star.id, star]));
 export const nearStar = (id: string | undefined) => (id === undefined ? undefined : byId.get(id));

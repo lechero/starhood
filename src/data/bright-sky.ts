@@ -2,7 +2,8 @@
 // near the Sun: right ascension in hours and minutes, declination in degrees
 // and minutes, both J2000, then brightness and colour (V and B − V). Rounded
 // to a minute, which is finer than a pixel. The links are the usual stick
-// figures. `bright-sky.test.ts` holds the list against the catalogue.
+// figures. `star-view.test.ts` holds the links, and the stars that are near
+// enough to be on the chart as well, against the list of the nearest stars.
 
 /** `key hh mm.m ±dd mm V B−V` for each star, then the links between them by key. */
 const figures: readonly [name: string, stars: string, links: string][] = [

@@ -5,6 +5,8 @@ import { ownPods, unstow } from './goods';
 import { note } from './money';
 import { goodsIn, type Kit } from './rooms';
 import { ground, mild, nearStar, type NearPlanet, type NearStar } from './star-data';
+import { farProbes, probeAu } from './star-places';
+import { dateOf, USUAL_JD } from './towns';
 import { cr, daysOf, did, no, DAY, type Did, type Game, type GoodsId } from './types';
 
 // What a company does about the stars. It builds the Far Glass: mirrors far
@@ -160,7 +162,7 @@ function finish(game: Game, job: StarJob, t: number): Game {
     return say(put(game, { mirrors: [...book.mirrors, { at: job.at, ready }] }), 'A mirror of the ' + GLASS + ' has left Highport. It is in its place in ' + daysOf(site.days) + '.', t);
   }
   if (job.kind === 'probe') return say(put(game, { probe: { kind: job.probe, star: job.star, since: t } }), 'The ' + probes[job.probe].name + ' is away. Every lamp on the Ring went dark for ten minutes to push it.', t);
-  return say(put(game, { keel: { name: job.name, since: t } }), 'The keel of the ' + job.name + ' is laid. It is four hundred metres long, and it is the short part.', t);
+  return say(put(game, { keel: { name: job.name, since: t } }), 'The keel of the ' + job.name + ' is laid. It is two kilometres long, and it is the short part.', t);
 }
 /** Hand over what is in the captain's hold, bought or made. It is our own glass. */
 export function giveStars(game: Game): Did {
@@ -242,10 +244,11 @@ export function ownProbeAt(probe: NonNullable<StarBook['probe']>, t: number): Ve
 }
 /** Years until it is there. */
 export const probeYears = (kind: ProbeKind, star: string) => Math.round((nearStar(star)?.ly ?? 0) / probes[kind].c);
+/** Years it still has before it, for somebody who asks today. */
+export const probeLeft = (probe: NonNullable<StarBook['probe']>, t: number) => Math.max(0, probeYears(probe.kind, probe.star) - (t - probe.since) / (365.25 * DAY));
 const milestones: readonly [au: number, text: string][] = [
   [30.1, 'is past Neptune. Voyager 2 took twelve years for that.'],
   [122, 'has left the wind of the Sun behind.'],
-  [182, 'is farther out than Voyager 1. Nothing that anybody made was ever farther.'],
   [1212, 'is a light-week out. A question and its answer take two.'],
   [5270, 'is a light-month out. It says that it is dark, and that it is well.'],
   [31_600, 'is half a light-year out, among the comets. It has not seen one.'],
@@ -267,7 +270,8 @@ export function starDay(game: Game, t: number): Game {
   if (book.look && book.look.until <= t) next = seen(next, book.look, t);
   if (book.probe) {
     const now = probeFar(book.probe, t), was = probeFar(book.probe, t - DAY), { probe } = book;
-    for (const [au, text] of milestones) if (was < au && now >= au) next = say(next, 'The ' + probes[probe.kind].name + ' ' + text, t);
+    const voyager = probeAu(farProbes[0], dateOf(next, t) ?? USUAL_JD);
+    for (const [au, text] of [...milestones, [voyager, 'is farther out than Voyager 1. Nothing that anybody made was ever farther.'] as const]) if (was < au && now >= au) next = say(next, 'The ' + probes[probe.kind].name + ' ' + text, t);
   }
   return next;
 }

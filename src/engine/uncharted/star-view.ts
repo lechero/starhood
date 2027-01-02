@@ -491,7 +491,9 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     starGeometry.setDrawRange(0, n);
     for (const name of ['position', 'ink', 'shift']) starGeometry.getAttribute(name).needsUpdate = true;
     const star = picture.target ? nearStars.find((s) => s.id === picture.target) : undefined;
-    wayInk.value = star ? 0.75 * open(reach, 0.4 * LY_AU, 2 * LY_AU) : 0;
+    // With a probe of ours under way its course is there from the first stop.
+    const under = picture.own.some((m) => m.id === 'own-probe');
+    wayInk.value = star ? Math.max(under ? 1.2 : 0, 0.75 * open(reach, 0.4 * LY_AU, 2 * LY_AU)) : 0;
     way.visible = wayInk.value > 0.01;
     if (star) wayTo.value.set(...star.at);
     letter(pose, picture);
