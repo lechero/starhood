@@ -3,7 +3,9 @@ import { DRIVE_SETTINGS } from '../flight/controls';
 import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { systems, works as aftWorks } from './engine-room';
-import { engineList, type Needs } from './engines';
+import { marks } from './engine-marks';
+import { markChanges } from './engine-words';
+import { engineAt, engineList, type Needs } from './engines';
 import { ranks } from './company';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
@@ -92,7 +94,7 @@ export const useRows = () =>
 
 /** One row for each kind of goods: at each port what a pod costs, what it fetches, and why. */
 export const priceRows = (ids: readonly TownId[] = firstTownIds) =>
-  goodsIds.map((goods) =>
+  goodsIds.filter((goods) => townIds.some((id) => prices[id][goods])).map((goods) =>
     row(
       goodsNames[goods],
       ...ids.map((id) => {
@@ -134,6 +136,11 @@ export const engineRows = () => {
     e.name, e.kind, beside(e.gives), beside(e.pace), (e.g < 0 ? '−' + -e.g : '+' + e.g) + ' g', beside(e.heat), beside(e.wear),
     '+' + n(e.mass) + ' kg', e.price ? n(e.price) + ' cr · ' + e.hours + ' h' : 'hers already', 'tier ' + e.yard, needWords(e.needs)));
 };
+
+/** Every step an engine can be worked up: what it does to her figures, what of ours goes into it and what the yard asks. */
+export const markRows = () => engineList.flatMap((engine) => (marks[engine.id] ?? []).map((mark, i) => row(
+  engine.name + ' ' + (i + 1), mark.name, markChanges(engineAt(engine.id, i), engineAt(engine.id, i + 1)).map((c) => c.label.toLowerCase() + ' ' + c.to).join(', '),
+  goodsIn(mark.goods).map((goods) => mark.goods[goods] + ' ' + goodsNames[goods].toLowerCase()).join(', '), n(mark.price) + ' cr · ' + mark.hours + ' h', 'tier ' + mark.yard)));
 
 export const benchRows = () =>
   Object.values(recipes).map((r) =>

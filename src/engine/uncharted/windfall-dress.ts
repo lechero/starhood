@@ -630,9 +630,9 @@ export function nameBoards(name: string): BufferGeometry {
 }
 
 /** One line of the dress alone at a tier, for a test or a picture. */
-export function dressLine(line: keyof Dress, tier: number, paint: number, engine: EngineId = 'twins'): BufferGeometry {
+export function dressLine(line: keyof Dress, tier: number, paint: number, engine: EngineId = 'twins', mark = 0): BufferGeometry {
   const c = context(paint);
-  draw(c, { ...bare, [line]: tier } as Dress, engine);
+  draw(c, { ...bare, [line]: tier } as Dress, engine, mark);
   return c.b.geometry();
 }
 const bare: Dress = {
@@ -652,9 +652,9 @@ const bare: Dress = {
   sickbay: 0,
   arm: 0,
 };
-function draw(c: Ctx, dress: Dress, engine: EngineId) {
+function draw(c: Ctx, dress: Dress, engine: EngineId, mark: number) {
   drive(c, dress.drive, engine);
-  drawEngine(c, engine, dress.drive);
+  drawEngine(c, engine, dress.drive, mark);
   tanks(c, dress.tanks);
   provisions(c, dress.provisions);
   frame(c, dress.frame, dress.mounts >= 1);
@@ -673,9 +673,9 @@ function draw(c: Ctx, dress: Dress, engine: EngineId) {
 }
 
 /** Everything the yards have added, as one mesh in the units of her class hull. Nothing: she is as she was built. */
-export function windfallDress(dress: Dress, paint: number, engine: EngineId = 'twins'): BufferGeometry | undefined {
+export function windfallDress(dress: Dress, paint: number, engine: EngineId = 'twins', mark = 0): BufferGeometry | undefined {
   const c = context(paint);
-  draw(c, dress, engine);
+  draw(c, dress, engine, mark);
   const geometry = c.b.geometry();
   if (geometry.index!.count) return geometry;
   geometry.dispose();

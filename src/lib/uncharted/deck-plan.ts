@@ -602,11 +602,11 @@ export function deckPlan(game: PlanGame): Drawing {
     // The second radiator pair lies under the first: from above it shows past its edges.
     rect(tx(50) - 4, 347.6, tx(30) - tx(50) + 8, 26, at('drive', 2, 'thin')),
     rect(tx(50) - 4, 490.4, tx(30) - tx(50) + 8, 26, at('drive', 2, 'thin')),
-    // From above: two bells, or the one great bell of the torch.
-    ...(s.engine.id === 'torch' ? [0] : [-15, 15]).flatMap((side) => {
+    // From above: two bells, or one great bell in the middle.
+    ...(s.engine.one ? [0] : [-15, 15]).flatMap((side) => {
       const y = ty(side);
       const reach = bells * 0.36;
-      const wide = s.engine.id === 'torch' ? 2.4 : 1;
+      const wide = s.engine.one ? 2.4 : 1;
       return [shape([[504.8, y - 6 * wide], [540 + reach, y - (12 + reach / 5) * wide], [540 + reach, y + (12 + reach / 5) * wide], [504.8, y + 6 * wide]], 'room')];
     }),
   ];

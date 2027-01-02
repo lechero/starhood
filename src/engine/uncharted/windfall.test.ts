@@ -13,7 +13,8 @@ import { hullGeometry } from '../hull-material';
 import { flightSeconds, runOut, windfallCradles } from './cradles';
 import windfallHull from './windfall';
 import { bellShutter, dressLine, gunRings, nameBoards, windfallDamage, windfallDress } from './windfall-dress';
-import { burns, mouthsOf, shutterIn, withoutBells } from './engine-bells';
+import { stepsOf } from '../../lib/uncharted/engine-marks';
+import { burnOf, burns, mouthsOf, shutterIn, withoutBells } from './engine-bells';
 import { engineIds } from '../../lib/uncharted/types';
 import {
   dressLines,
@@ -82,7 +83,7 @@ describe('what Windfall wears', () => {
   });
 
   it('keeps every tier of every line and every engine clear of her glass, her gun rings and her cradles', () => {
-    for (const [tier, engine] of [[1, 'twins'], [2, 'twins'], [3, 'twins'], [4, 'lantern'], [4, 'hotfoot'], [4, 'hush'], [4, 'torch']] as const) {
+    for (const [tier, engine] of [[1, 'twins'], [2, 'twins'], [3, 'twins'], [4, 'lantern'], [4, 'hotfoot'], [4, 'hush'], [4, 'torch'], [4, 'bonfire']] as const) {
       const drawn = windfallDress(all(tier), paint, engine)!;
       for (const [x, y, z] of points(drawn)) {
         const s = station(x);
@@ -162,9 +163,10 @@ describe('what Windfall wears', () => {
     expect(triangles(dress)).toBeGreaterThan(6_000);
     dress.dispose();
     for (const id of engineIds.filter((id) => id !== 'twins')) {
-      const drawn = windfallDress(bare, paint, id)!;
+      const drawn = windfallDress(bare, paint, id)!, worked = windfallDress(bare, paint, id, stepsOf(id))!;
       expect(triangles(drawn), id).toBeLessThan(5_200);
-      drawn.dispose();
+      expect(triangles(worked), id).toBeLessThan(6_200);
+      for (const shape of [drawn, worked]) shape.dispose();
     }
   });
 });
@@ -206,7 +208,7 @@ describe('the engines she can hang', () => {
       }
       shapes.add(mouthsOf(id).map((m) => m.r).join());
     }
-    expect(shapes.size).toBe(4);
+    expect(shapes.size).toBe(5);
   });
 
   it('changes her bells, her shutters and her plume with the engine, and gives them back', () => {
@@ -224,13 +226,59 @@ describe('the engines she can hang', () => {
       expect(hullMesh.geometry).not.toBe(built);
       return look;
     });
-    expect(new Set(looks.map((look) => look.sheath.join())).size).toBe(4);
-    expect(looks.map((look) => look.at.length)).toEqual([2, 2, 2, 1]);
+    expect(new Set(looks.map((look) => look.sheath.join())).size).toBe(5);
+    expect(looks.map((look) => look.at.length)).toEqual([2, 2, 2, 1, 1]);
     expect(looks[0].at[1]).toBeCloseTo(she.engines[1]);
     showWindfall(start);
     she.chart(false);
     expect(hullMesh.geometry).toBe(built);
     expect(she.burns!()).toBeUndefined();
+    she.dispose();
+  });
+});
+
+describe('an engine worked up in a yard', () => {
+  it('shows every step on the bells, inside the box of the engine, with no light where it would shine while she coasts', () => {
+    for (const id of engineIds) {
+      let last = id === 'twins' ? 0 : triangles(dressLine('drive', 0, paint, id));
+      for (let mark = 1; mark <= stepsOf(id); mark++) {
+        const drawn = dressLine('drive', 0, paint, id, mark), word = id + ' ' + mark;
+        expect(triangles(drawn), word).toBeGreaterThan(last);
+        last = triangles(drawn);
+        const at = points(drawn), glow = drawn.attributes.glow;
+        for (const [i, [x, y, z]] of at.entries()) {
+          if (station(x) < -1 || Math.abs(z) > 34 || Math.abs(y) > 56) throw new Error(word + ' stands out of her box');
+          if (glow.getX(i) > 1.8 && station(x) < 18 && !mouthsOf(id).some((m) => Math.hypot(y - m.y, z - m.z) < shutterIn(m).r)) throw new Error(word + ' has a light outside its bells');
+        }
+        drawn.dispose();
+      }
+    }
+  });
+  it('changes the plume with every step, and says the same thing twice with the same words', () => {
+    for (const id of engineIds) {
+      const looks = Array.from({ length: stepsOf(id) + 1 }, (_, mark) => burnOf(id, mark));
+      expect(looks[0]).toBe(burns[id]);
+      expect(new Set(looks.map((look) => JSON.stringify(look))).size, id).toBe(stepsOf(id) + 1);
+      expect(burnOf(id, 1)).toBe(burnOf(id, 1));
+      const at = looks.map((look) => look?.at.length ?? 2);
+      expect(new Set(at).size, id).toBe(1);
+    }
+    // The cold one burns fainter and every other one longer.
+    expect(burnOf('hush', 3)!.core[2]).toBeLessThan(burns.hush!.core[2]);
+    for (const id of ['lantern', 'hotfoot', 'torch'] as const) expect(burnOf(id, 2)!.reach).toBeGreaterThan(burns[id]!.reach);
+  });
+  it('is drawn on her when the page says so', () => {
+    showWindfall({ ...start, engine: 'lantern' });
+    const she = windfallHull.make(new Texture());
+    she.chart(false);
+    const before = she.burns!()!;
+    showWindfall({ ...start, engine: 'lantern', mark: 2 });
+    she.chart(false);
+    expect(she.burns!()!.reach).toBeGreaterThan(before.reach);
+    showWindfall({ ...start, mark: 1 });
+    she.chart(false);
+    expect(she.burns!()!.at).toHaveLength(2);
+    showWindfall(start);
     she.dispose();
   });
 });

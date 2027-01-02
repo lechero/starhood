@@ -39,8 +39,8 @@ const mass = v.object({
   dryKg: kg,
   tankKg: kg,
   cargoKg: kg,
-  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2.5))),
-  pace: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
+  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(4))),
+  pace: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(3))),
 });
 function validApproach(id: string, a: { kind: 'orbit' | 'sling'; altitude: number; speed: number }) {
   const body = voyageSol.bodies.find(b => b.id === id);

@@ -193,6 +193,7 @@ export const cargo: Record<GoodsId, number> = {
   medicine: 0xf04e4e,
   sections: 0xff8540,
   drones: 0xbbe83c,
+  helium3: 0xf6caff,
 };
 
 /** Harbour office: a departure board with real destinations, a rack of ship papers, a window on the piers. */

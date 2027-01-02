@@ -3,7 +3,7 @@ import { built, LOOP_SHARE } from './engine-room';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
-import { burnerOf, engineIn } from './engines';
+import { burnerOf, engineIn, engines } from './engines';
 import { classLoad, dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { burnOf, leg } from './legs';
 import { LOW_DRIVES } from '../flight/controls';
@@ -18,7 +18,7 @@ import { tonnes } from './readings';
 /** The same conservative estimate for Navigation, Pip and the harbour counter.
  * typicalBurn is a fraction of the original Magpie tank, even after a refit. */
 export function crossingSupplies(game: Game, from: TownId, to: TownId) {
-  const engine = engineIn(game), own = engine.id === 'twins' ? undefined : burnerOf(game);
+  const engine = engineIn(game), own = engine === engines.twins ? undefined : burnerOf(game);
   // Another engine than the builder's flies her own days, on her own fuel.
   const way = own && leg(towns[from].world, towns[to].world, dateOf(game) ?? USUAL_JD, 1, own.pace);
   const days = Math.ceil(way ? way.days : typicalDays(from, to, game));

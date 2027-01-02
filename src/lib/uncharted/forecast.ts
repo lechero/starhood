@@ -1,15 +1,15 @@
 import { G } from '../flight/controls';
 import { heads, jobBonus, wagesPerDay } from './crew';
-import { engineIn, engines, lit, shedOf } from './engines';
+import { engineIn, engines, lit, markOf, shedOf } from './engines';
 import { fares } from './fares';
 import { massOf } from './game';
-import { prices } from './goods';
 import { expensesAt, headRate, loadHours, podRate } from './jobs';
 import { burnOf, leg } from './legs';
 import { answers } from './raiders';
 import { abroad, raiders } from './raider-crews';
 import { tonnes } from './readings';
 import { glowOf } from './thermal';
+import { worthOf } from './torch';
 import { classLoad, dateOf, towns, USUAL_JD } from './towns';
 import { cr, type EngineId, type Game, type LineId, type Meeting, type Tier, type TownId } from './types';
 import { sheet, stepAt, lines, type Sheet } from './upgrades';
@@ -61,8 +61,8 @@ export function tripOf(game: Game, from: TownId, to: TownId) {
     const fast = leg(...worlds, jd, g, mass.pace);
     if (fast.days < soonest && burnOf(fast.deltaV, mass, mass.tankKg, g) * 1.1 <= mass.tankKg) soonest = fast.days;
   }
-  // The torch takes its heavy ice out of the hold, and it is money too: what Ceres asks for it.
-  const ice = lit(game) && engineIn(game).ice, fed = ice ? (fuelKg / ice.kg) * prices.occator.deuterium![0] : 0;
+  // What the torch or the bonfire is fed comes out of the hold, and it is money too: what it would have sold for.
+  const feed = lit(game) && engineIn(game).feed, fed = feed ? (fuelKg / feed.kg) * (worthOf(feed.goods) ?? 0) : 0;
   return { days: way.days, fuelKg, cost: fuel + wages + provisions + fed, hot, soonest };
 }
 
@@ -100,12 +100,19 @@ export function withEngine(game: Game, id: EngineId): Game {
   return { ...game, engines: { ...shed, fitted: id, owned: shed.owned.includes(id) ? shed.owned : [...shed.owned, id] } };
 }
 
+/** What she would be with the engine on her mounts worked up a step. */
+export function withMark(game: Game): Game {
+  const shed = shedOf(game);
+  return { ...game, engines: { ...shed, marks: { ...shed.marks, [shed.fitted]: markOf(game) + 1 } } };
+}
+
 /** What changes between the ship she is and the ship she would be, on the next trip from this port. */
 export function outlook(now: Game, then: Game, town: TownId): Outlook {
   const to = nextTrip(now, town), changes: Change[] = [];
-  // An engine that burns ice is judged with its ice aboard: that is how it is bought.
+  // An engine that is fed is judged with a pod of it aboard: that is how it is bought. What no port deals in yet does not count.
   const needs = (g: Game): Game => {
-    return engineIn(g).ice && !g.hold.some((lot) => lot.goods === 'deuterium') ? { ...g, hold: [...g.hold, { goods: 'deuterium' as const, pods: 1, cost: 0 }] } : g;
+    const goods = engineIn(g).feed?.goods;
+    return goods && worthOf(goods) && !g.hold.some((lot) => lot.goods === goods) ? { ...g, hold: [...g.hold, { goods, pods: 1, cost: 0 }] } : g;
   };
   const [before, after] = [tripOf(needs(now), town, to), tripOf(needs(then), town, to)],
     [a, b] = [sheet(now), sheet(then)];
@@ -144,6 +151,7 @@ export function outlook(now: Game, then: Game, town: TownId): Outlook {
   return { to, way, line: sentence(to, before, after), changes, gain: (later - daily) * after.days };
 }
 export const lineOutlook = (game: Game, town: TownId, id: LineId, tier: number) => outlook(game, withLine(game, id, tier), town);
+export const markOutlook = (game: Game, town: TownId) => outlook(game, withMark(game), town);
 export const engineOutlook = (game: Game, town: TownId, id: EngineId) => outlook(game, withEngine(game, engines[id].id), town);
 
 /** In how many such trips a refit has earned its price. Nothing: it is not bought for the money. */

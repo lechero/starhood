@@ -200,7 +200,7 @@ export const gameSchema = v.object({
   upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
   engines: v.optional(v.pipe(v.object({
     fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
-    burnt: v.optional(count), plain: v.optional(v.boolean()),
+    burnt: v.optional(count), plain: v.optional(v.boolean()), marks: v.optional(partial(engineIds, v.pipe(count, v.integer()))),
   }), v.check((shed) => shed.owned.includes(shed.fitted)))),
   craft: v.array(
     v.object({

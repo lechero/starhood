@@ -37,6 +37,7 @@ export const goodsNames: Record<GoodsId, string> = {
   medicine: 'Medicine',
   sections: 'Hull sections',
   drones: 'Work drones',
+  helium3: 'Helium-3',
 };
 /** What is made of what other plants made. Nobody but a company has it, so no lift and no station order asks a captain for it. */
 export const plantGoods: readonly GoodsId[] = ['glass', 'plastics', 'alloy', 'sheet', 'bits', 'medicine', 'sections', 'drones'];

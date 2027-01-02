@@ -12,7 +12,7 @@ import { depts, figure, lines, offerOf, sheet, stepAt, tierOf, topOf, type Dept,
 import { lineOutlook } from '~/lib/uncharted/forecast';
 import { engineCounsel, lineCounsel } from '~/lib/uncharted/engine-words';
 import { dressLines, type DressLine } from '~/engine/uncharted/windfall-look';
-import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, needHold, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, needHold, repair, repairQuote, sellCraft, upgrade, workUp, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { DeckPlan } from './DeckPlan';
@@ -89,6 +89,10 @@ export function Shipyard(props: YardProps) {
     const town = props.town;
     act(g => fitEngine(g, town, id));
   }
+  function work() {
+    const town = props.town;
+    act(g => workUp(g, town));
+  }
   return (
     <div ref={office} class="uc-office uc-counter uc-shipyard">
       <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' || t.id === 'engines' ? yard().yard >= 2 : t.id === 'parts' ? sellsParts(props.town) : t.id !== 'upgrades' || yard().yard > 0)}
@@ -121,7 +125,7 @@ export function Shipyard(props: YardProps) {
       <Show when={view() === 'engines'}>
         <p class="uc-counter-note">One engine at a time. The yards keep the others for us.</p>
         <YardCounsel text={onEngines().text}><Show when={onEngines().pick}>{id => <button class="uc-see" onClick={() => show(id())}>Show me</button>}</Show></YardCounsel>
-        <EngineShelf game={game()} town={props.town} pick={props.pick} seen={seen()} onSee={look} onFit={hang} />
+        <EngineShelf game={game()} town={props.town} pick={props.pick} seen={seen()} onSee={look} onFit={hang} onWork={work} />
       </Show>
       <Show when={view() === 'upgrades'}>
         <Show when={yard().yard === 1} fallback={<p class="uc-counter-note">Tier {yard().yard} shipyard</p>}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>

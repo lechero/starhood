@@ -386,7 +386,7 @@ function boiled(game: Game, id: string, t: number): Game {
 }
 /** She casts off for her next stop. */
 export function sail(game: Game, id: string, from: string, at: number, stay: number, begin?: number): Game {
-  const line = lineOf(game, id)!, ship = shipOf(game, id)!, trim = trimOf(ship), n = line.stops.length;
+  const line = lineOf(game, id)!, ship = shipOf(game, id)!, n = line.stops.length;
   for (let i = 1; i <= n; i++) {
     const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at, ship);
     if (!to || to === from) continue;
