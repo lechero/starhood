@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
@@ -38,6 +38,17 @@ function useSay(props: Frame) {
     if (!made && play.last()) props.deck.tell(play.last());
   };
   return { ...play, run, told: () => { const line = said(); return line && play.now() - line.at < 600 ? line.text : ''; } };
+}
+/** On a small screen the dial fills the card. What the gang asks is why one came, so the card opens there. */
+function useInSight() {
+  let node: HTMLElement | undefined;
+  onSettled(() => {
+    const box = node?.closest('.uc-bv-body');
+    if (!box || !node) return;
+    const top = node.getBoundingClientRect().top, { top: from, bottom } = box.getBoundingClientRect();
+    if (top > bottom - 120) box.scrollTop += top - from - 12;
+  });
+  return (el: HTMLElement) => { node = el; };
 }
 /** Days before or after it is nearest to the Sun. */
 const nearWords = (near: number) => (near >= 1 ? 'in ' + daysOf(Math.round(near)) : near <= -1 ? daysOf(Math.round(-near)) + ' ago' : 'today');
@@ -125,6 +136,7 @@ function Met(props: Frame & { chase: Chase; run: (move: (g: Game) => Did) => voi
   const hold = createMemo(() => stopHold(game(), plan()));
   const blocks = createMemo(() => blocksOf(game(), props.chase.comet));
   const set = (part: Partial<StopPlan>) => { setPicked((was) => ({ ...was, ...part })); };
+  const seen = useInSight();
   const lost = (part: Partial<StopPlan>) => { const s = stopSheet(game(), { ...plan(), ...part }); return s ? Math.round(s.lost * 100) + '% goes out of the back' : 'Too late for that'; };
   return (
     <Show when={!props.chase.owner} fallback={
@@ -134,7 +146,7 @@ function Met(props: Frame & { chase: Chase; run: (move: (g: Game) => Did) => voi
         <button class="uc-deal" onClick={() => props.run(callGang)}>Let them have it, and come home</button>
       </section>
     }>
-      <section class="sc-plan cm-met" aria-label="How to stop it">
+      <section ref={seen} class="sc-plan cm-met" aria-label="How to stop it">
         <p class="cm-line"><b>Our gang stands on it.</b> They wait {left(props.chase.due - now())} for a word. Then they cut what they can carry, and come home.</p>
         <Show when={routes().length} fallback={<p class="sc-hold">It is past the belt, and too late to stop it.</p>}>
           <Choice name="What pushes">
@@ -171,9 +183,9 @@ function Pick(props: { on: boolean; name: string; does: string; says: string; pr
 /** Something happened on the way, and the gang wants to know what to do. */
 function Ask(props: Frame & { chase: Chase; run: (move: (g: Game) => Did) => void }) {
   const { game, now } = usePlay(() => props.deck, () => props.ui);
-  const what = createMemo(() => mishap(game(), props.chase.ask!.id));
+  const what = createMemo(() => mishap(game(), props.chase.ask!.id)), seen = useInSight();
   return (
-    <section class="sc-plan cm-ask" data-hold aria-live="polite">
+    <section ref={seen} class="sc-plan cm-ask" data-hold aria-live="polite">
       <b>{what().title}</b>
       <p class="cm-line">{what().word}</p>
       <For each={what().ways}>{(way, i) => <button class="uc-room-row" onClick={() => { const pick = i() as 0 | 1; props.run((g) => answerGang(g, pick)); }}><span><b>{way.label}</b><small>{way.does}</small></span><Glyph name="right" size={16} /></button>}</For>

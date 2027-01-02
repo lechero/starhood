@@ -185,7 +185,7 @@ export function callGang(game: Game): Did {
 
 export const engineNames: Record<EngineWay, { name: string; does: string }> = {
   steam: { name: 'Kettles', does: 'A reactor boils the ice and the steam pushes. It costs nothing more, and uses up most of a comet.' },
-  torch: { name: 'A torch', does: 'Heavy ice burns in a nozzle in the ground. It throws three times as fast, so more of the comet is left.' },
+  torch: { name: 'A torch', does: 'Heavy ice burns in a nozzle in the ground. It throws three times as fast, so more of the comet is left, and its deep ground gives more for good.' },
 };
 export const routeNames: Record<RouteWay, { name: string; does: string }> = {
   straight: { name: 'At the belt', does: 'Push where it crosses the belt, and be done.' },
