@@ -1,21 +1,21 @@
-import { sources } from '../../aurora/canon';
 import { lengthM } from '../../aurora/airframes';
 import { pair } from '../pair';
 import type { CraftPlan } from '../types';
 
+// Starhood's own design, flown by the Takaran wing. See docs/craft/others.md.
 export const takaran: CraftPlan = {
-  name: 'Takaran',
+  name: 'Rapier',
   faction: 'Ta’Akar',
   kind: 'Interceptor',
-  role: 'A narrow fixed delta with a glazed cockpit, twin intake shoulders and paired pursuit guns.',
+  role: 'The blade of the Takaran wing. One curve runs from her needle nose to her wing tips, with a lance in the root of each wing.',
   color: 0x76fff1,
   metres: lengthM.takaran,
   basis: 'ours',
-  sources: [{ title: 'Concept art on the author’s site', url: sources.concept }],
+  sources: [],
   mesh: 14.475,
   guns: pair(2.51, 0, -0.04, 1.72),
   weapon: {
-    name: 'Pursuit cannons',
+    name: 'Pursuit lances',
     bolt: 'plasma',
     color: 0x39ffdf,
     cycle: 0.82,
@@ -25,10 +25,27 @@ export const takaran: CraftPlan = {
     range: 277,
     size: 1.02,
   },
-  gun: { name: 'Pursuit cannon', part: 'plasma-xs' },
-  pylon: [-30, 48, -25.3],
-  bays: [],
-  outline: [50, 0, 14, 8, -39, 38, -31, 14, -48, 9, -39, 0],
+  gun: { name: 'Pursuit lance', part: 'plasma-xs' },
+  pylon: [-30, 80, -2.3],
+  // 4.5 by 1.2 by 1.0 m, at 1.589 m to the unit.
+  bays: [
+    {
+      id: 'bay-keel',
+      name: 'Keel bay',
+      at: [-0.9, 0, -0.93],
+      out: [0, 0, -1],
+      length: 2.83,
+      width: 0.76,
+      depth: 0.63,
+      doors: 'split',
+      stations: 1,
+      size: 'XS',
+    },
+  ],
+  outline: [
+    50, 0, 44, 1, 36, 2, 29, 4, 20, 7, 16, 9, 28, 11, 28, 13, 10, 14, 3, 14, -5, 20, -15, 25, -25, 28, -34, 30, -43, 31,
+    -49, 31, -48, 25, -46, 19, -50, 18, -50, 6, -47, 0,
+  ],
   wide: false,
   ready: true,
 };
