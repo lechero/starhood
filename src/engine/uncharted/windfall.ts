@@ -24,6 +24,7 @@ import type { EngineId } from '../../lib/uncharted/types';
 import type { DriveLook, PlayerHull, PlayerHullSpec } from '../player-hull';
 import { makeColliderLoop } from './collider-loop';
 import { makeEarthRing, ringParts } from './earth-ring';
+import { createRealSky } from '../real-sky';
 import { powerUniforms } from '../aurora/power-lights';
 import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
@@ -530,6 +531,7 @@ export const windfallHull: PlayerHullSpec = {
   pier,
   ring: makeEarthRing,
   loop: makeColliderLoop,
+  sky: createRealSky,
   tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
   *parts(moored) {
