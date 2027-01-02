@@ -110,9 +110,9 @@ const companySchema = v.object({
     ship: id,
     stops: v.pipe(v.array(v.object({ at: id, loads: v.pipe(v.array(v.picklist([...loadKinds, ...goodsIds])), v.maxLength(4)), ring: v.optional(v.boolean()) })), v.minLength(2), v.maxLength(STOPS_MOST)),
     next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
-    cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id) })), v.maxLength(60)),
+    cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id), net: v.optional(v.boolean()) })), v.maxLength(60)),
     guests: v.optional(v.object({ n: v.pipe(count, v.integer()), fare: count })),
-    bill: v.optional(v.object({ wages: count, fuel: count })),
+    bill: v.optional(v.object({ wages: count, fuel: count, ice: v.optional(count) })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
   })), v.maxLength(PAPERS_MOST)),
@@ -147,6 +147,7 @@ export const gameSchema = v.object({
   ledger: v.array(v.object({ at: n, kind: v.picklist(ledgerKinds), text, amount: n })),
   provisions: count,
   short: v.boolean(),
+  dose: v.optional(v.literal(true)),
   hull: count,
   hold: v.array(v.object({ goods, pods: count, job: v.optional(id), cost: v.optional(count) })),
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
@@ -218,7 +219,7 @@ export const gameSchema = v.object({
   upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
   engines: v.optional(v.pipe(v.object({
     fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
-    burnt: v.optional(count), plain: v.optional(v.boolean()),
+    burnt: v.optional(count), plain: v.optional(v.boolean()), marks: v.optional(partial(engineIds, v.pipe(count, v.integer()))),
   }), v.check((shed) => shed.owned.includes(shed.fitted)))),
   craft: v.array(
     v.object({

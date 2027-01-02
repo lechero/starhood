@@ -71,6 +71,7 @@ export const podPaint: Record<GoodsId, number> = {
   medicine: 0xd93a3a,
   sections: 0xe8702a,
   drones: 0xa8d626,
+  helium3: 0xf2b8ff,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */

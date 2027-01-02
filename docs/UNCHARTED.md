@@ -683,6 +683,8 @@ Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has th
 
 To a captain with a [company](COMPANY.md) they also show what stands at the back: Ozan one more, a Whippet or a Parasol, and The Receivers two, a Centipede among them as a rule. Nobody sells an Abacus or a Windjammer. Those come off a slip of your own.
 
+The last four classes below are ships of [the far lanes](COMPANY.md#the-far-lanes). A company that is a house or more finds one of them at The Receivers. The two camps at Jupiter show a shipper two each, a fifth off: Widow Achterberg at Greek Camp has the Albatross and the Scarab, The Night Shift at Trojan Camp the Dormouse and the Samovar. Any captain who gets that far can buy an old hull there as well.
+
 | Class | What she was | Length | As good as new | What can be made of her |
 | --- | --- | --- | --- | --- |
 | Mule | short-haul freighter | 90 m | 4,200 cr | freighter, laboratory |
@@ -695,6 +697,10 @@ To a captain with a [company](COMPANY.md) they also show what stands at the back
 | Centipede | ore train | 330 m | 11,500 cr | freighter, greenhouse |
 | Abacus | container ship | 250 m | 21,000 cr | freighter |
 | Windjammer | flagship | 520 m | 58,000 cr | freighter |
+| Albatross | long hauler | 300 m | 32,000 cr | freighter |
+| Scarab | comet tug | 140 m | 17,500 cr | freighter |
+| Samovar | ice breaker | 200 m | 17,500 cr | fuel tender |
+| Dormouse | sleeper liner | 230 m | 26,000 cr | excursion liner |
 
 None is as good as new. **Sound** says how much of her is. A low number makes her cheaper to buy and dearer to rebuild.
 
@@ -822,15 +828,26 @@ What the last four do:
 - A **sick bay** is worth 5% more on a fare for every bed, and short rations no longer cost the crew a point at their desks.
 - The **cargo arm** loads and unloads in less time: at tier 3 in a third of it.
 
-Three lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
+Six lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
 
 | | Line | Goes to | Price | Asks for |
 | --- | --- | --- | --- | --- |
 | Slip-built tanks | Tanks | 30 t | 42,000 cr · +1,300 kg · 120 h | a slip of our own |
+| The long garden | Provisions | 540 days | 46,000 cr · +1,500 kg · 120 h | 8 pods of water ice, 12 pods of glass |
 | Belt-metal prow | Frame | 180 hull points | 45,000 cr · +1,900 kg · 120 h | 16 pods of metals, 4 pods of heat tiles |
 | The saloon | Cabins | 16 cabins | 48,000 cr · +900 kg · 120 h | the rank “A house” |
+| Rain wings | Cooling | 450 % cooling | 44,000 cr · +700 kg · 120 h | 14 pods of hard alloy |
+| The storm shelter | Sick bay | 6 beds | 42,000 cr · +2,200 kg · 120 h | 6 pods of water ice, 12 pods of plastics |
 
 Goods it asks for come out of our own hold, and the yard keeps them. A slip has to stand at work in one of our bases, wherever that is.
+
+Three of them are for the worlds beyond the belt:
+
+- **The long garden** is what takes her there. Days set the limit out there, not fuel: Saturn is 78 to 320 days from Ceres and Uranus 200 to 600, by the engine and the date, and the old garden feeds her for 260.
+- **The storm shelter** is for Jupiter. Its belts of radiation are real, and the strongest of any planet. Without a shelter everybody aboard takes a dose on the way in: every desk works one skill point lower until she berths at a port away from Jupiter. The course page says so before she leaves. Water and plastic do stop such radiation best for their weight. How much a crew feels of one day in it is the game’s.
+- **Rain wings** throw hot oil from the tip of each radiator and catch it again on a rail farther out. Such radiators have been tried on the ground and never flown. Her bells wear 40% slower behind them, which an engine such as the Hotfoot or the Bonfire feels most.
+
+Under **Refits** Pip names the one the next trip cannot do without, before anything that only earns money: more stores when the days are more than she carries, the shelter when the trip goes to Jupiter. Where the yard wants goods for it, Pip says which to bring.
 
 ### Engines
 
@@ -843,6 +860,7 @@ Her two drive mounts take another engine than the one she was built with. That i
 | Hotfoot | Sprint | 108% | 135% | +0.5 g | 170% | 200% | +200 kg | 16,000 cr · 36 h | tier 2 | nothing more |
 | Hush | Cold | 94% | 100% | +0 g | 34% | 120% | +600 kg | 20,000 cr · 48 h | tier 3 | nothing more |
 | Torch | Heavy ice | 175% | 150% | +0.5 g | 220% | 150% | +1,400 kg | 68,000 cr · 120 h | tier 3 | the rank “A house”, 1 pod of heavy ice |
+| Bonfire | Helium-3 | 280% | 220% | +0.5 g | 320% | 180% | +2,600 kg | 240,000 cr · 240 h | tier 3 | the rank “A concern”, 20 pods of hard alloy, 8 pods of hull sections |
 
 An engine is fitted at a yard, under **Engines**. The yards keep the ones that are not on her mounts, and hang one back for 900 cr and a day on the slip. The rating comes on top of the Drive line, and never passes 3 g.
 
@@ -856,10 +874,47 @@ The planner flies her on the engine she has, so the days and the fuel on the Pla
 | Hush | 18.7 days, 9.2 t, never seen | 42.0 days, 9.3 t, never seen | 77.4 days, 9.1 t, never seen |
 | Torch | 12.5 days, 7.9 t, 7.1 h hot | 28.1 days, 8.0 t, 7.1 h hot | 51.6 days, 7.9 t, 7.0 h hot |
 | Torch, plain | 18.7 days, 9.4 t, 4.2 h hot | 42.0 days, 9.6 t, 4.3 h hot | 77.4 days, 9.4 t, 4.2 h hot |
+| Bonfire | 8.6 days, 7.7 t, 10.1 h hot | 19.2 days, 7.8 t, 10.2 h hot | 35.3 days, 7.7 t, 10.0 h hot |
+| Bonfire, plain | 16.2 days, 8.1 t, 5.1 h hot | 36.6 days, 8.3 t, 5.1 h hot | 67.3 days, 8.1 t, 5.0 h hot |
 
 The days a job allows stay those of a Magpie as built. So a quick engine has time to spare, and a Lantern takes care which postings it signs.
 
-The **Torch** burns heavy ice with its fuel: a pod of our own for every 16 t. It asks for them before she casts off, and never runs out on the way. A pod that was opened serves the next course too. Without heavy ice, or when you tell it to **run plain** in the engine room, it is an ordinary engine with a great deal of steel round it. To see the table for other dates, run `node --import tsx scripts/engine-trips.ts`.
+The **Torch** burns heavy ice with its fuel: a pod of our own for every 16 t. It asks for them before she casts off, and never runs out on the way. A pod that was opened serves the next course too. Without heavy ice, or when you tell it to **run plain** in the engine room, it is an ordinary engine with a great deal of steel round it.
+
+The **Bonfire** is for the worlds beyond the belt. It burns helium-3, a pod for every 10 t, and is more than twice as quick as the pair she was built with. Helium-3 comes from Saturn and Uranus, so the first trip out is flown plain: even then it is quicker than that pair, on less fuel. A ship refitted for the trip, with 30 t in her tanks, takes this long from Ceres at 1 g, on the best and on the worst date of ten years:
+
+| Engine | Callisto | Titan | Titania | Triton | Pluto |
+| --- | --- | --- | --- | --- | --- |
+| Builder’s pair | 57–218 days | 171–323 | 439–598 | 729–877 | 902–1,101 |
+| Hotfoot, 3 steps | 39–147 | 116–218 | 296–404 | 493–593 | 610–744 |
+| Torch | 38–145 | 114–215 | 292–399 | 486–585 | 602–734 |
+| Torch, 2 steps | 36–136 | 107–202 | 274–374 | 456–548 | 564–688 |
+| Bonfire | 26–99 | 78–147 | 199–272 | 332–399 | 410–501 |
+| Bonfire, plain | 50–190 | 149–281 | 381–520 | 634–763 | 785–957 |
+
+Her provisions set the limit there, and not her tanks: see the garden under **Upgrades**. To see these tables for other dates, run `node --import tsx scripts/engine-trips.ts`.
+
+#### Working an engine up
+
+The engine on her mounts can be worked up where it hangs, two steps or three. Its card under **Engines** shows the next one: what it does to the figures, what it costs, and how much of what it takes is in the hold. The goods are our own, made by the plants of our bases: hard alloy, solar sheet, drill heads and work drones. A step makes an engine better at what it is for. It never makes it another engine: the Hotfoot stays slower than a Torch, and the Lantern stays slow. What was done to one stays done while another hangs there.
+
+| Step | Work | Afterwards | Takes | Price | Yard |
+| --- | --- | --- | --- | --- | --- |
+| Builder’s pair 1 | New throats | out of a tonne 105%, wear 90% | 4 hard alloy | 3,000 cr · 18 h | tier 2 |
+| Builder’s pair 2 | Matched pair | out of a tonne 108%, pace 105%, wear 80% | 6 hard alloy, 2 work drones | 5,500 cr · 24 h | tier 2 |
+| Lantern 1 | Hard nozzles | out of a tonne 142%, wear 45% | 6 hard alloy | 5,000 cr · 24 h | tier 2 |
+| Lantern 2 | Foil skirts | out of a tonne 150%, wear 40% | 8 hard alloy, 6 solar sheet | 9,000 cr · 30 h | tier 2 |
+| Lantern 3 | Long chambers | out of a tonne 160%, wear 35% | 10 hard alloy, 4 work drones | 15,000 cr · 48 h | tier 3 |
+| Hotfoot 1 | Hard throats | pace 140%, wear 190% | 6 hard alloy | 6,000 cr · 24 h | tier 2 |
+| Hotfoot 2 | Bored coolers | pace 144%, wear 180% | 6 hard alloy, 4 drill heads | 10,000 cr · 30 h | tier 2 |
+| Hotfoot 3 | Full bore | pace 148%, rating +1 g | 10 hard alloy, 6 drill heads | 17,000 cr · 48 h | tier 3 |
+| Hush 1 | Foil lining | seen 28% | 8 solar sheet | 7,000 cr · 24 h | tier 2 |
+| Hush 2 | Second shroud | seen 23%, wear 110% | 4 hard alloy, 8 solar sheet | 11,000 cr · 36 h | tier 3 |
+| Hush 3 | Cold return | seen 18%, wear 100% | 10 solar sheet, 4 work drones | 18,000 cr · 48 h | tier 3 |
+| Torch 1 | Hard cage | out of a tonne 185%, pace 155%, fuel to a pod 18 t | 12 hard alloy, 6 work drones | 22,000 cr · 72 h | tier 3 |
+| Torch 2 | Second feed | out of a tonne 195%, pace 160%, fuel to a pod 20 t | 14 hard alloy, 6 drill heads, 6 work drones | 34,000 cr · 96 h | tier 3 |
+
+It shows on her. Each step adds something to the bells, in blue steel or in gold foil, and the plume grows longer with it. The Hush burns fainter instead. **See the step on her** shows it before it is paid for.
 
 ## Engineering
 
@@ -1347,6 +1402,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules for fuel, stores and the slip, `WayStation.tsx` the board, `WayTrades.tsx` its other pages |
 | What a way station trades in, and the experiments | `anchorages.ts` has the goods with their prices. `way-trade.ts` has the rules of the counter, `labs.ts` the laboratories |
 | The old ships: classes, prices, what they can become and earn | `old-hulls.ts` has both tables. `old-ships.ts` has the rules, `fleet-news.ts` what the log says |
+| What lives on Windfall herself | `windfall-alive.ts` has the flashing lights and the radar bar, `windfall-heat.ts` the bells that cool from white to dull red after a burn, `windfall-dress.ts` what the refits add |
 | How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships and `company-hulls.ts` for those of the company, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models: `node --import tsx scripts/uncharted-hulls.ts` draws the ships that have none yet, and with `--review=<folder>` a sheet of each from five sides |
 | The ships of the balance points | `src/lib/world/point-ships.ts` for their sizes, crews and names, `src/engine/point-ships` for the models, `src/data/starhood/points.ts` for their pages. After a change to a model run `node --import tsx scripts/silhouettes.ts` with her id |
 | Who flies round a way station, and where | `src/engine/uncharted/point-rounds.ts`: a list of stops for each, in meters round the station. `point-rounds.test.ts` checks that nobody hits the station, a berth or another lane. `point-traffic.ts` draws them, `src/engine/moored-ships.ts` those at their moorings |

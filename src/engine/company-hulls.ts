@@ -8,11 +8,11 @@ import { roundRect, type P, type StationKit } from './station-kit';
 // finds at a dealer's is drawn without a use as she stands on the slip.
 
 const { white, cream, alloy, steel, iron, dark, soot, rust, bare, primer, cloth, gold, amber, warm, red, green, leaf, lime, flame } = paints;
-const around = (n: number, r: number, y: number, turn = 0): P[] =>
+export const around = (n: number, r: number, y: number, turn = 0): P[] =>
   Array.from({ length: n }, (_, i) => { const a = turn + (TAU * i) / n; return [r * Math.cos(a), y, r * Math.sin(a)]; });
 
 /** A skin over sections of a hull: where each is, how wide, how high, and how far it is lifted. */
-function loft(k: StationKit, sections: [y: number, w: number, h: number, z: number, round?: number][], tone: number, glow = 0) {
+export function loft(k: StationKit, sections: [y: number, w: number, h: number, z: number, round?: number][], tone: number, glow = 0) {
   const rings = sections.map(([y, w, h, z, round = 0.6]) => roundRect(0, y, z, w, h, Math.min(w, h) * round, k.seg(5, 3)));
   k.patch(rings, tone, glow, true);
   for (const end of [rings[0], rings.at(-1)!]) k.fan(end, tone, glow);
@@ -63,7 +63,7 @@ function whippet(k: StationKit, t: HullTools) {
 
 /** Three tanks on a stick, in the shade of an umbrella. */
 function parasol(k: StationKit, t: HullTools) {
-  const { use, old, flies, coat, plain, trim, r, steps, patches, lamp, lit, bell, dock, mast, girder, sheet, sheeted } = t;
+  const { use, old, flies, coat, plain, trim, r, steps, patches, lamp, lit, bell, dock, mast, girder, sheet, sheeted, gear } = t;
   const ribs = 12, rim = 55, top = 92, drop = 25;
   k.tube([0, -72, 0], [0, 94, 0], 3.2, trim, { sides: steps(12) });
   // The canopy: gored cloth between ribs, each gore a little slack.
@@ -118,9 +118,11 @@ function parasol(k: StationKit, t: HullTools) {
   } else dock(-79, 9);
   if (use === 'tanker')
     for (const s of sides) {
-      girder([s * 14, -30, -19], [s * 52, -12, -25], 3.4, amber, 8);
-      k.pipe([[s * 15, -33, -17], [s * 34, -30, -27], [s * 52, -12, -27]], 1, soot, { sides: 5 });
-      k.lathe([s * 52, -12, -25], 'y', [[1.5, 0, steel, 0], [2.4, 3], [5.6, 9, white, 0], [4.8, 9, flame, 1], [1.2, 3]], steel, { steps: steps(14) });
+      gear({ how: 'swing', at: [s * 14, -30, -19], axle: [0, 0, 1], pace: 0.14, by: 0.13, phase: s > 0 ? 0 : 0.4 }, () => {
+        girder([s * 14, -30, -19], [s * 52, -12, -25], 3.4, amber, 8);
+        k.pipe([[s * 15, -33, -17], [s * 34, -30, -27], [s * 52, -12, -27]], 1, soot, { sides: 5 });
+        k.lathe([s * 52, -12, -25], 'y', [[1.5, 0, steel, 0], [2.4, 3], [5.6, 9, white, 0], [4.8, 9, flame, 1], [1.2, 3]], steel, { steps: steps(14) });
+      });
     }
   if (sheeted) sheet([0, -8, 22], 40, 60, 22);
 }
@@ -129,7 +131,7 @@ function parasol(k: StationKit, t: HullTools) {
 export const bend = (y: number) => 7 * Math.sin(y / 46);
 /** Eight barges in a row, feelers in front, and a pusher that has the last word. */
 function centipede(k: StationKit, t: HullTools) {
-  const { use, old, flies, coat, plain, trim, r, steps, lamp, lit, bell, dock, mast, sheet, sheeted, wear } = t;
+  const { use, old, flies, coat, plain, trim, r, steps, lamp, lit, bell, dock, mast, sheet, sheeted, wear, gear } = t;
   const barges = 8, long = 28, step = 33, first = -76;
   const ores = [0x8d7767, 0x6b4a3a, 0xa9b6bd, 0x4b4f55, 0xc7a468];
   for (let i = 0; i < barges; i++) {
@@ -192,15 +194,18 @@ function centipede(k: StationKit, t: HullTools) {
   for (const s of sides) k.ball(fx + s * 7, front + 6, 3, 3.1, sheeted ? dark : old ? warm : flame, sheeted ? 0 : old ? 0.3 : 1);
   for (const s of sides) {
     if (old && s > 0 && wear > 0.3) continue;
-    k.pipe([[fx + s * 5, front + 4, 7], [fx + s * 12, front + 16, 17], [fx + s * 24, front + 30, 15]], 0.6, trim, { sides: 4 });
-    lamp(fx + s * 24, front + 30, 15, 1.3, s > 0 ? green : red);
+    // They feel about. What for, the mate has never said.
+    gear({ how: 'swing', at: [fx + s * 5, front + 4, 7], axle: [0, 0, 1], pace: 0.5, by: 0.14, phase: s > 0 ? 0 : 0.3 }, () => {
+      k.pipe([[fx + s * 5, front + 4, 7], [fx + s * 12, front + 16, 17], [fx + s * 24, front + 30, 15]], 0.6, trim, { sides: 4 });
+      lamp(fx + s * 24, front + 30, 15, 1.3, s > 0 ? green : red);
+    });
   }
   if (sheeted) for (const i of [1, 4, 6]) sheet([bend(first + i * step), first + i * step, 6], 36, 26, 10);
 }
 
 /** A frame, seven rods, and boxes that slide along them. She is built, and never found. */
 function abacus(k: StationKit, t: HullTools) {
-  const { use, coat, steps, lamp, lit, bell, r, sketched } = t;
+  const { use, coat, steps, lamp, lit, bell, r, sketched, gear } = t;
   const bare = !use, frame = bare ? primer : white, rods = 7, w = 47, from = -92, to = 104, bar = 52;
   const side = (x: number, y: number): P => [x, y, 0];
   // The frame goes round in one piece, with soft corners.
@@ -235,9 +240,12 @@ function abacus(k: StationKit, t: HullTools) {
   // The loader runs along the frame on its own rails.
   if (!bare) {
     const y = -6;
-    k.pipe([[-w - 1, y, 14], [-w - 1, y, 33], [w + 1, y, 33], [w + 1, y, 14]], 2.2, amber, { sides: 4 });
-    k.box(w * 0.3, y, 31, 13, 9, 5, dark);
-    lit(w * 0.3, y, 28, 9, 6, 0.8);
+    gear({ how: 'slide', axle: [0, 1, 0], pace: 0.09, by: 62 }, () => {
+      k.pipe([[-w - 1, y, 14], [-w - 1, y, 33], [w + 1, y, 33], [w + 1, y, 14]], 2.2, amber, { sides: 4 });
+      k.box(w * 0.3, y, 31, 13, 9, 5, dark);
+      lit(w * 0.3, y, 28, 9, 6, 0.8);
+      for (const s of sides) { k.pod(s * (w + 1), y, 15, 5.4, 11, 4, white, { round: 0.4 }); lamp(s * (w + 1), y, 36, 1, amber); }
+    });
   }
   // The engine is a flat thing with one long mouth.
   k.pod(0, from - 10, 0, 74, 15, 24, bare ? iron : alloy, { round: 0.5 });

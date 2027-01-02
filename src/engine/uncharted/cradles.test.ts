@@ -131,7 +131,7 @@ describe('the way out of a cradle and back', () => {
     const hull = classHull(displayDesign('Magpie', registry.Magpie.hold), paint, 'display', 8).vertices,
       dress = windfallDress(full, paint)!.attributes.position.array,
       // The widest bells she can hang, and the boxes round the coldest.
-      bells = (['hotfoot', 'hush', 'torch'] as const).map((id) => dressLine('drive', 3, paint, id).attributes.position.array);
+      bells = (['hotfoot', 'hush', 'torch', 'bonfire'] as const).map((id) => dressLine('drive', 3, paint, id).attributes.position.array);
     // A Wren with any load, as a box about her middle: half her length, her width and her height.
     const boat = makeWren();
     let [long, wide, high] = [0, 0, 0];

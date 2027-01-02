@@ -18,7 +18,7 @@ const ice = { goods: 'deuterium' as const, pods: 2, cost: 0 };
 describe('what is said about the engines', () => {
   it('has a word of its own from everybody on every engine', () => {
     const said = engineIds.flatMap((id) => [standing(game(), 'mirela-castellan'), standing(game(), 'ingrid-mwangi'), standing(game())].map((g) => wordOn(g, id).text));
-    expect(new Set(said).size).toBe(15);
+    expect(new Set(said).size).toBe(18);
     expect(wordOn(standing(game()), 'hush').mate).toBeUndefined();
     expect(wordOn(game(), 'hush').mate?.station).toBe('engineer');
   });
@@ -27,7 +27,7 @@ describe('what is said about the engines', () => {
     expect(engineCounsel(game({ purse: 4_000 }), 'highport').pick).toBeUndefined();
     expect(engineCounsel(game({ purse: 13_000 }), 'highport').pick).toBeUndefined();
     expect(engineCounsel(game({ purse: 14_000 }), 'highport').pick).toBe('lantern');
-    for (const purse of [4_000, 14_000, 18_000, 40_000, 400_000])
+    for (const purse of [4_000, 14_000, 18_000, 40_000, 190_000])
       for (const town of ['highport', 'shackleton', 'phobos-yard'] as const)
         for (const meetings of [0, 5])
           for (const fitted of engineIds) {

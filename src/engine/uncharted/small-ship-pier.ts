@@ -12,7 +12,7 @@ import { petrelGeometry } from '../aurora/petrel';
 import { amber, carbon, green, ice, navy, pearl, silver, steel, white } from '../classes/kit';
 import { magpieCollar, magpieMetresPerUnit } from '../classes/magpie';
 import { armContacts, armSpacing, dockPose, workboatMetresPerUnit } from '../docking';
-import { hullGeometry, hullMaterial } from '../hull-material';
+import { hullGeometry } from '../hull-material';
 import { kestrelGeometry, miteGeometry } from '../mining-vessels';
 import type { Arm, Berth } from '../../lib/flight/ship-docking';
 import type { StationPier } from '../orbital-station';
@@ -20,6 +20,7 @@ import { stock, taken } from '../shelf';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
+import { companyPaint } from './company-paint';
 import { companyCraft, companyParts } from './company-craft';
 import { companyLook, leaverTold } from './company-look';
 import { roads, seenOffAt } from './company-places';
@@ -168,7 +169,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const ships = new Group();
       // At a balance point there is more about: see point-rounds.ts.
       const passing = pointTraffic();
-      const paint = hullMaterial();
+      const paint = companyPaint();
       // Our own ships take an arm that nobody lies at, or stand off ahead of her.
       const ours = companyCraft(paint), hands = portHands(paint);
       root.add(dock, ships, passing.root, ours.root, hands.root);

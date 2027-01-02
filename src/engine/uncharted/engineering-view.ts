@@ -39,6 +39,8 @@ export interface EnginePicture {
   dress: Dress;
   /** What is on her drive mounts. */
   engine: EngineId;
+  /** How many steps a yard has worked it up. */
+  mark: number;
 }
 const FOV = 30,
   HALF = 124,
@@ -191,14 +193,14 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
     if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) renderer.setSize(width, height, false);
 
     // ── What the yards have hung on her ──
-    const word = Object.values(picture.dress).join('') + picture.engine;
+    const word = Object.values(picture.dress).join('') + picture.engine + picture.mark;
     if (word !== dressed) {
       dressed = word;
       fitted?.dispose();
-      fitted = windfallDress(picture.dress, partsPaint, picture.engine);
+      fitted = windfallDress(picture.dress, partsPaint, picture.engine, picture.mark);
       hull.geometry = picture.engine === 'twins' ? whole : plain;
       rooms.drive.geometry.dispose();
-      rooms.drive.geometry = driveMesh(picture.engine, picture.dress.drive);
+      rooms.drive.geometry = driveMesh(picture.engine, picture.dress.drive, picture.mark);
       yard.visible = !!fitted;
       if (fitted) yard.geometry = fitted;
     }

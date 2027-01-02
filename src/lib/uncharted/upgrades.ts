@@ -67,6 +67,11 @@ export const lines: Record<LineId, Line> = {
     price: [1_300, 4_200, 14_000],
     word: 'A bigger store, then a garden. The deep belt has no port, so she carries the way back: this is what lets her.',
     seen: ['a store module behind the cabin', 'a second store module', 'a garden blister'],
+    late: {
+      name: 'The long garden', step: 540, mass: 1_500, price: 46_000, hours: 120, needs: { goods: { glass: 12, ice: 8 } },
+      word: 'Two glass houses, and beans as far as you can see. She carries the way to Uranus, if nobody tires of beans.',
+      seen: 'a glass house down each side of her stores',
+    },
   },
   frame: {
     id: 'frame', dept: 'Tactical', name: 'Frame', unit: 'hull points', steps: [60, 80, 100, 130], mass: [400, 800, 1_400],
@@ -143,12 +148,22 @@ export const lines: Record<LineId, Line> = {
     price: [1_700, 5_400, 17_000],
     word: 'Her engines are dark again sooner after a burn. So is she, and that is the idea.',
     seen: ['coolers along the radiator roots', 'a header along each radiator tip', 'pipes over both faces of the radiators'],
+    late: {
+      name: 'Rain wings', step: 450, mass: 700, price: 44_000, hours: 120, needs: { goods: { alloy: 14 } },
+      word: 'She throws her hot oil out as rain and catches it again, a good deal colder. The bells thank you: they wear 40% slower.',
+      seen: 'a rail beyond each radiator, and hot rain between them',
+    },
   },
   sickbay: {
     id: 'sickbay', dept: 'Operations', name: 'Sick bay', unit: 'beds', one: 'bed', steps: [0, 1, 2, 4], mass: [150, 250, 400],
     price: [1_600, 5_000, 16_000],
     word: 'Passengers pay more for a ship with a bed they hope not to need. And a crew on short rations keeps its hands steady.',
     seen: ['a white module on her port cheek', 'a longer one', 'a second one to starboard'],
+    late: {
+      name: 'The storm shelter', step: 6, mass: 2_200, price: 42_000, hours: 120, needs: { goods: { plastics: 12, ice: 6 } },
+      word: 'A round room with walls of water and plastic. Nothing stops what comes off Jupiter better, and you can drink half of it.',
+      seen: 'a round room under her keel with water in its walls',
+    },
   },
   arm: {
     id: 'arm', dept: 'Engineering', name: 'Cargo arm', unit: '% pace', steps: [100, 140, 200, 300], mass: [90, 180, 300],

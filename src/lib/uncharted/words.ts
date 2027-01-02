@@ -994,6 +994,7 @@ export const logPatterns = {
   lashed: ['{part} let go, and there is no patch plate aboard. It is lashed up: {hours} of work at the next berth.'],
   signal: ['A signal: the liner Calliope asks you to relay her mail to Mars.'],
   shortRations: ['The stores are empty. Short rations until the next port: every skill counts one lower.'],
+  dose: ['Every badge aboard is darker than it was. Jupiter did that: every skill counts one lower until the next port away from here.'],
   unanswered: ['Nobody answered. {what}'],
   mailFee: ['The Calliope pays {fee} for the relay, and thanks you by name.'],
   mailFavour: ['The Calliope owes you one. Her agent at Phobos Yard will know your name.'],

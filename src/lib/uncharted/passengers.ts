@@ -32,15 +32,15 @@ export const isLiner = (ship: Pick<OldShip, 'use'>) => ship.use === 'liner';
 
 // For each port the save keeps one moment: when the hall would have been empty.
 /** People in the departure hall of a port. Where no liner of ours has called, it is full. */
-export const inHall = (game: Pick<Game, 'company'>, town: TownId, t: number) =>
-  Math.floor(perDayFrom(town) * Math.max(0, Math.min(PATIENCE, (t - (game.company?.halls?.[town] ?? -Infinity)) / DAY)) + 1e-6);
+export const inHall = (game: Pick<Game, 'company'>, town: TownId, t: number, patience = PATIENCE) =>
+  Math.floor(perDayFrom(town) * Math.max(0, Math.min(patience, (t - (game.company?.halls?.[town] ?? -Infinity)) / DAY)) + 1e-6);
 
-/** Those who come aboard at a port, for a trip of so many days. */
-export function board(game: Game, line: Line, town: TownId, berths: number, muleDays: number, t: number): { game: Game; guests?: Guests } {
-  const there = inHall(game, town, t), n = Math.min(Math.floor(berths), there);
+/** Those who come aboard at a port, for a trip of so many days. Who sleeps on the way waits longer for a berth, and pays less for it. */
+export function board(game: Game, line: Line, town: TownId, berths: number, muleDays: number, t: number, { patience = PATIENCE, fare = 1 }: { patience?: number; fare?: number } = {}): { game: Game; guests?: Guests } {
+  const there = inHall(game, town, t, patience), n = Math.min(Math.floor(berths), there);
   if (n < 1) return { game };
   const halls = { ...game.company!.halls, [town]: Math.round(t - ((there - n) / perDayFrom(town)) * DAY) };
-  return { game: { ...game, company: { ...game.company!, halls } }, guests: { n, fare: fareFor(muleDays) } };
+  return { game: { ...game, company: { ...game.company!, halls } }, guests: { n, fare: Math.round(fare * fareFor(muleDays)) } };
 }
 /** They get off and pay. */
 export function land(game: Game, id: string, t: number): Game {

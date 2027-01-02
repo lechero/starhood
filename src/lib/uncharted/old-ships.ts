@@ -1,9 +1,10 @@
 import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
 import { siteOf } from './claims';
-import { papersFor } from './company';
+import { papersFor, rankOf } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
+import { netMost } from './far-lanes';
 import { carries } from './lines';
 import { isLiner } from './passengers';
 import { riskFor, slots, trimOf } from './refits';
@@ -67,6 +68,21 @@ const namesBehind = [
   'Wet Paint',
   'Quiet Word',
 ];
+/** Ships that were named by people who would not see home for a year. */
+const namesDeep = [
+  'See You in Spring',
+  'Long Lunch',
+  'Nothing to Report',
+  'Aunt Philippa',
+  'Third Winter',
+  'Warm Socks',
+  'Are We There',
+  'Late Post',
+  'Cold Soup',
+  'The Other Side',
+  'Good Book',
+  'No Rush',
+];
 
 export interface ShipOffer {
   id: string;
@@ -103,6 +119,7 @@ export function shipsFor(game: Game, stop: WayStation): ShipOffer[] {
   return [
     ...row(dealer.ships, dealer.hulls, names, ''),
     ...(game.company && dealer.also ? row(dealer.also.ships, dealer.also.hulls, namesBehind, 'x') : []),
+    ...(game.company && dealer.deep && rankOf(game).n >= dealer.deep.rank ? row(dealer.deep.ships, dealer.deep.hulls, namesDeep, 'd') : []),
   ].filter((offer) => !game.taken.includes(offer.id));
 }
 
@@ -169,6 +186,7 @@ export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit' | 'use'>) {
   const berths = ship.use ? isLiner(ship) : !able.some((use) => use === 'freighter' || use === 'tanker');
   return [
     { name: 'Carries', text: carries(ship) + (berths ? ' berths' : ' pods') },
+    ...(netMost(ship) ? [{ name: 'In her net', text: netMost(ship) + ' pods' }] : []),
     { name: 'Speed', text: times(trim.pace) },
     { name: 'Crew a day', text: cr(Math.round(trim.wage)) },
     { name: 'Fuel', text: times(trim.fuel) },

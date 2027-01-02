@@ -135,7 +135,7 @@ The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart
 
 ### What changes between calls
 
-The 97 paintings in 194 files above form the base kit. Another 40 cutouts, 28 kinds of freight and 12 details, bring the total to 137 paintings in 274 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+The 97 paintings in 194 files above form the base kit. Another 40 cutouts, 29 kinds of freight and 12 details, bring the total to 138 paintings in 276 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
 
 | Folder | Pictures | What chooses them |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ The 97 paintings in 194 files above form the base kit. Another 40 cutouts, 28 ki
 | `details` | One per port | A coat trolley at Highport, welding cylinders at Shackleton, tomatoes at Phobos, a crucible at Terminator, a bucket wheel at Rheasilvia, an ore skip at Psyche, a water tank at Occator, a hanging garden at Ishtar and a dish at Pallas. |
 | `details` | `rations`, `repairs`, `mail` | Equipment appears for less than a day of food, a badly damaged hull at a port with a yard, or a signal or job awaiting attention, in that order. |
 
-The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`.
+The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) and helium-3 are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`.
 
 Three sets of traffic, lights, seating and cargo are picked from the save seed, port, station and start of the call. A reload or a change of orientation keeps that choice. Selling a load changes what can appear on the quay. The pictures read the same market memory, hold and jobs as the counters. They never write the save or change prices.
 
