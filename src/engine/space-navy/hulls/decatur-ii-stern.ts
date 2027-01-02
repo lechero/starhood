@@ -22,7 +22,7 @@ import {
   type Ctx,
   type Place,
 } from '../kit';
-import { block, door, keep, louvers, type Wall } from './decatur-ii-parts';
+import { block, bulb, director, door, keep, louvers, type Wall } from './decatur-ii-parts';
 
 // Her stern: the drives in their armor, the landing deck over them, the bay of the
 // drones, and the radiators that lie folded along her flanks.
@@ -158,14 +158,14 @@ export function landingDeck(c: Ctx) {
   const deck = keep(
     c,
     [
-      { z: 7.6, s0: 6.4, s1: 47, w: 25.4, cut: 1, aft: 2.6 },
-      { z: z - 0.5, s0: 3.6, s1: 47, w: 28.4, cut: 1, aft: 3 },
-      { z, s0: 4, s1: 47, w: 27.6, cut: 1, aft: 2.8 },
+      { z: 7.4, s0: 3.3, s1: 47, w: 28.4, cut: 1, aft: 3 },
+      { z: z - 0.4, s0: 4.7, s1: 47, w: 28.4, cut: 1, aft: 3 },
+      { z, s0: 5.2, s1: 47, w: 27.6, cut: 1, aft: 2.8 },
     ],
     (tier) => (tier ? paint.pale : paint.haze),
     paint.deck,
   );
-  lettering(c, 'FARRAGUT', 2.9, deck(0, AFT).place);
+  lettering(c, 'FARRAGUT', 3.1, deck(0, AFT).place);
   const middle = 24.5,
     r = 9.2,
     n = c.fine ? 44 : 16;
@@ -174,7 +174,9 @@ export function landingDeck(c: Ctx) {
   for (const y of [-2.7, 2.7]) stripe(c, [middle - 4.6, y], [middle + 4.6, y], 0.9, z + 0.06, paint.white);
   stripe(c, [middle, -2.7], [middle, 2.7], 0.9, z + 0.07, paint.white, coat(2));
   for (const y of [-11.6, 11.6]) stripe(c, [6, y], [45, y], 0.45, z + 0.06, paint.white);
-  stripe(c, [6.6, -9.6], [6.6, 9.6], 0.45, z + 0.06, paint.yellow);
+  stripe(c, [7.6, -10], [7.6, 10], 0.45, z + 0.06, paint.yellow);
+  if (c.fine) for (const side of sides) for (let s = 10; s < 46; s += 5) bulb(c, [at(s), side * 13.3, z + 0.12], 0.2, s % 10 ? paint.starboard : paint.white, 1.9);
+  bulb(c, [at(4.7), 0, 11.9], 0.4, paint.white);
 }
 
 /** The house over the landing deck, and in it a bay for each drone. */
@@ -213,6 +215,7 @@ export function hangar(c: Ctx): { roof: number; s: number } {
     door(c, moved(side.place, k * -1.2, -side.h / 2 + 1.1));
   }
   for (const face of [FORE_PORT, FORE_STARBOARD]) louvers(c, house(1, face).place, 3, 4.4, 8);
+  director(c, 77.2, 0, roof, 1.5, 0.12, 0.45);
   return { roof, s: 66 };
 }
 

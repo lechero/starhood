@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
-import { at, coat, moved, paint, patch, type Ctx, type Place } from '../kit';
+import { at, coat, lamp, moved, paint, patch, steady, turned, type Ctx, type Place } from '../kit';
 
 // What the Farragut needs and the kit of the fleet does not have: a house whose edges
 // catch the light and whose walls may have doors, and the small things that stand on it.
@@ -150,4 +150,73 @@ export function whip(c: Ctx, foot: Vec3, tip: Vec3, r = 0.14) {
 export function dome(c: Ctx, s: number, y: number, z: number, r: number) {
   const arc = c.fine ? [-0.55, -0.25, 0.05, 0.35, 0.62, 0.84, 0.96, 1] : [-0.5, 0.2, 0.8, 1];
   kit.spin(c, s, y, z, [[r * 0.72, -0.2], [r * 0.66, r * 0.34], ...arc.map((t) => [r * Math.sqrt(1 - t * t), r * (0.86 + t)])], paint.white, { seg: c.fine ? 20 : 9 });
+}
+
+/** A lamp that is seen from far off: eight faces about its middle, as the harbor likes them. */
+export function bulb(c: Ctx, [x, y, z]: Vec3, r: number, hex: number, glow = steady) {
+  c.b.patch(lamp(x, y, z, r), hex, glow);
+}
+
+/**
+ * One of her eyes: a flat eight-sided radar. The one in the kit is as pale as the wall it
+ * hangs on. This one has a dark face in a pale frame, with the seams of its tiles.
+ */
+export function array(c: Ctx, place: Place, w: number, h = w) {
+  const ring = (k: number, lift: number): Vec3[] =>
+    Array.from({ length: 9 }, (_, i) => {
+      const a = ((i + 0.5) * Math.PI) / 4,
+        r = 0.5 / Math.cos(Math.PI / 8);
+      return place(w * k * r * Math.cos(a), h * k * r * Math.sin(a), lift);
+    });
+  const face = (edge: Vec3[], lift: number, hex: number, glow = 0) => c.b.patch([edge, edge.map(() => place(0, 0, lift))], hex, glow);
+  // Flat frames have hard corners, so each of their rings is a strip of its own.
+  for (const [a, b, hex] of [
+    [ring(1.1, -0.05), ring(1.08, 0.5), paint.haze],
+    [ring(1.08, 0.5), ring(1.02, 0.6), paint.pale],
+    [ring(1.02, 0.6), ring(0.93, 0.6), paint.pale],
+    [ring(0.93, 0.6), ring(0.9, 0.28), paint.gap],
+  ] as const)
+    for (let i = 0; i < 8; i++) c.b.quad(a[i], a[i + 1], b[i + 1], b[i], hex);
+  face(ring(0.9, 0.28), 0.28, 0x59656e);
+  if (!c.fine) return;
+  for (const q of [0, 1])
+    for (const k of [-0.27, 0, 0.27]) {
+      const [across, long] = q ? [h, w] : [w, h];
+      const t = turned(place, q);
+      patch(c, moved(t, k * across, 0), k ? 0.1 : 0.2, long * (k ? 0.8 : 0.9), paint.gap, coat(1), 0.33);
+    }
+}
+
+/** A dish on a post that guides a missile for the last part of its way. It looks along `turn` and `tilt`, in radians. */
+export function director(c: Ctx, s: number, y: number, z: number, r: number, turn: number, tilt = 0.35) {
+  const n = c.fine ? 22 : 9;
+  kit.spin(c, s, y, z, [[r * 0.75, -0.2], [r * 0.75, r * 0.2], [r * 0.42, r * 0.45], [r * 0.4, r * 1.05], [0, r * 1.05]], paint.haze, { seg: c.fine ? 14 : 6 });
+  const way = new Vector3(Math.cos(turn) * Math.cos(tilt), Math.sin(turn) * Math.cos(tilt), Math.sin(tilt)),
+    right = new Vector3(0, 0, 1).cross(way).normalize(),
+    up = way.clone().cross(right),
+    hub = new Vector3(at(s), y, z + r * 1.35);
+  const ring = (radius: number, out: number): Vec3[] =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i * 2 * Math.PI) / n;
+      return hub.clone().addScaledVector(right, radius * Math.cos(a)).addScaledVector(up, radius * Math.sin(a)).addScaledVector(way, out).toArray() as Vec3;
+    });
+  c.b.patch([ring(r * 0.3, -r * 0.55), ring(r * 0.5, -r * 0.4), ring(r * 0.55, -r * 0.1), ring(r, r * 0.36)], paint.haze);
+  c.b.patch([ring(r, r * 0.36), ring(r * 0.94, r * 0.36)], paint.white);
+  c.b.patch([ring(r * 0.94, r * 0.36), ring(r * 0.5, r * 0.05), ring(0.001, -r * 0.06)], paint.pale);
+  if (c.fine) kit.tube(c, hub.toArray() as Vec3, hub.clone().addScaledVector(way, r * 0.7).toArray() as Vec3, r * 0.07, paint.shaded, { r2: r * 0.12, seg: 6 });
+}
+
+/** A rail round the edge of a roof, along points at the height of its foot. */
+export function rail(c: Ctx, points: Vec3[], high = 0.75) {
+  if (!c.fine) return;
+  const top = (p: Vec3, k = 1): Vec3 => [p[0], p[1], p[2] + high * k];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]],
+      n = Math.max(1, Math.round(v(a).distanceTo(v(b)) / 2.2));
+    for (const k of [0.55, 1]) kit.tube(c, top(a, k), top(b, k), 0.05, paint.pale, { seg: 3, open: true });
+    for (let j = i ? 1 : 0; j <= n; j++) {
+      const p = mix(a, b, j / n);
+      kit.tube(c, p, top(p), 0.06, paint.pale, { seg: 3, open: true });
+    }
+  }
 }

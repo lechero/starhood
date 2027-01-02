@@ -1,6 +1,7 @@
-import { bay, cells, collar, figures, flat, lights, mounted, paint, ports, sides, thrusters, type Ctx } from '../kit';
+import { bay, cells, collar, flat, mounted, sides, thrusters, type Ctx } from '../kit';
 import type { Collar, SpaceHull } from '../types';
 import { boat, closeIn, drone, gun, gunCircle } from './decatur-ii-arms';
+import { belly, deck, flanks } from './decatur-ii-deck';
 import { alcove, eye, hulls, shoulder } from './decatur-ii-hull';
 import { drives, hangar, landing, landingDeck, radiators } from './decatur-ii-stern';
 import { lowerTower, tower } from './decatur-ii-tower';
@@ -11,8 +12,8 @@ import { lowerTower, tower } from './decatur-ii-tower';
 
 /** Where the arms of a harbor take her: on armored shoulders across her waist. */
 const shoulders = [
-  { s: 103, y: 18.2, z: -1.3, w: 9, h: 9.4, r: 2.9 },
-  { s: 160, y: 14.4, z: -1.3, w: 7, h: 7.6, r: 2.2 },
+  { s: 103, y: 18.2, z: -1.3, w: 11, h: 11, r: 3 },
+  { s: 160, y: 14.4, z: -1.3, w: 8.6, h: 8.8, r: 2.3 },
 ];
 const collars: Collar[] = shoulders.flatMap(({ s, y, z }) => [
   { s, y, z, out: 'port' as const },
@@ -48,7 +49,6 @@ function build(c: Ctx, number: string) {
   mounted(c, flat(57, 4.5, landing + 0.25, 'up'), drone, 1);
 
   for (const side of sides) {
-    figures(c, number, 7.4, above.on(2, side, 207, 0.52));
     const middle = (alcove[0] + alcove[1]) / 2,
       [lo, hi] = [above.frame(middle)[2], above.frame(middle)[3]];
     bay(c, above.on(2, side, middle), alcove[1] - alcove[0], Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), 5);
@@ -59,10 +59,10 @@ function build(c: Ctx, number: string) {
     }
     thrusters(c, above.on(2, side, 190, 0.45), 2.6);
     thrusters(c, below.on(1, side, 181, 0.5), 2.6);
-    ports(c, above.on(2, side, 146, 0.35), 34, 24, 0.5);
   }
-  lights(c, 103, 17.6, 3.8, 0.8);
-  void paint;
+  deck(c, above);
+  flanks(c, above, below, number);
+  belly(c, below, number);
 }
 
 export const decaturII: SpaceHull = { build, collars };

@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
-import { AFT, FRONT, PORT, STARBOARD, at, coat, moved, paint, patch, sides, turned, type Ctx } from '../kit';
-import { block, hatch, keep, off } from './decatur-ii-parts';
+import { AFT, FRONT, PORT, STARBOARD, at, coat, moved, paint, patch, sides, type Ctx } from '../kit';
+import { block, hatch, keep } from './decatur-ii-parts';
 
 // What she fights with and what she flies. All of it is built standing on station
 // 120 with its foot at 0 and its front to the bow, and set down with `mounted`.
@@ -125,5 +125,3 @@ export function decoys(c: Ctx) {
       kit.tube(c, [at(S + s + 0.49), y, 1.68], [at(S + s + 0.5), y, 1.71], 0.24, paint.tar, { seg: 8 });
     }
 }
-void off;
-void turned;

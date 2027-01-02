@@ -141,29 +141,37 @@ export function eye(c: Ctx) {
         [cut - w, lo],
       ] as const
     ).map(([y, z]): Vec3 => [at(s), y, z]);
-  const rings = [ring(166, 2, -14.1, -11, 0.5), ring(184, 3.1, -14.6, -8, 1.2), ring(202, 3.1, -13.9, -7.4, 1.3), ring(207, 2.5, -13, -7.9, 1.05)];
+  const rings = [ring(168, 1.6, -13.9, -11, 0.5), ring(186, 3.2, -14.9, -8, 1.2), ring(199, 3.7, -14.7, -7.3, 1.5), ring(204.6, 2.9, -13.5, -7.9, 1.2)];
   for (let i = 0; i < 8; i++) for (let j = 0; j + 1 < rings.length; j++) c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j === 2 ? paint.shaded : paint.haze);
   kit.cap(c, rings[3], paint.gap);
-  const z = -10.45,
+  const z = -10.7,
     seg = c.fine ? 28 : 10;
-  kit.turn(c, 0, z, [[206.9, 2.1], [207.7, 1.95], [207.6, 1.65], [206.4, 1.55]], paint.pale, { seg });
-  kit.turn(c, 0, z, [[206.6, 1.56], [207.1, 0.95], [207.25, 0]], paint.glass, { seg, glow: 0.45 });
+  kit.turn(c, 0, z, [[204.5, 2.4], [205.4, 2.25], [205.3, 1.9], [204, 1.8]], paint.pale, { seg });
+  kit.turn(c, 0, z, [[204.2, 1.81], [204.8, 1.1], [205, 0]], paint.glass, { seg, glow: 0.45 });
   if (!c.fine) return;
-  for (const side of sides) for (const s of [188, 194]) patch(c, flat(s, side * 3.1, -10.9, side > 0 ? 'port' : 'starboard'), 3.4, 1.6, paint.shaded, coat(1), 0.06);
+  for (const side of sides) for (const s of [189, 194.5]) patch(c, flat(s, side * 3.5, -11, side > 0 ? 'port' : 'starboard'), 3.4, 1.6, paint.shaded, coat(1), 0.06);
 }
 
-/** Where an arm of the harbor takes her: an armored shoulder across the waist, with its ends drawn out along her. */
+/** Where an arm of the harbor takes her: an armored shoulder across the waist, from one belt to the other. */
 export function shoulder(c: Ctx, side: number, { s, y, z, w, h }: { s: number; y: number; z: number; w: number; h: number }) {
-  const ring = (long: number, tall: number, out: number): Vec3[] => [
-    [at(s - long / 2), side * out, z - tall / 2],
-    [at(s + long / 2), side * out, z - tall / 2],
-    [at(s + long / 2), side * out, z + tall / 2],
-    [at(s - long / 2), side * out, z + tall / 2],
-  ];
-  const rings = [ring(w * 2, h * 1.12, y - 4.6), ring(w * 1.18, h, y - 0.5), ring(w * 1.08, h * 0.9, y)];
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) c.b.quad(rings[j][i], rings[j][(i + 1) % 4], rings[j + 1][(i + 1) % 4], rings[j + 1][i], paint.haze);
-  const [a, b, d, e] = rings[2];
-  c.b.quad(a, b, d, e, paint.pale);
+  const e = 1.3;
+  // Eight corners, so that none of its edges is sharp.
+  const ring = (k: number, out: number): Vec3[] =>
+    (
+      [
+        [w / 2 - e, -h / 2 + k],
+        [w / 2 - k, -h / 2 + e],
+        [w / 2 - k, h / 2 - e],
+        [w / 2 - e, h / 2 - k],
+        [e - w / 2, h / 2 - k],
+        [k - w / 2, h / 2 - e],
+        [k - w / 2, e - h / 2],
+        [e - w / 2, k - h / 2],
+      ] as const
+    ).map(([x, u]): Vec3 => [at(s + x), side * out, z + u]);
+  const rings = [ring(0, y - 7), ring(0, y - 0.9), ring(0.8, y)];
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 8; i++) c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j ? paint.pale : paint.haze);
+  kit.cap(c, rings[2], paint.pale);
   if (!c.fine) return;
   const face = flat(s, side * y, z, side > 0 ? 'port' : 'starboard');
   for (const [dx, dz] of [
@@ -172,5 +180,7 @@ export function shoulder(c: Ctx, side: number, { s, y, z, w, h }: { s: number; y
     [1, 1],
     [-1, 1],
   ])
-    block(c, moved(face, dx * w * 0.44, dz * h * 0.34), 0.9, 0.9, 0.3, paint.shaded, { bevel: 0.15 });
+    block(c, moved(face, dx * (w / 2 - 1.7), dz * (h / 2 - 1.5)), 0.9, 0.9, 0.3, paint.shaded, { bevel: 0.15 });
+  // Hazard paint on the edge that an arm comes past.
+  for (const k of [-1, 1]) for (let i = -2; i <= 2; i++) patch(c, moved(face, i * 1.1, k * (h / 2 - 0.45)), 0.55, 0.4, paint.yellow, coat(1), -0.3);
 }
