@@ -9,7 +9,7 @@ import { setHours24 } from '~/lib/uncharted/readings';
 
 export const PREFS_KEY = 'starhood:uncharted:settings';
 /** As many keys as the arc under View has room for, beside the one that leads to the rest. */
-export const MENU_SIZE = 5;
+export const MENU_SIZE = 6;
 
 export interface Prefs {
   /** The keys of the View menu, in their order. */
@@ -25,11 +25,15 @@ export interface Prefs {
   hours24: boolean;
 }
 
-export const defaults: Prefs = { menu: ['look', 'angle', 'paths', 'names', 'grid'], off: [], place: 'Ship', above: false, pip: true, hours24: false };
+/** Free look got its key in the second edition. A menu kept before then, and never changed, takes it in as well. */
+const EDITION = 2;
+const firstMenu = 'look,angle,paths,names,grid';
+
+export const defaults: Prefs = { menu: ['look', 'free', 'angle', 'paths', 'names', 'grid'], off: [], place: 'Ship', above: false, pip: true, hours24: false };
 
 /** What was kept, without anything this version does not know. */
 export function readPrefs(text: string | null): Prefs {
-  let kept: Partial<Record<keyof Prefs, unknown>>;
+  let kept: Partial<Record<keyof Prefs | 'edition', unknown>>;
   try {
     kept = JSON.parse(text ?? '{}') ?? {};
   } catch {
@@ -38,8 +42,9 @@ export function readPrefs(text: string | null): Prefs {
   const keys = (value: unknown): ViewKey[] | undefined =>
     Array.isArray(value) ? viewKeys.filter((key) => value.includes(key)).sort((a, b) => value.indexOf(a) - value.indexOf(b)) : undefined;
   const flag = (key: 'above' | 'pip' | 'hours24') => typeof kept[key] === 'boolean' ? kept[key] : defaults[key];
+  const menu = keys(kept.menu)?.slice(0, MENU_SIZE);
   return {
-    menu: keys(kept.menu)?.slice(0, MENU_SIZE) ?? defaults.menu,
+    menu: !menu || (kept.edition === undefined && menu.join() === firstMenu) ? defaults.menu : menu,
     off: keys(kept.off)?.filter((key) => viewFace(key).layer) ?? defaults.off,
     place: startPlaces.find((place) => place === kept.place) ?? defaults.place,
     above: flag('above'),
@@ -69,7 +74,7 @@ export function createPrefs() {
     now = { ...now, ...change };
     setPrefs(now);
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(now));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ ...now, edition: EDITION }));
     } catch {
       // No storage: the choice holds until the page is closed.
     }

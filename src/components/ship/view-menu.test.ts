@@ -31,6 +31,12 @@ it('shows the keys the captain chose, in that order, and the way to the rest las
   expect(named(ruler({ menu: [] }))).toEqual(['More']);
 });
 
+it('takes a wider arc for a sixth tool', () => {
+  const fan = (menu: readonly ViewKey[]) => ruler({ menu }).match(/<div[^>]*ad-options[^>]*>/)![0];
+  expect(fan(viewKeys.slice(0, 5))).not.toContain('data-full');
+  expect(fan(viewKeys.slice(0, 6))).toContain('data-full');
+});
+
 it('leaves the places to go to the zoom rail', () => {
   const html = ruler({});
   expect(html).not.toContain('uc-ring');

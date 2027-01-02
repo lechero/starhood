@@ -1,11 +1,11 @@
 import { Matrix4, type Object3D, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { pickSurface } from './admiral-pick';
 import { isPilotKey, type Stick, stickFrom } from './aurora/helm';
-import { modelNear, OrbitInput } from './camera';
+import { modelNear, ORBIT_TURN, OrbitInput } from './camera';
 import { shipOrbit } from './ship-transit';
 
-/** Orbit a point on the model, fly the camera by hand, or ride behind a craft the pilot flies. */
-export type FreeMode = 'orbit' | 'fly' | 'chase';
+/** Orbit a point on the model, stand still and look about, fly the camera by hand, or ride behind a craft the pilot flies. */
+export type FreeMode = 'orbit' | 'look' | 'fly' | 'chase';
 
 /** The keys that move a camera flown by hand, by their place on the keyboard. */
 export const flyKeys = {
@@ -32,6 +32,13 @@ export function flySpeed(clearance: number | undefined, length: number) {
   if (clearance === undefined) return length * 0.25;
   return Math.max(length * 4e-4, Math.min(length * 0.75, clearance * 1.1));
 }
+/** How far the lens of a free look opens and closes. At one it is the lens of the main view. */
+export const widest = 0.6;
+export const closest = 24;
+/** A look turns this much faster than the sky under the finger, so that two swipes show what lies behind. */
+const LOOK_TURN = 2;
+/** From farther off than this, in subject lengths, a look does not stand where the camera is. It stands beside her. */
+const LOOK_FROM = 8;
 /** A flying lens stops this far short of the surface it looks at, in subject lengths. */
 export const standoff = 2e-4;
 // A craft's nose is +X and its canopy +Z. The camera looks along -Z with +Y up.
@@ -83,8 +90,8 @@ export function shipFreeView(
   input.zoomFrequency = 14;
   // Measure zoom in subject lengths, so it follows the dolly from a
   // launch aperture to the much smaller fighter without losing user input.
-  const closest = 1 / 150;
-  input.minDistance = closest;
+  const nearest = 1 / 150;
+  input.minDistance = nearest;
   const center = new Vector3();
   const local = new Vector3();
   const pivot = new Vector3();
@@ -93,8 +100,13 @@ export function shipFreeView(
   let subject: Object3D | undefined;
   let home = 1;
   let followed: number | undefined;
-  // Fly: where the camera is, in the subject's frame, so it rides along with her.
+  // Look and fly: where the camera is, in the subject's frame, so it rides along with her.
   const eye = new Vector3();
+  const standing = (m: FreeMode) => m === 'look' || m === 'fly';
+  // Look: how far the lens is closed, where that is going, and the view it began with.
+  let lens = 1;
+  let lensGoal = 1;
+  let began = { eye: new Vector3(), azimuth: 0, polar: 0 };
   const glide = new Vector3();
   const want = new Vector3();
   let clearance: number | undefined;
@@ -112,6 +124,12 @@ export function shipFreeView(
     if (mode === 'chase') {
       input.setAngles(ahead.azimuth, ahead.polar);
       input.setDistance(chaseHome);
+      return wake();
+    }
+    if (mode === 'look') {
+      eye.copy(began.eye);
+      input.turnTo(began.azimuth, began.polar);
+      lensGoal = 1;
       return wake();
     }
     if (mode === 'fly') set('orbit');
@@ -158,6 +176,42 @@ export function shipFreeView(
   }
   input.onAlternatePan = pan;
 
+  // On the spot a wheel or a pinch closes the lens, as on a pair of binoculars.
+  function focusLens(deltaLog: number) {
+    lensGoal = Math.max(widest, Math.min(closest, lensGoal * Math.exp(-deltaLog)));
+    wake();
+  }
+  function keepBeginning() {
+    began = { eye: eye.clone(), azimuth: input.azimuth, polar: input.polar };
+  }
+
+  // Take up a look: where the camera stands now, turned as it is turned, so that
+  // nothing jumps. The next one it is turned to, or one that is too far off to
+  // see anything of her, is looked at from her side.
+  function stand(root: Object3D, length: number, distance: number, aperture?: Vector3) {
+    root.updateWorldMatrix(true, false);
+    root.localToWorld(aperture ? pivot.copy(aperture) : pivot.setScalar(0));
+    camera.updateMatrixWorld();
+    if (!subject && camera.position.distanceTo(pivot) < LOOK_FROM * length) {
+      // The main view keeps her clear of the panels, so it is not turned quite to the middle of the screen.
+      back.set(0, 0, 0.5).unproject(camera).sub(camera.position).normalize();
+      const level = Math.hypot(back.x, back.y);
+      input.setAngles(level > 1e-3 ? Math.atan2(-back.x, back.y) : bearing.azimuth, Math.atan2(level, -back.z));
+      eye.copy(camera.position);
+      lens = lensGoal = Math.max(widest, Math.min(closest, camera.zoom));
+    } else {
+      if (!subject) input.setAngles(bearing.azimuth, bearing.polar);
+      back.set(0, 0, 1).applyQuaternion(shipOrbit(input.azimuth, input.polar, camera.quaternion));
+      eye.copy(pivot).addScaledVector(back, distance);
+    }
+    root.worldToLocal(eye);
+    if (aperture) center.copy(aperture);
+    else center.setScalar(0);
+    local.copy(center);
+    clearance = undefined;
+    keepBeginning();
+  }
+
   // A wheel or a pinch carries a flying lens toward what it looks at.
   function dolly(deltaLog: number) {
     probe();
@@ -169,33 +223,47 @@ export function shipFreeView(
     steer = next === 'chase' ? stick : undefined;
     if (next === mode) return;
     if (mode === 'chase') {
-      input.minDistance = closest;
+      input.minDistance = nearest;
       input.setDistance(ahead.distance);
     }
-    if (mode === 'fly' && subject) {
+    if (standing(mode) && !standing(next) && subject) {
       // Orbit on about the point the lens was looking at, from where it is.
       probe();
-      const depth = clearance ?? reach;
-      back.set(0, 0, 1).applyQuaternion(camera.quaternion);
-      subject.localToWorld(local.copy(eye)).addScaledVector(back, -depth);
-      subject.worldToLocal(local);
-      input.setDistance(Math.max(input.minDistance, depth / reach));
+      if (mode === 'look' && clearance === undefined) {
+        // Whoever was looking at the sky goes back to circling her.
+        local.copy(center);
+        input.setDistance(home);
+      } else {
+        const depth = clearance ?? reach;
+        back.set(0, 0, 1).applyQuaternion(camera.quaternion);
+        subject.localToWorld(local.copy(eye)).addScaledVector(back, -depth);
+        subject.worldToLocal(local);
+        input.setDistance(Math.max(input.minDistance, depth / reach));
+      }
     }
-    if (next === 'fly' && subject) {
+    if (standing(next) && !standing(mode) && subject) {
       // Start from where the orbit would stand without its long lens.
       back.set(0, 0, 1).applyQuaternion(camera.quaternion);
       clearance = input.distance * reach;
       subject.localToWorld(eye.copy(local)).addScaledVector(back, clearance);
       subject.worldToLocal(eye);
+    }
+    if (next === 'fly') {
       glide.setScalar(0);
       probed = 0;
     }
+    if (next === 'look') {
+      lens = lensGoal = 1;
+      keepBeginning();
+    } else input.turnRate = ORBIT_TURN;
     if (next === 'chase') {
       ahead = { azimuth: input.azimuth, polar: input.polar, distance: input.distance };
       input.setDistance(chaseHome);
       caught = false;
     }
-    input.onZoom = next === 'fly' ? dolly : undefined;
+    input.onZoom = next === 'fly' ? dolly : next === 'look' ? focusLens : undefined;
+    // On the spot there is nothing to slide, so Shift and a drag turns the view as well.
+    input.onAlternatePan = next === 'look' ? undefined : pan;
     mode = next;
     wake();
   }
@@ -218,6 +286,10 @@ export function shipFreeView(
     get mode() {
       return mode;
     },
+    /** Stand still and turn the lens any way, or go back to orbiting. */
+    look(enabled: boolean) {
+      set(enabled ? 'look' : 'orbit');
+    },
     /** Fly the lens by hand with W A S D, or go back to orbiting. */
     fly(enabled: boolean) {
       set(enabled ? 'fly' : 'orbit');
@@ -230,7 +302,9 @@ export function shipFreeView(
       input.onPan = enabled ? pan : undefined;
     },
     zoom(direction: 'in' | 'out') {
-      if (mode === 'fly') return dolly(direction === 'in' ? Math.log(0.7) : -Math.log(0.7));
+      const step = direction === 'in' ? Math.log(0.7) : -Math.log(0.7);
+      if (mode === 'fly') return dolly(step);
+      if (mode === 'look') return focusLens(step);
       input.zoomBy(direction === 'in' ? 0.7 : 1 / 0.7);
     },
     update(
@@ -269,6 +343,34 @@ export function shipFreeView(
         camera.clearViewOffset();
         return turning || settling || held.size > 0;
       }
+      const portrait = 1 / Math.min(1, camera.aspect);
+      const battle = battleId !== undefined;
+      // Frame the new subject along the short edge, even after rotating a
+      // phone. A fighter can pull back far enough to see the whole fight.
+      const unit = battle ? length * portrait : length;
+      home = battle ? 1.35 : Math.min(1.35 * portrait, Math.max(0.7, depth / length));
+      if (mode === 'look') {
+        if (root !== subject || followed !== battleId) {
+          stand(root, length, home * unit, aperture);
+          subject = root;
+          followed = battleId;
+        }
+        const turning = input.update(dt);
+        shipOrbit(input.azimuth, input.polar, camera.quaternion);
+        root.localToWorld(camera.position.copy(eye));
+        const left = Math.log(lensGoal / lens);
+        const closing = Math.abs(left) > 1e-3;
+        lens = closing ? lens * Math.exp(left * (1 - Math.exp(-dt * 11))) : lensGoal;
+        camera.zoom = lens;
+        root.getWorldPosition(offset);
+        const range = Math.max(length * 1e-3, clearance ?? camera.position.distanceTo(offset));
+        camera.near = modelNear(Math.min(range, length)) * 0.6;
+        camera.clearViewOffset();
+        // The closer the lens, the finer a drag turns it.
+        const turn = (2 * LOOK_TURN) / (surface.clientHeight * camera.projectionMatrix.elements[5]);
+        input.turnRate = { x: turn, y: turn };
+        return turning || closing;
+      }
       if (mode === 'fly' && root === subject) {
         const turning = input.update(dt);
         shipOrbit(input.azimuth, input.polar, camera.quaternion);
@@ -295,13 +397,7 @@ export function shipFreeView(
         }
         return turning || moving || held.size > 0;
       }
-      const portrait = 1 / Math.min(1, camera.aspect);
-      const battle = battleId !== undefined;
-      // Frame the new subject along the short edge, even after rotating a
-      // phone. A fighter can pull back far enough to see the whole fight.
-      const unit = battle ? length * portrait : length;
       input.maxDistance = battle ? Math.max(1.35, 20 / unit) : Math.max(12, 1.35 * portrait);
-      home = battle ? 1.35 : Math.min(1.35 * portrait, Math.max(0.7, depth / length));
       // During catapult travel the focus moves along the carrier. Keep
       // the pilot's pan relative to that point until the fighter takes over.
       local.sub(center);

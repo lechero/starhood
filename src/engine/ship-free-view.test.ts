@@ -1,9 +1,9 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { idle, type Stick } from './aurora/helm';
-import { flySpeed, shipFreeView, standoff } from './ship-free-view';
+import { closest, flySpeed, shipFreeView, standoff, widest } from './ship-free-view';
 
-function fixture() {
+function fixture(open?: (controls: ReturnType<typeof shipFreeView>, camera: PerspectiveCamera) => void) {
   const surface = Object.assign(new EventTarget(), {
     clientHeight: 600,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
@@ -24,6 +24,7 @@ function fixture() {
   function send(type: string, fields: Record<string, number | string | boolean>) {
     surface.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), fields));
   }
+  open?.(controls, camera);
   frame();
   return { camera, bearing, ship, controls, send, frame, wake };
 }
@@ -286,4 +287,99 @@ it('rides astern of a fighter under the pilot’s hand and gives the keys to the
   const count = sticks.length;
   send('keydown', { code: 'KeyW', key: 'w' });
   expect(sticks).toHaveLength(count);
+});
+
+/** What the middle of the view points at, as a direction. */
+function sight(camera: PerspectiveCamera) {
+  camera.updateMatrixWorld();
+  return new Vector3(0, 0, 0.5).unproject(camera).sub(camera.position).normalize();
+}
+
+it('takes up a free look where the main view stands, without a jump', () => {
+  const stood = new Vector3(0.3, -2, 0.9);
+  let way = new Vector3();
+  const { camera, bearing } = fixture((controls, camera) => {
+    camera.up.set(0, 0, 1);
+    camera.position.copy(stood);
+    camera.lookAt(0.05, 0, 0.1);
+    way = sight(camera);
+    controls.look(true);
+  });
+  expect(camera.position.distanceTo(stood)).toBeCloseTo(0);
+  expect(sight(camera).angleTo(way)).toBeCloseTo(0);
+  expect(camera.zoom).toBe(1);
+  expect(bearing).toEqual({ azimuth: 0, polar: 0 });
+});
+
+it('stands beside her when the main view is too far off to see her', () => {
+  const { camera } = fixture((controls, camera) => {
+    camera.position.set(0, -400, 30);
+    controls.look(true);
+  });
+  expect(camera.position.length()).toBeLessThan(3);
+  expect(new Vector3().project(camera).length()).toBeLessThan(1.01);
+});
+
+it('turns on the spot with the sky under the finger, and rides along with her', () => {
+  const { camera, controls, ship, send, frame } = fixture((controls, camera) => {
+    camera.up.set(0, 0, 1);
+    camera.position.set(0, -2, 0);
+    camera.lookAt(0, 0, 0);
+    camera.clearViewOffset();
+    controls.look(true);
+  });
+  const star = sight(camera).multiplyScalar(1e5).add(camera.position);
+  const drag = (x: number, y: number) => {
+    send('pointerdown', { pointerId: 1, clientX: 400, clientY: 300 });
+    send('pointermove', { pointerId: 1, clientX: 400 + x, clientY: 300 + y });
+    send('pointerup', { pointerId: 1 });
+    frame();
+    return star.clone().project(camera);
+  };
+  expect(drag(40, 0).x).toBeGreaterThan(0.1);
+  controls.reset();
+  frame();
+  expect(star.clone().project(camera).x).toBeCloseTo(0);
+  const down = drag(0, 40);
+  expect(down.y).toBeLessThan(-0.1);
+  expect(down.x).toBeCloseTo(0);
+  expect(camera.position.y).toBeCloseTo(-2);
+  // Shift slides an orbit. Here there is nothing to slide.
+  send('keydown', { key: 'ArrowRight', shiftKey: true });
+  frame();
+  expect(camera.position.y).toBeCloseTo(-2);
+  ship.position.set(3, 1, 0);
+  frame();
+  expect(camera.position.x).toBeCloseTo(3);
+  expect(camera.position.y).toBeCloseTo(-1);
+});
+
+it('closes the lens of a free look and turns it more finely, and goes back to circling her', () => {
+  const { camera, controls, send, frame } = fixture((controls) => controls.look(true));
+  const turn = () => {
+    const before = camera.quaternion.clone();
+    send('pointerdown', { pointerId: 1, clientX: 400, clientY: 300 });
+    send('pointermove', { pointerId: 1, clientX: 400, clientY: 310 });
+    send('pointerup', { pointerId: 1 });
+    frame();
+    return camera.quaternion.angleTo(before);
+  };
+  const stood = camera.position.clone();
+  const wide = turn();
+  for (let i = 0; i < 20; i++) controls.zoom('in');
+  frame();
+  expect(camera.zoom).toBeCloseTo(closest);
+  // One more frame lets the drag know how close the lens is.
+  camera.updateProjectionMatrix();
+  frame();
+  expect(turn()).toBeCloseTo(wide / closest, 3);
+  for (let i = 0; i < 30; i++) controls.zoom('out');
+  frame();
+  expect(camera.zoom).toBeCloseTo(widest);
+  expect(camera.position.distanceTo(stood)).toBeCloseTo(0);
+  controls.look(false);
+  frame();
+  expect(controls.mode).toBe('orbit');
+  expect(new Vector3().project(camera).x).toBeCloseTo(0);
+  expect(new Vector3().project(camera).y).toBeCloseTo(0);
 });

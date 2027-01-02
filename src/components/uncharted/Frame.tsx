@@ -1038,7 +1038,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     });
     // In a town a number is a door. Escape is one step back, aboard and ashore.
     const keys = (event: KeyboardEvent) => {
-      if (props.ui.watching() || props.ui.dispatch() || document.querySelector('.uc-veil, dialog[open]')) return;
+      // The free view hides all of this, so its keys are its own.
+      if (props.ui.watching() || props.ui.dispatch() || document.querySelector('.uc-veil, dialog[open], .sd-free')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       // Enter is Pip's key, aboard and in port. In port it goes to what he means, and the next press does that.
       if (event.key === 'Enter' && !event.repeat && !(event.target as Element | null)?.closest?.('a,button,summary,[tabindex],[role]')) {
@@ -1081,6 +1082,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     // A town or a card in front holds the keyboard: the deck's own keys wait. It stops them on the way
     // out and not on the way in, so a key still reaches what has the focus, a room on her plan for one.
     const hold = (event: KeyboardEvent) => {
+      if (document.querySelector('.sd-free')) return;
       if (props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) event.stopPropagation();
     };
     window.addEventListener('keydown', keys, true);

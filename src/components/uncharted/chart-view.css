@@ -57,7 +57,7 @@
 @media (max-width:490px) {
   .sd[data-hud][data-tray=view][data-has-dock] .vc-id :is(.vc-where,.vc-word) {visibility:hidden}
 }
-/* View opens the captain's own tools on one arc, up to five and the way to the
+/* View opens the captain's own tools on one arc, up to six and the way to the
    rest. The places to go stand on the zoom rail, so the fan keeps clear of it
    and of the names beside it. In the middle is the exact zoom level. */
 .ad-camera {display:none}
@@ -73,6 +73,12 @@
   @media (max-width:1179px) {--aside:42px}
   @media (max-width:950px),(max-height:600px) {--size:47px;--reach:117px;--step:24deg;--sill:27px;--rim:8px;--aside:70px}
   @media (max-width:350px) {--size:45px;--reach:111px;--rim:6px;--aside:66px}
+  /* A sixth tool goes on a wider arc. On this one the ends would run into the chart tools. */
+  &[data-full] {
+    --reach:158px;--step:20deg;
+    @media (max-width:950px),(max-height:600px) {--reach:137px;--aside:85px}
+    @media (max-width:350px) {--reach:121px;--step:21.5deg;--rim:4px;--aside:64px}
+  }
   position:fixed;display:block;width:0;height:0;
   top:calc(var(--edge-y) + 22px);right:calc(var(--edge-x) + 200px + var(--aside));
   @supports (position-anchor:--view-key) {
@@ -125,6 +131,8 @@
       box-shadow:0 0 15px color-mix(in srgb,var(--ink) 30%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--ink) 55%,transparent)
     }
     &[aria-disabled=true] {filter:saturate(.2);opacity:.55}
+    /* Two words are as wide as a small key, so they lie over the edge of the next one. */
+    &[data-view=free] {z-index:2;white-space:nowrap}
   }
   .ad-more {--ink:#c6aeff}
   /* The rail keeps its measures to itself: the way back asks for them, step by step. */
