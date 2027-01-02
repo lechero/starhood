@@ -58,6 +58,11 @@ const effort: Record<string, number> = {
   decoys: 0.5,
   'decoys-xs': 0.5,
   emitter: 0.4,
+  // A drum that turns costs more than a cradle, and a lance more than any gun of its size.
+  'bay-rotary': 1.5,
+  'bay-torpedo': 0.8,
+  'bay-lance': 1.3,
+  'bay-decoy': 0.7,
   'cargo-frame': 0.4,
   'cargo-frame-l': 0.4,
   ...blackEffort,

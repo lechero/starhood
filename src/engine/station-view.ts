@@ -26,6 +26,8 @@ import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
+import type { BayShow } from './craft/bays/rig';
+import { watches } from './craft/bays/timeline';
 import { daylight } from './finish/daylight';
 import { finishMaterial } from './finish/finish';
 import { hollows } from './finish/hollows';
@@ -73,6 +75,10 @@ const shadeOwn = (coat: ReturnType<typeof finishMaterial> | undefined, root: Obj
 /** The Jung keep their ships dark, and light nothing that need not be lit. */
 export const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
 
+/** The rooms behind bay doors: painted machinery, with no windows and no wear of their own. */
+export const roomCoat = { lamps: 0, open: 0, worn: 0.2, plated: 0.3, relief: 0.5 };
+const sameBay = (a: string, b: string) => a.startsWith('Doors ') && a.slice(0, a.lastIndexOf(' ')) === b.slice(0, b.lastIndexOf(' '));
+
 // One world unit is a kilometre. Fit each hull by moving the camera.
 export function stationView(
   canvas: HTMLCanvasElement,
@@ -89,6 +95,8 @@ export function stationView(
     shift: ShiftView;
     shiftTime: number;
     close: boolean;
+    /** What the bay view shows, for a craft that has weapons bays. */
+    bay?: BayShow;
   },
   wake: () => void,
   /** Shows ships in the finish of the encyclopedia: true metal, with shadows. */
@@ -118,10 +126,12 @@ export function stationView(
   let host = '',
     world: ReturnType<typeof planet> | undefined;
   let capital: ReturnType<typeof makeCapital> | undefined;
-  const wears: { coat?: ReturnType<typeof finishMaterial> } = {};
+  const wears: { coat?: ReturnType<typeof finishMaterial>; rooms?: ReturnType<typeof finishMaterial> } = {};
   const light = finish && daylight(finish, scene),
-    nowhere = new Vector3();
+    nowhere = new Vector3(),
+    near = new Vector3();
   let preset = '',
+    turned = 0,
     spinAngle = 0,
     range = 0;
   const target = new Vector3();
@@ -134,7 +144,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, berth, approach, spin, track, test, seconds, close, shift, shiftTime } = read();
+    const { port, status, detail, berth, approach, spin, track, test, seconds, close, shift, shiftTime, bay } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -164,6 +174,7 @@ export function stationView(
     if ('hull' in port) {
       if (!capital) {
         delete wears.coat;
+        delete wears.rooms;
         capital = makeCapital(
           port,
           dot,
@@ -171,6 +182,7 @@ export function stationView(
             ? (metres, unit) =>
                 (wears.coat = finishMaterial({ metres, unit, ...(isJungShip(port.hull) ? jungCoat : {}) }))
             : undefined,
+          light && ((metres, unit) => (wears.rooms = finishMaterial({ metres, unit, ...roomCoat }))),
         );
         scene.add(capital.root);
         shadeOwn(wears.coat, capital.root);
@@ -178,11 +190,17 @@ export function stationView(
       unit = 0.001 * (detail === 'Scale' && isCraft(port.hull) ? lineupMetresPerUnit : capital.metresPerModelUnit);
       capital.root.scale.setScalar(unit);
       const follow = track && detail === 'Bays' ? capital.duty : undefined;
-      const key = follow ? 'Track' : detail === 'Weapons' && close ? 'Hardpoint' : detail;
-      animated = capital.update(detail, dt, reduced && !follow, test, seconds);
+      const key = follow
+        ? 'Track'
+        : detail === 'Weapons' && close
+          ? 'Hardpoint'
+          : detail === 'Doors' && bay
+            ? `Doors ${bay.bay} ${watches(bay.seconds) ? 'out' : 'in'}`
+            : detail;
+      animated = capital.update(detail, dt, reduced && !follow, test, seconds, bay);
       const [x, y, z, az, polar, span] = follow
         ? [0, 0, 0, 0.59, 1.05, 0.59]
-        : capital.pose(detail, close);
+        : capital.pose(detail, close, bay);
       if (preset !== key) {
         capital.compare(detail === 'Scale');
         target.set(x, y, z);
@@ -191,13 +209,15 @@ export function stationView(
           range = span;
           input.setAngles(az, polar);
           input.setDistance(1);
-        } else {
+        } else if (input.rotationGeneration === turned || !(bay && sameBay(preset, key))) {
+          // A shot moves the camera back. Whoever turned it by hand keeps the side they chose.
           input.setAngles(input.azimuth + spinAngle, input.polar);
           input.turnTo(az, polar);
           input.zoomTo(1);
         }
         spinAngle = 0;
         preset = key;
+        turned = input.rotationGeneration;
       }
       if (rotating) spinAngle += dt * 0.23;
       const ease = reduced ? 1 : 1 - Math.exp(-7 * dt);
@@ -279,7 +299,7 @@ export function stationView(
     sky.group.scale.setScalar(horizon);
     world.pole.scale.setScalar(10 * horizon);
     world.pole.position
-      .set(6, detail === 'Weapons' ? -16.6 : detail === 'Scale' ? -15.75 : -12, -19)
+      .set(6, detail === 'Weapons' || detail === 'Doors' ? -16.6 : detail === 'Scale' ? -15.75 : -12, -19)
       .multiplyScalar(horizon)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);
@@ -293,10 +313,13 @@ export function stationView(
     if (light && coat && capital) {
       const { root } = capital;
       coat.follow(root);
+      wears.rooms?.follow(root);
       root.traverse((o) => {
-        if (o instanceof Mesh) o.castShadow = o.receiveShadow = o.material === coat;
+        if (o instanceof Mesh) o.castShadow = o.receiveShadow = o.material === coat || o.material === wears.rooms;
       });
-      light.render(camera, nowhere, 0.62 * unit * ('hull' in port ? port.span / capital.metresPerModelUnit : 1));
+      // Close to a bay the shadows are as fine as the picture.
+      if (detail === 'Doors') light.render(camera, near.copy(pivot).multiplyScalar(unit), range * unit);
+      else light.render(camera, nowhere, 0.62 * unit * ('hull' in port ? port.span / capital.metresPerModelUnit : 1));
     } else renderer.render(scene, camera);
     renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     return moving || transitioning || rotating || animated;

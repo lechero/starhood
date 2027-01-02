@@ -68,7 +68,17 @@ export type Effect =
       charge?: number;
     }
   | { kind: 'defense'; reach: Reach; stops: number }
-  | { kind: 'launcher'; tubes: number; holds: number; cycle: number; rounds: readonly Ammo[] }
+  // Small rounds carry little fuel: with a `reach` they wait until the enemy is inside it.
+  // `seen` is the share of its usual chance that point defense has at a round let go cold.
+  | {
+      kind: 'launcher';
+      tubes: number;
+      holds: number;
+      cycle: number;
+      rounds: readonly Ammo[];
+      reach?: Reach;
+      seen?: number;
+    }
   // `covers` is the hull surface in square metres it was built for. On a
   // larger hull the same field is spread thinner. `climb` is points a second,
   // and `reboot` the seconds it is down before it climbs again.
@@ -95,7 +105,8 @@ export type Effect =
   // That many times her thrust, once, for a few seconds.
   | { kind: 'burner'; times: number; seconds: number }
   | { kind: 'disruptor'; reach: Reach }
-  | { kind: 'sensor'; gain: number }
+  // With `aim` its picture also lays the guns: a share better at aim.
+  | { kind: 'sensor'; gain: number; aim?: number }
   // One loud sweep that finds what lies cold and still, and tells everyone who made it.
   | { kind: 'scan'; reach: Reach }
   | { kind: 'probes'; count: number }
@@ -107,7 +118,8 @@ export type Effect =
   // A skin that no lock holds on to, for a hull of up to this many metres.
   | { kind: 'cloak'; covers: number }
   | { kind: 'link' }
-  | { kind: 'decoy'; packs: number }
+  // `jams` is the share of seekers that lose her, decoys or none.
+  | { kind: 'decoy'; packs: number; jams?: number }
   | { kind: 'magazine'; missiles: number }
   // `strain` is the seconds of battle after which the help turns into harm.
   | { kind: 'mind'; aim: number; defense: number; repair: number; strain?: number }
@@ -129,6 +141,7 @@ export const ammunition = [
   'missile-hawk',
   'missile-dart',
   'torpedo',
+  'swarm-dart',
   'missile-nuclear',
   'missile-singularity',
   'mine-seeker',

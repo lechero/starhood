@@ -3,7 +3,10 @@ import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { extractionRate, type Survey, type Mining } from '~/lib/flight/ship-mining';
-import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
+import { baysOf, inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
+import { partById } from '~/lib/fitting/components';
+import { BayControls } from './BayControls';
+import { createBayDesk } from './bay-desk';
 import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
@@ -139,6 +142,10 @@ export function StationInspector(props: {
     props.wake();
   }
   const capital = () => ('hull' in props.port ? props.port : undefined);
+  const bays = createBayDesk(
+    createMemo(() => baysOf(capital())),
+    () => props.wake(),
+  );
   const choose = (port: OrbitalContact) => {
     focus(dockView() && !('hull' in port) ? 'Scale' : 'Hull');
     setShift('Yard');
@@ -153,6 +160,8 @@ export function StationInspector(props: {
     const active = value === 'Weapons' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     setSeconds(active ? 0 : 0.71);
     setPlaying(active);
+    if (value === 'Doors') bays.enter(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    else bays.leave();
     setClose(false);
     setTrack(false);
     setTest('idle');
@@ -260,6 +269,10 @@ export function StationInspector(props: {
         e.preventDefault();
         if (!e.repeat) toggle();
       }
+      if (e.code === 'Space' && e.target === canvas && detail() === 'Doors') {
+        e.preventDefault();
+        if (!e.repeat) bays.fire();
+      }
     };
     window.addEventListener('keydown', key);
     canvas.focus({ preventScroll: true });
@@ -282,6 +295,7 @@ export function StationInspector(props: {
             shift: shift(),
             shiftTime: shiftTime(),
             close: close(),
+            bay: bays.show(),
           }),
           props.wake,
         );
@@ -296,6 +310,10 @@ export function StationInspector(props: {
           }
           if (mine() && !dockView() && rolling()) {
             seekShift((shiftTime() + dt) % shiftSeconds);
+            return true;
+          }
+          if (bays.playing()) {
+            bays.tick(dt);
             return true;
           }
           if (!playing()) return moving;
@@ -348,12 +366,14 @@ export function StationInspector(props: {
           <span>Exit</span>
         </button>
       </header>
-      <div class="ai-scene">
+      <div class={['ai-scene', { 'ai-doors': detail() === 'Doors' }]}>
         <canvas
           tabindex={0}
           aria-label={
             detail() === 'Weapons'
               ? 'Weapons range. Drag to rotate, scroll to zoom, space to play or pause.'
+              : detail() === 'Doors'
+                ? 'Weapons bays. Drag to rotate, scroll to zoom, space to fire or pause.'
               : 'Orbital model. Drag to rotate and scroll to zoom.'
           }
           ref={canvas}
@@ -442,6 +462,13 @@ export function StationInspector(props: {
               </div>
             </div>
           )}
+        </Show>
+        <Show when={detail() === 'Doors'}>
+          <BayControls state={bays}>
+            <Show when={partById(bays.desk().module)}>
+              {(part) => <EntryLink id={'part/' + part().id} about={part().name} />}
+            </Show>
+          </BayControls>
         </Show>
         <Show when={base() && detail() === 'Bays'}>
           <button
@@ -689,7 +716,7 @@ export function StationInspector(props: {
                     {aircraft() ? ship().kind : (ship().span / 1477).toFixed(2) + '× Aurora'}
                   </b>
                 </div>
-                <div class="ai-strip" role="group" aria-label="Ship views">
+                <div class={['ai-strip', { 'ai-six': baysOf(capital()).length > 0 }]} role="group" aria-label="Ship views">
                   <For each={views()}>
                     {(value) => (
                       <button aria-pressed={detail() === value ? 'true' : 'false'} onClick={() => focus(value)}>
@@ -767,6 +794,7 @@ export function StationInspector(props: {
                         Hull: '',
                         Scale: '',
                         Weapons: '',
+                        Doors: '',
                       }[detail()]
                     }
                   </p>

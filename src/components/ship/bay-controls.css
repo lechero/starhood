@@ -1,0 +1,47 @@
+/* One bar for the weapons bays of a craft, on the inspector and on her page of the encyclopedia. */
+.bay-desk {
+  --bay-accent: var(--deck-accent, var(--ice, #e9eaec));
+  display: grid; gap: 8px; box-sizing: border-box; padding: 10px; border: 1px solid var(--line, var(--edge, #34373c)); border-radius: 11px;
+  color: #e6edf5; font: 550 13px var(--font-sans, system-ui);
+}
+.bay-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+:is(.ai-scene, .en-bar) .bay-desk :is(select, button) { min-height: 36px; border: 1px solid #ffffff1f; border-radius: 8px; background: #252b35; color: inherit; font: inherit; }
+.bay-desk select { flex: 1 1 0; min-width: 0; padding: 0 8px; text-overflow: ellipsis; }
+.bay-desk button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; }
+.bay-desk button:first-child { min-width: 62px; }
+:is(.ai-scene, .en-bar) .bay-desk button.bay-fire { min-width: 86px; border-color: transparent; background: var(--bay-accent); color: #0d1218; }
+.bay-desk :is(select, button):hover { filter: brightness(1.14); }
+.bay-desk input[type='range'] { flex: 1; min-width: 40px; cursor: pointer; touch-action: none; accent-color: var(--bay-accent); }
+/* The longest of the words sets the width, so the slider never moves under a finger. */
+.bay-phase { flex: none; width: 126px; color: #c7d3e0; font-weight: 450; text-align: right; }
+:is(.ai-scene, .en-bar) .bay-desk .entry-link { display: grid; flex: none; place-items: center; width: 36px; height: 36px; }
+
+.ai-scene .bay-desk { position: absolute; right: 18px; bottom: 18px; width: min(470px, calc(100% - 170px)); background: #101115f5; }
+.en-bar .bay-desk { flex: 1 1 400px; max-width: 620px; background: var(--panel, #101115); }
+
+/* On her page the bar lies over the foot of the picture, where a shot ends. */
+@media (min-width: 831px) and (min-height: 521px) {
+  .en-stage.en-doors canvas { height: calc(100% - 150px); }
+}
+@media (max-width: 935px), (max-height: 590px) {
+  .ai-scene .bay-desk { right: 7px; bottom: 7px; width: calc(100% - 14px); padding: 7px; gap: 6px; }
+  /* The bar spans the picture here, and the shot ends low in it. So the picture stops above the bar. */
+  .ai-shell .ai-scene.ai-doors canvas { height: calc(100% - 118px); }
+  .ai-scene.ai-doors .ai-tools { top: 7px; right: 7px; bottom: auto; left: auto; }
+  .ai-scene.ai-doors .ai-stamp { top: 15px; left: 12px; max-width: 55%; font-size: 9px; }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  :is(.ai-scene, .en-bar) .bay-desk :is(select, button) { min-height: 44px; }
+  :is(.ai-scene, .en-bar) .bay-desk .entry-link { width: 44px; height: 44px; }
+}
+@media (max-width: 560px) {
+  .en-bar .bay-desk { flex-basis: 100%; }
+  .en-bar .bay-desk button { flex: none; }
+  /* The name of the moment goes under the slider, which needs the width. */
+  .bay-desk .bay-row { flex-wrap: wrap; }
+  .bay-desk .bay-row:first-child { flex-wrap: nowrap; }
+  .bay-phase { display: none; }
+}
+/* Her bays are a sixth view. Six names do not fit side by side in the panel, so they make two rows of three. */
+.ai-facility .ai-strip.ai-six { flex-wrap: wrap; }
+.ai-facility .ai-strip.ai-six button { flex: 1 1 30%; }

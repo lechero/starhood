@@ -1,4 +1,15 @@
-import { AdditiveBlending, Box3, Group, Mesh, PlaneGeometry, Sprite, SpriteMaterial, type Texture, type Material } from 'three';
+import {
+  AdditiveBlending,
+  Box3,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  Sprite,
+  SpriteMaterial,
+  type BufferGeometry,
+  type Texture,
+  type Material,
+} from 'three';
 import { plumeMaterial } from './ship-effects';
 import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
@@ -19,8 +30,11 @@ import {
 } from './capitals';
 import { makePetrel } from './aurora/petrel';
 import { petrelMetres } from './aurora/airframes';
+import { bayPose } from './craft/bays/poses';
+import { bayRig, type BayShow } from './craft/bays/rig';
+import { watches } from './craft/bays/timeline';
 import { craftGeometry } from './craft/hulls';
-import { craftPlans, isCraftId, ofCraft } from './craft/plans';
+import { craftPlans, isCraftId, ofCraft, type CraftId } from './craft/plans';
 import { karuzara } from './karuzara';
 import { canonFleet, type CanonHull } from './canon-fleet';
 import type { Changes } from '../lib/fitting/locker';
@@ -122,6 +136,8 @@ export function makeCapital(
   dot: Texture,
   /** Makes the paint for a hull of so many meters, with so many modeling units to one. */
   paint: (metres: number, unit: number) => Material = () => auroraMaterial(),
+  /** The same for the rooms behind her bay doors, and what is in them. */
+  lining: (metres: number, unit: number) => Material = () => auroraMaterial(),
 ) {
   const base = ship.hull === 'karuzara' ? karuzara() : undefined;
   const root = base?.root ?? new Group();
@@ -186,10 +202,36 @@ export function makeCapital(
   let lineup: Group | undefined;
   let range: ReturnType<typeof fleetRange> | undefined;
   let worn: ReturnType<typeof wornParts> | undefined;
+  // Her hull with the skin open over the bays, and the doors in the holes. Only for who looks.
+  let opened: { hull: BufferGeometry; rig: ReturnType<typeof bayRig>; lining: Material } | undefined;
+  const plan = !ship.merchant && isCraftId(ship.hull) ? craftPlans[ship.hull] : undefined,
+    displayScale: number = geometry?.userData.displayScale ?? 1;
+  function openBays(show: BayShow | undefined, reduced: boolean) {
+    if (!body || !geometry || !plan?.bays.length) return;
+    if (show && !opened) {
+      const inside = lining(ship.span, 1 / metresPerModelUnit),
+        hull = craftGeometry(ship.hull as CraftId, { openBays: true }).scale(displayScale, displayScale, displayScale);
+      opened = {
+        hull,
+        rig: bayRig(plan, displayScale, inside, hull),
+        lining: inside,
+      };
+      body.add(opened.rig.root);
+    }
+    if (!opened) return;
+    body.geometry = show ? opened.hull : geometry;
+    opened.rig.root.visible = !!show;
+    if (show) opened.rig.update(show, reduced);
+  }
   return {
     root,
     metresPerModelUnit,
-    pose(detail: Detail, close: boolean): Pose {
+    pose(detail: Detail, close: boolean, show?: BayShow): Pose {
+      const bay = detail === 'Doors' && plan?.bays.find(({ id }) => id === show?.bay);
+      if (bay && show) {
+        const fires = watches(show.seconds);
+        return opened?.rig.pose(bay.id, fires) ?? bayPose(bay, displayScale, fires);
+      }
       if (!ship.merchant) return inspectionPose(ship.hull, detail, close);
       const { mount, range } = merchantPlans[ship.merchant];
       if (detail === 'Battery') return [...mount, 0.62, 0.86, range];
@@ -232,7 +274,8 @@ export function makeCapital(
       }
       worn?.dress(changes);
     },
-    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
+    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0, show?: BayShow) {
+      openBays(detail === 'Doors' ? show : undefined, reduced);
       if (detail === 'Weapons' && !ship.merchant && isArmed(ship.hull) && !range) {
         range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
         root.add(range.root);
@@ -290,6 +333,12 @@ export function makeCapital(
       if (reference) reference.visible = enabled;
     },
     dispose() {
+      if (opened && body && geometry) {
+        body.geometry = geometry;
+        opened.rig.dispose();
+        opened.hull.dispose();
+        opened.lining.dispose();
+      }
       base?.dispose();
       worn?.dispose();
       root.removeFromParent();
@@ -312,7 +361,7 @@ function abeam(beam: number, metres: number) {
 }
 
 type Pose = [x: number, y: number, z: number, azimuth: number, polar: number, distance: number];
-type Views = Record<Exclude<Detail, 'Section' | 'Weapons'>, Pose> & { Section?: Pose };
+type Views = Record<Exclude<Detail, 'Section' | 'Weapons' | 'Doors'>, Pose> & { Section?: Pose; Doors?: undefined };
 const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],

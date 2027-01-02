@@ -4,9 +4,9 @@ import { ours, stated, tonnes, type Ammo, type Component } from './types';
 
 // A launcher is a part. What it fires is ammunition, listed below, so one
 // launcher can hold different rounds.
-const light: readonly Ammo[] = ['missile', 'missile-nuclear', ...blackMissiles];
+export const lightRounds: readonly Ammo[] = ['missile', 'missile-nuclear', ...blackMissiles];
 const mines: readonly Ammo[] = ['mine-seeker', 'mine-emp', ...blackMines];
-const heavy: readonly Ammo[] = ['torpedo', 'missile-singularity'];
+export const heavyRounds: readonly Ammo[] = ['torpedo', 'missile-singularity'];
 export const launchers: Component[] = [
   {
     id: 'pylon',
@@ -19,8 +19,8 @@ export const launchers: Component[] = [
     power: 0,
     heat: 0,
     crew: 0,
-    ammo: light,
-    effect: { kind: 'launcher', tubes: 1, holds: 1, cycle: 5, rounds: light },
+    ammo: lightRounds,
+    effect: { kind: 'launcher', tubes: 1, holds: 1, cycle: 5, rounds: lightRounds },
     rating: 0.25,
     text: 'Carries one missile under a wing. An ET-21 has four.',
     basis: stated('ch 21, 4:03:01'),
@@ -37,8 +37,8 @@ export const launchers: Component[] = [
     power: 2,
     heat: 1,
     crew: 1,
-    ammo: light,
-    effect: { kind: 'launcher', tubes: 4, holds: 4, cycle: 30, rounds: light },
+    ammo: lightRounds,
+    effect: { kind: 'launcher', tubes: 4, holds: 4, cycle: 30, rounds: lightRounds },
     rating: 0.75,
     text: 'Four ready missiles in one box, reloaded at a dock.',
     basis: ours,
@@ -55,8 +55,8 @@ export const launchers: Component[] = [
     power: 8,
     heat: 4,
     crew: 6,
-    ammo: light,
-    effect: { kind: 'launcher', tubes: 2, holds: HULLS.Frigate.rounds, cycle: 45, rounds: light },
+    ammo: lightRounds,
+    effect: { kind: 'launcher', tubes: 2, holds: HULLS.Frigate.rounds, cycle: 45, rounds: lightRounds },
     rating: 1.5,
     text: 'A rack of cells with sliding doors, fed from the hold.',
     basis: ours,
@@ -73,13 +73,13 @@ export const launchers: Component[] = [
     power: 25,
     heat: 12,
     crew: 14,
-    ammo: heavy,
+    ammo: heavyRounds,
     effect: {
       kind: 'launcher',
       tubes: BATTERIES.torpedo.count,
       holds: BATTERIES.torpedo.rounds,
       cycle: BATTERIES.torpedo.reload,
-      rounds: heavy,
+      rounds: heavyRounds,
     },
     rating: 2,
     text: 'Slow, heavy seekers. Draw out the enemy’s defenses first.',
@@ -157,6 +157,8 @@ export type Round = {
   armor: number;
   /** Point defense can shoot it down. */
   stoppable: boolean;
+  /** How much better it turns with its target than a missile does. */
+  agile?: number;
   text: string;
   at?: string;
 };
@@ -219,6 +221,16 @@ export const rounds: Record<Ammo, Round> = {
     armor: 1,
     stoppable: true,
     text: 'Slow, heavy and hard to survive.',
+  },
+  'swarm-dart': {
+    id: 'swarm-dart',
+    name: 'Swarm dart',
+    damage: 2.2,
+    shield: 1,
+    armor: 0.7,
+    stoppable: true,
+    agile: 2,
+    text: 'As long as an arm. One is a nuisance, and two dozen are a bad day.',
   },
   'missile-nuclear': {
     id: 'missile-nuclear',
