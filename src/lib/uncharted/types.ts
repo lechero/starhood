@@ -1,6 +1,7 @@
 import type { CometId, SkyPart } from '../flight/comets';
 import type { Company, Gallery, RingBook, StarBook } from './company-types';
 import type { Reservation } from './convoys';
+import type { Drill, Side } from './drill-types';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
 import type { OwnerId } from './owners';
@@ -60,6 +61,16 @@ export const goodsIds = [
   'nitrogen',
   'tholin',
   'comet-ice',
+  // What lies in the ground of moons. A refinery runs on methane as well.
+  'ilmenite',
+  'sulfur',
+  'methane',
+  // What a refinery leaves beside propellant, and what it presses for the fast drives.
+  'oxygen',
+  'reactor-fuel',
+  // What comes out of black sand and of a melt of basalt.
+  'titanium',
+  'silicon',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 
@@ -333,6 +344,10 @@ export interface Outpost {
   /** The last window jumpers were drawn for. */
   seen: number;
   tug?: Tug;
+  /** What the captain has told the drill, and what came of it. Left out: it digs as it always did. */
+  drill?: Drill;
+  /** Ore of another kind, in a rack beside the bunker. */
+  side?: Side;
 }
 /** A tug on the ore run of an outpost, and what she sold that is not paid out yet. */
 export interface Tug {
@@ -727,6 +742,8 @@ export interface Game {
   prospects?: Prospects;
   belt?: BeltLog;
   comets?: CometLog;
+  /** What we learned to make, and what is under way of it. Left out: nothing yet. */
+  fab?: import('./fab-types').Fab;
   /** The engine room: what is worn, what is in hand and what has been built. Left out: nobody has wanted anything of it yet. */
   engineering?: Engineering;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */

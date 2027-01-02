@@ -3,11 +3,12 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { useDeckWord } from '~/components/ship/deck-words';
 import { cutRoom, baseOf, kitWords, raiseRig, rigHold } from '~/lib/uncharted/bases';
 import { doStep, stepName, type Step } from '~/lib/uncharted/belt-advice';
-import { dig, digHold, knownRange, leftIn, recall, rockUnder, siteOf, trip } from '~/lib/uncharted/claims';
+import { dig, digHold, knownRange, leftIn, officeHere, recall, rockUnder, siteOf, trip } from '~/lib/uncharted/claims';
+import { isMoonSite, moonOf } from '~/lib/uncharted/moon-sites';
 import { pipPortrait } from '~/lib/uncharted/faces';
 
 import { goodsNames } from '~/lib/uncharted/goods';
-import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
+import { bunker, collect, collectHold, collectPay, earnings, outpostPrice, restTug, tugName, tugWeek, warnings, workDoes, workHold, works } from '~/lib/uncharted/outposts';
 import { spotName } from '~/lib/uncharted/anchorages';
 import { isBeltPlace } from '~/lib/uncharted/belt-chart';
 import { looking, looks, reachHere } from '~/lib/uncharted/belt-scout';
@@ -26,7 +27,10 @@ import { Glyph } from '~/components/ui/icons';
 import { BeltDial, DialKey } from './BeltDial';
 import { BoardBlank } from './BoardHead';
 import { GangCall } from './Comets';
+import { callsLine, drillCalls, hasDrill } from '~/lib/uncharted/drill';
+import { drillLine } from '~/lib/uncharted/drill-look';
 import { Icon } from './icons';
+import { RigCrates } from './FabBench';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
 import { StepKey } from './StepKey';
@@ -70,7 +74,8 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   };
   const here = (deed: Deed) => siteOf(deed.site)?.near === world();
   const rocks = createMemo(() => game().deeds.filter((deed) => rockUnder(deed)));
-  const papers = createMemo(() => game().deeds.filter((deed) => !rockUnder(deed)));
+  const moons = createMemo(() => game().deeds.filter((deed) => isMoonSite(deed.site)));
+  const papers = createMemo(() => game().deeds.filter((deed) => !rockUnder(deed) && !isMoonSite(deed.site)));
   // What is worth a look first. Plain rock goes to the bottom.
   const finds = createMemo(() => {
     const open = findsAt(game(), fields().length ? world() : undefined).filter((find) => !find.filed);
@@ -125,6 +130,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     },
   );
   /** Go and look at a rock. Only one in sight of the berth can be seen. */
+  const calls = createMemo(() => drillCalls(game()));
   const inSight = (id: string) => !visitHold(game(), id);
   function see(id: string) {
     props.ui.setBoard(undefined);
@@ -178,6 +184,12 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </section>
       </Show>
 
+      <Show when={callsLine(calls())}>{(line) =>
+        <button class="uc-room-row uc-drill-line" onClick={() => props.ui.setDrill(calls()[0].site)}>
+          <Icon name="drill" size={22} /><span><small>{line()}</small></span><em>{calls()[0].kind === 'stuck' ? 'Answer' : 'Look'}</em>
+        </button>
+      }</Show>
+
       <Show when={warnings(game()).length}>
         <h3>Jumpers</h3>
         <ul class="uc-craft">
@@ -227,13 +239,13 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </p>
       </Show>
 
-      <Show when={rocks().length}>
-        <h3>Your rocks</h3>
-        <For each={rocks()} keyed={(deed) => deed.site}>{(deed) =>
-          <OwnRock game={game()} inSight={inSight(deed().site)} onSee={() => see(deed().site)} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()}
-            office={game().call && towns[game().call!.town].cabinet ? () => props.office(deed().site) : undefined} />
+      <For each={[{ name: 'Your rocks', list: rocks }, { name: 'Your ground on the moons', list: moons }]}>{(part) => <Show when={part.list().length}>
+        <h3>{part.name}</h3>
+        <For each={part.list()} keyed={(deed) => deed.site}>{(deed) =>
+          <OwnRock onDrill={() => props.ui.setDrill(deed().site)} game={game()} inSight={inSight(deed().site)} onSee={() => see(deed().site)} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()}
+            office={officeHere(game()) ? () => props.office(deed().site) : undefined} />
         }</For>
-      </Show>
+      </Show>}</For>
 
       <Show when={papers().length}>
         <h3>Claims from the cabinet</h3>
@@ -247,7 +259,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
                 <Bunker game={game()} deed={deed()} />
                 <Show when={deed().outpost?.tug}><small>{tugLine(game(), deed(), now())}</small></Show>
               </span>
-              <Works game={game()} deed={deed()} said={!!noDig()} run={run} />
+              <Works game={game()} deed={deed()} said={!!noDig()} run={run} onDrill={() => props.ui.setDrill(deed().site)} />
             </li>
           }</For>
         </ul>
@@ -366,7 +378,7 @@ function TugRow(props: { game: Game; deed: Deed; now: number; office?: () => voi
   return (
     <Show when={props.deed.outpost!.tug} fallback={
       <button class="uc-room-row" disabled={!!hold() || !props.office} onClick={() => props.office?.()}>
-        <span><b>{works.tug.name}</b><small>{works.tug.does}</small>
+        <span><b>{works.tug.name}</b><small>{workDoes(props.game, props.deed, 'tug')}</small>
           <Show when={hold() ?? (props.office ? undefined : 'Ordered at a claims office.')}>{(why) => <small class="uc-why">{why()}</small>}</Show>
         </span>
         <em>{cr(works.tug.price)}</em>
@@ -388,7 +400,7 @@ function digger(game: Game, site: string) {
   return free >= 0 ? free : Math.max(0, game.craft.findIndex((c, i) => canMine(c.kind) && !flying(game, i)));
 }
 /** Send a craft to dig, or fetch what is in the bunker. */
-function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did, rock?: string) => void }) {
+function Works(props: { onDrill?: () => void; game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did, rock?: string) => void }) {
   const index = createMemo(() => digger(props.game, props.deed.site));
   const hold = () => digHold(props.game, index(), props.deed.site);
   const site = () => siteOf(props.deed.site)!;
@@ -406,6 +418,7 @@ function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game
     <span class="uc-works">
       <Show when={props.deed.outpost}>
         <button class="uc-deal" disabled={!!collectHold(props.game, props.deed.site)} title={collectHold(props.game, props.deed.site)} onClick={fetch}>Bring up</button>
+        <Show when={props.onDrill && hasDrill(props.game, props.deed)}><button class="uc-deal" title={drillLine(props.game, props.deed)} onClick={() => props.onDrill!()}>Drill</button></Show>
       </Show>
       <Show when={leftIn(props.game, props.deed) > 0}>
         <button class="uc-deal" disabled={!!hold()} title={title()} onClick={send}>Dig</button>
@@ -418,7 +431,7 @@ function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game
 }
 
 /** A rock of hers: cut open, with everything that can be done to it. */
-function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; office?: () => void; run: (move: (game: Game) => Did, rock?: string) => void }) {
+function OwnRock(props: { onDrill: () => void; game: Game; inSight: boolean; onSee: () => void; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; office?: () => void; run: (move: (game: Game) => Did, rock?: string) => void }) {
   const id = () => props.deed.site;
   const site = () => siteOf(id())!;
   const base = createMemo(() => baseOf(props.game, props.deed)!);
@@ -439,6 +452,7 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
         <div>
           <b>{site().name}</b>
           <small>{goodsNames[site().ore]} · {b()?.deep ? 'deep ore, ' + props.deed.taken + ' pods out so far' : props.deed.state === 'empty' ? 'the seam is dug out' : knownRange(props.game, site()).join(' to ') + ' pods, ' + props.deed.taken + ' out'}{props.here ? '' : ' · at ' + townOn(site().near)?.worldName}</small>
+          <Show when={moonOf(id())}>{(moon) => <small>{moon().good}</small>}</Show>
         </div>
         <Works game={props.game} deed={props.deed} said={props.said} run={props.run} />
       </header>
@@ -446,14 +460,23 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
         <RockCut game={props.game} deed={props.deed} pick={meant()} />
         <Show when={props.inSight}><button class="uc-see uc-deal" onClick={() => props.onSee()}>Look at it</button></Show>
       </div>
-      <Show when={b()} fallback={
+      <Show when={b()} fallback={<>
         <button class="uc-room-row" data-pick={meant() === 'rig'} disabled={!!rig()} onClick={raise}>
           <span><b>Raise a rig</b><small>{kitWords(RIG)} · {span(RIG_HOURS * HOUR)}</small>
             <Show when={rig()}>{(why) => <small class="uc-why">{why()}</small>}</Show>
           </span>
           <em>Raise</em>
         </button>
-      }>{(store) =>
+        <Show when={moonOf(id())}>
+          <button class="uc-room-row" disabled={!props.office} onClick={() => props.office?.()}>
+            <span><b>Or send builders</b><small>They go out from the ground office, and bring their own parts.</small>
+              <Show when={!props.office}><small class="uc-why">Ordered at a claims office.</small></Show>
+            </span>
+            <em>{cr(outpostPrice(site()))}</em>
+          </button>
+        </Show>
+        <RigCrates game={props.game} site={id()} run={(move) => props.run(move, id())} />
+      </>}>{(store) =>
         <div class="uc-store">
           <span>{store().building ? 'The rig stands in ' + left(store().hoursToStand * HOUR) : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
           <b>{store().pods} / {store().size} pods</b>
@@ -461,6 +484,9 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
         </div>
       }</Show>
       <Show when={b() && !b()!.building}>
+        <button class="uc-room-row" data-state="open" onClick={() => props.onDrill()}>
+          <span><b>The drill</b><small>{drillLine(props.game, props.deed)}</small></span><em>Tell it</em>
+        </button>
         <TugRow game={props.game} deed={props.deed} now={props.now} office={props.office} run={props.run} />
         <Show when={base().rock.solid} fallback={<p class="uc-hint">A pile of rubble. The rig holds on, but a room would fall in.</p>}>
           <For each={base().rooms.filter((room) => room.state !== 'shut' || !base().full)} keyed={(room) => room.id}>{(room) =>

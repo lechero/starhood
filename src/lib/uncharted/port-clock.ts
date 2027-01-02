@@ -4,6 +4,7 @@ import { cometStop } from './comet-watch';
 import { companyStop } from './company-clock';
 import { convoyStop } from './convoys';
 import { flightPlan, planFor } from './shuttle-plan';
+import { drillStops } from './drill';
 import { jobName } from './engineering';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, leftIn, siteOf } from './claims';
@@ -52,6 +53,7 @@ function portStops(g: Game, past?: number) {
     const room = cutting(deed);
     if (room && room.ready > g.at) stops.push({ until: room.ready, label: rooms[room.id].name + ' opens' });
   }
+  stops.push(...drillStops(g));
   const tug = firstLoad(g);
   if (tug) stops.push({ until: firstGone(tug), label: tugName(tug.site) + ' takes the first load' });
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });

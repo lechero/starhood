@@ -6,6 +6,8 @@
 
 /* ── On the ship ── */
 .uc-aft-mark {z-index:3}
+/* At the bench the names of everything else are out of the way. */
+.uc-desk-stage[data-bench] :is(.uc-aft-mark,.uc-aft-who) {visibility:hidden}
 .uc-aft-mark i {animation:none;border-color:#cfccc480}
 .uc-aft-mark span {
   position:absolute;top:calc(50% + 21px);left:50%;translate:-50% 0;padding:2px 8px 3px;border-radius:7px;white-space:nowrap;pointer-events:none;
@@ -49,6 +51,8 @@
 .uc-hum-face {border-radius:50%;background:#363941}
 .uc-story footer .uc-hum-asks {width:100%;margin-top:4px}
 .uc-aft-sent {display:flex;gap:9px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#1b1d22;color:#d9d7d1;font:530 13px/1.4 var(--font-sans)}
+.uc-aft-sent span {flex:1;min-width:0}
+.uc-aft-sent button {flex:none;align-self:center;min-height:36px;padding:0 12px;border:1px solid #ffffff2e;border-radius:10px;background:#2a2d34;color:#f4f2ec;font:600 13px/1 var(--font-sans);cursor:pointer}
 .uc-aft-sent svg {flex:none;margin-top:1px;color:var(--amber)}
 .uc-aft-tabs {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:16px 0 10px;padding:4px;border-radius:13px;background:#101216;border:1px solid #d5d2ca26}
 .uc-aft-tabs button {min-height:40px;padding:0 6px;border-radius:9px;color:#cdcbc7;background:none;border:none;font:620 13px var(--font-sans)}

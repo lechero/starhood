@@ -102,3 +102,5 @@ export function rememberShuttle(game: Game, trip: ShuttleTrip) {
   // Finishing the last Wren can settle several earlier arrivals in one tick.
   return remember(game, captain, last, shuttleTrust, 'delivery', trip.until);
 }
+/** A part off our bench, the night they needed it. */
+export const rememberMade = (game: Game, captain: Captain, part: string) => remember(game, captain, 'That ' + part + ' of yours still runs. We painted it.', 2, 'delivery');

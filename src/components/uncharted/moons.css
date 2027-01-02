@@ -1,0 +1,22 @@
+@scope (:root) {
+/* The ground of moons: the papers of a ground office, what is true of each, and a mass driver. */
+.uc-moon-face {flex:none}
+.uc-claims .uc-moon-group {display:grid;gap:10px;margin-bottom:18px}
+.uc-moon-group > header {display:grid;gap:3px;max-width:68ch}
+.uc-claims .uc-moon-group h3 {margin:0;color:#f7f6f4;font:680 16px/1.2 var(--font-sans);letter-spacing:0;text-transform:none}
+.uc-moon-group > header p {margin:0;color:#cccac5;font:500 13px/1.45 var(--font-sans)}
+.uc-site .uc-job-preview .uc-moon-face {width:60px;height:60px}
+.uc-ground-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0;padding:11px 12px;border-radius:12px;background:#191b1f;box-shadow:inset 0 0 0 1px #c6c3bb24}
+.uc-ground-facts div {display:grid;gap:2px;align-content:start}
+.uc-ground-facts dt {color:#a9abae;font:500 12px/1.2 var(--font-sans)}
+.uc-ground-facts dd {display:grid;gap:2px;margin:0}
+.uc-ground-facts b {color:#f7f6f4;font:650 14px/1.25 var(--font-sans);font-variant-numeric:tabular-nums}
+.sd .uc-ground-facts small {color:#cdcbc7;font:500 12.5px/1.35 var(--font-sans);letter-spacing:0;text-transform:none}
+.uc-driver p {margin:0;color:#dcdbd6;font:500 13px/1.45 var(--font-sans)}
+.uc-driver-aim {display:flex;flex-wrap:wrap;gap:7px}
+.uc-driver-aim .uc-co-chip {display:inline-flex;align-items:center;gap:6px;min-height:40px}
+@media (max-width:420px) {
+  .uc-site .uc-job-preview .uc-moon-face {width:44px;height:44px}
+  .uc-ground-facts {grid-template-columns:minmax(0,1fr)}
+}
+}

@@ -20,6 +20,7 @@ import { Icon } from './icons';
 import { podDeck } from './station-pods';
 import { wayTabNames, wayTabs, type WayTab } from './way-tabs';
 import { span, spoken } from '~/lib/uncharted/readings';
+import { isMoonTown } from '~/lib/uncharted/moon-office';
 import './berth-menu.css';
 
 const short: Record<Door, string> = {
@@ -164,7 +165,7 @@ export function StationPods(props: Pods & { ashore?: boolean; near?: Near }) {
               aria-keyshortcuts={props.ashore ? (door === 'office' ? '7' : door === 'lounge' ? '8' : String(i() + 1)) : undefined}
               aria-label={title()} title={title()} onClick={() => props.enter(door)}>
               <PodArt door={door} town={props.town} station={props.station} owner={props.owner} faces={faces()} />
-              <span>{short[door]}<Show when={door === 'lounge' && props.guests.length}>{n => <b> · {n()}</b>}</Show></span>
+              <span>{door === 'claims' && isMoonTown(props.town.id) ? 'Ground' : short[door]}<Show when={door === 'lounge' && props.guests.length}>{n => <b> · {n()}</b>}</Show></span>
             </button>
           );
         }}</For>

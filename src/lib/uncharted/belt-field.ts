@@ -4,6 +4,7 @@ import { shipOf, worldAt } from './lines';
 import { findsAt, prospectsOf } from './prospecting';
 import { tugName } from './outposts';
 import { rockInks } from './rock-look';
+import { convoyOf, guardOn } from './tanker-convoy';
 import { tugTrip } from './rock-site';
 import { regions, regionsOf, rockOf, roundOf, type Region, type RegionId } from './rocks';
 import { cutting } from './rooms';
@@ -37,7 +38,7 @@ export function rockPlace(id: string): FieldPlace {
 function placeOf(id: string) {
   if (rockOf(id)) return rockPlace(id);
   const site = siteOf(id);
-  return site && site.ring !== 'ground' ? round(site.near, ...site.at) : undefined;
+  return site && site.ring !== 'ground' && site.ring !== 'moon' ? round(site.near, ...site.at) : undefined;
 }
 
 function tag(game: Game, region: Region) {
@@ -77,7 +78,8 @@ function linesOn(game: Game, world: string): FieldCraft[] {
 export const lanesOf = (game: Game): LaneShip[] =>
   (game.company?.lines ?? []).flatMap(({ ship, from, to, left, due, laid, cargo }) => {
     const a = worldAt(from), b = worldAt(to), name = shipOf(game, ship)?.name;
-    return laid || a === b || !name ? [] : [{ id: ship, name, from: a, to: b, since: left, until: due, full: cargo.length > 0 }];
+    const own = convoyOf(game, ship), convoy = own?.formed ? { name: own.name, place: own.ships.indexOf(ship), ...(guardOn(game, own, from, to) ? { guard: true } : {}), ...(own.raid?.asked ? { alarm: true } : {}) } : undefined;
+    return laid || a === b || !name ? [] : [{ id: ship, name, from: a, to: b, since: left, until: due, full: cargo.length > 0, ...(convoy ? { convoy } : {}) }];
   });
 
 /** What the chart draws round a world, or nothing where there is no loose rock and no claim. */

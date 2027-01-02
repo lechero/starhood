@@ -1,7 +1,8 @@
-import { leftIn, rockUnder, siteOf } from './claims';
+import { bedUnder, leftIn, rockUnder, siteOf } from './claims';
 import { freePods, goodsNames, purchasePods, unstow } from './goods';
 import { loadHours } from './jobs';
 import { short } from './money';
+import { fullHere } from './moon-works';
 import { roomDoes, settleOutposts, windowOf, worldName } from './outposts';
 import { regions, sizeWords } from './rocks';
 import { cutting, goodsIn, kitPods, missing, RIG, RIG_HOURS, roomFor, rooms, type Kit } from './rooms';
@@ -70,10 +71,10 @@ function groundHold(game: Game, id: string) {
   const deed = deedOf(game, id);
   if (!s || !deed) return 'You hold no deed of ' + (s?.name ?? 'that rock') + '.';
   if (rockUnder(deed)?.region && regions[rockUnder(deed)!.region].comet === 'free') return s.name + ' has not been stopped. Whatever is bolted to it leaves with it.';
-  if (!rockUnder(deed)) return s.name + ' is out of the cabinet. The claims office sends builders there.';
+  if (!bedUnder(deed)) return s.name + ' is out of the cabinet. The claims office sends builders there.';
   if (!game.inPort || game.world !== s.near) return 'She must lie at ' + worldName(s) + ' to bring the parts down.';
   // Under a seam that is dug out a shaft still reaches deep ore. Rubble has no under.
-  if (!rockUnder(deed)!.solid && leftIn(game, deed) <= 0) return s.name + ' is worked out.';
+  if (!bedUnder(deed)!.solid && leftIn(game, deed) <= 0) return s.name + ' is worked out.';
 }
 const lackWords = (game: Game, kit: Kit) => {
   const lacks = missing(game, kit);
@@ -103,7 +104,7 @@ export function raiseRig(game: Game, id: string): Did {
 export type RoomState = 'open' | 'cutting' | 'free' | 'shut';
 /** What the page draws of a base: every room with its state and the reason it cannot be begun. */
 export function baseOf(game: Game, deed: Deed) {
-  const rock = rockUnder(deed);
+  const rock = bedUnder(deed);
   if (!rock) return;
   const begun = deed.base?.rooms ?? [];
   const space = roomFor(rock.metres);
@@ -129,7 +130,7 @@ export function roomHold(game: Game, id: string, room: RoomId) {
   if (ground) return ground;
   const s = siteOf(id)!;
   const deed = deedOf(game, id)!;
-  const rock = rockUnder(deed)!;
+  const rock = bedUnder(deed)!;
   const begun = deed.base?.rooms ?? [];
   if (begun.some((r) => r.id === room)) return s.name + ' has one already.';
   if (!rock.solid) return s.name + ' is a pile of rubble. A room would fall in.';
@@ -137,7 +138,7 @@ export function roomHold(game: Game, id: string, room: RoomId) {
   const now = cutting(deed);
   if (now) return 'The drill is on the ' + rooms[now.id].name.toLowerCase() + '. One room at a time.';
   if (room !== 'shaft' && !begun.length) return 'The shaft comes first.';
-  if (begun.length > roomFor(rock.metres)) return 'A rock of ' + sizeWords(rock.metres) + ' has no room for more.';
+  if (begun.length > roomFor(rock.metres)) return fullHere(id) ?? 'A rock of ' + sizeWords(rock.metres) + ' has no room for more.';
   return lackWords(game, rooms[room].kit);
 }
 /** Begin a room. It is open when the drill is through, whether she stays or not. */

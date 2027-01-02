@@ -202,7 +202,7 @@ From chapter 9 you run a company. The rules are in [The company](COMPANY.md). Wh
 12. **Two addresses.** A second base, and a second ship on a line.
 13. **The Ring.** The Ring round the Earth has gaps. Highport buys what you made yourself to close them, in four stages. Each stage closes its gaps in the sky. After the last plate Pip adds up the whole flight, and the game goes on.
 
-Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**.
+Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**. A convoy flies as a wedge, with a diamond in front where a cutter or a patrol goes along, and two red marks beside it while raiders are alongside.
 
 In port, **Skip ahead** goes to the next thing the company has to show when nothing else is under way: a new ship that calls, a bay that opens, or the books of the week. Its menu offers a day and a week, and a longer time passes those by.
 
@@ -353,7 +353,8 @@ A course is refused when it is longer in days than her stores and our own food i
 ## The harbour office
 
 - **Docking fees** are paid once per visit. The fee is in the ports table.
-- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
+- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows. Once you run a company the price moves with how full the port's tanks are, and the page says how full, how far from the usual price, why, and until when.
+- **Fuel for the company**: tanks of our own at this port, with orders for when to buy and sell, and what ports ask for by the month. [The company](COMPANY.md#fuel) has the rules.
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
 - **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Engineer → Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
@@ -396,6 +397,8 @@ The chart uses the same loaded ship and course planner as **Preview route**. Wai
 **Join convoy** reserves a place. Take and load the job separately. Return for muster two hours before departure, when bookings close. Pip and **Skip ahead** mark both muster and departure. Pay the harbour, fuel up and check **Nearby**. During the hour starting at departure, choose **Plot convoy course**, review the fee and press **Depart** at 1 g. The fee goes into the ledger once, when you commit the course. Withdraw before committing or miss the hour and the place lapses without charge.
 
 On exposed lanes the two named cutters screen two thirds of the distance used for raider draws. A raider can still get through. The wing covers a run and the lead returns fire, each adding 15 percentage points to the relevant chance up to the usual 95% limit. Protection ends on arrival or when Windfall leaves the course. It does not extend to claims or local excursions.
+
+A convoy of your own ships is the same idea with you as the owner. Those that lie here stand at the top of the page, and **Fly in front of them** puts Windfall at their head. [Convoys of our own](COMPANY.md#convoys-of-our-own) says how they are made, guarded and led.
 
 ## The exchange
 
@@ -489,7 +492,7 @@ Buying a claim opens its paper in **Deeds**. Choose a site there to print the de
 
 Under **Finds** the registrar puts a rock on paper that your own crew found and cored. See Rocks nobody has filed below.
 
-Three ports have a claims office. See Claims below for the sites and a worked example.
+Three ports have a claims office. See Claims below for the sites and a worked example. Four more let the ground of their moons to a company: see Ground on a moon.
 
 - **Occator Exchange**: the registrar keeps every paper, from the ground of Ceres to the deep belt.
 - **Rheasilvia Works**: the registrar of the deep belt keeps the five papers beside Vesta, Pallas and Psyche and shows three of them.
@@ -595,7 +598,7 @@ These are the real orbits. Jupiter and Saturn stand on different sides of the Su
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
 | Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters, plastics | no |
-| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics, titanium, ilmenite | no |
 | Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
 | Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
@@ -805,6 +808,13 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
 | Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | pays 580 (the chemists) |
 | First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
+| Ilmenite | pays 157 (titanium for the yards) | pays 91 (oxygen and titanium) | pays 166 (the slips) | pays 114 (air for the long hall) |
+| Sulfur | pays 124 (the farms below) | pays 147 (concrete without water) | pays 200 (concrete and fertilizer) | pays 143 (the cell plant) |
+| Liquid methane | pays 143 (the lifters burn it) | · | pays 152 (the landers burn it) | pays 109 (the chemists) |
+| Liquid oxygen | pays 133 (the ring breathes) | pays 90 (the domes breathe) | pays 114 (landers burn it) | pays 57 (the long hall breathes) |
+| Fuel pellets | pays 4,750 (the fusion works) | pays 4,465 (the reactor school) | pays 4,940 (the long-haul drives) | · |
+| Titanium | pays 409 (hulls, and hips) | pays 432 (light hulls) | pays 456 (landers) | pays 504 (the rig fitters) |
+| Silicon | pays 276 (the chip works) | pays 285 (solar farms) | pays 304 (panels for the farms) | pays 323 (the cell plant) |
 
 The five further ports:
 
@@ -841,6 +851,13 @@ The five further ports:
 | Nitrogen ice | · | · | · | · | · |
 | Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
 | First ice | · | · | · | · | pays 6,650 (no questions) |
+| Sulfur | · | · | pays 171 (belts for the crushers) | · | · |
+| Liquid methane | · | · | · | · | · |
+| Liquid oxygen | pays 119 (the raft breathes) | pays 152 (the furnaces breathe first) | pays 124 (three shifts breathe) | pays 162 (metal all round, no air) | pays 119 (no questions) |
+| Fuel pellets | · | pays 4,655 (the night reactor) | · | pays 5,035 (light for the shafts) | pays 4,845 (no questions) |
+| Titanium | pays 466 (acid cannot touch it) | costs 362 (from a slag heap) | pays 523 (crusher jaws) | pays 542 (a cage that lasts) | pays 532 (no questions) |
+| Silicon | · | pays 314 (panels by the acre) | · | · | pays 333 (no questions) |
+| Ilmenite | · | costs 100 (the slag heap) | · | · | · |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -848,14 +865,16 @@ The five far ports. What is not in this list nobody out there deals in:
 | --- | --- | --- | --- | --- | --- |
 | Machinery | pays 580 (the cold breaks it) | pays 865 (the cold breaks it) | pays 1,482 (the pumps never rest) | pays 2,185 (the long ships wear it) | pays 2,660 (one pump, one spare) |
 | Food | pays 456 (four moons eat here) | pays 751 (nothing grows under the haze) | pays 1,349 (one table, thirty people) | pays 2,043 (two years from a farm) | pays 2,518 (the wardens are polite about it) |
-| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | · |
+| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | pays 181 (the last hose there is) |
 | Water ice | costs 68 (the whole moon) | · | costs 84 (canyon walls) | · | · |
 | Metals | pays 475 (a moon of ice and gravel) | pays 779 (there is none on Titan) | pays 1,378 (the next mine is Psyche) | pays 2,043 (the long ships need plate) | · |
+| Basalt | pays 181 (ice is no foundation) | · | · | · | · |
 | Optics | pays 561 (everybody watches Jupiter) | pays 855 (eyes for the fog) | pays 1,454 (looking at what comes) | pays 2,166 (much to look at) | pays 2,641 (the telescope) |
 | Electronics | pays 960 (the belts eat the boards) | pays 1,245 (the last boards for years) | pays 1,862 (nobody makes them here) | pays 2,565 (the long ships’ brains) | pays 3,040 (for the listening post) |
 | Heat tiles | pays 475 (skimmer shields) | pays 779 (ferries come down hot) | · | · | · |
 | Air filters | pays 466 (four moons breathe) | pays 770 (the haze gets in) | pays 1,368 (thirty people breathe) | pays 2,071 (sulphur, somehow) | pays 2,546 (eleven people breathe) |
 | Power cells | pays 513 (the sun is weak here) | pays 808 (no sun at all) | pays 1,425 (forty years of night) | pays 2,138 (the sun is a star here) | pays 2,613 (for when the lamp fails) |
+| Heavy ice | · | pays 2,470 (everything here hangs on a reactor) | · | · | · |
 | Glass | pays 466 (lead glass wears thin) | pays 751 (the sea has a view) | pays 1,349 (the window is the cinema) | pays 2,043 (geysers break windows) | pays 2,518 (for the other window) |
 | Plastics | pays 456 (hoses at 140 below) | costs 84 (the sea is made of it) | pays 1,330 (hoses for the skimmers) | pays 2,043 (seals at 235 below) | pays 2,518 (everything cracks here) |
 | Hard alloy | pays 580 (sledge runners) | pays 874 (boats for the lakes) | pays 1,482 (pump blades) | pays 2,185 (the long ships’ ribs) | · |
@@ -866,6 +885,11 @@ The five far ports. What is not in this list nobody out there deals in:
 | Nitrogen ice | pays 1,425 (air for four moons) | · | · | costs 89 (the ground is made of it) | costs 84 (the heart is made of it) |
 | Tholins | pays 665 (the League’s paint works) | costs 242 (it falls from the sky) | · | costs 221 (the pink part of the ice) | costs 200 (swept off the doorstep) |
 | First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
+| Sulfur | pays 90 (it comes in by the sledge) | pays 304 (there is none on Titan) | · | · | · |
+| Liquid methane | pays 162 (the sledges burn it) | pays 43 (one more hose in the sea) | · | · | · |
+| Liquid oxygen | pays 143 (shelters are shut for weeks) | pays 399 (methane burns with nothing else) | · | · | · |
+| Fuel pellets | pays 5,130 (four moons, one grid) | pays 5,700 (no sun at all) | pays 6,270 (Longline’s ships) | pays 7,030 (the long ships burn it) | pays 7,410 (the lamp) |
+| Titanium | pays 808 (light landers) | · | · | pays 2,451 (the long ships’ skin) | · |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
@@ -1050,7 +1074,7 @@ On the way to Mars, four days out, the engineer hears something in the port coup
 
 ## The bench
 
-The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs. The last three need [drawings](COMPANY.md#blueprints) first.
 
 | Item | Takes | Hours | Needs | Does |
 | --- | --- | --- | --- | --- |
@@ -1060,6 +1084,13 @@ The bench is a page of the engineer’s desk, and a list in the engine room. Her
 | Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | One salvo for the missile cells |
 | Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
 | Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
+| Rig in crates | 420 kg metal, 80 kg basalt | 20 h | nothing more | A whole rig for a claim. It stands four hours after it is set down |
+| Watch eye | 120 kg metal, 4 kg platinum group | 14 h | nothing more | Left over a world, it keeps half the raiders off our lanes there |
+| Wren of our own | 380 kg metal, 60 kg basalt | 30 h | nothing more | A shuttle with the drill pack fitted, from no yard at all |
+
+**Somebody asks.** A captain with a company is asked for something now and then: another ship in port has a broken part, and their own bench is what broke. It takes metal from the bunker and a few hours, pays well over the metal, and they remember who made it. They wait two and a half days. **Not today** costs nothing.
+
+**See it.** Under **Bench** the engine room goes up to the fabricator. What is in work grows there layer by layer, as far as it is. **Wait for it** skips to the end, and the arm lifts the piece off the bed and sets it down in a pod.
 
 ## Crew
 
@@ -1198,6 +1229,59 @@ A full bunker stops the drill, and a run to Mars takes months. A tug sells for y
 - **Keep the ore** on the Belt board keeps her down when you want to fill the hold yourself. **Send her** starts her again the next day.
 - No tug flies where the port does not buy the ore.
 - Every rock has a tug with a name of its own. While one is under way she is on the chart as an amber arrow between her rock and the port. Tap her rock to open it on the board.
+
+#### The drill desk
+
+An outpost nobody talks to digs as it always has: 6 pods a day, one for one, and nothing goes wrong. The desk is for a captain who wants more out of the same ground. It opens from the **Belt** board, from the card of any claim with a drill on it, and from the view of a rock.
+
+The picture is the ground under the rig, cut open. What the core, the drones or the drill have found is drawn in its own colours. The rest is striped, because nobody knows. The string goes down as the pods come up, and the head glows where it bites hard. The ore lies where the prospecting desk heard it, and the layers hold together exactly what the claim holds.
+
+**How hard.** The order stands until you change it. **Every drill** gives it to all of them at once.
+
+| Order | Pace | A pod in store takes | Wears a head | In bad ground |
+| --- | --- | --- | --- | --- |
+| Gentle | × 0.7 | 0.83 pods of the seam | × 0.6 | Nothing goes wrong. |
+| Steady | × 1 | 1 pod of the seam | × 1 | Nothing goes wrong above the bed. |
+| Hard | × 1.5 | 1.25 pods of the seam | × 2 | It stops, sooner or later. |
+
+If nobody comes by before the store is full, gentle costs nothing and leaves more in the ground.
+
+**The head.** A rig comes with one good head in its box. A case of four is 900 cr at the outfitters of Occator Exchange and Rheasilvia Works, or one pod of drill heads from your own tool shop. A head cuts 60 pods, and half as many in a hard band, unless it is the diamond one. The plain head never wears out.
+
+| Head | Loose ground | Plain rock | Hard band | Ice | Hollow |
+| --- | --- | --- | --- | --- | --- |
+| Plain head | × 1 | × 1 | × 1 | × 1 | × 1 |
+| Diamond head | × 0.8 | × 1.15 | × 1.5 | × 0.8 | × 0.8 |
+| Hot head | × 0.8 | × 0.6 | × 0.5 | × 1.6 | × 0.8 |
+| Scoop | × 1.6 | × 0.7 | × 0.5 | × 1 | × 1.6 |
+
+**Where it digs.** Down the seam, or off to a **pocket** beside it: 3 to 16 pods, often of a better ore. An echo only says about how many. Turning off costs a head and the hours to pull the string. Other ore goes into a rack beside the store, 12 pods at most, and comes up with the rest.
+
+**The hole.** A casing of steel pipe is 600 cr. Walls that are cased do not fall in, and gas comes up where somebody wants it.
+
+**The rig.** The kit rig does what it says on the box. Two better ones are for sale, and the crew goes on digging with the old one until the new one stands.
+
+| Rig | Price | Stands after | Pace | New head in | What it does |
+| --- | --- | --- | --- | --- | --- |
+| Hammer rig | 3,200 cr | 3 days | × 1.25 | 12 h | A quarter faster. It beats its way through hard bands without a jam, and a head lasts twice as long. |
+| Coil rig | 8,800 cr | 5 days | × 1.5 | 2 h | A steel pipe off a reel: half as fast again, a new head in two hours, and it goes through the bed to the ore under it. |
+
+For a hammer rig the makers of the coil rig give 1,200 cr. **Under the bed** lies another ore, a heavier one as a rule. It is thin and does not end, and down there a steady order can go wrong too.
+
+**News from below.** A drill that is stuck, something odd in the wall, a pocket it has come level with: each is a card with two answers, and none of them needs you today.
+
+| What | Left alone | Or |
+| --- | --- | --- |
+| The string is stuck | 3 days, and the crew works it free. | Cut it off: one head, 6 hours. |
+| Gas comes up the hole | 3 days, and they let it off. | Let it blow: up to 8 pods come up with it, or they dig for 5 days. |
+| The walls have come in | 3 days, and they dig it out. | Case the hole: 600 cr, 12 hours, and it does not happen again. |
+| The hot head has frozen in | 3 days, and they thaw it out. | Leave it there: the plain head turns in 6 hours. |
+| Something odd | They drill on past it after 40 days. | It depends on what it is. |
+| A pocket | It stays on the desk for as long as there is something in it. | One head, and the drill goes there. |
+
+A hot head freezes in only when the store is full and it stands in ice for a day. One line on the **Belt** board says which drill wants a word, those that stand still first. What the crew did by itself is in the log.
+
+The layers are made up, and so is what lies under what. The rules in them are not: ice gives up gas, loose ground falls in, metal and glass jam a head, and what is heavy lies deep.
 
 #### A second rock, and a third
 
@@ -1368,6 +1452,60 @@ Those that fall with the planets are the easy ones. One that comes the other way
 
 **What is real here.** Three comets on the chart are real: Encke and Churyumov–Gerasimenko, which come round every few years, and Bernardinelli–Bernstein, which is about 120 km across and is nearest to the Sun in January 2031. They move on their measured orbits, and so do Halley, Sedna, Eris, Haumea and Makemake in the Belt view. Nobody can stop those three: two have little ice left and one is far too large. The twelve in the table are made up, but they fall as real ones do, in the time that Barker's equation gives. Real comets do have two tails, a straight one of gas and a bent one of dust, and both point away from the Sun and not back along the way. The districts of the Kuiper belt are real as well: the rocks in step with Neptune, the ones nothing has touched, the white pieces of Haumea and the edge at 48 AU. So are the red colour, the pairs of lumps and the sizes. What is made up is how rich they are, and the engines. No kettle or torch like that has been built.
 
+### Ground on a moon
+
+Once you have a company, four ports show one more door on their ring: **Ground**. Behind it somebody lets the ground of the moons that the port looks after. Shackleton Port has our own Moon, Phobos Yard has Phobos and Deimos, Valhalla Landing has Callisto, Ganymede and Io, and Kraken Harbour has Titan and Enceladus. They let to companies only, because a hole on a moon is there for good and somebody has to answer for it. Titania and Triton have a port and no such office.
+
+A deed there is a deed like any other. You read the paper, buy an assay, dig, raise a rig, cut rooms and bays, hire a tug and send a line, all in the places you know. **Look at the ground** shows you the place before you pay for it. What is different is the moon:
+
+| Moon | Port | You weigh | Noon to noon | Of a sun field’s power | One habitat holds | Fuel to bring up 30 pods | The tug keeps | Mass driver |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Moon | Shackleton Port | 0.17 g | 29.5 days | all of it | 6 | 129 cr | 2/5 | yes |
+| Phobos | Phobos Yard | 0.0006 g | 8 h | 2/3 | 6 | 0 cr | 1/6 | no |
+| Deimos | Phobos Yard | 0.0003 g | 30 h | 2/3 | 6 | 0 cr | 1/6 | no |
+| Callisto | Valhalla Landing | 0.13 g | 16.7 days | 1/3 | 8 | 160 cr | 2/5 | yes |
+| Ganymede | Valhalla Landing | 0.15 g | 7.2 days | 1/3 | 4 | 190 cr | 2/5 | yes |
+| Io | Valhalla Landing | 0.18 g | 42 h | 1/3 | 2 | 171 cr | 2/5 | yes |
+| Titan | Kraken Harbour | 0.14 g | 15.9 days | none | 6 | 27 cr | 1/6 | no |
+| Enceladus | Kraken Harbour | 0.01 g | 33 h | none | 6 | 11 cr | 1/5 | no |
+
+- **The Moon** has two buyers within a day’s flight. Its night lasts two weeks, and every sun field stops for it. A reactor works on, and so does a field on a peak by the south pole that is hardly ever in the dark. The ice lies in craters where the Sun has never been, and no field works there at all.
+- **Phobos and Deimos** weigh nothing to speak of, so lifting is free and a tug keeps little. A drill pushes itself off the ground, and digs at half its pace until you cut a shaft to hold it.
+- **Callisto** lies outside the belts of Jupiter. Eight people live in a habitat there, and a town earns twice as much at its dock. There is little to dig but ice.
+- **Ganymede** has better ground and the belts reach it, so a habitat holds four. Uruk Furrows is the exception: the moon is a magnet, and there it keeps them off.
+- **Io** kills in a day. Two people live there at most, and **work drones** do the rest: one does the work of two and lasts 60 days. The ground is warm and gives power for nothing once there is a shaft.
+- **Titan** has air, thicker than ours. A tug flies on it, takes twice the load and keeps a sixth. No light comes through the haze, and a base has to live on a reactor. Methane sells for little, so a tug pays at once and a base only if something near it burns what it digs.
+- **Enceladus** has heavy ice in its cracks, and warmth with it. It is also the smallest ground there is.
+
+| Ground | On | Where | Ore | Grade | Deed | What is odd about it |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gerlache Light | The Moon | 89° S, 68° W | Basalt | D | 9,500 cr | nearly always in the Sun |
+| Cabeus Floor | The Moon | 85° S, 36° W | Water ice | C | 17,000 cr | never in the Sun, a deep drill gets 40% |
+| Haworth Cold | The Moon | 87° S, 5° W | Water ice | B | 26,000 cr | never in the Sun, a deep drill gets 40% |
+| Tranquillity Sands | The Moon | 9° N, 31° E | Ilmenite | B | 21,000 cr | a deep drill gets 70% |
+| Littrow Edge | The Moon | 22° N, 29° E | Ilmenite | C | 12,500 cr | a deep drill gets 70% |
+| Procellarum Flats | The Moon | 18° N, 57° W | Basalt | B | 12,000 cr | · |
+| Stickney Rim | Phobos | 1° N, 49° W | Carbon tar | C | 12,000 cr | a deep drill gets 45% |
+| Limtoc Hollow | Phobos | 11° S, 54° W | Carbon tar | D | 7,000 cr | a deep drill gets 45% |
+| Kepler Ridge | Phobos | 45° S, 4° E | Iron-nickel | C | 19,000 cr | a deep drill gets 35% |
+| Swift Hollow | Deimos | 13° N, 2° E | Hydrated ore | C | 7,500 cr | · |
+| Lofn Bright | Callisto | 57° S, 22° W | Water ice | D | 4,500 cr | · |
+| Asgard Rings | Callisto | 32° N, 140° W | Water ice | B | 15,000 cr | · |
+| Galileo Regio | Ganymede | 36° N, 138° W | Iron-nickel | A | 52,000 cr | a deep drill gets 50% |
+| Uruk Furrows | Ganymede | 1° N, 160° W | Hydrated ore | B | 16,000 cr | the belts do not reach it |
+| Pele’s Fall | Io | 19° S, 105° E | Sulfur | A | 24,000 cr | warm ground, +8 power |
+| Loki’s Shore | Io | 13° N, 51° E | Basalt | A | 30,000 cr | warm ground, +10 power |
+| Kraken Narrows | Titan | 67° N, 43° E | Liquid methane | B | 9,000 cr | · |
+| Ligeia Shore | Titan | 79° N, 112° E | Liquid methane | A | 17,000 cr | · |
+| Cairo Crack | Enceladus | 82° S, 150° W | Heavy ice | C | 20,000 cr | warm ground, +4 power, a deep drill gets 60% |
+| Damascus Crack | Enceladus | 79° S, 75° E | Heavy ice | B | 41,000 cr | warm ground, +7 power, a deep drill gets 60% |
+
+The port sells its tenants what a base lives on, a tenth over its own price: food, filters, cells, metals, machinery, electronics and drones. No other base gets any of it. Without that, nobody could live at Jupiter, where no port sells air filters.
+
+A base on a moon with weight and no air can have a **mass driver**, which throws its ore to the port without a ship. See [COMPANY.md](COMPANY.md#the-mass-driver).
+
+**What is real here.** The moons are as JPL has them: size, gravity, the speed to get away, the length of the day, how far off their planet hangs and how large it looks. So is the dose of radiation in a day out in the open. The figures for the moons of Jupiter go back to the Galileo probe. The places are real and lie where the atlas has them. The rim of de Gerlache is in the Sun 86% of the time, a rocket stage did bring up water at Cabeus in 2009, and there is ilmenite in the sand of Tranquillity. Pele and Loki are volcanoes, and the cracks of Enceladus do blow out its sea. The phase of our Moon is the true one for the day. What is made up is how rich each paper is, what a habitat holds, the hour of the day on the other moons, and the iron under Kepler Ridge. Only our Moon has its nights one by one. On the others light and dark are averaged into what a sun field gives. Fuel is charged for the way up and not for the way down.
+
 ### Plants and resources
 
 The **Resources** page of the **Belt** board lists everything the belt is dug for, who pays most for it, and what it can become. A hold carries the same number of pods whatever is in them, so it can pay to refine first. The plants work at the berth, for a fee on every pod that goes in.
@@ -1387,7 +1525,7 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Water ice | Frozen water. Drink it, breathe it or burn it. | Ceres, Pallas, and dark rock that never got warm | Terminator Foundry, 210 cr |
 | Hydrated ore | Clay with water locked in the crystal. | Carbon rock, everywhere outside 2.7 AU | Terminator Foundry, 220 cr |
 | Iron-nickel | Metal as it came out of a melted world. | Psyche, metal rock, and one stony rock in three | Terminator Foundry, 340 cr |
-| Basalt | Old lava. Heavy, common and good for building. | Vesta and the pieces knocked off her | Terminator Foundry, 100 cr |
+| Basalt | Old lava. Heavy, common and good for building. | Vesta and the pieces knocked off her | Valhalla Landing, 190 cr |
 | Platinum group | Platinum, palladium and iridium, a few grams in a tonne of metal. | One metal rock in six on the long belt | Terminator Foundry, 2,500 cr |
 | Ammonia salts | Bright salts that farms turn into beans. | Carbon and dark rock, from a quarter of the way round | Phobos Yard, 175 cr |
 | Carbon tar | The black stuff comets are painted with. Plastics start here. | Dark rock | Ishtar Aerostat, 215 cr |
@@ -1397,6 +1535,9 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Nitrogen ice | Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare. | Frost rock past Neptune | Phobos Yard, 2,200 cr |
 | Tholins | Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster. | Red rock past Neptune, and old comets | Pallas Freehold, 1,100 cr |
 | First ice | Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink. | Comets, if one can be stopped | Highport, 7,200 cr |
+| Ilmenite | Black sand of iron, titanium and oxygen. Heat it, and it gives two of them back. | The seas of our Moon | Phobos Yard, 175 cr |
+| Sulfur | Yellow, soft, and it melts on a stove. With gravel in it, it is concrete that needs no water. | Io, where the volcanoes snow it | Kraken Harbour, 320 cr |
+| Liquid methane | The sea of Titan. It burns well, for whoever brings the oxygen. | Titan, by the hose | Valhalla Landing, 170 cr |
 
 The best price is before the day’s mood and the broker’s share.
 
@@ -1421,6 +1562,7 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 - **Deep ore.** The seam on the paper runs out, and a shaft goes on below it. What lies there is thin, but it does not end: 4 pods a week, 4 more with quarters and 4 more with a second drill. Platinum gives about a seventh of that. A rig without a shaft stops when the seam is gone, and starts again when you cut one.
 - A base and a tug bring in about 200 cr a week from deep hydrated ore with a shaft alone, and about 600 cr with quarters, a second drill and a dock. After a run to Mars and back that is a few thousand.
 - The drawing on the Belt board shows your rock cut open: the rig, the shaft and each room, and how far the drill has come.
+- The drill can be told more than that, and there are two better ones: [the drill desk](#the-drill-desk).
 
 #### See it from outside
 
@@ -1429,6 +1571,8 @@ Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
 A base of the company stands there too, bay by bay, with the ships that call at it. [COMPANY.md](COMPANY.md#see-it) has the rest.
+
+Ground on a moon is seen from the ground. The horizon is as near as it really is there, the planet hangs over it at its true size, and the Sun stands where the day has it. Choose **Ground**, **Sky**, **Mass driver** and the other names at the top as on a rock.
 
 ## Past Sol
 
@@ -1539,6 +1683,23 @@ The careful route took 65 days. Starting 400 days later it took 171. The median 
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run, `--only=direct,careful` for some of the captains or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports, or `--far` for those beyond the belt. That one takes longer, and `--only=titan,pluto` keeps it short.
 
+### What a drill earns
+
+`node --import tsx scripts/uncharted-company.ts --only=drills` puts one drill on a solid rock near Ceres, with a shaft, for 1,000 days. Credits a day at the prices of Occator, with heads and the rig taken off, the middle of seven saves. Selling this much presses the price, so read it as a ceiling.
+
+| | Somebody comes by every 7 days | Every 40 days |
+| --- | ---: | ---: |
+| Iron-nickel, left alone | 187 | 90 |
+| Hard, and the right head for the ground | 308 | 86 |
+| Hammer rig, hard, the right head | 394 | 85 |
+| Coil rig under the bed, steady | 307 | 169 |
+| Coil rig under the bed, hard | 480 | 169 |
+| Ice, left alone | 76 | 36 |
+| Hard, and the right head for the ground | 115 | 32 |
+| Coil rig under the bed, steady | 198 | 54 |
+
+One Mule brings 306 cr a day on the best plain line there is, between Highport and the Moon, and 80 cr when she is hired out. So a good drill is worth a ship, as long as somebody empties it, and pushing one that nobody visits earns nothing.
+
 ## Where to edit
 
 Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
@@ -1596,12 +1757,17 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The Belt view | `belt-chart.ts` has the orbits, `src/engine/uncharted/belt-view.ts` draws them, `BeltView.tsx`, `BeltDial.tsx` and `Scouting.tsx` are the keys and cards, and `ReachPods` in `StationPods.tsx` is the ring at the buoys |
 | The prospecting desk | `prospect-desk.ts` says what Pip and the keys do, `ProspectDesk.tsx` shows it, `src/engine/uncharted/prospect-view.ts` draws it with `vein-model.ts` and `landers.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
+| Ground on a moon | `src/lib/uncharted/moons.ts` has what is true of each moon, `moon-sites.ts` the papers, `moon-works.ts` what the one does to the other, `moon-office.ts` who lets it, `moon-words.ts` what they say, `moon-store.ts` what a port sells its tenants, `mass-driver.ts` the driver, `moon-guide.ts` the tables above |
+| A moon base in the main view | `moon-ground.ts` is the lie of the land, `moon-look.ts` its sky and colours, `moon-site-look.ts` what stands there. `src/engine/uncharted/moon-view.ts`, `moon-soil.ts`, `moon-plants.ts` and `moon-works.ts` draw it, and `MoonVisit.tsx` puts it on the page |
 | A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts`, `rock-ground.ts` and `rock-works.ts` draw it |
 | Pip’s next step in port, aboard and ashore, outside the story | `port-step.ts` |
 | The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
+| Drills: orders, heads, rigs and what goes wrong | `drill-run.ts` has the tables and digs pod by pod. `drill.ts` has what a captain can tell one, its prices, and the cards with two answers |
+| The layers under a claim, the pockets, and what lies under the bed | `drill-ground.ts`, all from the id of the site and the save, so nothing of it is saved |
+| The drill desk | `drill-look.ts` for its words and what the picture needs, `DrillDesk.tsx` with `drill-desk.css` shows it, `src/engine/uncharted/drill-view.ts` draws it with `drill-ground-model.ts` and `drill-rigs.ts` |
 | The story's chapters and orders | `story-script.ts` |
 | The company in the main view | `company-look.ts` tells it, `company-craft.ts`, `base-works.ts` and `port-hands.ts` in `src/engine/uncharted` draw it. More in [COMPANY.md](COMPANY.md#how-it-is-built) |
 | The chart past the last planet, the sky, the stars and their cards | See [Past Sol](STAR-VIEW.md#where-to-edit) |

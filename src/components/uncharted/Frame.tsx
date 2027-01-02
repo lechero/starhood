@@ -36,11 +36,15 @@ import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/unc
 import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
+import { captainPays } from '~/lib/uncharted/fuel-market';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { groundTip, townFor } from '~/lib/uncharted/moon-office';
+import { groundRead } from './MoonParts';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
 import { Jumpers } from './Jumpers';
+import { TankerRaid } from './TankerConvoy';
 import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
@@ -52,6 +56,8 @@ import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-lo
 import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
+import { leading, ledHulls } from '~/lib/uncharted/convoy-lead';
+import { raidAsked } from '~/lib/uncharted/tanker-convoy';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, type Game, type LookKind, type TownId } from '~/lib/uncharted/types';
@@ -101,14 +107,17 @@ import { PortWork } from './Earnings';
 import { ShuttleRuns, aheadName, useOutlook } from './ShuttleRuns';
 import { Moments } from './Moments';
 import { ProspectDesk } from './ProspectDesk';
+import { DrillDesk } from './DrillDesk';
 import { EngineeringDesk, HumPage } from './EngineeringDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
+import { drillCalls, hasDrill } from '~/lib/uncharted/drill';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { BeltView } from './BeltView';
 import { StarView } from './StarView';
 import { farStops } from '~/lib/uncharted/star-cards';
 import { AU_KM } from '~/lib/astro/constants';
 import { RockVisit } from './RockVisit';
+import { MoonVisit } from './MoonVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
 import type { WayTab } from './way-tabs';
@@ -146,7 +155,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().watch(undefined);
     ui().setSaid('');
-    const door = place && (isStationDoor(place) || towns[here].places.includes(place)) ? place : undefined;
+    const door = place && (isStationDoor(place) || townFor(game(), here).places.includes(place)) ? place : undefined;
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
@@ -180,7 +189,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const here = town();
     if (!order.go) return 'Hint';
     if (!here || (order.at && order.at !== here)) return 'Where';
-    return order.go !== 'town' && towns[here].places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
+    return order.go !== 'town' && townFor(game(), here).places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
   }
   const where = () => {
     const g = game();
@@ -414,6 +423,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (company) return { label: company.label === 'Answer them' ? company.label : boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openStep(ui(), game(), company) };
     const offer = own && offerTip(g, offerRead());
     if (offer) return { label: boardFaces[offer.page].name, title: offer.label, hint: offer.text, run: () => openAt(ui(), offer.page, offer.about) };
+    const ground = own && groundRead() !== here && groundTip(g);
+    if (ground) return { label: placeName(towns[here], 'claims'), title: 'Go ashore to the ground office', hint: ground, run: () => ashore('claims') };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
@@ -845,7 +856,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </aside>
           )}
         </Show>
-        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && jointJob(game())}>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && leading(game())}>
+          {convoy => (
+            <aside class="uc-screen" aria-label="Our convoy in formation">
+              <Icon name="convoy" size={22} />
+              <div><strong>We lead {convoy().name}</strong>
+                <span>{convoy().ships.length} ships behind us, to {towns[convoy().lane!.to as TownId].name}</span>
+              </div>
+            </aside>
+          )}
+        </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && !leading(game()) && jointJob(game())}>
           {job => (
             <aside class="uc-screen" aria-label="Partners in formation">
               <Icon name="convoy" size={22} />
@@ -895,7 +916,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>}>
           {port => (
             <StationPods
-              town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
+              town={townFor(game(), port())} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
               waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply(), portStation()?.key)}
               guests={portStation() ? guestsAt(game(), portStation()!.key).map(g => g.visitor) : []}
               open={props.deck.fan.open() && !ring()}
@@ -913,7 +934,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             belt: along(isBeltPlace, game(), props.deck, now()) || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length,
           }}
           port={berth() ? {
-            town: towns[berth() as TownId], station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
+            town: townFor(game(), berth() as TownId), station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
             guests: portStation() ? guestsAt(game(), portStation()!.key) : [],
           } : undefined}
           turn={props.ui.setRing}
@@ -995,7 +1016,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       props.deck.play((state) => state);
       then();
     };
-    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
+    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(town() ? captainPays(game(), town()!) : 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
     const { to, gentler: slow } = dry() ?? {};
     const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg, 'up') + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
     const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.deck.destinations()) };
@@ -1071,7 +1092,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         props.ui.setSaid('');
         props.ui.setPlace(event.key === '7' ? 'office' : 'lounge');
       } else if (here && /^[1-6]$/.test(event.key)) {
-        const door = towns[here].places[Number(event.key) - 1];
+        const door = townFor(game(), here).places[Number(event.key) - 1];
         if (door) {
           event.preventDefault();
           event.stopPropagation();
@@ -1164,7 +1185,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       pods: usedPods(game()),
       cargo: game().hold.map(({ goods, pods }) => ({ goods, pods })),
       // The intercept chart positions and names the two escorts itself.
-      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? partnerHulls(game()) : undefined,
+      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? (ledHulls(game()) ?? partnerHulls(game())) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
@@ -1207,7 +1228,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
   // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
   const storyPage = createMemo(() => {
-    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch()) return;
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.drill() || aft() || props.ui.watching() || props.ui.dispatch()) return;
     const page = unread(game());
     // Nor does one stand in front of the way out, or of the way in.
     if (page && !quiet(game(), props.deck.status().phase)) return;
@@ -1215,7 +1236,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   });
   // The engineer comes forward with a part of the tale when it is new, and after a page of the story, never on top of it.
   const humPage = createMemo(() => {
-    if (storyPage() || unread(game()) || bridge() || game().meeting || hunted(game()) || game().signal || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch() || props.ui.ashore() || props.deck.preview()) return;
+    if (storyPage() || unread(game()) || bridge() || game().meeting || hunted(game()) || game().signal || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.drill() || aft() || props.ui.watching() || props.ui.dispatch() || props.ui.ashore() || props.deck.preview()) return;
     const card = humNews(game());
     return card && quiet(game(), props.deck.status().phase) ? card : undefined;
   });
@@ -1273,6 +1294,27 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
 
+  // Somebody is alongside a convoy of ours, somewhere else. The clock waits for the answer, or for her to say that it can wait.
+  const [putOff, setPutOff] = createSignal('');
+  const raided = createMemo(() => {
+    const raid = raidAsked(game())?.raid;
+    return !raid || raid.id === putOff() || props.ui.board() === 'lines' || storyPage() || humPage() || unread(game()) || game().meeting || hunted(game()) || game().signal || props.ui.skip() || props.ui.paid() || !quiet(game(), props.deck.status().phase) ? undefined : raid.id;
+  });
+  let heldForRaid = false;
+  createEffect(
+    () => raided(),
+    (id) => {
+      if (id) {
+        if (props.deck.session().ship.clock.paused) return;
+        heldForRaid = true;
+        props.deck.pause(true);
+      } else if (heldForRaid) {
+        heldForRaid = false;
+        props.deck.pause(false);
+      }
+    },
+  );
+
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
@@ -1286,6 +1328,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && deskRocks(game()).some((find) => find.id === id) ? id : undefined;
   });
   createEffect(() => !!props.ui.prospect() && !prospected(), (gone) => { if (gone) props.ui.setProspect(undefined); });
+  /** The claim on the drill desk. Its crew hears us wherever we are. */
+  const drilled = createMemo(() => {
+    const id = props.ui.drill();
+    return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && hasDrill(game(), game().deeds.find((deed) => deed.site === id)) ? id : undefined;
+  });
+  createEffect(() => !!props.ui.drill() && !drilled(), (gone) => { if (gone) props.ui.setDrill(undefined); });
   const outlook = useOutlook(props);
   /** Work is found at a port or beside another ship, and can be booked on the way to one. */
   const work = createMemo(() => !!town() || !!runsOf(game()).length || !!game().plan?.length || !!alongside(props.deck, false) || !!outlook.ahead() || props.ui.board() === 'earn');
@@ -1299,7 +1347,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** What waits for an answer on each page of the company. */
   const calls = createMemo((): Partial<Record<PageId, number>> => {
     const list = pressing(companyCalls(game())), of = (kind: string) => list.filter((call) => call.kind === kind).length;
-    return { company: list.length, lines: of('ship'), bases: of('base'), powers: of('power') };
+    return { company: list.length, lines: of('ship'), bases: of('base'), powers: of('power'), belt: drillCalls(game()).filter((call) => call.kind === 'stuck').length || undefined };
   });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
@@ -1328,6 +1376,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
+      <MoonVisit deck={props.deck} ui={props.ui} />
       <BeltView deck={props.deck} ui={props.ui} />
       <StarView deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
@@ -1337,6 +1386,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           props.ui.setAim(rock);
         }} />
       }</Show>
+      <Show when={drilled()}>{(id) => <DrillDesk deck={props.deck} ui={props.ui} id={id()} />}</Show>
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={aft()}><EngineeringDesk deck={props.deck} ui={props.ui} /></Show>
@@ -1414,6 +1464,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <Show when={!!game().meeting?.site}>
         <Jumpers game={game()} answer={answerRaider} />
+      </Show>
+
+      <Show when={raided()}>
+        <TankerRaid game={game()} answer={(move) => { act(move); props.deck.tell(last()); }} later={() => setPutOff(raidAsked(game())?.raid?.id ?? '')} />
       </Show>
 
       <Show when={props.ui.restarting()}>

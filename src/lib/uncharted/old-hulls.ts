@@ -386,6 +386,8 @@ export interface OldShip {
   /** What she was refitted with, and the order for what comes next. */
   fit?: Fit;
   refit?: Refit;
+  /** Her frames are titanium: she came off a slip of ours that way. */
+  light?: boolean;
 }
 
 /** What she is made into, in a sentence: a freighter, an excursion liner. */

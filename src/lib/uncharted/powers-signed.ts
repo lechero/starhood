@@ -1,4 +1,5 @@
 import { enter, enterFor, tell } from './company-books';
+import { supplied } from './fuel-supply';
 import { Called, powers } from './powers';
 import { fed, mark, powersOf, withPowers } from './powers-standing';
 import type { Contract, Ended } from './powers-types';
@@ -30,7 +31,7 @@ function finish(game: Game, c: Contract, t: number, ship?: string): Game {
   next = ship ? enterFor(next, ship, 'contracts', c.prize, t) : enter(next, 'contracts', c.prize, t);
   next = mark(next, c.of, DONE, 'We kept a contract: ' + c.title, t);
   for (const friend of powers[c.of].friends) next = mark(next, friend, FRIEND, 'We kept our word to ' + powers[c.of].called, t, 'friend/' + c.of);
-  return tell(next, c.title + ': done. ' + Called(c.of) + ' paid ' + cr(c.prize) + '.', t, 'power/' + c.of);
+  return tell(next, c.title + ': done. ' + Called(c.of) + (c.forPrint ? ' keeps the money, and we get the drawings.' : ' paid ' + cr(c.prize) + '.'), t, 'power/' + c.of);
 }
 
 // ── Doing it ───────────────────────────────────────────────────────────
@@ -48,7 +49,8 @@ export function count(game: Game, c: Contract | undefined, n: number, t: number,
   next = withPowers(next, { signed: powersOf(next).signed.map((o) => (o.id === c.id ? now : o)) });
   return now.done >= now.want ? finish(next, now, t, ship) : next;
 }
-export const brought = (game: Game, town: TownId, goods: GoodsId, pods: number, t: number, ship?: string): Game =>
+export const brought = (before: Game, town: TownId, goods: GoodsId, pods: number, t: number, ship?: string): Game => broughtTo(supplied(before, town, goods, pods), town, goods, pods, t, ship);
+const broughtTo = (game: Game, town: TownId, goods: GoodsId, pods: number, t: number, ship?: string): Game =>
   (game.powers?.signed.length ? count(game, open(game, 'supply', town, goods), pods, t, ship) : game);
 export const gotOff = (game: Game, town: TownId, n: number, t: number, ship?: string): Game =>
   (game.powers?.signed.length ? count(game, open(game, 'people', town), n, t, ship) : game);

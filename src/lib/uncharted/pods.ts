@@ -48,6 +48,13 @@ export const usualPod: Record<GoodsId, PodSize> = {
   nitrogen: 4,
   tholin: 2,
   'comet-ice': 1,
+  ilmenite: 4,
+  sulfur: 4,
+  methane: 2,
+  oxygen: 2,
+  'reactor-fuel': 1,
+  titanium: 2,
+  silicon: 1,
 };
 
 /** One place in her racks. Bay 0 is the aftermost. Side 1 is port. An outer seat stands outboard of the first rows. */

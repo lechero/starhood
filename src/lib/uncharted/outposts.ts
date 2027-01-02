@@ -1,13 +1,16 @@
 import { tollFor } from '../world/encounters';
-import { leftIn, rockUnder, siteOf, type Grade, type Site } from './claims';
+import { bedUnder, leftIn, officeHere, rockUnder, siteOf, type Grade, type Site } from './claims';
 import { freePods, goodsNames, listPrice, stow, wantsHere } from './goods';
 import { loadHours } from './jobs';
 import { book, note, pay } from './money';
+import { footing, liftCost, tugOn } from './moon-works';
 import { abroad } from './raider-crews';
 import { deepShare, homeIds, nearName, regions, rockOf } from './rocks';
+import { underOre } from './drill-ground';
+import { bore, cutNow, sideOf, type Works } from './drill-run';
 import { cutting, hasRoom, QUARTERS_RATE, rooms, SPOIL, VAULT } from './rooms';
 import { towns, townOn } from './towns';
-import { cr, daysOf, did, no, roll, dayOf, DAY, HOUR, type Deed, type Did, type Game, type Jump, type Outpost, type OutpostWork, type RoomId } from './types';
+import { cr, daysOf, did, no, roll, dayOf, DAY, HOUR, type Deed, type Did, type Game, type GoodsId, type Jump, type Outpost, type OutpostWork, type RoomId } from './types';
 import { spoken } from './readings';
 
 // An outpost on a claim, and the jumpers who come for what it digs.
@@ -60,20 +63,34 @@ export const bunkerOf = (o: Pick<Outpost, 'works'>) => (o.works.includes('bunker
 export const worldName = (s: Site) => nearName(s.near);
 const deedOf = (game: Game, id: string) => game.deeds.find((d) => d.site === id);
 /** What the ground holds in store and digs in a day, with the rooms cut under it counted. */
-export const storeOf = (deed: Deed) => (deed.outpost ? bunkerOf(deed.outpost) + (hasRoom(deed, 'vault') ? VAULT : 0) : 0);
-export const paceOf = (deed: Deed) => (deed.outpost ? rateOf(deed.outpost) + (hasRoom(deed, 'quarters') ? QUARTERS_RATE : 0) : 0);
+export const storeOf = (deed: Deed) => (deed.outpost ? bunkerOf(deed.outpost) + (hasRoom(deed, 'vault') ? VAULT : 0) + (deed.outpost.drill?.room ?? 0) : 0);
+export const paceOf = (deed: Deed) => (deed.outpost ? (rateOf(deed.outpost) + (hasRoom(deed, 'quarters') ? QUARTERS_RATE : 0)) * footing(deed) : 0);
 /** Whether the ore comes from deep down by now: the seam is dug out, and a shaft goes on. */
 export const isDeep = (game: Pick<Game, 'seed'>, deed: Deed) => hasRoom(deed, 'shaft') && leftIn(game, deed) <= 0;
+/** Hands at work on slow ore: each drill, and the people who live there. */
+const hands = (deed: Deed) => (deed.outpost ? rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0) : 0);
 /** Pods a week from deep ore. */
-export const deepPace = (deed: Deed) =>
-  (deed.outpost ? (rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0)) * DEEP_RATE : 0) * deepShare(deed.site, siteOf(deed.site)?.ore);
+export const deepPace = (deed: Deed) => hands(deed) * DEEP_RATE * deepShare(deed.site, siteOf(deed.site)?.ore);
+/** Pods a week from under the bed, which only a coil rig goes through. */
+export function underPace(deed: Deed) {
+  const ore = siteOf(deed.site)?.ore;
+  return ore && deed.outpost?.drill?.rig === 'coil' ? hands(deed) * DEEP_RATE * deepShare(deed.site, underOre(deed.site, ore)) : 0;
+}
+/** What a drill has to work with here, before anybody tells it how. */
+export const worksOf = (deed: Deed): Works => ({ store: storeOf(deed), seam: paceOf(deed), deep: hasRoom(deed, 'shaft') ? deepPace(deed) / 7 : 0, under: underPace(deed) / 7 });
+/** Pods a day of its own ore, with what the captain told the drill counted in. A full store does not count: it is the pace once there is room. */
+const ownPace = (game: Game, deed: Deed) => {
+  const cut = cutNow(game, deed, { ...worksOf(deed), store: Infinity });
+  return cut && cut.ore === siteOf(deed.site)?.ore ? cut.rate : 0;
+};
 /** Pods a week as the ground gives them today. */
-export const weekly = (game: Game, deed: Deed) => (isDeep(game, deed) ? deepPace(deed) : leftIn(game, deed) > 0 ? paceOf(deed) * 7 : 0);
+export const weekly = (game: Game, deed: Deed) => (deed.outpost?.drill ? ownPace(game, deed) * 7 : isDeep(game, deed) ? deepPace(deed) : leftIn(game, deed) > 0 ? paceOf(deed) * 7 : 0);
+const tenth = (n: number) => Math.round(n * 10) / 10;
 /** The pace in words: by the day, or by the week once it is deep ore. */
 export function paceWords(game: Game, deed: Deed) {
-  if (!isDeep(game, deed)) return paceOf(deed) + ' pods a day';
-  const pods = deepPace(deed);
-  return pods >= 1 ? Math.round(pods * 10) / 10 + ' pods a week' : 'a pod in ' + daysOf(Math.round(7 / pods));
+  const pods = weekly(game, deed);
+  if (!isDeep(game, deed)) return (deed.outpost?.drill && leftIn(game, deed) > 0 ? tenth(pods / 7) : paceOf(deed)) + ' pods a day';
+  return pods >= 1 || !pods ? tenth(pods) + ' pods a week' : 'a pod in ' + daysOf(Math.round(7 / pods));
 }
 const faster = (game: Game, deed: Deed, then: Deed) => 'Deep ore comes up at ' + paceWords(game, then) + ', from ' + paceWords(game, deed) + '.';
 /** What a room does for this rock: on deep ore the miners of the quarters dig by the week. */
@@ -81,6 +98,8 @@ export const roomDoes = (game: Game, deed: Deed, id: RoomId) => (id === 'quarter
   ? 'Miners live in, on shares. ' + faster(game, deed, { ...deed, base: { rooms: [{ id, since: 0, ready: 0 }, ...deed.base!.rooms], cut: deed.base!.cut + 1 } }) : rooms[id].does);
 /** What a work does for this site, with the same care for deep ore, and for the miners who dig there already. */
 export function workDoes(game: Game, deed: Deed, work: OutpostWork) {
+  const tug = work === 'tug' && tugOn(deed.site);
+  if (tug) return 'Sells ' + tugLoad(deed) + ' pods a week at ' + marketOf(siteOf(deed.site)!).name + (hasRoom(deed, 'dock') ? '' : ', ' + 2 * tugLoad(deed) + ' with a dock') + ', and keeps ' + (tug.keeps < 0.19 ? 'a sixth' : tug.keeps < 0.3 ? 'a fifth' : 'two fifths: it is a long way up') + '. You are paid at your next berth, wherever that is.';
   if (work !== 'drill' || !deed.outpost || deed.outpost.works.includes(work)) return works[work].does;
   const then = { ...deed, outpost: { ...deed.outpost, works: [...deed.outpost.works, work] } };
   return isDeep(game, deed) ? faster(game, deed, then) : 'Digs ' + paceOf(then) + ' pods a day in place of ' + paceOf(deed) + '.';
@@ -95,7 +114,7 @@ const reopened = (deed: Deed, t: number): Outpost => {
   return o.pods >= storeOf(deed) ? { ...o, at: Math.max(o.at, t) } : o;
 };
 /** The claims office she stands in, or none. */
-const office = (game: Game) => (game.call && towns[game.call.town].cabinet ? game.call.town : undefined);
+const office = (game: Game) => officeHere(game);
 
 /** Why no builders can be sent for a deed from here, or nothing. */
 function officeHold(game: Game, deed: Deed, what: string) {
@@ -141,7 +160,7 @@ export function workHold(game: Game, id: string, work: OutpostWork) {
   if (work === 'tug' && tugless(s)) return 'No tug flies out to ' + worldName(s) + '. Carry the ore in yourself.';
   if (work === 'tug' && !tugPrice(s)) return 'Nobody at ' + marketOf(s).name + ' buys ' + goodsNames[s.ore].toLowerCase() + '.';
   // With the seam dug out and no shaft below it there is nothing for her to carry.
-  if (work === 'tug' && !weekly(game, deed) && deed.outpost.pods < TUG_LOAD) return s.name + ' is worked out.' + (rockUnder(deed)?.solid ? ' Cut a shaft first: it reaches deep ore.' : '');
+  if (work === 'tug' && !weekly(game, deed) && deed.outpost.pods < TUG_LOAD) return s.name + ' is worked out.' + (bedUnder(deed)?.solid ? ' Cut a shaft first: it reaches deep ore.' : '');
 }
 /** Add a second drill, a bigger bunker or a beacon. What is in the bunker stays there. */
 export function addWork(game: Game, id: string, work: OutpostWork): Did {
@@ -184,8 +203,8 @@ export const marketOf = (s: Site) => townOn(s.near) ?? towns.occator;
 /** No tug works out on the long belt, weeks from any port. */
 const tugless = (s: Site) => !townOn(s.near);
 /** What her captain gets for a pod, or nothing where nobody buys it. */
-export const tugPrice = (s: Site) => (!tugless(s) && wantsHere(marketOf(s).id, s.ore) ? (listPrice(marketOf(s).id, s.ore) ?? 0) * (1 - TUG_KEEPS) : 0);
-export const tugLoad = (deed: Deed) => (hasRoom(deed, 'dock') ? TUG_LOAD_DOCKED : TUG_LOAD);
+export const tugPrice = (s: Site) => (!tugless(s) && wantsHere(marketOf(s).id, s.ore) ? (listPrice(marketOf(s).id, s.ore) ?? 0) * (1 - (tugOn(s.id)?.keeps ?? TUG_KEEPS)) : 0);
+export const tugLoad = (deed: Deed) => (hasRoom(deed, 'dock') ? TUG_LOAD_DOCKED : TUG_LOAD) * (tugOn(deed.site)?.load ?? 1);
 /** Credits a week from a tug, as the ground gives today. */
 export const tugWeek = (game: Game, deed: Deed) =>
   deed.outpost?.tug && !deed.outpost.tug.rest ? Math.round(Math.min(tugLoad(deed), weekly(game, deed)) * tugPrice(siteOf(deed.site)!)) : 0;
@@ -263,6 +282,8 @@ function openRoom(game: Game, deed: Deed, t: number): Deed {
 function drillTo(game: Game, deed: Deed, t: number): Deed {
   const o = deed.outpost;
   if (!o || t <= o.at) return deed;
+  // Somebody has had a word with it: then it is reckoned pod by pod.
+  if (o.drill) return bore(game, deed, t, worksOf);
   if (leftIn(game, deed) <= 0) return deepTo(deed, t);
   const cap = Math.min(storeOf(deed) - o.pods, leftIn(game, deed));
   // A full bunker or empty ground: the drill is stopped (see `reopened`).
@@ -316,10 +337,10 @@ export function collectHold(game: Game, id: string) {
   if (!deed.outpost) return 'No outpost stands on ' + s.name + '.';
   if (!game.inPort || game.world !== s.near) return 'She must lie at ' + worldName(s) + ' to bring it up.';
   if (game.meeting?.site === id) return game.meeting.raider + ' is at the bunker. Answer her first.';
-  if (deed.outpost.pods < 1) return 'The bunker at ' + s.name + ' is empty.';
+  if (deed.outpost.pods < 1 && sideOf(deed) < 1) return 'The bunker at ' + s.name + ' is empty.';
   if (freePods(game) < 1) return 'The hold is full.';
 }
-/** Bring up what the bunker holds, as far as the hold has room. The pods are hers, at no cost. */
+/** Bring up what the bunker holds, as far as the hold has room. The pods are hers, and cost nothing but the fuel it takes to lift them off a moon. */
 export function collect(game: Game, id: string): Did {
   const settled = settleOutposts(game);
   const hold = collectHold(settled, id);
@@ -327,19 +348,34 @@ export function collect(game: Game, id: string): Did {
   const s = siteOf(id)!;
   const deed = deedOf(settled, id)!;
   const o = deed.outpost!;
-  const pods = Math.min(o.pods, freePods(settled));
-  const whole = loadHours(settled, { pods, heads: 0 });
+  // What lies in the rack beside it is worth more, so it comes up first.
+  let hold_ = settled.hold, more = 0;
+  const side = { ...o.side }, besides: string[] = [];
+  for (const goods of Object.keys(side) as GoodsId[]) {
+    const up = Math.min(side[goods]!, freePods(settled) - more);
+    if (up < 1) continue;
+    side[goods]! -= up;
+    if (!side[goods]) delete side[goods];
+    hold_ = stow(hold_, goods, up);
+    more += up;
+    besides.push(up + ' of ' + goodsNames[goods].toLowerCase());
+  }
+  const pods = Math.min(o.pods, freePods(settled) - more);
+  if (pods) hold_ = stow(hold_, s.ore, pods);
+  const whole = loadHours(settled, { pods: pods + more, heads: 0 });
   const hours = hasRoom(deed, 'dock') ? Math.max(0.1, Math.round(whole * 2.5) / 10) : whole;
+  const fuel = liftCost(id, pods + more), paid = fuel ? pay(settled, 'Fuel', 'Fuel to lift ore off ' + s.name, fuel) : did(settled);
+  if ('no' in paid) return paid;
   const next: Game = {
-    ...put(settled, { ...deed, outpost: { ...reopened(deed, settled.at), pods: o.pods - pods } }),
-    hold: stow(settled.hold, s.ore, pods),
+    ...put(paid.game, { ...deed, outpost: { ...(pods ? reopened(deed, settled.at) : o), pods: o.pods - pods, ...(o.side ? { side: Object.keys(side).length ? side : undefined } : {}) } }),
+    hold: hold_,
     busy: { until: Math.max(settled.busy?.until ?? 0, settled.at) + hours * HOUR, what: 'Bringing ore up from ' + s.name },
-    tally: { ...settled.tally, dug: settled.tally.dug + pods },
+    tally: { ...settled.tally, dug: settled.tally.dug + pods + more },
   };
   const stay = o.pods - pods;
   return did(
     next,
-    pods + ' pods of ' + goodsNames[s.ore].toLowerCase() + ' come up from the bunker at ' + s.name + '. It takes ' + spoken(hours * HOUR) + '.' +
+    (pods || !more ? pods + ' pods of ' + goodsNames[s.ore].toLowerCase() + (more ? ' and ' + besides.join(', ') : '') : besides.join(', ').replace(' of ', ' pods of ')) + ' come up from the bunker at ' + s.name + '. It takes ' + spoken(hours * HOUR) + (fuel ? ' and ' + cr(fuel) + ' of fuel' : '') + '.' +
       (stay ? ' ' + stay + ' stay behind: the hold is full.' : ''),
   );
 }
@@ -497,7 +533,7 @@ function workTo(game: Game, id: string, t: number): Game {
   for (const { id: room } of after.base?.rooms.slice(before.base?.cut ?? 0, after.base.cut) ?? [])
     next = note(next, rooms[room].name + ' open in ' + s.name + '. ' + roomDoes(game, before, room));
   if (after.state === 'empty' && before.state !== 'empty')
-    next = note(next, 'The outpost at ' + s.name + ' has dug the site out. What it dug waits in the bunker.' + (rockUnder(after)?.solid ? ' A shaft would reach deep ore.' : ''));
+    next = note(next, 'The outpost at ' + s.name + ' has dug the site out. What it dug waits in the bunker.' + (bedUnder(after)?.solid ? ' A shaft would reach deep ore.' : ''));
   if (leftIn(game, before) > 0 && isDeep(next, after)) next = note(next, 'The seam on ' + s.name + ' is dug out. The shaft goes on down to deep ore: ' + paceWords(next, after) + ', and it does not run out.');
   return next;
 }

@@ -5,15 +5,18 @@ import { crossed, leftBelt, looking, looks, refugeHold, settleLook } from './bel
 import { thereAndBack } from './legs';
 import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
+import { studied } from './fab-prints';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { cometHold, cometDue, settleComets } from './comet-watch';
 import { companyDue, settleCompany } from './company-clock';
+import { trackLead } from './convoy-lead';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { doseAt } from './deep-space';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
 import { burnerOf } from './engines';
 import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
+import { readEyes } from './fab-bench';
 import { seePrices, usedPods } from './goods';
 import { fleetNews } from './fleet-news';
 import { hailEnd, receiveHail } from './hails';
@@ -21,6 +24,7 @@ import { berthFee, mouths } from './harbour';
 import { backWords, larderDays, openLarder, storesHold, storesReach } from './larder';
 import { isFarTown } from './far-ports';
 import { book, note, OPENING_PURSE } from './money';
+import { drillNews } from './drill';
 import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
 import { dronesHome, dronesOut, settleDrones } from './soundings';
@@ -414,8 +418,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     }
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
-  next = settleEngineering(game, fleetNews(finishWork(next), game.at), dt);
-  next = trackConvoy(next, facts);
+  next = settleEngineering(game, fleetNews(studied(finishWork(next)), game.at), dt);
+  next = trackLead(trackConvoy(next, facts), facts);
   if (left) next = leftBerth(castOff(leftBelt(next, game.world), mooredAt(game)));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);
@@ -427,10 +431,10 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleShuttle(next);
   next = settleLook(settleDrones(settleErrands(settleDigs(next))));
   // The company first: it reckons its own bunkers, ship by ship and day by day.
-  next = settleCompany(next);
+  next = readEyes(settleCompany(next));
   next = settleComets(next, game.at);
   // Outposts dig while she is away, and jumpers come for what they dug.
-  if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
+  if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = drillNews(settleOutposts(next));
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);

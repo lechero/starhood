@@ -4,7 +4,7 @@ import { siteOf } from './claims';
 import { enter, lineOf, tell } from './company-books';
 import { BEST, type Line, type Stop } from './company-types';
 import { isLiner } from './passengers';
-import { aboard, canFly, firstStop, freeShips, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
+import { aboard, canFly, firstStop, freeShips, leaveConvoy, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
 import { book, note, pay } from './money';
 import { hullClasses, working, type OldShip } from './old-hulls';
 import { goodsNames, storePrice, wantsHere } from './goods';
@@ -15,10 +15,14 @@ import { powerCalls } from './powers-views';
 import { goodsIn, hasRoom, kitPods, rooms, RIG } from './rooms';
 import { magpie } from './ship';
 import { towns } from './towns';
-import { cr, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
+import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 import { isRock } from './rocks';
+import { suppliesOf } from './fuel-supply';
+import { tanksWorth } from './fuel-tanks';
+import { convoyOf, convoysOf, raidWords } from './tanker-convoy';
 import { gangAsks } from './comet-watch';
 import { starCalls } from './star-work';
+import { callsLine, drillCalls } from './drill';
 
 // The company: a name, an account, and the orders a captain gives it from
 // anywhere. What its ships and bases do with them is in `lines.ts` and
@@ -47,7 +51,7 @@ export function worth(game: Game) {
   const ground = game.deeds.reduce((n, d) => n + d.price * (d.state === 'empty' && !d.base ? 0 : 1) + (d.outpost ? (isRock(d.site) ? 250 * kitPods(RIG) : outpostPrice(siteOf(d.site)!)) : 0) +
     (d.base?.rooms ?? []).slice(0, d.base?.cut ?? 0).reduce((m, r) => m + 250 * kitPods(rooms[r.id].kit), 0) + bayWorth(d) + storeWorth(d), 0);
   const cargo = (game.company?.lines ?? []).reduce((n, l) => n + l.cargo.reduce((m, c) => m + c.pods * storePrice(c.goods), 0), 0);
-  return Math.round(game.purse + (game.company?.account ?? 0) + ships + ground + cargo);
+  return Math.round(game.purse + (game.company?.account ?? 0) + ships + ground + cargo + tanksWorth(game));
 }
 export function rankOf(game: Game) {
   const has = worth(game);
@@ -136,13 +140,18 @@ export function startLine(game: Game, id: string, stops: Stop[]): Did {
 /** A base a line calls at keeps its ore in store from then on, and no longer in the bunker. */
 export const opensStores = (game: Game, stops: Stop[]): Game => ({ ...game, deeds: game.deeds.map((d) => (!d.gallery && hasRoom(d, 'shaft') && stops.some((s) => s.at === d.site) ? { ...d, gallery: { bays: [], store: {} } } : d)) });
 const change = (game: Game, id: string, to: (line: Line, ship: OldShip) => Line): Game => ({ ...game, company: { ...game.company!, lines: game.company!.lines.map((l) => (l.ship === id ? to(l, shipOf(game, id)!) : l)) } });
+/** A ship, and those that fly with her. */
+const flock = (game: Game, id: string) => convoyOf(game, id)?.ships.filter((s) => lineOf(game, s)) ?? [id];
 /** New stops for a ship under way. She finishes the leg she is on, sells what she can there, and begins the new loop. */
 export function changeStops(game: Game, id: string, stops: Stop[]): Did {
   const line = lineOf(game, id), hold = line ? stopsHold(game, stops, shipOf(game, id)) : 'She flies no line.';
   if (hold) return no(hold);
-  const at = stops.findIndex((s) => s.at === line!.to);
-  const next = keepOrder(opensStores(change(game, id, (l) => ({ ...l, stops, next: at, rest: undefined })), stops), id);
-  return did(line!.laid ? sail(next, id, line!.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, shipOf(game, id)!.name + ' has new orders.');
+  // A convoy flies one loop, so all of it has the new orders.
+  let next = game;
+  const crew = flock(game, id);
+  for (const ship of crew) next = keepOrder(opensStores(change(next, ship, (l) => ({ ...l, stops, next: stops.findIndex((s) => s.at === l.to), rest: undefined, muster: undefined })), stops), ship);
+  for (const ship of crew) if (lineOf(game, ship)!.laid) next = sail(next, ship, lineOf(game, ship)!.to, game.at, yardDays(shipOf(game, ship)!, game.at));
+  return did(next, shipOf(game, id)!.name + (crew.length > 1 ? ' and her convoy have' : ' has') + ' new orders.');
 }
 export function escortLine(game: Game, id: string, escort: boolean): Did {
   return lineOf(game, id) ? did(change(game, id, (l) => ({ ...l, escort: escort || undefined })), escort ? 'A cutter joins her at the next stop.' : 'The cutter goes home at the next stop.') : no('She flies no line.');
@@ -151,11 +160,16 @@ export function escortLine(game: Game, id: string, escort: boolean): Did {
 export function restLine(game: Game, id: string, rest: boolean): Did {
   const line = lineOf(game, id);
   if (!line) return no('She flies no line.');
-  const next = change(game, id, (l) => ({ ...l, rest: rest || undefined }));
-  return did(!rest && line.laid ? sail(next, id, line.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
+  const crew = flock(game, id);
+  let next = game;
+  for (const ship of crew) next = change(next, ship, (l) => ({ ...l, rest: rest || undefined }));
+  if (!rest) for (const ship of crew) { const l = lineOf(next, ship)!; if (l.laid && !l.muster) next = sail(next, ship, l.to, game.at, yardDays(shipOf(game, ship)!, game.at)); }
+  if (crew.length > 1) return did(next, rest ? 'They wait at ' + placeName(game, line.to) + ' when they get there.' : 'They are under way again.');
+  return did(next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
 }
 /** Take her off her line. She is hired out from then on, and what she carried is sold for half. */
-export function endLine(game: Game, id: string): Did {
+export function endLine(whole: Game, id: string): Did {
+  const game = leaveConvoy(whole, id, true);
   const line = lineOf(game, id), ship = shipOf(game, id);
   if (!line || !ship) return no('She flies no line.');
   const back = Math.round(line.cargo.reduce((n, c) => n + c.pods * storePrice(c.goods), 0) / 2);
@@ -186,7 +200,7 @@ export interface Alert {
   id: string;
   /** What to open for it. */
   about?: string;
-  kind: 'money' | 'ship' | 'base' | 'power' | 'comet' | 'star';
+  kind: 'money' | 'ship' | 'base' | 'power' | 'comet' | 'star' | 'fuel';
   text: string;
 }
 /** Credits a day below which a ship had better fly something else. */
@@ -207,45 +221,53 @@ export function alerts(game: Game): Alert[] {
     if (short?.length) list.push({ id: 'short/' + deed.site, about: deed.site, kind: 'base', text: name + ' is short of ' + short.map((w) => shortWords[w]).join(' and ') + '.' });
     if (!served.has(deed.site) && needs(game, deed).length) list.push({ id: 'unserved/' + deed.site, about: deed.site, kind: 'base', text: 'No ship of ours calls at ' + name + (wait && kitPods(lacking(deed)) ? ', and the ' + bays[wait.id].name.toLowerCase() + ' waits for parts.' : ', and it runs on what is in store.') });
   }
+  for (const call of drillCalls(game)) if (call.kind === 'stuck') list.push({ id: 'drill/' + call.site, about: 'drill/' + call.site, kind: 'base', text: callsLine([call])! });
   const makers = (goods: GoodsId, but: Deed) => game.deeds.filter((d) => d !== but && d.gallery && (inStore(d.gallery, goods) >= 20 || flows(game, d).some((f) => f.goods === goods && f.in > f.out)));
   /** Who has what a base waits for, when no ship brings it. */
-  const has = (goods: GoodsId, ours: Deed[]) => {
-    const from = sourcesOf(goods).slice(0, 2).map((f) => towns[f.town].name);
+  const has = (goods: GoodsId, ours: Deed[], base: string) => {
+    const from = sourcesOf(goods, base).slice(0, 2).map((f) => towns[f.town].name);
     return ours.length ? baseName(ours[0]) + ' has it, and no ship calls at both.' : from.length ? from.join(' and ') + (from.length > 1 ? ' sell' : ' sells') + ' it, and no ship on this line calls there.' : 'Nobody sells it, and no base of ours has it.';
   };
   // A bay that waits for something none of her ports has.
   for (const deed of game.deeds) for (const goods of goodsIn(lacking(deed))) {
-    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), from = sourcesOf(goods), ours = makers(goods, deed);
+    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), from = sourcesOf(goods, deed.site), ours = makers(goods, deed);
     if (!calls.length || calls.some((l) => l.stops.some((s) => (s.at === BEST && from.length) || from.some((f) => f.town === s.at) || ours.some((d) => d.site === s.at)))) continue;
-    if (ours.length || !from.length) { list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours) }); continue; }
+    if (ours.length || !from.length) { list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours, deed.site) }); continue; }
     list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. They are sold at ' + from.slice(0, 2).map((f) => towns[f.town].name).join(' and ') + ', and no ship on this line calls there.' });
   }
   // A plant that stands still for something no ship on its lines can bring.
   for (const deed of game.deeds) for (const { goods, in: comes, out, store } of deed.gallery && served.has(deed.site) ? flows(game, deed) : []) {
     if (comes >= out || store > 0 || isEaten(goods) || goods === siteOf(deed.site)?.ore) continue;
-    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), sold = sourcesOf(goods), ours = makers(goods, deed);
+    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), sold = sourcesOf(goods, deed.site), ours = makers(goods, deed);
     if (calls.some((l) => l.stops.some((s) => (s.at === BEST && sold.length) || sold.some((f) => f.town === s.at) || ours.some((d) => d.site === s.at)))) continue;
-    list.push({ id: 'feed/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours) });
+    list.push({ id: 'feed/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. ' + has(goods, ours, deed.site) });
   }
   // A shelf that is full of something none of her ports buys: the plant has stopped.
   for (const deed of game.deeds) {
     if (!deed.gallery || !served.has(deed.site)) continue;
     const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site));
     for (const { goods } of makes(game, deed)) {
-      if ((deed.gallery.store[goods] ?? 0) < shelf(deed) - 1) continue;
+      if ((deed.gallery.store[goods] ?? 0) < shelf(deed, goods) - 1) continue;
       const buys = (at: string) => at === BEST || !!asTown(at) && wantsHere(asTown(at)!, goods);
       if (calls.some((l) => l.stops.some((s) => buys(s.at)))) continue;
       const ports = (Object.keys(towns) as (keyof typeof towns)[]).filter((t) => wantsHere(t, goods)).slice(0, 2);
       if (ports.length) list.push({ id: 'unsold/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: 'The store at ' + baseName(deed) + ' is full of ' + goodsNames[goods].toLowerCase() + '. ' + ports.map((t) => towns[t].name).join(' and ') + (ports.length > 1 ? ' buy' : ' buys') + ' it, and no ship on this line calls there.' });
     }
   }
-  for (const line of c.lines) if (line.laid) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
+  for (const convoy of convoysOf(game)) if (convoy.raid?.asked) list.unshift({ id: 'raid/' + convoy.id, about: 'convoy/' + convoy.id, kind: 'ship', text: raidWords(convoy) + ' They wait for a word.' });
+  for (const line of c.lines) if (line.laid && !line.muster) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
   // The first loop begins empty, and says nothing yet.
   const bases = new Map(game.deeds.map((d) => [d.site, d]));
   // One that brings the goods of one base to the plants of another earns nothing herself, and the base would stand still without her.
   const feeder = (line: Line) => line.stops.some((a) => line.stops.some((b) => a.at !== b.at && bases.has(a.at) && bases.has(b.at) && feeds(game, bases.get(a.at)!, bases.get(b.at)!).length));
   for (const line of c.lines) if (!line.laid && line.loops > 1 && line.last!.cr < LITTLE * line.last!.days && !feeder(line)) list.push({ id: 'loss/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' brings in next to nothing. Another line would suit her better.' });
   for (const call of powerCalls(game)) list.push({ id: call.id, about: call.about, kind: 'power', text: call.text });
+  for (const s of suppliesOf(game)) {
+    const left = s.due - game.at;
+    if (s.ahead >= s.pods || left > 40 * DAY) continue;
+    const sent = c.lines.reduce((n, l) => n + (!l.laid && l.to === s.town && l.due <= s.due ? l.cargo.reduce((m, x) => m + (x.goods === s.goods ? x.pods : 0), 0) : 0), 0);
+    if (s.ahead + sent < s.pods) list.push({ id: 'supply/' + s.id, about: 'supply/' + s.id, kind: 'fuel', text: towns[s.town].name + ' wants ' + Math.ceil(s.pods - s.ahead - sent) + ' more pods of ' + goodsNames[s.goods].toLowerCase() + ' in ' + daysOf(Math.max(1, Math.ceil(left / DAY))) + '.' });
+  }
   const free = freeShips(game)[0];
   if (free && c.lines.length < rankOf(game).lines) list.push({ id: 'free/' + free.id, about: free.id, kind: 'ship', text: free.name + ' is hired out at ' + cr(perDay(free)) + ' a day. She could fly for us.' });
   list.push(...starCalls(game, rankOf(game).n));

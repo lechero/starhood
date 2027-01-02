@@ -1,3 +1,4 @@
+import { groundVoices } from './moon-words';
 import { note } from './money';
 import { cr, roll, HOUR, type FareId, type Game, type PlaceId, type RumourKind, type TownId } from './types';
 import { towns, type KeeperId } from './towns';
@@ -148,7 +149,8 @@ const halvard: Keeper<'yard', 'bigger'> = {
 
 // Petra Ilves, harbour master of Shackleton Port.
 // Habit: she weighs everything. A thing is heavy or it is light.
-const petra: Keeper<'harbour'> = {
+const petra: Keeper<'harbour' | 'claims'> = {
+  claims: groundVoices.shackleton,
   greet: [
     'Tanker traffic has the right of way. They are heavier than you, and they cannot stop.',
     'Fuel is cheap here because we make it. Leave heavier than you came.',
@@ -209,7 +211,8 @@ const iris: Keeper<'yard'> = {
 
 // Lucan Mbeki, harbour master of Phobos Yard, a retired commander.
 // Habit: he gives the time first, and the answer second.
-const lucan: Keeper<'harbour'> = {
+const lucan: Keeper<'harbour' | 'claims'> = {
+  claims: groundVoices['phobos-yard'],
   greet: [
     'You berthed at {time}, station time. What do you need?',
     '{time} at the berth. Phobos Yard keeps navy hours. The harbour office keeps mine.',

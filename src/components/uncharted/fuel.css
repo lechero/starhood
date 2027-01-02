@@ -1,0 +1,59 @@
+/* In one scope of the whole page, as every sheet of this game: style-scope.test.ts says why. */
+@scope (:root) {
+/* Fuel: what a port has in its tanks, and what we do with ours */
+.uc-port-tanks {
+  display:flex;align-items:center;gap:11px;
+  > div {flex:none;position:relative;width:26px;height:38px;border-radius:13px;overflow:hidden;background:#3a3d44;box-shadow:inset 0 0 0 1.4px #d3d0c855}
+  > div > i {position:absolute;inset:auto 0 0;background:linear-gradient(#eceae5,#a6aab1)}
+  &[data-dear=true] > div > i {background:linear-gradient(#ffd9a0,#e0954a)}
+  b {color:#fff;font-weight:640}
+}
+.uc-supply .uc-port-tanks p {margin:0;color:#c4c2bc;font:500 12.5px/1.4 var(--font-sans)}
+.uc-fuel,.uc-flock {--ink-2:#c4c2bc}
+.uc-fuel {
+  .uc-fuel-tank,.uc-fuel-deal,.uc-fuel-new {display:grid;gap:9px;min-width:0}
+  .uc-fuel-tank,.uc-fuel-deal {padding:11px 12px;border-radius:13px;background:#1b1d22;box-shadow:inset 0 0 0 1px #d3d0c81c}
+  .uc-fuel-tank > header {align-items:baseline;justify-content:space-between;gap:10px}
+  .uc-fuel-tank > header strong {margin:0;color:#fff;font:640 14px/1.3 var(--font-sans);white-space:normal}
+  .uc-fuel-tank > header b {flex:none;color:#ffdc89;font:640 14px/1.2 var(--font-mono)}
+  strong {min-width:0;margin:0;color:#fff;font:640 14px/1.3 var(--font-sans);white-space:normal;text-wrap:pretty}
+  strong small,.uc-fuel-deal small {display:block;margin-top:2px;color:var(--ink-2);font:500 12px/1.4 var(--font-sans)}
+  :is(.uc-fuel-tank,.uc-fuel-deal) p {margin:0;color:#d2d0cc;font:500 12.5px/1.4 var(--font-sans)}
+  .uc-fuel-deal {grid-template-columns:44px minmax(0,1fr);align-items:start;box-shadow:inset 3px 0 #b4b8bf,inset 0 0 0 1px #d3d0c81c}
+  .uc-fuel-deal[data-short=true] {box-shadow:inset 3px 0 #ffc39e,inset 0 0 0 1px #d3d0c81c}
+  .uc-fuel-deal > img {width:44px;aspect-ratio:1;object-fit:contain}
+  .uc-fuel-deal > :nth-child(n+3) {grid-column:1/-1;justify-self:stretch}
+  .uc-counter-action {justify-self:start}
+  .uc-co-orders .uc-counter-action {justify-self:stretch}
+}
+.uc-fuel-choice {display:grid;gap:6px;> span {color:#b9bac0;font:550 12px/1.3 var(--font-sans)}}
+.uc-fuel-face {flex:none;display:grid;place-items:center;width:54px;height:44px;border-radius:12px;background:#2a2d33;color:#e6e4df}
+
+/* A convoy of ours */
+.uc-flock {
+  display:grid;gap:10px;padding:12px;border-radius:14px;background:#16201f;box-shadow:inset 0 0 0 1px #6fd9b340;
+  > header {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}
+  h4 {margin:0;color:#fff;font:660 15px/1.25 var(--font-sans);letter-spacing:-.01em;text-transform:none}
+  p {margin:0;color:#d2d0cc;font:500 12.5px/1.4 var(--font-sans)}
+  p[data-warn] {color:#ffc39e}
+  > ul {display:grid;gap:6px;margin:0;padding:0;list-style:none}
+  > ul > li {display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;min-height:50px;padding:5px 6px 5px 8px;border-radius:12px;background:#1b1d22;box-shadow:inset 0 0 0 1px #d3d0c81c}
+  li img {flex:none;width:54px;height:40px;object-fit:contain}
+  li > span {flex:1 1 110px;min-width:0;color:#fff;font:620 13.5px/1.25 var(--font-sans)}
+  li small {display:block;margin-top:2px;color:var(--ink-2);font:500 12px/1.3 var(--font-sans)}
+  li > div {display:flex;gap:6px;margin-left:auto}
+  li .uc-counter-action {flex:none;font-size:13px;padding-inline:11px}
+  &[data-alarm=true] {background:#2b1b1a;box-shadow:inset 0 0 0 1px #ff8a7280}
+}
+.uc-flock-odds {
+  summary {display:flex;align-items:center;gap:6px;min-height:44px;color:#d2d0cc;font:560 13px/1.3 var(--font-sans);cursor:pointer}
+}
+.uc-departures .uc-flock {margin-bottom:10px}
+  .uc-raid-end {display:grid;gap:14px}
+  @media (max-height:480px) and (min-width:600px) {
+    .uc-raid-end {grid-template-columns:1fr auto;align-items:center;gap:8px 16px;
+      > details[open] {grid-column:1/-1}
+      > button {padding-inline:18px}
+    }
+  }
+}

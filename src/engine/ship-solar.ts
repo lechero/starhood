@@ -796,7 +796,7 @@ export function drawSolar(
     if (frame.overview) {
       if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d', '', 'host/sun');
     } else if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
-    for (const { ship: lane, p } of small ? [] : (lanes?.marks ?? [])) if (onChart(p)) label(p, 8, lane.name, craftInk, '', FIELD_MARK + 'line/' + lane.id);
+    for (const { ship: lane, p } of small ? [] : (lanes?.marks ?? [])) if (!lane.convoy?.place && onChart(p)) label(p, 8, lane.convoy?.name ?? lane.name, craftInk, '', FIELD_MARK + 'line/' + lane.id);
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.

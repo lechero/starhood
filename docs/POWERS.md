@@ -94,6 +94,7 @@ Up to three offers wait at a time, each for 42 days. What nobody signs, one of t
 - **Supply a port.** So many pods of one thing in 200 to 300 days. Each pod pays a fifth on top of the price there, and the prize is as much again. Every ship of yours counts, and so does your own hold.
 - **Move people.** Everybody who gets off a liner of yours at that port counts. They ask only a company with a liner.
 - **Build.** A bay in a rock of yours, paid for by a power: half the parts in advance, and a prize when it opens. The bay is yours.
+- **Make something.** Two pump houses, a clinic, a solar array: by the piece, laid down in a plant of ours. It is asked only of a company that has the plant. See [Orders by the piece](COMPANY.md#orders-by-the-piece).
 
 The size follows the rank of the company. A contract that runs out costs standing and the advance, and nothing else. Pip's alerts say when one has 30 days left, and when none of your lines works on it, with what is missing.
 

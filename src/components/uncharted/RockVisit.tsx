@@ -5,7 +5,9 @@ import type { RockPicture, RockStage } from '~/engine/uncharted/rock-view';
 import { callersOff } from '~/lib/uncharted/company-callers';
 import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
+import { isMoonSite } from '~/lib/uncharted/moon-sites';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
+import { hasDrill } from '~/lib/uncharted/drill';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
 import { openAt } from './company-open';
@@ -22,9 +24,10 @@ export function RockVisit(props: { deck: DeckFrame; ui: Ui }) {
   /** The rock, for as long as it can be seen from here. */
   const id = createMemo(() => {
     const site = props.ui.site();
-    return site && !visitHold(game(), site) ? site : undefined;
+    return site && !isMoonSite(site) && !visitHold(game(), site) ? site : undefined;
   });
-  const gone = () => !!props.ui.site() && (!id() || props.ui.ashore() || props.ui.watching() || props.deck.preview() ||
+  // The ground of a moon has a page of its own (`MoonVisit.tsx`).
+  const gone = () => !!props.ui.site() && !isMoonSite(props.ui.site()!) && (!id() || props.ui.ashore() || props.ui.watching() || props.deck.preview() ||
     !!game().meeting || !!props.deck.sheet() || props.deck.status().planning);
   createEffect(() => gone(), (left) => { if (left) props.ui.visit(undefined); });
   return <Show when={!gone() && id()} keyed>{(site) => <Stage id={site} deck={props.deck} ui={props.ui} />}</Show>;
@@ -52,6 +55,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
     { key: 'rock', name: 'Rock' },
     ...(look().base ? [{ key: 'base' as const, name: look().base!.town ? 'Town' : 'Base' }] : []),
     ...(hasSlip(look()) ? [{ key: 'slip' as const, name: 'Slip' }] : []),
+    ...(look().base?.order ? [{ key: 'cradle' as const, name: 'Order' }] : []),
     { key: 'scouts', name: 'Scouts' },
     ...(look().drones ? [{ key: 'drones' as const, name: 'Drones' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
@@ -66,6 +70,8 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   const leave = () => props.ui.visit(undefined);
   /** A rock nobody has filed has more to tell. */
   const open = createMemo(() => deskRocks(game()).some((find) => find.id === props.id));
+  /** And one with a drill on it has a crew to talk to. */
+  const drills = createMemo(() => hasDrill(game(), game().deeds.find((deed) => deed.site === props.id)));
   const see = (key: SiteShot) => { setAsked({ shot: key, beside: work() }); };
   // A room that opens is looked at until there is other work, or the captain looks elsewhere: its lights come on.
   let lit: number | undefined;
@@ -183,10 +189,13 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
             props.ui.setBoard('belt');
           }}>Belt</button>
         </header>
-        <Show when={shots().length > 1 || after() || open()}>
+        <Show when={shots().length > 1 || after() || open() || drills()}>
           <div class="uc-visit-row">
             <Show when={open()}>
               <button class="uc-visit-desk" onClick={() => props.ui.setProspect(props.id)}><Icon name="lander" size={18} />Prospect</button>
+            </Show>
+            <Show when={drills()}>
+              <button class="uc-visit-desk" onClick={() => props.ui.setDrill(props.id)}><Icon name="drill" size={18} />Drill</button>
             </Show>
             <Show when={after()}>{(site) =>
               <button class="uc-visit-next" title={'To ' + siteOf(site())!.name + ' · N'} aria-label={'Next rock: ' + siteOf(site())!.name} onClick={() => props.ui.visit(site())}>

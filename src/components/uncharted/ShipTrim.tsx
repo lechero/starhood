@@ -5,7 +5,7 @@ import { trimFacts } from '~/lib/uncharted/old-ships';
 import './company-fleet.css';
 
 /** How a ship flies a line of ours, in a few figures. Speed and fuel are those of a Mule, times so much. What a class of the far lanes does besides is said under them. */
-export function ShipTrim(props: { ship: Pick<OldShip, 'hull' | 'fit' | 'use'> }) {
+export function ShipTrim(props: { ship: Pick<OldShip, 'hull' | 'fit' | 'use' | 'light'> }) {
   const facts = createMemo(() => trimFacts(props.ship));
   return (
     <Show when={facts().length}>

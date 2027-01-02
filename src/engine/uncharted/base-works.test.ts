@@ -50,6 +50,19 @@ describe('the works of a base', () => {
     const { base } = make();
     base.set(look(['glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'].map((id, plot) => ({ ...bay(id, plot), size: 2 }))));
     expect(corners(base.root)).toBeLessThan(92_000);
+    base.set(look(['separator', 'crystals', 'chipworks', 'furnace', 'toolshop', 'vats', 'frameshop', 'droneshop'].map((id, plot) => ({ ...bay(id, plot), size: 2 }))));
+    expect(corners(base.root)).toBeLessThan(92_000);
+    base.dispose();
+  });
+  it('have frost on the spheres of a tank farm, as high as the fuel in them stands', () => {
+    const { base } = make(), seen = [0, 0.25, 0.5, 0.75, 1].map((full) => { base.set(look([{ ...bay('tankfarm', 3), full }])); return (base.solid[0].geometry as Mesh['geometry']).index!.count; });
+    expect([...new Set(seen)].sort((a, b) => a - b)).toEqual(seen);
+    base.dispose();
+  });
+  it('are light enough with the fuel plants beside the others', () => {
+    const { base } = make();
+    base.set(look([...['refinery', 'refinery', 'reactor', 'habitat'].map((id, plot) => ({ ...bay(id, plot), size: 2 as const })), { ...bay('tankfarm', 4), size: 2, full: 1 }, { ...bay('tankfarm', 5), size: 2, full: 1 }]));
+    expect(corners(base.root)).toBeLessThan(92_000);
     base.dispose();
   });
   it('show that a bay is larger, and that it is being made so', () => {
