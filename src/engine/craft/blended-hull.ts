@@ -164,7 +164,10 @@ export function plate(
   const rows = Array.from({ length: nv + 1 }, (_, j) =>
     Array.from({ length: nu + 1 }, (_, i) => on(side, ...plan(i / nu, j / nv), rise)),
   );
-  b.patch(rows, paint, o.glow);
+  // Wound so that it faces out of the hull, whichever way its corners run.
+  const turn = (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]),
+    fair = turn * side.out > 0;
+  b.patch(fair ? rows : rows.map((row) => [...row].reverse()), paint, o.glow);
   if (o.skirt === undefined) return;
   const rim = [
     ...rows[0],
@@ -175,7 +178,8 @@ export function plate(
       .map((row) => row[0])
       .reverse(),
   ];
-  b.patch([rim, rim.map(([x, y]) => on(side, x, y, -0.03))], o.skirt);
+  const foot = rim.map(([x, y]) => on(side, x, y, -0.03));
+  b.patch(fair ? [foot, rim] : [rim, foot], o.skirt);
 }
 
 /** A line scribed on the skin: a joint between plates, or a stripe. */
@@ -199,9 +203,50 @@ export function scribe(
       d = gapOf(a, c) || 1,
       nx = (-(c[1] - a[1]) / d) * (width / 2),
       ny = ((c[0] - a[0]) / d) * (width / 2);
-    return [on(side, p[0] + nx, p[1] + ny, o.rise ?? 0.022), on(side, p[0] - nx, p[1] - ny, o.rise ?? 0.022)];
+    return [on(side, p[0] + nx, p[1] + ny, o.rise ?? 0.03), on(side, p[0] - nx, p[1] - ny, o.rise ?? 0.03)];
   });
-  b.patch(rows, paint, o.glow);
+  b.patch(side.out > 0 ? rows : rows.map((row) => row.reverse()), paint, o.glow);
+}
+
+/** A sheet whose face looks the way it is told to. The charts shade a model by its winding. */
+export function sheet(b: HullBuilder, rows: Vec3[][], toward: Vec3, paint: number, glow = 0) {
+  const n = new Vector3(),
+    u = new Vector3(),
+    v = new Vector3();
+  for (let j = 1; j < rows.length; j++)
+    for (let i = 1; i < rows[j].length; i++) {
+      const [p, q] = [rows[j - 1][i - 1], rows[j][i]];
+      u.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      const [r, t] = [rows[j - 1][i], rows[j][i - 1]];
+      v.set(t[0] - r[0], t[1] - r[1], t[2] - r[2]);
+      n.add(u.clone().cross(v));
+    }
+  const fair = n.x * toward[0] + n.y * toward[1] + n.z * toward[2] < 0;
+  b.patch(fair ? rows.map((row) => [...row].reverse()) : rows, paint, glow);
+}
+/** One flat face, by its corners in turn and the way it looks. */
+export const facet = (b: HullBuilder, [p, q, r, s]: Vec3[], toward: Vec3, paint: number, glow = 0) =>
+  sheet(
+    b,
+    [
+      [p, q],
+      [s, r],
+    ],
+    toward,
+    paint,
+    glow,
+  );
+/** A turned part whose profile is listed from the outside in, or about the Y axis. */
+export function turned(
+  b: HullBuilder,
+  at: Vec3,
+  profile: number[][],
+  paint: number | ((k: number) => number),
+  o: { axis?: 'x' | 'y' | 'z'; n?: number; glow?: number | ((k: number) => number) } = {},
+) {
+  const swap = <T>(f: T | ((k: number) => T)) =>
+    typeof f === 'function' ? (k: number) => (f as (k: number) => T)(profile.length - 2 - k) : f;
+  spin(b, at, [...profile].reverse(), swap(paint), { ...o, glow: swap(o.glow ?? 0) });
 }
 
 /** A flat ring or a disc laid on the skin. */
@@ -222,7 +267,7 @@ export function roundel(
       const a = mix(from, to, i / n);
       return on(side, x + r * Math.cos(a), y + r * Math.sin(a), o.rise ?? 0.024);
     });
-  b.patch([row(inner), row(outer)], paint, o.glow);
+  b.patch(side.out > 0 ? [row(outer), row(inner)] : [row(inner), row(outer)], paint, o.glow);
 }
 
 /** Which way the skin faces, and a place on it for a part built about its own origin, +Z out. */
@@ -325,9 +370,11 @@ export function well(
     ];
     const [a, c] = edge(reach * lean * 0.5, 0.03),
       [d, e] = edge(-reach * lean * 0.5, 0.03 + reach),
-      [f, g] = edge(reach * lean * 0.5 - t, 0.03);
-    b.quad(a, c, e, d, o.slat ?? navy);
+      [f, g] = edge(reach * lean * 0.5 - t, 0.03),
+      [h, k] = edge(-reach * lean * 0.5 - t, 0.03 + reach);
+    b.quad(f, g, k, h, o.slat ?? navy);
     b.quad(a, c, g, f, o.slat ?? navy);
+    b.quad(c, a, d, e, o.slat ?? navy);
   }
 }
 
@@ -397,11 +444,15 @@ export function fan(
       z,
     ];
     const r1 = radius * 0.97;
-    b.quad(
-      point(hub, 0, -0.05),
-      point(r1, 0, -0.03),
-      point(r1, twist(r1) * radius, -depth * 0.75),
-      point(hub, twist(hub) * radius * 0.4, -depth * 0.8),
+    facet(
+      b,
+      [
+        point(hub, 0, -0.05),
+        point(r1, 0, -0.03),
+        point(r1, twist(r1) * radius, -depth * 0.75),
+        point(hub, twist(hub) * radius * 0.4, -depth * 0.8),
+      ],
+      [0, 0, 1],
       o.blade ?? 0x39424f,
     );
   }

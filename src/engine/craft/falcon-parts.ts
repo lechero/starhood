@@ -5,16 +5,18 @@ import { block, level, spin } from '../aurora/surfaces';
 import { gunLength } from '../fleet-arsenal';
 import { ease } from '../jung/kit';
 import {
+  facet,
   footing,
+  type Height,
   mix,
   part,
+  type Plan,
   plate,
+  type Side,
   skinOver,
   stationsThrough,
+  turned,
   well,
-  type Height,
-  type Plan,
-  type Side,
 } from './blended-hull';
 
 // What the Falcon and the Super Falcon share, as craft from one yard: the
@@ -62,7 +64,7 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
   const across = Array.from({ length: 2 * nt + 1 }, (_, i) => i / nt - 1);
   const shell = xs.map((x) => across.map((t) => pane(x, t)));
   if (afar()) {
-    b.shell(shell, (_, i) => (Math.abs(i - nt + 0.5) > nt - 1 ? black : 0x1672a6), { open: true });
+    b.shell([...shell].reverse(), (_, i) => (Math.abs(i - nt + 0.5) > nt - 1 ? black : 0x1672a6), { open: true });
     return;
   }
   // Bars of the frame, each a strap that follows the glass and stands off it.
@@ -80,8 +82,12 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
       return [x + (n[0] / d) * lift, y + (n[1] / d) * lift, z + (n[2] / d) * lift];
     });
     const shift = (p: Vec3, k: number): Vec3 => [p[0] + wide[0] * k, p[1] + wide[1] * k, p[2] + wide[2] * k];
+    // Wound so that it faces up, whichever way its path runs.
+    const m = raised.length >> 1,
+      along = [0, 1].map((k) => raised[m][k] - raised[m - 1][k]),
+      w = wide[0] * along[1] - wide[1] * along[0] > 0 ? 1 : -1;
     b.patch(
-      raised.map((p, i) => [shift(path[i], -1), shift(p, -0.8), shift(p, 0.8), shift(path[i], 1)]),
+      raised.map((p, i) => [shift(path[i], -w), shift(p, -0.8 * w), shift(p, 0.8 * w), shift(path[i], w)]),
       paint,
     );
   };
@@ -108,7 +114,7 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
       const to = k ? canopy.hoops[k - 1] : canopy.fore - 0.15;
       const run = Array.from({ length: 9 }, (_, i) => mix(from + 0.14, to - 0.12, i / 8));
       b.patch(
-        run.map((x) => [0.84, 0.97].map((t) => pane(x, s * t))),
+        run.map((x) => (s > 0 ? [0.97, 0.84] : [0.84, 0.97]).map((t) => pane(x, s * t))),
         0x0e3e5c,
       );
     }
@@ -123,7 +129,7 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
         [x, 0, Math.min(z - 0.06, canopy.floor)],
       ];
     });
-  for (const s of sides) b.patch(wall(s), 0x1b222d);
+  for (const s of sides) b.patch(s > 0 ? wall(s) : wall(s).reverse(), 0x1b222d);
   for (const [x, z] of canopy.seats) {
     // Seat, headrest, the one who sits in it, and a desk of lit screens.
     block(b, x - 0.08, 0, z + 0.06, 0.62, 0.56, 0.2, 0x2a313d, { n: 10 });
@@ -164,7 +170,7 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
 export function ballMount(b: HullBuilder, [x, , z]: Vec3, r: number, guns: readonly Vec3[]) {
   // A collar, and the ball in it with the slot its barrels move in.
   if (!afar())
-    spin(
+    turned(
       b,
       [x, 0, z + 0.02],
       [
@@ -249,7 +255,7 @@ export function leg(
     axle = ground + r;
   if (afar()) {
     b.box(x, s * y, (hip + axle) / 2, 0.24, 0.24, hip - axle + 0.3, steel);
-    spin(
+    turned(
       b,
       [x, s * y, axle],
       [
@@ -268,7 +274,7 @@ export function leg(
     part((f) => well(f, 2, tread * 2 + 0.1, 0.5, { skin: skinOver(skin, place), floor: 0x10151d })),
     place,
   );
-  spin(
+  turned(
     b,
     [x, s * y, hip + 0.4],
     [
@@ -288,14 +294,18 @@ export function leg(
   const foot: Vec3 = [x, s * y, axle + 0.34],
     root: Vec3 = [x + 0.85, s * y, hip + 0.2];
   for (const d of [-0.07, 0.07])
-    b.quad(
-      [root[0], root[1] + d, root[2]],
-      [root[0] - 0.12, root[1] + d, root[2]],
-      [foot[0], foot[1] + d, foot[2]],
-      [foot[0] + 0.1, foot[1] + d, foot[2]],
+    facet(
+      b,
+      [
+        [root[0], root[1] + d, root[2]],
+        [root[0] - 0.12, root[1] + d, root[2]],
+        [foot[0], foot[1] + d, foot[2]],
+        [foot[0] + 0.1, foot[1] + d, foot[2]],
+      ],
+      [0, d, 0],
       slate,
     );
-  spin(
+  turned(
     b,
     [x, s * y, axle],
     [
@@ -306,7 +316,7 @@ export function leg(
     { axis: 'y', n: 10 },
   );
   for (const side of sides)
-    spin(
+    turned(
       b,
       [x, s * y + side * tread, axle],
       [

@@ -6,29 +6,32 @@ import { gunLength } from '../../fleet-arsenal';
 import { ease } from '../../jung/kit';
 import { shutDoors } from '../bay-kit';
 import {
+  type BentRib,
   bentWing,
   blendedSkin,
   clamp,
   crest,
   drawnIn,
   emitter,
+  facet,
   facing,
   fan,
   footing,
   mix,
   part,
+  type Plan,
   plate,
   roundel,
   scribe,
+  sheet,
+  type Side,
   skinOver,
   smax,
   smin,
   smooth,
   stationsThrough,
+  turned,
   well,
-  type BentRib,
-  type Plan,
-  type Side,
 } from '../blended-hull';
 import {
   afar,
@@ -226,7 +229,7 @@ const canopy: Canopy = {
 
 export const superTurretAt: Vec3 = [9.1, 0, -1.02];
 function turret(b: HullBuilder) {
-  const [x, , z] = superTurretAt;
+  const [x] = superTurretAt;
   body(
     b,
     [
@@ -255,9 +258,17 @@ function turret(b: HullBuilder) {
     [v, 0, bellyAt(v, 0) - 0.05],
     [v, 0.12, bellyAt(v, 0.12) + 0.02],
   ];
-  for (const i of [0, 1]) b.quad(a[i], a[i + 1], c[i + 1], c[i], 0x6a4a12, 0.35);
-  b.quad(a[0], a[1], a[2], a[2], black);
-  b.quad(c[0], c[1], c[2], c[2], 0x6a4a12, 0.35);
+  // Each pane sits in a dark frame, a little proud of it.
+  const pane = (corners: Vec3[], out: Vec3) => {
+    facet(b, corners, out, black);
+    const middle = [0, 1, 2].map((k) => corners.reduce((sum, p) => sum + p[k] / corners.length, 0));
+    const length = Math.hypot(...out);
+    const inner = corners.map((p) => p.map((v, k) => mix(middle[k], v, 0.8) + (0.008 * out[k]) / length) as Vec3);
+    facet(b, inner, out, 0x3a2c12, 0.16);
+  };
+  for (const i of [0, 1]) pane([a[i], a[i + 1], c[i + 1], c[i]], [0.1, i ? 0.6 : -0.6, -1]);
+  facet(b, [a[0], a[1], a[2], a[2]], [u > v ? 1 : -1, 0, 0], black);
+  pane([c[0], c[1], c[2], c[2]], [v > u ? 1 : -1, 0, 0]);
 }
 
 /** A cannon that lies in the break of the leading edge, in a fairing of its own. */
@@ -296,8 +307,8 @@ function cannon(b: HullBuilder, [x, y, z]: Vec3) {
       [0.16, end],
       [0.16, end],
       [0.1, end],
-      [0.085, end - 0.3],
-      [0, end - 0.3],
+      [0.085, end - 0.2],
+      [0, end - 0.2],
     ],
     (k) => (k >= 11 ? trim : k === 6 || k === 7 ? steel : k > 8 ? black : gunmetal),
     { n: 18, glow: (k) => (k >= 11 ? 1.6 : 0) },
@@ -333,15 +344,19 @@ function intake(b: HullBuilder, s: number) {
     );
   const outer = hood(0),
     inner = hood(0.09);
-  b.patch(outer, spineTone);
-  b.patch(
+  sheet(b, outer, [0, 0, 1], spineTone);
+  sheet(
+    b,
     outer.map((row, j) => [row[nu], inner[j][nu]]),
+    [1, 0, 0],
     steel,
   );
-  b.patch(inner, navy);
+  sheet(b, inner, [0, 0, -1], navy);
   if (afar()) {
-    b.patch(
+    sheet(
+      b,
       ts.map((t) => [skinAt(mouth - 0.3, yOf(t), 0.1), [mouth - 0.3, s * yOf(t), roofAt(mouth, yOf(t))]]),
+      [1, 0, 0],
       black,
     );
     return;
@@ -357,10 +372,11 @@ function intake(b: HullBuilder, s: number) {
     ];
     const over = (t: number) => coveredAt(mouth, yOf(t)) - 0.09 * (1 - Math.abs(t) ** 6) - off;
     const floor = (t: number) => roofAt(mouth, yOf(t)) + 0.02 + off * 0.5;
-    return [
+    const edge = [
       ...ts.map((t, i) => point(t, Math.PI * (1 - i / n), Math.max(over(t), floor(t) + 0.02))),
       ...[...ts].reverse().map((t, i) => point(t, (-Math.PI * i) / n, floor(t))),
     ];
+    return s > 0 ? edge.reverse() : edge;
   };
   const depth = 2.5;
   b.shell(
@@ -379,18 +395,26 @@ function intake(b: HullBuilder, s: number) {
       hi = coveredAt(mouth, y) - 0.1,
       lo = roofAt(mouth, y) + 0.01;
     for (const d of [-0.025, 0.025])
-      b.quad(
-        [mouth + 0.1, s * (y + d), lo],
-        [mouth - 0.05, s * (y + d), hi],
-        [mouth - 0.7, s * (y + d), hi],
-        [mouth - 0.6, s * (y + d), lo],
+      facet(
+        b,
+        [
+          [mouth + 0.1, s * (y + d), lo],
+          [mouth - 0.05, s * (y + d), hi],
+          [mouth - 0.7, s * (y + d), hi],
+          [mouth - 0.6, s * (y + d), lo],
+        ],
+        [0, s * d, 0],
         slate,
       );
-    b.quad(
-      [mouth + 0.1, s * (y - 0.025), lo],
-      [mouth + 0.1, s * (y + 0.025), lo],
-      [mouth - 0.05, s * (y + 0.025), hi],
-      [mouth - 0.05, s * (y - 0.025), hi],
+    facet(
+      b,
+      [
+        [mouth + 0.1, s * (y - 0.025), lo],
+        [mouth + 0.1, s * (y + 0.025), lo],
+        [mouth - 0.05, s * (y + 0.025), hi],
+        [mouth - 0.05, s * (y - 0.025), hi],
+      ],
+      [1, 0, 0],
       steel,
     );
   }
@@ -418,7 +442,7 @@ function nozzle(b: HullBuilder, s: number) {
   const at: Vec3 = [end, s * y, z];
   const n = 32;
   if (afar()) {
-    spin(
+    turned(
       b,
       at,
       [
@@ -433,7 +457,7 @@ function nozzle(b: HullBuilder, s: number) {
     );
     return;
   }
-  spin(
+  turned(
     b,
     at,
     [
@@ -457,6 +481,17 @@ function nozzle(b: HullBuilder, s: number) {
       k < 2 ? iron : k < 5 ? black : k < 7 ? gunmetal : k < 9 ? steel : k < 11 ? 0x2a2140 : k < 13 ? 0x3b6ea8 : blue,
     { n, glow: (k) => (k > 12 ? 1.2 : k > 10 ? 0.7 : 0) },
   );
+  // The ring stands proud of the cowl, so its fore edge is closed.
+  spin(
+    b,
+    at,
+    [
+      [r * 1.13, 0.5],
+      [r * 0.95, 0.5],
+    ],
+    iron,
+    { n },
+  );
   // Petals lie over the inner cone, each with a gap beside it.
   const petals = 14;
   for (let i = 0; i < petals; i++) {
@@ -469,13 +504,18 @@ function nozzle(b: HullBuilder, s: number) {
       [-0.75, 1.0],
       [-1.08, 0.9],
     ].map(([x, k]) => [a0, mid, a1].map((a) => p(x, r * k, a)));
-    b.patch(rows, i % 2 ? slate : gunmetal);
-    b.patch([rows[2], [a0, mid, a1].map((a) => p(-1.06, r * 0.84, a))], black);
-    b.quad(
-      p(-0.3, r * 1.06, mid - 0.03),
-      p(-0.3, r * 1.06, mid + 0.03),
-      p(-0.8, r * 1.02, mid + 0.03),
-      p(-0.8, r * 1.02, mid - 0.03),
+    const out: Vec3 = [0, Math.cos(mid), Math.sin(mid)];
+    sheet(b, rows, out, i % 2 ? slate : gunmetal);
+    sheet(b, [rows[2], [a0, mid, a1].map((a) => p(-1.06, r * 0.84, a))], [-1, 0, 0], black);
+    facet(
+      b,
+      [
+        p(-0.3, r * 1.06, mid - 0.03),
+        p(-0.3, r * 1.06, mid + 0.03),
+        p(-0.8, r * 1.02, mid + 0.03),
+        p(-0.8, r * 1.02, mid - 0.03),
+      ],
+      out,
       zinc,
     );
   }
@@ -495,15 +535,19 @@ function nozzle(b: HullBuilder, s: number) {
   );
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI * i) / 3;
-    b.quad(
-      [end - 0.4, s * y + 0.1 * Math.cos(a), z + 0.1 * Math.sin(a)],
-      [end - 0.46, s * y + 0.1 * Math.cos(a + 0.4), z + 0.1 * Math.sin(a + 0.4)],
-      [end - 0.46, s * y + r * 0.64 * Math.cos(a + 0.07), z + r * 0.64 * Math.sin(a + 0.07)],
-      [end - 0.4, s * y + r * 0.64 * Math.cos(a), z + r * 0.64 * Math.sin(a)],
+    facet(
+      b,
+      [
+        [end - 0.4, s * y + 0.1 * Math.cos(a), z + 0.1 * Math.sin(a)],
+        [end - 0.46, s * y + 0.1 * Math.cos(a + 0.4), z + 0.1 * Math.sin(a + 0.4)],
+        [end - 0.46, s * y + r * 0.64 * Math.cos(a + 0.07), z + r * 0.64 * Math.sin(a + 0.07)],
+        [end - 0.4, s * y + r * 0.64 * Math.cos(a), z + r * 0.64 * Math.sin(a)],
+      ],
+      [-1, 0, 0],
       slate,
     );
   }
-  spin(
+  turned(
     b,
     [end - 0.3, s * y, z],
     [
@@ -521,21 +565,21 @@ function stern(b: HullBuilder, rim: Vec3[]) {
   const z0 = 0,
     at = P.rim,
     face = at + 0.12;
-  if (afar()) b.shell([rim, rim, drawnIn(rim, at, 0, z0)], black);
+  if (afar()) b.shell([drawnIn(rim, at, 0, z0), rim, rim], black);
   else
     b.shell(
       [
-        rim,
-        drawnIn(rim, at - 0.1, 0.995, z0),
-        drawnIn(rim, at - 0.12, 0.98, z0),
-        drawnIn(rim, at - 0.12, 0.98, z0),
-        drawnIn(rim, at - 0.1, 0.955, z0),
-        drawnIn(rim, at - 0.1, 0.955, z0),
-        drawnIn(rim, face, 0.945, z0),
-        drawnIn(rim, face, 0.945, z0),
         drawnIn(rim, face, 0, z0),
+        drawnIn(rim, face, 0.945, z0),
+        drawnIn(rim, face, 0.945, z0),
+        drawnIn(rim, at - 0.1, 0.955, z0),
+        drawnIn(rim, at - 0.1, 0.955, z0),
+        drawnIn(rim, at - 0.12, 0.98, z0),
+        drawnIn(rim, at - 0.12, 0.98, z0),
+        drawnIn(rim, at - 0.1, 0.995, z0),
+        rim,
       ],
-      (j) => (j > 5 ? 0x1f242d : black),
+      (j) => (j < 2 ? 0x1f242d : black),
     );
   for (const s of sides) {
     const corner = (u: number, v: number, x: number, grow = 0): Vec3 => [
@@ -543,17 +587,16 @@ function stern(b: HullBuilder, rim: Vec3[]) {
       s * mix(0.24 - grow * 0.6, 3.3 + grow, u),
       mix(-0.34, 0.02, u) + (v - 0.5) * (mix(0.84, 0.46, u) + 2 * grow),
     ];
-    const frame = (x: number, grow: number) => [
-      corner(0, 0, x, grow),
-      corner(1, 0, x, grow),
-      corner(1, 1, x, grow),
-      corner(0, 1, x, grow),
-    ];
+    const aft: Vec3 = [-1, 0, 0];
+    const frame = (x: number, grow: number) => {
+      const round = [corner(0, 0, x, grow), corner(1, 0, x, grow), corner(1, 1, x, grow), corner(0, 1, x, grow)];
+      return s > 0 ? round.reverse() : round;
+    };
     const tube = (from: Vec3[], to: Vec3[], paint: number, glow = 0) =>
       from.forEach((p, i) => b.quad(p, from[(i + 1) % 4], to[(i + 1) % 4], to[i], paint, glow));
     if (afar()) {
       const fire = frame(at - 0.03, -0.04);
-      b.quad(fire[0], fire[1], fire[2], fire[3], blue, 1.6);
+      facet(b, fire, aft, blue, 1.6);
       continue;
     }
     tube(frame(face, 0.09), frame(at - 0.16, 0.07), iron);
@@ -562,17 +605,12 @@ function stern(b: HullBuilder, rim: Vec3[]) {
     tube(frame(at - 0.04, -0.02), frame(at - 0.04, -0.05), slate);
     tube(frame(at - 0.04, -0.05), frame(at + 0.08, -0.07), 0x1a3a5e, 0.5);
     const fire = frame(at + 0.08, -0.07);
-    b.quad(fire[0], fire[1], fire[2], fire[3], blue, 1.1);
+    facet(b, fire, aft, blue, 1.1);
     for (const v of [0.34, 0.66]) {
       const [lo, hi] = [v - 0.07, v + 0.07];
-      b.quad(
-        corner(0.03, lo, at + 0.06),
-        corner(0.97, lo, at + 0.06),
-        corner(0.97, hi, at + 0.06),
-        corner(0.03, hi, at + 0.06),
-        ice,
-        1.9,
-      );
+      const row = [corner(0.03, lo, at + 0.06), corner(0.97, lo, at + 0.06)],
+        over = [corner(0.97, hi, at + 0.06), corner(0.03, hi, at + 0.06)];
+      facet(b, [...row, ...over], aft, ice, 1.9);
     }
     // A long vane along the slot, and short ones across it.
     const shelf = (v: number, x: number) => [corner(0.01, v, x), corner(0.99, v, x)];
@@ -580,9 +618,9 @@ function stern(b: HullBuilder, rim: Vec3[]) {
       [d, e] = shelf(0.53, at - 0.1),
       [f, g] = shelf(0.53, at + 0.07),
       [h, k] = shelf(0.47, at + 0.07);
-    b.quad(a, c, e, d, zinc);
-    b.quad(d, e, g, f, 0x232a35);
-    b.quad(a, c, k, h, 0x232a35);
+    facet(b, [a, c, e, d], aft, zinc);
+    facet(b, [d, e, g, f], [0, 0, 1], 0x232a35);
+    facet(b, [a, c, k, h], [0, 0, -1], 0x232a35);
     for (let i = 1; i < 12; i++) {
       const u = i / 12,
         t = 0.008;
@@ -590,8 +628,8 @@ function stern(b: HullBuilder, rim: Vec3[]) {
       const [p, q] = row(at - 0.05, -t),
         [l, m] = row(at - 0.05, t),
         [n, o] = row(at + 0.07, t);
-      b.quad(p, q, m, l, zinc);
-      b.quad(l, m, o, n, 0x232a35);
+      facet(b, [p, q, m, l], aft, zinc);
+      facet(b, [l, m, o, n], [0, s, 0], 0x232a35);
     }
     for (const [y, z, l] of [
       [2.6, 0.5, 0.7],

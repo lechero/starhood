@@ -20,14 +20,15 @@ import { approachPose, stationScale, workboatMetresPerUnit } from './docking';
 import type { Berth } from '../lib/flight/ship-docking';
 import { hasModule } from './facilities';
 import { mammothGeometry, binGeometry } from './mining-vessels';
-import { isCraft, type OrbitalContact, type Detail, type FieldTest } from './capitals';
+import { isCraft, type OrbitalContact, type Detail, type FieldTest, type Hull } from './capitals';
 import { lineupMetresPerUnit, makeCapital } from './capital-model';
+import { craftPlans, isCraftId } from './craft/plans';
 import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
 import { daylight } from './finish/daylight';
-import { finishMaterial } from './finish/finish';
+import { finishMaterial, type Coat } from './finish/finish';
 import { hollows } from './finish/hollows';
 import { isJungShip } from './jung-fleet';
 import { makeGlowTexture } from './textures';
@@ -71,7 +72,10 @@ function makeLighter() {
 const shadeOwn = (coat: ReturnType<typeof finishMaterial> | undefined, root: Object3D) =>
   coat?.shade(hollows(root, coat));
 /** The Jung keep their ships dark, and light nothing that need not be lit. */
-export const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
+const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
+/** What a hull wears that differs from the common finish: the coat of her fleet, or her own. */
+export const coatOf = (hull: Hull): Coat | undefined =>
+  isJungShip(hull) ? jungCoat : isCraftId(hull) ? craftPlans[hull].coat : undefined;
 
 // One world unit is a kilometre. Fit each hull by moving the camera.
 export function stationView(
@@ -169,7 +173,7 @@ export function stationView(
           dot,
           light && port.hull !== 'karuzara'
             ? (metres, unit) =>
-                (wears.coat = finishMaterial({ metres, unit, ...(isJungShip(port.hull) ? jungCoat : {}) }))
+                (wears.coat = finishMaterial({ metres, unit, ...coatOf(port.hull) }))
             : undefined,
         );
         scene.add(capital.root);

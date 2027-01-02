@@ -49,7 +49,7 @@ export const superFalcon: CraftPlan = {
     name: 'Ball turret and root cannons',
     bolt: 'pulse',
     color: 0xd59aff,
-    cycle: 1.5,
+    cycle: 1.05,
     volleys: 5,
     gap: 0.11,
     speed: 560,
@@ -60,6 +60,10 @@ export const superFalcon: CraftPlan = {
   pylon: [-20, 96, -12],
   bays: [strikeBay(1), strikeBay(-1), cheekBay(1), cheekBay(-1)],
   outline: [50, 0, 46, 2, 29, 7, 6, 14, -20, 38, -36, 42, -41, 42, -45, 15, -50, 8, -47, 0],
+  // A smooth shell, as the author draws the Falcon. The stage shows a craft at a few
+  // hundred-thousandths of her size, and a seam gets deeper by as much.
+  coat: { lamps: 0, open: 0, worn: 0, plated: 1, relief: 0.0001 },
   wide: true,
+  views: { muzzle: [108, -24, -6, 0.8, 1.5, 176] },
   ready: true,
 };

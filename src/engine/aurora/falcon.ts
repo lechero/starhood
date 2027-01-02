@@ -1,28 +1,29 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import {
+  type BentRib,
   bentWing,
   blendedSkin,
   clamp,
   crest,
   drawnIn,
   emitter,
+  facet,
   facing,
   fan,
   footing,
   mix,
   part,
+  type Plan,
   plate,
   roundel,
   scribe,
+  type Side,
+  skinOver,
   smax,
   smin,
-  skinOver,
   smooth,
   stationsThrough,
   well,
-  type BentRib,
-  type Plan,
-  type Side,
 } from '../craft/blended-hull';
 import { shutDoors } from '../craft/bay-kit';
 import {
@@ -256,21 +257,21 @@ function stern(b: HullBuilder, rim: Vec3[]) {
   const z0 = -0.1,
     at = P.rim,
     face = at + 0.1;
-  if (afar()) b.shell([rim, rim, drawnIn(rim, at, 0, z0)], black);
+  if (afar()) b.shell([drawnIn(rim, at, 0, z0), rim, rim], black);
   else
     b.shell(
       [
-        rim,
-        drawnIn(rim, at - 0.12, 0.995, z0),
-        drawnIn(rim, at - 0.14, 0.975, z0),
-        drawnIn(rim, at - 0.14, 0.975, z0),
-        drawnIn(rim, at - 0.12, 0.945, z0),
-        drawnIn(rim, at - 0.12, 0.945, z0),
-        drawnIn(rim, face, 0.935, z0),
-        drawnIn(rim, face, 0.935, z0),
         drawnIn(rim, face, 0, z0),
+        drawnIn(rim, face, 0.935, z0),
+        drawnIn(rim, face, 0.935, z0),
+        drawnIn(rim, at - 0.12, 0.945, z0),
+        drawnIn(rim, at - 0.12, 0.945, z0),
+        drawnIn(rim, at - 0.14, 0.975, z0),
+        drawnIn(rim, at - 0.14, 0.975, z0),
+        drawnIn(rim, at - 0.12, 0.995, z0),
+        rim,
       ],
-      (j) => (j > 5 ? 0x2a2f38 : black),
+      (j) => (j < 2 ? 0x2a2f38 : black),
     );
   // Two long slots slant down to the keel: the drives for space.
   for (const s of sides) {
@@ -280,17 +281,16 @@ function stern(b: HullBuilder, rim: Vec3[]) {
       s * mix(0.62 - grow, 2.58 + grow, u),
       mix(-0.27, 0.09, u) + (v - 0.5) * (mix(0.66, 0.78, u) + 2 * grow),
     ];
-    const frame = (x: number, grow: number) => [
-      corner(0, 0, x, grow),
-      corner(1, 0, x, grow),
-      corner(1, 1, x, grow),
-      corner(0, 1, x, grow),
-    ];
+    const aft: Vec3 = [-1, 0, 0];
+    const frame = (x: number, grow: number) => {
+      const round = [corner(0, 0, x, grow), corner(1, 0, x, grow), corner(1, 1, x, grow), corner(0, 1, x, grow)];
+      return s > 0 ? round.reverse() : round;
+    };
     const tube = (from: Vec3[], to: Vec3[], paint: number, glow = 0) =>
       from.forEach((p, i) => b.quad(p, from[(i + 1) % 4], to[(i + 1) % 4], to[i], paint, glow));
     if (afar()) {
       const fire = frame(at - 0.03, -0.04);
-      b.quad(fire[0], fire[1], fire[2], fire[3], blue, 1.6);
+      facet(b, fire, aft, blue, 1.6);
       continue;
     }
     // Three lips, one inside the other, and the fire behind them.
@@ -306,9 +306,9 @@ function stern(b: HullBuilder, rim: Vec3[]) {
         corner(0.96, 0.5 + v, at + 0.03),
         corner(0.04, 0.5 + v, at + 0.03),
       ];
-    b.quad(fire[0], fire[1], fire[2], fire[3], blue, 1.1);
+    facet(b, fire, aft, blue, 1.1);
     const core = heart(0.14);
-    b.quad(core[0], core[1], core[2], core[3], ice, 1.9);
+    facet(b, core, aft, ice, 1.9);
     // Upright vanes stand in the jet.
     const vanes = 8;
     for (let i = 1; i <= vanes; i++) {
@@ -319,9 +319,9 @@ function stern(b: HullBuilder, rim: Vec3[]) {
         [d, e] = row(at - 0.06, t),
         [f, g] = row(at + 0.05, t),
         [h, k] = row(at + 0.05, -t);
-      b.quad(a, c, e, d, zinc);
-      b.quad(d, e, g, f, 0x232a35);
-      b.quad(a, c, k, h, 0x232a35);
+      facet(b, [a, c, e, d], aft, zinc);
+      facet(b, [d, e, g, f], [0, s, 0], 0x232a35);
+      facet(b, [a, c, k, h], [0, -s, 0], 0x232a35);
     }
     // Actuators and plates on the face between the drives and the rim.
     for (const [y, z, l] of [
@@ -343,6 +343,8 @@ function stern(b: HullBuilder, rim: Vec3[]) {
           f,
           [0, 0, 0],
           [
+            [0.9, -0.3],
+            [1.02, -0.3],
             [1.02, -0.3],
             [1.0, 0.02],
             [0.9, 0.14],
@@ -350,7 +352,7 @@ function stern(b: HullBuilder, rim: Vec3[]) {
             [0.78, 0.12],
             [0.72, -0.02],
           ],
-          (k) => (k < 2 ? iron : black),
+          (k) => (k < 4 ? iron : black),
           { axis: 'z', n: 32 },
         );
     }),
@@ -365,6 +367,8 @@ function stern(b: HullBuilder, rim: Vec3[]) {
           f,
           [0, 0, 0],
           [
+            [0.74, -0.5],
+            [0.86, -0.5],
             [0.86, -0.5],
             [0.84, 0.02],
             [0.76, 0.16],
@@ -372,7 +376,7 @@ function stern(b: HullBuilder, rim: Vec3[]) {
             [0.68, 0.14],
             [0.64, 0],
           ],
-          (k) => (k < 2 ? iron : black),
+          (k) => (k < 4 ? iron : black),
           { axis: 'z', n: 32 },
         );
     }),

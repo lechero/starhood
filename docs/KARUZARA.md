@@ -35,7 +35,8 @@ Choose **Weapons** on any armed ship in the fleet list. The FTL scout, Aurora EV
 | Model | Demonstration |
 | --- | --- |
 | Eagle and Corinari | Paired railguns and strike pods |
-| Takaran and Falcon | Paired plasma cannons and four pulse guns |
+| Takaran | Paired plasma cannons |
+| Falcon and Super Falcon | The ball turret under the nose. The Super Falcon adds a cannon in each wing root |
 | Vigil and Wayfarer | Forward point defense and two escort batteries |
 | Avendahl | Two twin plasma batteries at the bow, above and below the hull |
 | Ton-Emora | Sixteen rails firing around eight arms |

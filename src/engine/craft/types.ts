@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../lib/astro/kepler';
+import type { Coat } from '../finish/finish';
 import type { Profile } from '../fleet-arsenal';
 
 // What the rest of the game needs to know about a small craft, without any 3D
@@ -57,6 +58,8 @@ export type CraftPlan = {
   bays: readonly WeaponBay[];
   /** Half of her plan view for the battle chart, bow at 50, in hundredths of the length. */
   outline: readonly number[];
+  /** How her skin is finished, for a craft that is smoother or dirtier than the rest: see docs/SHIP-FINISH.md. */
+  coat?: Coat;
   /** A broad craft needs the cameras further back. */
   wide: boolean;
   views?: { Hull?: CraftPose; Battery?: CraftPose; Bays?: CraftPose; muzzle?: CraftPose };
