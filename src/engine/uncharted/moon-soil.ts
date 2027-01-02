@@ -102,7 +102,9 @@ export function soil(s: MoonSite, light: SoilLight) {
         ${own.stain ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${inkOf(own.stain)})*(.7+.5*fine),.62*smoothstep(.52,.8,.6*mNoise(vSoil.xy*.0046+21.)+.3*mNoise(vSoil.xy*.03+4.)+.14*mid));` : ''}
         diffuseColor.rgb*=1.-${(0.34 * own.pits).toFixed(2)}*(pit1.z*.5+pit2.z*.6+pit3.z*.6);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance+=diffuseColor.rgb*uRim*smoothstep(uOver,uOver+420.,vSoil.z+120.*(land-.5))*max(0.,dot(normalize(vUpright),uSun));`)
+        // The edge of the light is never straight: it climbs and falls with the ridge, and some of it comes round the corner.
+        float lit_=vSoil.z+520.*(mNoise(vSoil.xy*.0011+vSoil.z*.0009+31.)-.5)+160.*(broad-.5);
+        totalEmissiveRadiance+=diffuseColor.rgb*uRim*smoothstep(uOver-160.,uOver+640.,lit_)*max(0.,.3+.7*dot(normalize(vUpright),uSun));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 lean=${own.pits.toFixed(2)}*(pit1.xy*.5+pit2.xy*.55+pit3.xy*.55+pit4.xy*.45);
