@@ -24,7 +24,8 @@ export const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 /** A rounded rib of unit height: 1 on its crest and 0 from its half width on. */
-export const crest = (q: number, square = 2.4, lean = 0.7) => (Math.abs(q) >= 1 ? 0 : (1 - Math.abs(q) ** square) ** lean);
+export const crest = (q: number, square = 2.4, lean = 0.7) =>
+  Math.abs(q) >= 1 ? 0 : (1 - Math.abs(q) ** square) ** lean;
 
 const fine = (n: number, least = 2) => Math.max(least, Math.round(n * level()));
 
@@ -78,7 +79,13 @@ export function blendedSkin(b: HullBuilder, o: Blended) {
       }),
       ...ys.map((y): Vec3 => [x, y, o.top(x, y, tail)]).reverse(),
     ];
-    return [...side, ...side.slice(1, -1).map(([a, y, z]): Vec3 => [a, -y, z]).reverse()];
+    return [
+      ...side,
+      ...side
+        .slice(1, -1)
+        .map(([a, y, z]): Vec3 => [a, -y, z])
+        .reverse(),
+    ];
   });
   const count = rings[0].length,
     port = 2 * (last + 1) + ne - 1;
@@ -87,7 +94,11 @@ export function blendedSkin(b: HullBuilder, o: Blended) {
     const zone: Zone = k < last ? 'belly' : k >= last + ne ? 'top' : 'edge';
     const lane = zone === 'belly' ? k : zone === 'top' ? port - 2 - k : last;
     const corner = (axis: 0 | 1) =>
-      (rings[j][i][axis] + rings[j + 1][i][axis] + rings[j][(i + 1) % count][axis] + rings[j + 1][(i + 1) % count][axis]) / 4;
+      (rings[j][i][axis] +
+        rings[j + 1][i][axis] +
+        rings[j][(i + 1) % count][axis] +
+        rings[j + 1][(i + 1) % count][axis]) /
+      4;
     return o.coat(corner(0), corner(1), zone, lane < ns ? 0 : lane < ns + nb ? 1 : 2);
   };
   b.shell(rings, paint);
@@ -139,7 +150,10 @@ export function plate(
     ...rows[0],
     ...rows.slice(1).map((row) => row[nu]),
     ...rows[nv].slice(0, -1).reverse(),
-    ...rows.slice(0, -1).map((row) => row[0]).reverse(),
+    ...rows
+      .slice(0, -1)
+      .map((row) => row[0])
+      .reverse(),
   ];
   b.patch([rim, rim.map(([x, y]) => on(side, x, y, -0.03))], o.skirt);
 }
@@ -171,7 +185,15 @@ export function scribe(
 }
 
 /** A flat ring or a disc laid on the skin. */
-export function roundel(b: HullBuilder, side: Side, [x, y]: Plan, outer: number, inner: number, paint: number, o: { rise?: number; glow?: number; n?: number; from?: number; to?: number } = {}) {
+export function roundel(
+  b: HullBuilder,
+  side: Side,
+  [x, y]: Plan,
+  outer: number,
+  inner: number,
+  paint: number,
+  o: { rise?: number; glow?: number; n?: number; from?: number; to?: number } = {},
+) {
   const n = Math.max(6, Math.round((o.n ?? 28) * level())),
     from = o.from ?? 0,
     to = o.to ?? 2 * Math.PI;
@@ -293,7 +315,16 @@ export function well(
 export function fan(
   b: HullBuilder,
   radius: number,
-  o: { blades?: number; depth?: number; ring?: number; blade?: number; glow?: number; light?: number; hub?: number; n?: number } = {},
+  o: {
+    blades?: number;
+    depth?: number;
+    ring?: number;
+    blade?: number;
+    glow?: number;
+    light?: number;
+    hub?: number;
+    n?: number;
+  } = {},
 ) {
   const depth = o.depth ?? 0.28,
     ring = o.ring ?? black,
@@ -388,7 +419,12 @@ export function emitter(b: HullBuilder, length: number, width: number, tint: num
     ];
   };
   if (level() < 0.6) {
-    const [low, high] = [-0.04, h].map((z): Vec3[] => [[-l, -w, z], [l, -w, z], [l, w, z], [-l, w, z]]);
+    const [low, high] = [-0.04, h].map((z): Vec3[] => [
+      [-l, -w, z],
+      [l, -w, z],
+      [l, w, z],
+      [-l, w, z],
+    ]);
     low.forEach((p, i) => b.quad(p, low[(i + 1) % 4], high[(i + 1) % 4], high[i], coat));
     b.quad(high[0], high[1], high[2], high[3], coat);
     const lit = high.map(([x, y]): Vec3 => [x * 0.76, y * 0.44, h + 0.01]);
@@ -433,8 +469,7 @@ export function bentWing(
     nose = o.nose ?? 0.1;
   const chord = Array.from({ length: m + 1 }, (_, i) => (i / m) ** 1.25);
   const rings = ribs.map(({ le, te, up, thick }) => {
-    const at = (c: number, z: number): Vec3 =>
-      le.map((v, k) => v + (te[k] - v) * c + up[k] * z * thick) as Vec3;
+    const at = (c: number, z: number): Vec3 => le.map((v, k) => v + (te[k] - v) * c + up[k] * z * thick) as Vec3;
     const length = Math.hypot(te[0] - le[0], te[1] - le[1], te[2] - le[2]) || 1;
     const ring = [
       ...chord.map((c) => at(c, section.over(c))).reverse(),
