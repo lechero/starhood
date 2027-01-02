@@ -4,7 +4,7 @@ import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { siteOf } from '~/lib/uncharted/claims';
 import {
-  answerDrill, caseHold, caseHole, CASING, drillAdvice, drillCall, drillDesk, fitHead, hasDrill, headHold, headsFrom, orderAll, orderRig, pocketWords, rateWords, rigHold, rigPrice, rigSense,
+  answerDrill, caseHold, caseHole, CASING, drillAdvice, drillCall, drillDesk, fitHead, hasDrill, headHold, headsFrom, orderAll, orderRig, pocketWords, rigHold, rigPrice, rigSense,
   setOrder, stockHeads, turnHold, turnTo,
 } from '~/lib/uncharted/drill';
 import { layerWords } from '~/lib/uncharted/drill-ground';
@@ -134,7 +134,7 @@ export function DrillDesk(props: { deck: DeckFrame; ui: Ui; id: string }) {
           <div class="uc-drill-pace" role="radiogroup" aria-label="How hard">
             <For each={desk().orders} keyed={(row) => row.id}>{(row) =>
               <button role="radio" aria-checked={row().on ? 'true' : 'false'} onClick={() => { const id = props.id, order = row().id; if (!row().on) run((g) => setOrder(g, id, order)); }}>
-                <b>{row().name}</b><small>{rateWords(row().rate)}</small>
+                <b>{row().name}</b><small>{row().rate}</small>
               </button>
             }</For>
           </div>

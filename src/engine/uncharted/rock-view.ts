@@ -225,6 +225,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
 
   let host: { world: ReturnType<typeof planet>; id: string } | undefined;
   let site: ReturnType<typeof build> | undefined;
+  /** The paint is mixed while the ship is still to be seen: a rock comes into view when the graphics card is ready for it. */
+  let mixed: 'no' | 'soon' | 'yes' = 'no', left = false;
   let shot = '', range = 0, swing = 0, turned = 0, clock = 0, run = 0, skipping: { turns: number } | undefined, last = 0;
   /** The way a camera looks at a place from outside. */
   const bearing = (p: Vector3) => Math.atan2(p.x, -p.y);
@@ -333,7 +335,12 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       const same = site?.rock.id === look.rock.id;
       site?.dispose();
       site = build(look.rock, !!look.base);
-      if (!same) shot = '';
+      if (!same) {
+        shot = '';
+        mixed = 'no';
+        // One heavy thing a frame: the world beside it has the next.
+        return true;
+      }
     }
     const s = site, { form } = s, near = regions[look.rock.region];
     // Out on the long belt there is no world beside a rock, only the dark.
@@ -350,6 +357,16 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       }
     }
     shine.visible = !!host;
+    if (mixed !== 'yes') {
+      if (mixed === 'no') {
+        const shadows = renderer.shadowMap.enabled, done = () => { mixed = 'yes'; if (!left) wake(); };
+        mixed = 'soon';
+        renderer.shadowMap.enabled = true;
+        renderer.compileAsync(scene, camera).then(done, done);
+        renderer.shadowMap.enabled = shadows;
+      }
+      return true;
+    }
     const vast = Math.max(1, s.rock.metres / WIDE), cold = isRemote(near.near);
     heavens.scale.setScalar(vast);
     camera.far = SIGHT * vast;
@@ -684,6 +701,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       return id?.startsWith(SHIP_HIT) ? { ship: id.slice(SHIP_HIT.length) } : id ? 'base' : undefined;
     },
     dispose() {
+      left = true;
       resize.disconnect();
       input.dispose();
       site?.dispose();

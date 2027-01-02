@@ -166,7 +166,11 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
-| Deep bore | 4 machinery, 4 hard alloy, 2 drill heads | 12 days | −5 | −3 | uses 0.03 drill heads |
+| Deep bore | 6 machinery, 5 metals | 12 days | −5 | −3 | uses 0.03 drill heads |
+
+The **deep bore** goes where a shaft cannot, through the bed to the ore under it. That is another ore than the rock's own: cobalt or platinum metals under iron-nickel, metal under ice. A gallery takes one. It brings up 1.5 pods a day, less of a rare ore, and it lives on drill heads, which no port sells. Without them it scrapes along at two fifths of its pace. So it opens with parts anybody can buy, and it is worth its light once a **tool shop** of yours makes heads. In the same iron base with a tool shop it added about 370 cr a day where a deep drill added 170. In a small base without one, and so without heads, it added 74 (`--only=bases`, five saves, two Mules calling).
+
+A base also looks after the drill over it. Other ore from the rack goes up the shaft into the store, and a rack with hardly any good heads left takes a pod of them from there. What a captain can tell that drill is in [UNCHARTED.md](UNCHARTED.md#the-drill-desk).
 
 ### Goods of two steps
 
@@ -334,6 +338,7 @@ A ship of ours is one draw call, and five more do for all of them together: movi
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
+| The deep bore, and what a base does for the drill over it | `src/lib/uncharted/drill-bay.ts`, and `src/engine/uncharted/deep-bore-works.ts` for how it looks |
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |

@@ -59,7 +59,7 @@ export const bays: Record<BayId, BayKind> = {
   frameshop: { id: 'frameshop', name: 'Frame shop', kit: { machinery: 5, metals: 6, electronics: 1 }, days: 12, power: -4, people: -3, from: ['metals'], takes: 2.5, also: { plastics: 0.6 }, to: 'sections', gives: 1.3, grow: [{ machinery: 9, metals: 12, electronics: 2 }, { alloy: 7, sections: 7, drones: 5 }], does: 'Metals and plastics in, hull sections out. Only yards buy them.' },
   droneshop: { id: 'droneshop', name: 'Drone shop', kit: { machinery: 3, metals: 2, electronics: 4 }, days: 12, power: -2, people: -3, from: ['machinery'], takes: 1, also: { electronics: 0.2 }, to: 'drones', gives: 1, grow: [{ machinery: 6, metals: 5, electronics: 6 }, { electronics: 5, alloy: 6, drones: 7 }], does: 'Machinery and a few chips in, work drones out. They go where nobody wants to.' },
   // A digger of another kind: `drill-bay.ts` says what it reaches.
-  deepbore: { id: 'deepbore', name: 'Deep bore', kit: { machinery: 4, alloy: 4, bits: 2 }, days: 12, power: -5, people: -3, uses: { bits: BORE_EATS }, most: 1, grow: [{ machinery: 7, metals: 8 }, { alloy: 9, bits: 8, drones: 4 }], does: 'Through the bed, to ore a shaft cannot reach. It goes through a pod of drill heads in a month.' },
+  deepbore: { id: 'deepbore', name: 'Deep bore', kit: { machinery: 6, metals: 5 }, days: 12, power: -5, people: -3, uses: { bits: BORE_EATS }, most: 1, grow: [{ machinery: 7, metals: 8 }, { alloy: 9, bits: 8, drones: 4 }], does: 'Through the bed, to ore a shaft cannot reach. It goes through a pod of drill heads in a month.' },
 };
 /** What a bay does at each size, and the light and hands it asks for: more work for each of them, and no new place in the rock. */
 export const SIZES = [1, 2, 3] as const, ASKS = [1, 1.5, 2] as const;

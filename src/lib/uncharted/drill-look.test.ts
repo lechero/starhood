@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drillDesk, drillOf, drillSeen, setOrder } from './drill';
+import { drillDesk, drillOf, drillSeen, rateRow, setOrder } from './drill';
 import { drillLine, drillPicture, groundInk, orderNote, readout, seamLeft, underway } from './drill-look';
 import type { Drill } from './drill-types';
 import { siteAlt, siteLook, siteWords } from './rock-site';
@@ -27,6 +27,11 @@ describe('what the drill desk shows', () => {
   });
   it('has a colour for the ground of every claim, a rock or not', () => {
     for (const site of [id, 'haulani-rim', 'a-claim-nobody-knows']) expect(groundInk(site), site).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+  it('counts paces that stand side by side in the same unit', () => {
+    expect(rateRow([4.2, 6, 9])).toEqual(['4.2 pods a day', '6 pods a day', '9 pods a day']);
+    expect(rateRow([0.8, 1.14, 1.7])).toEqual(['5.6 pods a week', '8 pods a week', '11.9 pods a week']);
+    expect(rateRow([undefined, 0.05])).toEqual(['stands still', 'a pod in 20 days']);
   });
   it('says what an order costs, and what the drill does', () => {
     const at = desk(owner());

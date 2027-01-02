@@ -1195,6 +1195,59 @@ A full bunker stops the drill, and a run to Mars takes months. A tug sells for y
 - No tug flies where the port does not buy the ore.
 - Every rock has a tug with a name of its own. While one is under way she is on the chart as an amber arrow between her rock and the port. Tap her rock to open it on the board.
 
+#### The drill desk
+
+An outpost nobody talks to digs as it always has: 6 pods a day, one for one, and nothing goes wrong. The desk is for a captain who wants more out of the same ground. It opens from the **Belt** board, from the card of any claim with a drill on it, and from the view of a rock.
+
+The picture is the ground under the rig, cut open. What the core, the drones or the drill have found is drawn in its own colours. The rest is striped, because nobody knows. The string goes down as the pods come up, and the head glows where it bites hard. The ore lies where the prospecting desk heard it, and the layers hold together exactly what the claim holds.
+
+**How hard.** The order stands until you change it. **Every drill** gives it to all of them at once.
+
+| Order | Pace | A pod in store takes | Wears a head | In bad ground |
+| --- | --- | --- | --- | --- |
+| Gentle | × 0.7 | 0.83 pods of the seam | × 0.6 | Nothing goes wrong. |
+| Steady | × 1 | 1 pod of the seam | × 1 | Nothing goes wrong above the bed. |
+| Hard | × 1.5 | 1.25 pods of the seam | × 2 | It stops, sooner or later. |
+
+If nobody comes by before the store is full, gentle costs nothing and leaves more in the ground.
+
+**The head.** A rig comes with one good head in its box. A case of four is 900 cr at the outfitters of Occator Exchange and Rheasilvia Works, or one pod of drill heads from your own tool shop. A head cuts 60 pods, and half as many in a hard band, unless it is the diamond one. The plain head never wears out.
+
+| Head | Loose ground | Plain rock | Hard band | Ice | Hollow |
+| --- | --- | --- | --- | --- | --- |
+| Plain head | × 1 | × 1 | × 1 | × 1 | × 1 |
+| Diamond head | × 0.8 | × 1.15 | × 1.5 | × 0.8 | × 0.8 |
+| Hot head | × 0.8 | × 0.6 | × 0.5 | × 1.6 | × 0.8 |
+| Scoop | × 1.6 | × 0.7 | × 0.5 | × 1 | × 1.6 |
+
+**Where it digs.** Down the seam, or off to a **pocket** beside it: 12 to 20 pods or so, often of a better ore. Turning off costs a head and the hours to pull the string. Other ore goes into a rack beside the store, 12 pods at most, and comes up with the rest.
+
+**The hole.** A casing of steel pipe is 600 cr. Walls that are cased do not fall in, and gas comes up where somebody wants it.
+
+**The rig.** The kit rig does what it says on the box. Two better ones are for sale, and the crew goes on digging with the old one until the new one stands.
+
+| Rig | Price | Stands after | Pace | New head in | What it does |
+| --- | --- | --- | --- | --- | --- |
+| Hammer rig | 3,200 cr | 3 days | × 1.25 | 12 h | A quarter faster. It beats its way through hard bands without a jam, and a head lasts twice as long. |
+| Coil rig | 8,800 cr | 5 days | × 1.5 | 2 h | A steel pipe off a reel: half as fast again, a new head in two hours, and it goes through the bed to the ore under it. |
+
+For a hammer rig the makers of the coil rig give 1,200 cr. **Under the bed** lies another ore, a heavier one as a rule. It is thin and does not end, and down there a steady order can go wrong too.
+
+**News from below.** A drill that is stuck, something odd in the wall, a pocket it has come level with: each is a card with two answers, and none of them needs you today.
+
+| What | Left alone | Or |
+| --- | --- | --- |
+| The string is stuck | 3 days, and the crew works it free. | Cut it off: one head, 6 hours. |
+| Gas comes up the hole | 3 days, and they let it off. | Let it blow: up to 8 pods come up with it, or they dig for 5 days. |
+| The walls have come in | 3 days, and they dig it out. | Case the hole: 600 cr, 12 hours, and it does not happen again. |
+| The hot head has frozen in | 3 days, and they thaw it out. | Leave it there: the plain head turns in 6 hours. |
+| Something odd | They drill on past it after 40 days. | It depends on what it is. |
+| A pocket | It stays on the desk for as long as there is something in it. | One head, and the drill goes there. |
+
+A hot head freezes in only when the store is full and it stands in ice for a day. One line on the **Belt** board says which drill wants a word, those that stand still first. What the crew did by itself is in the log.
+
+The layers are made up, and so is what lies under what. The rules in them are not: ice gives up gas, loose ground falls in, metal and glass jam a head, and what is heavy lies deep.
+
 #### A second rock, and a third
 
 One rock pays a few hundred credits a week, and its seam runs low. Pip brings up the next one when there is money for a claim and a rig and 1,500 cr are left over. He only looks for ore a tug can sell. He waits while your craft are out digging or freight is signed for. After the third rock he points at the vault and the watch room of each.
@@ -1417,6 +1470,7 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 - **Deep ore.** The seam on the paper runs out, and a shaft goes on below it. What lies there is thin, but it does not end: 4 pods a week, 4 more with quarters and 4 more with a second drill. Platinum gives about a seventh of that. A rig without a shaft stops when the seam is gone, and starts again when you cut one.
 - A base and a tug bring in about 200 cr a week from deep hydrated ore with a shaft alone, and about 600 cr with quarters, a second drill and a dock. After a run to Mars and back that is a few thousand.
 - The drawing on the Belt board shows your rock cut open: the rig, the shaft and each room, and how far the drill has come.
+- The drill can be told more than that, and there are two better ones: [the drill desk](#the-drill-desk).
 
 #### See it from outside
 
@@ -1535,6 +1589,23 @@ The careful route took 65 days. Starting 400 days later it took 171. The median 
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run, `--only=direct,careful` for some of the captains or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports, or `--far` for those beyond the belt. That one takes longer, and `--only=titan,pluto` keeps it short.
 
+### What a drill earns
+
+`node --import tsx scripts/uncharted-company.ts --only=drills` puts one drill on a solid rock near Ceres, with a shaft, for 1,000 days. Credits a day at the prices of Occator, with heads and the rig taken off, the middle of seven saves. Selling this much presses the price, so read it as a ceiling.
+
+| | Somebody comes by every 7 days | Every 40 days |
+| --- | ---: | ---: |
+| Iron-nickel, left alone | 187 | 90 |
+| Hard, and the right head for the ground | 308 | 86 |
+| Hammer rig, hard, the right head | 394 | 85 |
+| Coil rig under the bed, steady | 307 | 169 |
+| Coil rig under the bed, hard | 480 | 169 |
+| Ice, left alone | 76 | 36 |
+| Hard, and the right head for the ground | 115 | 32 |
+| Coil rig under the bed, steady | 198 | 54 |
+
+One Mule brings 306 cr a day on the best plain line there is, between Highport and the Moon, and 80 cr when she is hired out. So a good drill is worth a ship, as long as somebody empties it, and pushing one that nobody visits earns nothing.
+
 ## Where to edit
 
 Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
@@ -1598,6 +1669,9 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
+| Drills: orders, heads, rigs and what goes wrong | `drill-run.ts` has the tables and digs pod by pod. `drill.ts` has what a captain can tell one, its prices, and the cards with two answers |
+| The layers under a claim, the pockets, and what lies under the bed | `drill-ground.ts`, all from the id of the site and the save, so nothing of it is saved |
+| The drill desk | `drill-look.ts` for its words and what the picture needs, `DrillDesk.tsx` with `drill-desk.css` shows it, `src/engine/uncharted/drill-view.ts` draws it with `drill-ground-model.ts` and `drill-rigs.ts` |
 | The story's chapters and orders | `story-script.ts` |
 | The company in the main view | `company-look.ts` tells it, `company-craft.ts`, `base-works.ts` and `port-hands.ts` in `src/engine/uncharted` draw it. More in [COMPANY.md](COMPANY.md#how-it-is-built) |
 | The chart past the last planet, the sky, the stars and their cards | See [Past Sol](STAR-VIEW.md#where-to-edit) |

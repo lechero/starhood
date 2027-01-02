@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { flows, needs } from './bays';
-import { boreOre, tendDrill } from './drill-bay';
+import { bays, flows, needs } from './bays';
+import { boreDay, boreOre, tendDrill } from './drill-bay';
 import { leftIn, siteOf, sites, trueReserve } from './claims';
 import {
   answerDrill, callsLine, CASING, drillAdvice, drillCall, drillCalls, drillDesk, drillNews, fitHead, HEAD_CASE, orderAll, orderRig, passPocket, pocketsKnown, RACK, RIG_PRICE,
@@ -9,13 +9,14 @@ import {
 import { columnOf, depthAt, knownDepth } from './drill-ground';
 import { bore, freshDrill, HEADS_A_CASE, orders, SIDE, STUCK_DAYS } from './drill-run';
 import type { Drill } from './drill-types';
-import { ownPods } from './goods';
+import { ownPods, sellsHere } from './goods';
+import { nearTownIds } from './far-ports';
 import { collect, digTo, settleOutposts, storeOf, tugWeek, underPace, weekly, worksOf } from './outposts';
 import { groundOf } from './rock-veins';
 import { regionIds, rockOf, rocksIn } from './rocks';
 import { readGame } from './save';
 import { lying, ok, refusal } from './test-kit';
-import { DAY, HOUR, type Deed, type Game, type Outpost } from './types';
+import { DAY, HOUR, townIds, type Deed, type Game, type GoodsId, type Outpost } from './types';
 
 const T = 40 * DAY;
 const stand = (site: string, outpost: Partial<Outpost> = {}, more: Partial<Deed> = {}): Deed => ({ site, day: 0, price: 2_000, taken: 0, state: 'held', outpost: { ready: T, pods: 0, at: T, works: [], seen: 999, ...outpost }, ...more });
@@ -323,5 +324,14 @@ describe('a save', () => {
     const now = later(ok(setOrder(ok(stockHeads(with_(old, 'the-sisters', { odd: { id: 'lump', until: T + 9 * DAY }, met: true, pockets: [2], past: [0], stuck: { id: 'jam', since: T, until: T + DAY, left: true }, comes: { rig: 'coil', ready: T + DAY } }), 'the-sisters')), 'the-sisters', 'hard')), 0.5);
     const side: Game = { ...now, deeds: [{ ...now.deeds[0], outpost: { ...now.deeds[0].outpost!, side: { cobalt: 3 } } }] };
     expect(readGame(JSON.parse(JSON.stringify(side)))!.deeds).toEqual(JSON.parse(JSON.stringify(side.deeds)));
+  });
+  it('is cut from a kit that somebody sells: no port has drill heads, so they can only make it run better', () => {
+    for (const goods of Object.keys(bays.deepbore.kit) as GoodsId[]) expect(nearTownIds.some((town) => sellsHere(town, goods)), goods).toBe(true);
+    expect(townIds.some((town) => sellsHere(town, 'bits'))).toBe(false);
+  });
+  it('leaves the store as it was when it stands in the dark', () => {
+    const gallery = { bays: [], store: { metals: 2 } };
+    expect(boreDay(gallery, 'the-sisters', 1, 0, 40)).toEqual({ store: gallery.store, ran: 0 });
+    expect(boreDay(gallery, 'the-sisters', 1, 1, 40).ran).toBeCloseTo(0.4);
   });
 });

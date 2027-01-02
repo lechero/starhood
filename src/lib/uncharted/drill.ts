@@ -26,8 +26,8 @@ export const RACK = 12;
 const BED_HOURS = 24, FREE_HOURS = 6;
 export const RIG_PRICE: Record<RigId, number> = { hammer: 3_200, coil: 8_800 };
 /** What the makers give for the hammer rig when a coil rig takes its place. */
-const TRADE_IN = 1_200;
-const RIG_DAYS: Record<RigId, number> = { hammer: 3, coil: 5 };
+export const TRADE_IN = 1_200;
+export const RIG_DAYS: Record<RigId, number> = { hammer: 3, coil: 5 };
 /** The chance that gas let out of a hole lifts ore with it, and the days it takes to dig out when it does not. */
 const BLOW = 0.5, BLOWN_DAYS = 5, LIFTS = 8;
 /** What somebody gives for what was lying in the ground. */
@@ -317,6 +317,11 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const aWeek = (rate: number) => (rate >= 1 ? tenth(rate) + ' pods a day' : rate * 7 >= 1 ? tenth(rate * 7) + ' pods a week' : 'a pod in ' + daysOf(Math.round(1 / rate)));
 /** The pace as the desk writes it. */
 export const rateWords = (rate: number | undefined) => (rate ? aWeek(rate) : 'stands still');
+/** Paces that stand side by side, all by the day or all by the week. */
+export function rateRow(rates: (number | undefined)[]) {
+  const week = rates.some((rate) => rate && rate < 1);
+  return rates.map((rate) => (!rate ? rateWords(rate) : week && rate * 7 >= 1 ? tenth(rate * 7) + ' pods a week' : aWeek(rate)));
+}
 /** The drill as it is seen from outside: which one, how fast it goes, and what holds it up. An outpost nobody gave a word to has the one of its kit. */
 export function drillSeen(game: Game, deed: Deed, now = game.at): { rig?: RigId; order: DrillOrder; pace: number; stuck?: StuckId; ends?: number } {
   const drill = deed.outpost?.drill;
@@ -343,7 +348,7 @@ export function drillDesk(game: Game, id: string) {
     pace, turning: ends ? undefined : turning, ends, full: !turning && !ends && deed.outpost!.pods + 1 > works.store,
     pods: deed.outpost!.pods, store: works.store, side: deed.outpost!.side ?? {}, sideFull: sideOf(deed) >= SIDE,
     pockets: pocketsKnown(game, deed, column), call: drillCall(game, deed), dry: leftIn(game, deed) <= 0, shaft: works.deep > 0,
-    orders: drillOrders.map((order) => ({ id: order, name: orders[order].name, on: drill.order === order, rate: wouldDig(game, deed, { order })?.rate })),
+    orders: rateRow(drillOrders.map((order) => wouldDig(game, deed, { order })?.rate)).map((rate, i) => ({ id: drillOrders[i], name: orders[drillOrders[i]].name, on: drill.order === drillOrders[i], rate })),
   };
 }
 export type DrillDesk = NonNullable<ReturnType<typeof drillDesk>>;

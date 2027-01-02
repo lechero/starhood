@@ -1,5 +1,5 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets,drills]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `classes`: the same for every class, on her best
@@ -16,7 +16,9 @@
 // the first day, one who has that of all of them, and one who signs for every
 // supply there is and gives it a ship; `--first=n` begins at another save. `comets`: a
 // concern that stops a comet, puts a base on it and sends one ship there, against
-// the same one that does not. Every step goes through the rule functions the
+// the same one that does not. `drills`: what the drill on one claim brings in a day
+// by the order it works to, its rig and its place, with what its heads and the rig
+// cost taken off, beside one Mule on a plain line. Every step goes through the rule functions the
 // pages call.
 import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
@@ -40,6 +42,11 @@ import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
 import { towns } from '../src/lib/uncharted/towns';
+import { RACK, HEAD_CASE, RIG_PRICE, drillDesk, drillOf } from '../src/lib/uncharted/drill';
+import { BORE_EATS, boreOre, boreRate } from '../src/lib/uncharted/drill-bay';
+import { HEADS_A_CASE, heads } from '../src/lib/uncharted/drill-run';
+import { headIds, type DrillOrder, type HeadId, type RigId } from '../src/lib/uncharted/drill-types';
+import { settleOutposts } from '../src/lib/uncharted/outposts';
 import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
@@ -138,6 +145,12 @@ if (!only || only.includes('bases')) {
     ['ice', ['sun', 'habitat', 'greenhouse', 'sun', 'greenhouse', 'greenhouse', 'sun', 'still']],
     ['basalt', ['sun', 'habitat', 'kiln']],
     ['iron-nickel', ['sun', 'sun', 'habitat', 'smelter', 'workshop']],
+    ['iron-nickel', ['sun', 'sun', 'habitat', 'drill']],
+    ['iron-nickel', ['sun', 'sun', 'habitat', 'deepbore']],
+    ['ice', ['sun', 'sun', 'habitat', 'deepbore']],
+    ['iron-nickel', ['reactor', 'habitat', 'smelter', 'furnace', 'toolshop', 'sun', 'sun']],
+    ['iron-nickel', ['reactor', 'habitat', 'smelter', 'furnace', 'toolshop', 'sun', 'sun', 'deepbore']],
+    ['iron-nickel', ['reactor', 'habitat', 'smelter', 'furnace', 'toolshop', 'sun', 'sun', 'drill']],
     ['iron-nickel', ['reactor', 'habitat', 'smelter', 'workshop', 'sun', 'drill', 'habitat', 'slip']],
   ];
   for (const [ore, plan] of plans) {
@@ -388,5 +401,55 @@ if (!only || only.includes('powers')) {
   for (let i = first; i < first + Math.min(SEEDS, 3); i++) for (const how of (flag('how')?.split(',') ?? ['alone', 'occator', 'earth-accord', 'jovian', 'all', 'signs']) as How[]) {
     const r = played(i, how);
     console.log('  save ' + i + ', ' + (({ alone: 'nobody in particular', all: 'a partner of them all', signs: 'signs for supplies' } as Record<string, string>)[how] ?? 'a partner of ' + how).padEnd(26) + k(r.early) + k(r.late) + '   ' + (r.mogul ? 'day ' + r.mogul : 'not yet') + (how === 'signs' ? '; ' + r.kept + ' contracts kept, ' + r.lost + ' not, ' + Math.round(r.paid).toLocaleString('en') + ' cr' : '') + '; others: ' + r.others);
+  }
+}
+
+if (!only || only.includes('drills')) {
+  // Somebody comes by every `every` days, empties the store, buys heads when the rack is low and answers as the crew would.
+  const list: [string, GoodsId, 'kit' | RigId, DrillOrder, HeadId | 'best', boolean][] = [
+    ['left alone', 'iron-nickel', 'kit', 'steady', 'plain', false],
+    ['gentle', 'iron-nickel', 'kit', 'gentle', 'plain', false],
+    ['hard', 'iron-nickel', 'kit', 'hard', 'plain', false],
+    ['hard, the right head', 'iron-nickel', 'kit', 'hard', 'best', false],
+    ['hammer rig, hard, right head', 'iron-nickel', 'hammer', 'hard', 'best', false],
+    ['coil rig, steady, under', 'iron-nickel', 'coil', 'steady', 'best', true],
+    ['coil rig, hard, under', 'iron-nickel', 'coil', 'hard', 'best', true],
+    ['left alone', 'ice', 'kit', 'steady', 'plain', false],
+    ['hard', 'ice', 'kit', 'hard', 'plain', false],
+    ['hard, the right head', 'ice', 'kit', 'hard', 'best', false],
+    ['hammer rig, hard, right head', 'ice', 'hammer', 'hard', 'best', false],
+    ['coil rig, steady, under', 'ice', 'coil', 'steady', 'best', true],
+  ];
+  console.log('\nOne drill on a rock near Ceres with a shaft, over ' + DAYS + ' days, a visit every 7 days or every 40. Credits a day at Occator prices, heads and the rig paid for. The middle of ' + SEEDS + ' saves. One Mule on a plain line: see `lines`; hired out she earns 80.');
+  console.log('  ' + 'ore'.padEnd(13) + 'how'.padEnd(28) + '7 days'.padStart(9) + 'heads'.padStart(8) + 'stuck'.padStart(8) + '40 days'.padStart(10));
+  for (const [name, ore, rig, order, head, under] of list) {
+    const go = (every: number) => Array.from({ length: SEEDS }, (_, i) => {
+      const { game: from, site } = begin(i + 1, ore, 400_000);
+      let now: Game = { ...from, deeds: from.deeds.map((d) => (d.site === site ? { ...d, outpost: { ...d.outpost!, ...(name === 'left alone' ? {} : { drill: { ...drillOf(d), order, head: head === 'best' ? 'plain' : head, rack: 12, ...(rig === 'kit' ? {} : { rig }), ...(under ? { place: 'under' as const, cased: true } : {}) } }) } } : d)) };
+      let made = name === 'left alone' || rig === 'kit' ? 0 : -RIG_PRICE[rig], spent = 0, stuck = 0;
+      for (let d = every; d <= DAYS; d += every) {
+        now = settleOutposts({ ...now, at: now.at + every * DAY });
+        now = { ...now, deeds: now.deeds.map((deed) => {
+          if (deed.site !== site) return deed;
+          const o = deed.outpost!, drill = o.drill;
+          made += Math.floor(o.pods) * storePrice(siteOf(site)!.ore);
+          for (const [goods, pods] of Object.entries(o.side ?? {})) made += pods * storePrice(goods as GoodsId);
+          if (!drill) return { ...deed, outpost: { ...o, pods: o.pods % 1 } };
+          stuck = drill.troubles;
+          // The head that cuts this ground best, changed for when the ground has changed.
+          const kind = drillDesk(now, site)!.kind, on = head === 'best' ? headIds.reduce((a, b) => (heads[b].pace[kind] > heads[a].pace[kind] ? b : a)) : head, takes = on !== 'plain' && on !== drill.head ? 1 : 0;
+          const cases = Math.max(0, Math.floor((RACK - drill.rack) / HEADS_A_CASE));
+          spent += cases * HEAD_CASE;
+          return { ...deed, outpost: { ...o, pods: o.pods % 1, side: undefined, drill: { ...drill, head: on, worn: takes ? 0 : drill.worn, rack: drill.rack + cases * HEADS_A_CASE - takes } } };
+        }) };
+      }
+      return { net: (made - spent) / DAYS, heads: spent / DAYS, stuck };
+    });
+    const often = go(7), seldom = go(40);
+    console.log('  ' + ore.padEnd(13) + name.padEnd(28) + String(Math.round(mid(often.map((r) => r.net)))).padStart(9) + String(Math.round(mid(often.map((r) => r.heads)))).padStart(8) + String(mid(often.map((r) => r.stuck))).padStart(8) + String(Math.round(mid(seldom.map((r) => r.net)))).padStart(10));
+  }
+  for (const ore of ['ice', 'iron-nickel', 'basalt'] as GoodsId[]) for (const size of [1, 2.4]) {
+    const rows = Array.from({ length: SEEDS }, (_, i) => { const { site } = begin(i + 1, ore); return boreRate(site, size) * storePrice(boreOre(site)!) - BORE_EATS * storePrice('bits'); });
+    console.log('  Deep bore under ' + ore + (size > 1 ? ', largest' : '') + ': ' + Math.round(mid(rows)) + ' a day at Occator prices, before its power and its people.');
   }
 }

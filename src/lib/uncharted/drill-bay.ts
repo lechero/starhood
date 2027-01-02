@@ -23,6 +23,8 @@ export function boreDay(g: Gallery, site: string, size: number, pace: number, mo
   const ore = boreOre(site), rate = boreRate(site, size), eats = BORE_EATS * size;
   if (!ore || !rate) return { store: g.store, ran: 0 };
   const sharp = Math.min(1, (g.store.bits ?? 0) / eats), run = pace * (BLUNT + (1 - BLUNT) * sharp), dug = Math.min(rate * run, Math.max(0, most - (g.store[ore] ?? 0)));
+  // In the dark, or with the shelf full, it leaves nothing, and nothing is no good of its own.
+  if (!dug) return { store: g.store, ran: 0 };
   const store = { ...g.store, [ore]: (g.store[ore] ?? 0) + dug }, ate = eats * pace * sharp * (rate * run ? dug / (rate * run) : 0);
   if (ate > 0) store.bits = Math.max(0, store.bits! - ate);
   if (store.bits !== undefined && store.bits < 1e-6) delete store.bits;
