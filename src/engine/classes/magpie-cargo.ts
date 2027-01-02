@@ -71,6 +71,10 @@ export const podPaint: Record<GoodsId, number> = {
   medicine: 0xd93a3a,
   sections: 0xe8702a,
   drones: 0xa8d626,
+  helium3: 0xf08cc8,
+  nitrogen: 0xbfd2f5,
+  tholin: 0x8e3a26,
+  'comet-ice': 0x8fe9f5,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */
@@ -82,7 +86,7 @@ export function drawPod(c: Ctx, [x, y, z]: Vec3, size: PodSize, goods: GoodsId) 
     [s0, s1] = [s - long / 2, s + long / 2];
   // On the chart a pod is a plain box.
   if (!c.mid) return c.b.box(x, y, z, long, podWide, podHigh, tone);
-  if (goods === 'propellant') {
+  if (goods === 'propellant' || goods === 'helium3') {
     drum(c, s0 + 0.5, s1 - 0.5, y, z, podHigh / 2 - 0.25, tone, { seg: c.fine ? 14 : 8, head: 1.6 });
     for (const side of sides)
       for (const rise of sides)

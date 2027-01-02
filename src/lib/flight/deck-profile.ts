@@ -86,6 +86,8 @@ export interface DeckGame<State = unknown> {
   field?(state: State, world: string): import('./chart-field').FieldPicture | undefined;
   /** The player's ships that fly between the worlds on their own, for the solar chart. */
   lanes?(state: State): readonly import('./chart-field').LaneShip[];
+  /** The comets on the chart of the system, with the way each of them goes. */
+  comets?(state: State): readonly import('./comets').ChartComet[];
   /** How many stages of the Ring round the Earth are closed, where the game builds it. */
   ring?(state: State): number;
   /** How many other ships lie docked at a station, by its key. The orbital chart writes the number on it. */

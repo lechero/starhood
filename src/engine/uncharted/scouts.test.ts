@@ -18,7 +18,7 @@ describe('the scout drones', () => {
           const height = p.length() - Math.hypot(...form.at(p.x, p.y, p.z));
           expect(height, rock.id).toBeGreaterThan(4);
           // Near enough to see what she scans.
-          expect(height, rock.id).toBeLessThan(0.6 * p.length());
+          expect(height, rock.id).toBeLessThan((rock.pair ? 0.72 : 0.6) * p.length());
           if (p.z > form.top && p.z < form.top + TOWER + 8) expect(Math.hypot(p.x, p.y), rock.id).toBeGreaterThan(14);
           for (const q of all.slice(i + 1)) expect(p.distanceTo(q), rock.id).toBeGreaterThan(6);
         });

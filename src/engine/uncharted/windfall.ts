@@ -24,6 +24,7 @@ import type { EngineId } from '../../lib/uncharted/types';
 import type { DriveLook, PlayerHull, PlayerHullSpec } from '../player-hull';
 import { makeColliderLoop } from './collider-loop';
 import { makeEarthRing, ringParts } from './earth-ring';
+import { createRealSky } from '../real-sky';
 import { powerUniforms } from '../aurora/power-lights';
 import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
@@ -34,12 +35,13 @@ import { magpie } from '../../lib/uncharted/ship';
 import { cargoDeck } from './cargo-handling';
 import { crawlerAt } from './engine-parts';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
-import { burns, withoutBells } from './engine-bells';
+import { burnOf, withoutBells } from './engine-bells';
 import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
 import { makeShuttle, shuttleParts } from './lark';
 import { makeShuttleFlight } from './shuttle-flight';
-import { radiatorHeat } from './windfall-heat';
+import { windfallAlive } from './windfall-alive';
+import { bellHeat, radiatorHeat } from './windfall-heat';
 import { stock, taken } from '../shelf';
 import { dressOf, hurtOf, windfallArm, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
@@ -80,11 +82,11 @@ const size = extent();
 const fit = 236 / (size.fore - size.aft);
 /** How an engine burns, with its bells where they are in the frame the view flies her in. */
 const scaled = (() => {
-  const made = new Map<EngineId, DriveLook>();
-  return (id: EngineId) => {
-    const look = burns[id]!;
-    if (!made.has(id)) made.set(id, { ...look, at: look.at.map((y) => y * fit) });
-    return made.get(id);
+  const made = new Map<DriveLook, DriveLook>();
+  return (id: EngineId, mark: number) => {
+    const look = burnOf(id, mark);
+    if (look && !made.has(look)) made.set(look, { ...look, at: look.at.map((y) => y * fit) });
+    return look && made.get(look);
   };
 })();
 const metres = (size.fore - size.aft) * magpieMetresPerUnit;
@@ -297,14 +299,21 @@ function make(dot: Texture): PlayerHull {
   shutters.name = 'Bell shutters';
   shutters.visible = false;
   hull.add(shutters);
+  const embers = bellHeat();
+  embers.hang('twins', 0);
+  hull.add(embers.light);
+  const alive = windfallAlive(material);
+  hull.add(alive.root);
 
   let shown = -1,
     engine: EngineId = 'twins',
+    mark = 0,
     hurt = 0,
     shielded = false,
     // The arm works for whoever watches: once a view keeps time for her, her drive is out and her game has said what she carries.
     timed = false,
     burning = false,
+    drives = 0,
     found = false;
   // A shuttle between her cradle and where she is lost to sight: which way she flies and how far she has come.
   const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = fleet.map(() => undefined);
@@ -380,13 +389,15 @@ function make(dot: Texture): PlayerHull {
     deck.show(look.cargo ?? mixedLoad(pods), dress.hold, timed && found && !burning && hull.visible);
     found = shown > 0;
     engine = look.engine ?? 'twins';
+    mark = look.mark ?? 0;
     hull.geometry = engine === 'twins' ? shape('hull', bare) : shape('hull without bells', bellless);
-    wear('Yard work', Object.values(dress).join('') + engine, () => windfallDress(dress, teal, engine));
+    wear('Yard work', Object.values(dress).join('') + engine + mark, () => windfallDress(dress, teal, engine, mark));
     const shut = engine + dress.drive;
     if (shut !== shuttered) {
       shuttered = shut;
       shutters.geometry.dispose();
       shutters.geometry = bellShutters(engine, dress.drive);
+      embers.hang(engine, dress.drive);
     }
 
     const parts = look.fit ?? magpieStart.fit,
@@ -476,7 +487,9 @@ function make(dot: Texture): PlayerHull {
           fly(dt, still),
           deck.tick(dt, still || burning || !hull.visible, windfallArm()),
           hull.visible && radiators.tick(dt, still),
+          hull.visible && embers.tick(dt, drives, still),
         ].some(Boolean);
+        alive.tick(dt, still);
         vent.root.visible = hurt >= 3;
         if (hurt < 3 || still || !hull.visible) return flying;
         vent.tick(dt);
@@ -496,11 +509,12 @@ function make(dot: Texture): PlayerHull {
     dress: () => dressed(),
     // Her bells are dark while she is not burning: the shutters close, and the view's drive lamps go out with them.
     bells(drive: number) {
+      drives = drive;
       burning = drive > 0.001;
       shutters.visible = !burning;
       return Math.min(1, Math.max(0, drive) / 0.04);
     },
-    burns: () => burns[engine] && scaled(engine),
+    burns: () => scaled(engine, mark),
     dispose() {
       for (const made of shapes.values()) made.dispose();
       for (const { mesh: part } of worn.values()) part.geometry.dispose();
@@ -511,6 +525,8 @@ function make(dot: Texture): PlayerHull {
       shield.material.dispose();
       vent.dispose();
       radiators.dispose();
+      embers.dispose();
+      alive.dispose();
       boards.geometry.dispose();
       deck.dispose();
       shutters.geometry.dispose();
@@ -530,6 +546,7 @@ export const windfallHull: PlayerHullSpec = {
   pier,
   ring: makeEarthRing,
   loop: makeColliderLoop,
+  sky: createRealSky,
   tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
   *parts(moored) {

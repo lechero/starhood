@@ -1,5 +1,6 @@
 import type { ReachId } from '../flight/belt-reaches';
 import type { Grade, Site } from './claims';
+import { farTable, type FarClusterId } from './far-clusters';
 import type { RockClass } from './rocks';
 import type { GoodsId } from './types';
 
@@ -118,6 +119,9 @@ const table = {
     { M: 0.4, D: 0.3, A: 0.3 }, ['D', 'deuterium', 'A'], 'It is on no chart at all, and somebody has been here before.'),
 } satisfies Record<string, ClusterRow>;
 
-export type ClusterId = keyof typeof table;
-export const clusterIds = Object.keys(table) as ClusterId[];
-export const clusters: Record<ClusterId, ClusterRow> = table;
+export type BeltClusterId = keyof typeof table;
+export type ClusterId = BeltClusterId | FarClusterId;
+/** Those of the long belt, and then those past Neptune (`far-clusters.ts`). The order fixes the names of the rocks, so new ones go to the end. */
+export const beltClusterIds = Object.keys(table) as BeltClusterId[];
+export const clusterIds: readonly ClusterId[] = [...beltClusterIds, ...(Object.keys(farTable) as FarClusterId[])];
+export const clusters: Record<ClusterId, ClusterRow> = { ...table, ...farTable };

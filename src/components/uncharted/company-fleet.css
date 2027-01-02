@@ -7,6 +7,7 @@
   dt {color:#b9bac0;font:550 11.5px/1.2 var(--font-sans)}
   dd {margin:3px 0 0;color:#f3f2ef;font:620 13px/1.2 var(--font-mono);white-space:nowrap}
 }
+.uc-co-deep {margin:0;color:#d6d5d0;font-size:13.5px;line-height:1.4;text-wrap:pretty}
 .uc-co-trim s {color:#8f9198;font-weight:520;text-decoration:none;&::after {content:' → '}}
 
 /* Her refits: how she looks, four places aboard, and the step that is looked at. */

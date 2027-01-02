@@ -367,10 +367,14 @@ describe('the company at the pier', () => {
     let draws = 0, corners = 0;
     craft.root.traverse((o) => { if ((o as Mesh).geometry) { draws++; corners += (o as Mesh).geometry.getAttribute('position').count; } });
     expect(craft.craft.size).toBe(9);
-    expect(draws).toBeLessThanOrEqual(9 + 4);
-    expect(corners).toBeLessThan(60_000);
+    // Boards, what moves, flames, lamps and names.
+    expect(draws).toBeLessThanOrEqual(9 + 5);
+    expect(corners, 'corners').toBeLessThan(95_000);
+    // From afar a hull goes without her small things: see onBeforeRender in company-craft.ts.
+    const plain = [...craft.craft.values()].reduce((sum, { shape }) => sum + shape.plain / 3, 0);
+    expect(plain, 'triangles of the hulls from afar').toBeLessThan(45_000);
     craft.clear();
-    expect(craft.root.children.length).toBe(4);
+    expect(craft.root.children.length).toBe(5);
     craft.dispose();
   });
 });

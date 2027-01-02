@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { callers } from './captains';
 import { wagesPerDay } from './crew';
+import { nearTownIds } from './far-ports';
 import { cameAboard, castOffHold, tick, wentAshore } from './game';
 import { accept, firstOffers, load } from './jobs';
 import { readGame } from './save';
@@ -9,7 +10,7 @@ import { homePort, tradeQuote } from './shipboard';
 import { launchShuttle, shuttleOffers } from './shuttle';
 import { manifestOf, shuttleFlight } from './shuttle-flight';
 import { balance, facts, lying, ok, refusal } from './test-kit';
-import { DAY, townIds, type Game, type TownId } from './types';
+import { DAY, type Game, type TownId } from './types';
 import { fitDrill, sellCraft } from './yard';
 
 /** With one Wren and no Lark, as captains of older saves have it. */
@@ -18,7 +19,7 @@ const solo = (town?: TownId): Game => {
   return { ...game, craft: game.craft.slice(0, 1) };
 };
 
-it.each(townIds)('serves local passenger and freight demand at %s with one Wren', (town) => {
+it.each(nearTownIds)('serves local passenger and freight demand at %s with one Wren', (town) => {
   let game = solo(town);
   const orbit = (at: number) => facts(at, game.world!, 'parked');
   const offers = shuttleOffers(game);

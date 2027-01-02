@@ -5,6 +5,7 @@ import { creditOwnerJob } from './procurement';
 import { captainOf } from './captains';
 import { credit, heads, jobBonus, loadingPace, startingCrew, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
+import { farFare, farPay } from './far-ports';
 import { freePods, goodsNames, stow } from './goods';
 import { fuelCost, portDues } from './harbour';
 import { book, note, short } from './money';
@@ -21,6 +22,8 @@ import {
 import { towns, typicalBurn, typicalDays } from './towns';
 import { answer, fareSay, say } from './words';
 import { spoken, tonnes } from './readings';
+import { deepPorts } from './deep-jobs';
+import { storesHold } from './larder';
 
 // Jobs you carry yourself: accept, load your own hold, fly your own ship,
 // hand over at the right port, and be paid once. Each step changes the save
@@ -51,6 +54,11 @@ const clients: Record<TownId, string[]> = {
   rheasilvia: ['Halden Ore', 'Occator Water Company', 'Ironvale Security'],
   'psyche-deep': ['Halden Ore', 'Ironvale Security', 'a prospectors’ cooperative'],
   'pallas-freehold': ['a captain who gives no name', 'a breakers’ crew', 'a prospectors’ cooperative'],
+  callisto: ['Jovian League', 'The crews of Io', 'Longline Deep Space'],
+  titan: ['Titan Assembly', 'The ferrymen', 'Jovian League'],
+  titania: ['Longline Deep Space', 'Titan Assembly', 'The canyon survey'],
+  triton: ['Longline Deep Space', 'The crew of a long ship', 'The geyser watch'],
+  pluto: ['The Far Wardens', 'Longline Deep Space', 'Somebody at the listening post'],
 };
 /**
  * What a pod pays for a crossing of so many days. A short hop pays by the
@@ -82,7 +90,7 @@ function cargoOffer(game: Game, from: TownId, window: number, n: number | string
     title: goodsNames[goods] + ' for ' + towns[to].name,
     client: pick(clients[from], ...seed, 'client'),
     from, to, goods, pods, heads: 0,
-    pay: round50(pods * podRate(days) * (0.9 + 0.25 * roll(...seed, 'pay'))),
+    pay: round50(pods * podRate(days) * farPay(from, to) * (0.9 + 0.25 * roll(...seed, 'pay'))),
     days: allowed(days),
   };
 }
@@ -99,7 +107,7 @@ function fareOffer(game: Game, from: TownId, window: number, n: number | string,
     title: fare.name + ' for ' + towns[to].name,
     client: fare.name,
     from, to, pods: 0, party: fare.id, heads: count,
-    pay: round50(count * headRate(fare, days)),
+    pay: round50(count * headRate(fare, days) * farFare(from, to)),
     days: allowed(days),
   };
 }
@@ -148,6 +156,9 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
     const offer = cargoOffer(game, town, window, 'far', far) ?? fareOffer(game, town, window, 'far', far);
     if (offer) offers.push(offer);
   }
+  // And one or two for the ports beyond the belt, where she can go that far.
+  const deep = deepPorts(game, town);
+  if (deep.length) offers.push(...[cargoOffer(game, town, window, 'deep', deep), fareOffer(game, town, window, 'deep', deep)].filter((offer) => !!offer));
   // Never stranded: a purse that cannot pay what holds her here, or can neither fill empty tanks,
   // always finds one job paid in advance.
   const home = fareHome(game, town);
@@ -194,8 +205,8 @@ export function jobHold(game: Game, offer: Offer) {
   if (offer.heads > cabins)
     return 'No cabin free: it needs ' + offer.heads + ' and you have ' + Math.max(0, cabins) + '.';
   const days = typicalDays(offer.from, offer.to, game);
-  if (days > sheet(game).provisionsDays)
-    return 'Too far for her provisions: about ' + daysOf(Math.round(days)) + ', and she carries ' + sheet(game).provisionsDays + '.';
+  const far = storesHold(game, days, offer.from);
+  if (far) return 'Too far for her provisions: about ' + far;
   // The posting reckons with her class as built. A crossing that burns more than her tank holds waits for another month.
   const burn = typicalBurn(offer.from, offer.to, game) * magpie.tankKg;
   if (burn > sheet(game).tankKg)

@@ -1,15 +1,17 @@
 import { has, heads, wagesPerDay } from './crew';
 import { built, LOOP_SHARE } from './engine-room';
+import { storesHold } from './larder';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
-import { burnerOf, engineIn } from './engines';
+import { burnerOf, engineIn, engines } from './engines';
 import { classLoad, dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { burnOf, leg } from './legs';
 import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
 import { magpie } from './ship';
 import { answer, say } from './words';
+import { berthShare } from './powers-standing';
 import { tonnes } from './readings';
 
 // The harbour office: fuel, provisions, the berth and the ship's papers.
@@ -18,7 +20,7 @@ import { tonnes } from './readings';
 /** The same conservative estimate for Navigation, Pip and the harbour counter.
  * typicalBurn is a fraction of the original Magpie tank, even after a refit. */
 export function crossingSupplies(game: Game, from: TownId, to: TownId) {
-  const engine = engineIn(game), own = engine.id === 'twins' ? undefined : burnerOf(game);
+  const engine = engineIn(game), own = engine === engines.twins ? undefined : burnerOf(game);
   // Another engine than the builder's flies her own days, on her own fuel.
   const way = own && leg(towns[from].world, towns[to].world, dateOf(game) ?? USUAL_JD, 1, own.pace);
   const days = Math.ceil(way ? way.days : typicalDays(from, to, game));
@@ -96,7 +98,7 @@ export function buyProvisions(game: Game, town: TownId, days?: number): Did {
 /** The fee for this call. Sefa knows a clerk at Highport. */
 export function berthFee(game: Game, town: TownId) {
   const fee = towns[town].berthFee;
-  return town === 'highport' && has(game, 'sefa-lindqvist') ? Math.round(fee / 2) : fee;
+  return Math.round((town === 'highport' && has(game, 'sefa-lindqvist') ? fee / 2 : fee) * berthShare(game, town));
 }
 /** Reserve the unpaid berth and any wages still owing after arrival. */
 export function portDues(game: Game) {
@@ -159,7 +161,7 @@ export function departureBill(game: Game, to: TownId, fuelKg: number) {
     to, trip, kg, days: stores.days, rows: all.filter((row) => row.cost > 0), total: berth + wages + cost,
     short: Math.max(0, berth + wages + cost - game.purse),
     /** The stores she can carry do not last the way. */
-    far: trip.days > sheet(game).provisionsDays,
+    far: !!storesHold(game, trip.days, from),
     /** She can go as she is. A few hours of wages or a meal less than planned are no reason to come back here. */
     ready: !berth && wages < wagesPerDay(game) && fuelKg >= trip.fuelKg && !(long && kg > SPARE_KG) && daysAboard(game) >= trip.minimum,
   };

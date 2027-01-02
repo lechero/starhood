@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { facilitiesFor, facilityKey, orbitalPort } from '../flight/ship-stations';
 import { composeStation, conversation, moduleArt, stationAt, stationFiles, stations } from './stations';
 import { towns } from './towns';
+import { FAR_FACTION_IDS } from '../world/factions';
 import { ownerAt, ownerIds, owners } from './owners';
+import { homesOf } from './powers';
 import { townIds } from './types';
 
 describe('orbital deck plans', () => {
@@ -60,7 +62,7 @@ describe('orbital deck plans', () => {
   });
 
   it('distinguishes a port flag from its private terminals and shares charters between stations', () => {
-    expect(new Set(stations.map(s => s.owner.id))).toEqual(new Set(ownerIds));
+    expect(new Set(stations.map(s => s.owner.id))).toEqual(new Set(ownerIds.filter((id) => homesOf(id).length || !FAR_FACTION_IDS.some((far) => far === id))));
     expect(ownerAt('highport', orbitalPort('earth', null))).toBe(owners['earth-accord']);
     expect(ownerAt('phobos-yard', orbitalPort('mars', 0))).toBe(owners['mars-commonwealth']);
     expect(ownerAt('shackleton', orbitalPort('moon', 0))).toBe(owners.selene);

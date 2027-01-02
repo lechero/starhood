@@ -1,31 +1,46 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
-// earns when she is hired out. `bases`: what a base adds once it has plants,
+// earns when she is hired out. `classes`: the same for every class, on her best
+// line near by, farther off and past the belt, and the days until she is paid for;
+// `--each=1` names the line. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
 // what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
-// enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
+// enlarge every bay of theirs once and twice. `far`: the same ship on loops to the
+// ports beyond the belt, over 3,000 days. `ships`, `plants` and `makers`: a
 // captain who puts every credit back into the company, the day each rank comes
 // and the day each stage of the Ring is closed. `refits`: the captain with the
-// ships, who has them refitted once there are no papers for more. Every step goes through the rule functions the
+// ships, who has them refitted once there are no papers for more. `powers`: the
+// captain with the ships again, beside one who has the favour of a power from
+// the first day, one who has that of all of them, and one who signs for every
+// supply there is and gives it a ship; `--first=n` begins at another save. `comets`: a
+// concern that stops a comet, puts a base on it and sends one ship there, against
+// the same one that does not. Every step goes through the rule functions the
 // pages call.
 import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
-import { alerts, buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
+import { alerts, buyVi, changeStops, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
+import { cometLog, gangHold, routesFor, sendGang, settleComets, stopComet } from '../src/lib/uncharted/comet-watch';
+import { cometOf } from '../src/lib/uncharted/comet-path';
 import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
-import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { hullClasses, hullIds, uses } from '../src/lib/uncharted/old-hulls';
+import { ownerIds, type OwnerId } from '../src/lib/uncharted/owners';
+import { contractPays, sign, signHold } from '../src/lib/uncharted/powers-contracts';
+import { powersOf, withPowers } from '../src/lib/uncharted/powers-standing';
+import { rivalsOf } from '../src/lib/uncharted/rivals';
 import { orderRefit, refitOffer } from '../src/lib/uncharted/refit-orders';
 import { slotIds, withStep } from '../src/lib/uncharted/refits';
 import { storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
-import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
+import { towns } from '../src/lib/uncharted/towns';
+import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
 const DAYS = Number(flag('days') ?? 1_000), SEEDS = Number(flag('seeds') ?? 7);
@@ -71,6 +86,46 @@ if (!only || only.includes('lines')) {
       return { day: (total(end) - total(game)) / DAYS, loops: end.company!.lines[0].loops };
     });
     console.log('  ' + (ore + ', ').padEnd(13) + name.padEnd(24) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
+  }
+}
+if (!only || only.includes('classes')) {
+  const trade = (at: string): Stop => ({ at, loads: ['needs', 'trade'] }), own = (at: string): Stop => ({ at, loads: ['makes'] });
+  const ways: [string, ((site: string) => Stop[])[]][] = [
+    ['near', [(s) => [trade('occator'), own(s)], () => [trade('highport'), trade('shackleton')]]],
+    ['middle', [(s) => [trade('highport'), own(s)], () => [trade('highport'), trade('occator')], () => [trade('highport'), trade('phobos-yard')], () => [trade('occator'), trade('rheasilvia')]]],
+    ['far', [(s) => [trade('callisto'), own(s)], ...(['callisto', 'titan', 'titania', 'triton'] as const).map((port) => () => [trade('highport'), trade(port)]), () => [trade('occator'), trade('callisto')], (s) => [trade('highport'), own(s), trade('callisto')]]],
+  ];
+  const games = (['iron-nickel', 'ice'] as GoodsId[]).map((ore) => [ore, Array.from({ length: Math.min(SEEDS, 5) }, (_, i) => begin(i + 1, ore, 90_000, 60_000))] as const);
+  const stops = (list: Stop[], site: string) => list.map((s) => (s.at === site ? 'rock' : s.at)).join('–');
+  console.log('\nEvery class on her best line, credits a day over ' + DAYS + ' days, the middle of ' + Math.min(SEEDS, 5) + ' saves, and the days until she has paid for herself, freighter works and all.');
+  console.log('  ' + 'class'.padEnd(13) + 'price'.padStart(7) + ways.map(([name]) => name.padStart(8) + 'days'.padStart(6)).join('') + '   hired');
+  for (const id of hullIds) for (const use of (['freighter', 'tanker', 'liner'] as const).filter((u) => hullClasses[id].trim && hullClasses[id].uses.includes(u))) {
+    const kind = hullClasses[id], price = kind.price + uses[use].price * kind.size;
+    // A far loop is most of a year, so it gets three times the days: else half of what she earns is still under way at the end.
+    const best = ways.map(([name, lines]) => lines.flatMap((stopsOf) => games.flatMap(([ore, saves]) => {
+      // A line without the rock is the same line with the other rock.
+      if (ore === 'ice' && !stopsOf('rock').some((s) => s.at === 'rock')) return [];
+      const rows = saves.map(({ game, site }) => {
+        const known: Game = { ...game, tally: { ...game.tally, visited: [...townIds] }, oldShips: game.oldShips!.map((s) => (s.id === VI.id ? { ...s, hull: id, use } : s)) };
+        const begun = startLine(known, VI.id, stopsOf(site));
+        return 'no' in begun ? -Infinity : (total(run(begun.game, name === 'far' ? 3 * DAYS : DAYS)) - total(known)) / (name === 'far' ? 3 * DAYS : DAYS);
+      });
+      return [{ day: mid(rows), line: ore + ' ' + stops(stopsOf('rock'), 'rock') }];
+    })).sort((a, b) => b.day - a.day)[0]);
+    console.log('  ' + (kind.name + (kind.uses.length > 1 && use !== 'freighter' ? ', ' + use : '')).padEnd(20) + String(price).padStart(0) + best.map((b) => String(Math.round(b.day)).padStart(8) + (b.day > 0 ? String(Math.round(price / b.day)) : '-').padStart(6)).join('') + String(Math.round(uses[use].earns * kind.size)).padStart(8) + (flag('each') ? '   ' + best.map((b) => b.line).join(' | ') : ''));
+  }
+}
+if (!only || only.includes('far')) {
+  const days = 3_000, seeds = Math.min(3, SEEDS);
+  console.log('\nOne Mule to the ports beyond the belt, credits a day over ' + days + ' days, the middle of ' + seeds + ' saves.');
+  const loops: TownId[][] = [['highport', 'callisto'], ['occator', 'callisto'], ['highport', 'titan'], ['occator', 'titan'], ['callisto', 'titan'], ['highport', 'callisto', 'titan'], ['highport', 'titania'], ['highport', 'triton'], ['occator', 'pluto'], ['titania', 'triton', 'pluto']];
+  for (const stops of loops) {
+    const rows = Array.from({ length: seeds }, (_, i) => {
+      const { game } = begin(i + 1, 'iron-nickel'), known: Game = { ...game, tally: { ...game.tally, visited: [...townIds] } };
+      const end = run(ok(startLine(known, VI.id, stops.map((at): Stop => ({ at, loads: ['trade'] })))), days);
+      return { day: (total(end) - total(known)) / days, loops: end.company!.lines[0].loops };
+    });
+    console.log('  ' + stops.map((id) => towns[id].name.split(' ')[0]).join(' – ').padEnd(37) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
   }
 }
 /** One more Mule, paid for. */
@@ -197,6 +252,39 @@ function refit(game: Game, id: string): Game {
   }).sort((a, b) => a.days - b.days)[0];
   return best && best.days < 365 ? ok(orderRefit(game, id, best.slot)) : game;
 }
+if (!only || only.includes('comets')) {
+  console.log('\nA concern with 400,000 cr that stops a comet, lays a base in it and gives it one Mule, against the same one that does not. The middle of ' + Math.min(SEEDS, 5) + ' saves.');
+  const live = (game: Game, days: number) => { const at = game.at + days * DAY; return settleComets(settleCompany({ ...game, at }), game.at); };
+  for (const id of ['comet-1', 'comet-3', 'comet-4', 'comet-5'] as const) for (const engine of ['steam', 'torch'] as const) {
+    const rows = Array.from({ length: Math.min(SEEDS, 5) }, (_, i) => {
+      const { game } = begin(i + 1, 'iron-nickel', 20_000, 10_000);
+      let now = mule({ ...game, epoch: 2_461_400.5, company: { ...game.company!, account: 400_000 } }, 0);
+      while (gangHold(now, id)) { if (now.at > 3_000 * DAY) return; now = { ...now, at: now.at + 10 * DAY }; }
+      let plain = now;
+      const sent = now.at, before = total(now);
+      now = ok(sendGang(now, id));
+      let still = 0, paid = Infinity, spent = 0;
+      const part: number[] = [];
+      for (let d = 10; d <= 3_000; d += 10) {
+        now = live(now, 10); plain = live(plain, 10);
+        const { chase, stopped } = cometLog(now);
+        if (chase?.step === 'met') { if (chase.owner) return; const [route] = routesFor(now).slice(-1); now = ok(stopComet(now, { engine, route, place: 'ceres' })); }
+        if (!still && stopped) {
+          const deed = now.deeds.at(-1)!;
+          still = d; spent = before - total(now) + GROUND;
+          now = { ...now, company: { ...now.company!, account: now.company!.account - GROUND }, deeds: now.deeds.map((x) => (x === deed ? { ...x, outpost: { ready: now.at, pods: 0, at: now.at, works: ['drill'], seen: 99 }, base: { rooms: [{ id: 'shaft', since: 0, ready: 1 }], cut: 1 } } : x)) };
+          for (const bay of ['reactor', 'habitat', 'drill'] as BayId[]) now = ok(orderBay(now, deed.site, bay));
+          now = ok(startLine(now, 'ship/new0', [{ at: 'occator', loads: ['needs'] }, { at: deed.site, loads: ['makes'] }, { at: 'highport', loads: ['needs'] }]));
+        }
+        if (still && d % 365 < 10) part.push(total(now) - total(plain));
+        if (total(now) < total(plain)) paid = Infinity; else if (paid === Infinity) paid = d;
+      }
+      return { still, paid, spent, year: part, left: now.deeds.at(-1)!.taken, sent };
+    }).filter((r) => r !== undefined);
+    if (!rows.length) { console.log('  ' + cometOf(id)!.name + ', ' + engine + ': nobody got it'); continue; }
+    console.log('  ' + (cometOf(id)!.name + ', ' + engine).padEnd(26) + 'still after ' + mid(rows.map((r) => r.still)) + ' days for ' + mid(rows.map((r) => r.spent)).toLocaleString('en') + ' cr, paid back on day ' + mid(rows.map((r) => r.paid)) + ', after 3,000 days ' + mid(rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + ' cr ahead (' + Math.min(...rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + ' to ' + Math.max(...rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + '), ' + mid(rows.map((r) => r.left)) + ' pods dug');
+  }
+}
 for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
   // The other two put nothing into the ground.
   const builds = bot === 'plants' || bot === 'makers';
@@ -254,5 +342,51 @@ for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
       for (const l of now.company!.lines) { const k = l.stops.map((p) => p.at.split('/')[0]).join('–'); at.set(k, (at.get(k) ?? 0) + 1); }
       console.log('  ' + got.join(', ') + '\n      at the end ' + worth(now).toLocaleString('en') + ' cr, ' + now.oldShips!.length + ' ships: ' + [...at].map(([k, n]) => n + ' ' + k).join(', ') + (builds ? '; bays ' + now.deeds.map((x) => x.gallery?.bays.filter((b) => b.ready).length ?? 0).join('+') : ''));
     }
+  }
+}
+if (!only || only.includes('powers')) {
+  const first = Number(flag('first') ?? 1);
+  console.log('\nThe captain with the ships, and what the powers make of it: worth after 1,000 and after 2,500 days, and the day of the last rank.');
+  const PORTS = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
+  type How = 'alone' | 'all' | 'signs' | OwnerId;
+  /** What each of them has come to. */
+  const played = (seed: number, how: How) => {
+    let now = begin(seed, 'iron-nickel', 9_500, 5_000).game, early = 0, mogul = 0;
+    const lent = new Map<string, string>(), ends = new Map<string, number>(), pays = new Map<string, number>();
+    const liked = how === 'all' ? ownerIds : how === 'alone' || how === 'signs' ? [] : [how];
+    for (let d = 0; d <= 2_500; d += 10) {
+      now = run(now, 10);
+      if (liked.length) now = withPowers(now, { regard: { ...powersOf(now).regard, ...Object.fromEntries(liked.map((id) => [id, 70])) } });
+      if (now.company!.account > MULE * 1.5 && now.oldShips!.length < rankOf(now).papers) { now = mule(now, d); now = { ...now, company: { ...now.company!, account: now.company!.account - MULE } }; }
+      if (how === 'signs') {
+        // A ship whose contract is over goes back to the best line there is.
+        for (const [id, ship] of lent) if (!powersOf(now).signed.some((c) => c.id === id)) { lent.delete(id); const plan = suggestLines(now, ship, 1, 24)[0]; if (plan) now = ok(changeStops(now, ship, plan.stops)); }
+        for (const offer of powersOf(now).offers) {
+          // Of two that are against each other the second is gone with the first.
+          if (offer.kind !== 'supply' || !powersOf(now).offers.includes(offer) || signHold(now, offer)) continue;
+          const signed = ok(sign(now, offer.id)), free = signed.company!.lines.filter((l) => ![...lent.values()].includes(l.ship));
+          const plans = free.slice(0, 4).flatMap((l) => PORTS.filter((port) => port !== offer.town).map((port) => {
+            const stops: Stop[] = [{ at: port, loads: [offer.goods!, 'trade'] }, { at: offer.town!, loads: ['trade'] }];
+            return { ship: l.ship, stops, day: forecast(signed, l.ship, stops).perDay - forecast(signed, l.ship, l.stops).perDay };
+          })).sort((a, b) => b.day - a.day);
+          if (!plans[0]) continue;
+          const next = changeStops(signed, plans[0].ship, plans[0].stops);
+          if ('no' in next) continue;
+          now = next.game;
+          lent.set(offer.id, plans[0].ship);
+          pays.set(offer.id, contractPays(offer));
+        }
+        for (const e of powersOf(now).ended) if (!e.by) ends.set(e.id, e.how === 'done' ? pays.get(e.id) ?? 0 : 0);
+      }
+      for (const s of now.oldShips!) if (canFly(s) && !lineHold(now, s.id)) { const plan = suggestLines(now, s.id, 1, 24)[0]; if (plan) now = ok(startLine(now, s.id, plan.stops)); }
+      if (d === 1_000) early = worth(now);
+      if (!mogul && rankOf(now).n === ranks.length - 1) mogul = d;
+    }
+    return { early, late: worth(now), mogul, kept: [...ends.values()].filter((cr) => cr > 0).length, lost: [...ends.values()].filter((cr) => cr <= 0).length, paid: [...ends.values()].reduce((n, cr) => n + cr, 0), others: rivalsOf(now).map((r) => r.id + ' ' + (r.gone ? r.gone.how : r.ships.length)).join(', ') };
+  };
+  const k = (cr: number) => (Math.round(cr / 1_000).toLocaleString('en') + 'k').padStart(7);
+  for (let i = first; i < first + Math.min(SEEDS, 3); i++) for (const how of (flag('how')?.split(',') ?? ['alone', 'occator', 'earth-accord', 'jovian', 'all', 'signs']) as How[]) {
+    const r = played(i, how);
+    console.log('  save ' + i + ', ' + (({ alone: 'nobody in particular', all: 'a partner of them all', signs: 'signs for supplies' } as Record<string, string>)[how] ?? 'a partner of ' + how).padEnd(26) + k(r.early) + k(r.late) + '   ' + (r.mogul ? 'day ' + r.mogul : 'not yet') + (how === 'signs' ? '; ' + r.kept + ' contracts kept, ' + r.lost + ' not, ' + Math.round(r.paid).toLocaleString('en') + ' cr' : '') + '; others: ' + r.others);
   }
 }

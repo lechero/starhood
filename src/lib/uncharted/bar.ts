@@ -10,6 +10,7 @@ import { PATROLLED_AU, RAIDER_DAYS, abroad, meetingChance } from './raiders';
 import { cr, did, no, pick, roll, dayOf, DAY, townIds, type Did, type Game, type GoodsId, type Rumour, type RumourKind, type TownId } from './types';
 import { keepers, placeName, towns } from './towns';
 import { answer, say } from './words';
+import { talkedOf } from './far-ports';
 
 // The bar: rumours that are true. A rumour is a fact of the game on that
 // day, said by a person. It has a day it stops being true.
@@ -33,7 +34,7 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
   // Prices: the best place to carry what this port sells.
   for (const goods of towns[town].sells) {
     const here = listPrice(town, goods)!;
-    const best = townIds
+    const best = talkedOf(game)
       .filter((t) => t !== town && towns[t].wants.includes(goods))
       .sort((a, b) => listPrice(b, goods)! - listPrice(a, goods)!)[0];
     // While something goes on at either end, the news tells of that instead.
@@ -45,7 +46,7 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
   for (const { key, swing } of whispers(game, town))
     out.push({ id: ['price', town, key].join(':') + '@0', kind: 'price', text: whisperWords(game, swing, swing.goods.map((g) => goodsNames[g].toLowerCase())), town, target: swing.town, heard: game.at, until: swing.until });
   // Jobs: what the board at another port holds today.
-  for (const other of townIds.filter((t) => t !== town)) {
+  for (const other of talkedOf(game).filter((t) => t !== town)) {
     const offer = board(game, other).sort((a, b) => b.pay - a.pay)[0];
     if (offer) add('job', offer.id, say.rumour('job', { town: towns[other].name, job: offer.title, pay: cr(offer.pay) }, [game.seed, town, offer.id, day], lately('job')), WINDOW_DAYS, other);
   }

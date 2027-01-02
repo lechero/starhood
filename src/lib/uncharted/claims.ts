@@ -5,7 +5,8 @@ import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
 import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
-import { nearName, rockOf, type Rock } from './rocks';
+import { assayShare, filedByOthers, groundShare } from './powers-standing';
+import { isRemote, nearName, regions, rockOf, type Rock } from './rocks';
 import { hasRoom } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId, type TownId } from './types';
@@ -69,6 +70,9 @@ export const siteOf = (id: string): Site | undefined => sites.find((s) => s.id =
 /** The rock under a deed her own crew filed, or nothing for a paper from the cabinet. */
 export const rockUnder = (deed: Pick<Deed, 'site'>): Rock | undefined => rockOf(deed.site);
 export const MAX_DEEDS = 8;
+/** Deeds out past Neptune and of comets are kept in a book of their own, with as many pages. */
+export const farDeed = (deed: Pick<Deed, 'site'>) => { const rock = rockOf(deed.site); return !!rock && (!!regions[rock.region].comet || isRemote(regions[rock.region].near)); };
+export const deedsNear = (game: Pick<Game, 'deeds'>) => game.deeds.filter((d) => !farDeed(d)).length;
 export const ASSAY_SHARE = 0.05;
 export const ASSAY_HOURS = 6;
 /** Days between one site leaving the list and another coming. */
@@ -110,7 +114,7 @@ function gone(game: Pick<Game, 'seed'>, window: number) {
  */
 export function listing(game: Game, town: TownId = officeOf(game)): Site[] {
   const window = Math.floor(dayOf(game.at) / LISTING_DAYS);
-  const held = new Set(game.deeds.map((d) => d.site));
+  const held = new Set([...game.deeds.map((d) => d.site), ...filedByOthers(game)]);
   const lost = gone(game, window);
   const { rings, unchecked } = towns[town].cabinet ?? {};
   const free = order(game).filter((s) => !held.has(s.id) && !lost.has(s.id) && (!rings || rings.includes(s.ring)));
@@ -132,11 +136,13 @@ export const knownRange = (game: Game, s: Site): [number, number] => {
 /** The price today. Good news from an assay raises it by a third after a day's grace. */
 export function priceOf(game: Game, s: Site, town: TownId = officeOf(game)) {
   const assay = game.assays[s.id];
-  const price = assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  const list = assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  // Whoever’s ground it is may have put in a word.
+  const word = groundShare(game, s.near), price = word === 1 ? list : Math.round((list * word) / 50) * 50;
   // A table that checks no paper asks a quarter less for it.
   return towns[town].cabinet?.unchecked ? Math.round((price * (1 - LOOSE_OFF)) / 50) * 50 : price;
 }
-export const assayFee = (s: Site) => Math.round(s.price * ASSAY_SHARE);
+export const assayFee = (s: Site, game?: Game) => Math.round(s.price * ASSAY_SHARE * (game ? assayShare(game) : 1));
 
 /** What can actually go into a first dig once the port and crew are paid. */
 export function claimBudget(game: Game, site: Site) {
@@ -172,7 +178,7 @@ export function assay(game: Game, id: string): Did {
   const known = game.assays[id];
   const real = trueReserve(game, s);
   if (known && assayed(game, s)) return no(answer(game, game.call?.town, 'claims', 'assayed', 'It has been assayed: ' + known.low + ' to ' + known.high + ' pods.'));
-  const fee = assayFee(s);
+  const fee = assayFee(s, game);
   const paid = pay(game, 'Claim', say.booking('assay', { site: s.name }), fee);
   if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   const above = real > s.reserve[1];
@@ -197,7 +203,7 @@ export function buyClaim(game: Game, id: string): Did {
   if (!s) return no('No such site.');
   if (game.deeds.some((d) => d.site === id)) return no('The deed is yours already.');
   if (!listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
-  if (game.deeds.length >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
+  if (deedsNear(game) >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
   const price = priceOf(game, s);
   const loose = !!towns[officeOf(game)].cabinet?.unchecked;
   const paid = pay(game, 'Claim', say.booking('deed', { site: s.name }), price);

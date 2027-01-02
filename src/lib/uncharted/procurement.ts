@@ -3,6 +3,8 @@ import { commonWants, deliverToPort, goodsNames, ownPods, quoteBuy, quoteSell, s
 import { ownerAt, type OwnerId, type StationOwner } from './owners';
 import { towns, typicalDays } from './towns';
 import { cr, DAY, did, no, roll, townIds, type Did, type Game, type GoodsId, type TownId } from './types';
+import { talkedOf } from './far-ports';
+import { sparePods } from './larder';
 
 export const PRIORITY_TRUST = 3;
 const WEEK = 7 * DAY;
@@ -58,11 +60,14 @@ export function procurement(game: Game, town: TownId, owner: StationOwner) {
     const target = (civic ? 6 : 4) + Math.floor(roll(game.seed, id, 'pods') * (civic ? 4 : 3));
     const filled = game.procurement?.period === period ? game.procurement.filled[id] ?? 0 : 0;
     const aboard = ownPods(game, goods);
-    const pods = Math.max(0, Math.min(aboard, target - filled));
+    // Nobody sells the food she needs to get away from a far port. The exchange still takes it.
+    const spare = sparePods(game, town, goods);
+    const pods = Math.max(0, Math.min(spare, target - filled));
     const hold = game.call?.town !== town ? 'Call at ' + towns[town].name + '.'
       : priority && trust < PRIORITY_TRUST ? 'Requires ' + PRIORITY_TRUST + ' trust.'
       : filled >= target ? 'Order filled.'
       : game.busy && game.busy.until > game.at ? 'Finish work at the berth first.'
+      : aboard && !spare ? 'We need our food for the way back.'
       : !aboard ? 'Bring your own ' + goodsNames[goods].toLowerCase() + '.'
       : undefined;
     return {
@@ -77,7 +82,7 @@ export function procurement(game: Game, town: TownId, owner: StationOwner) {
  * to the main berth. The buyer's weekly order stays open to other captains. */
 export function tradeLeads(game: Game, town: TownId) {
   if (game.call?.town !== town) return [];
-  return townIds.flatMap(to => {
+  return talkedOf(game).flatMap(to => {
     if (to === town) return [];
     const berth = returnPort(towns[to].world);
     const owner = ownerAt(to, berth);

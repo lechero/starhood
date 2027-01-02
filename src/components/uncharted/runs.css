@@ -50,7 +50,7 @@
 .uc-lot-far {
   display:grid;gap:2px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.35;
   li {display:flex;align-items:baseline;gap:6px;color:#d3d1cb}
-  b {margin-left:auto;color:#eceae4;font:600 13px/1.25 var(--font-mono)}
+  b {margin-left:auto;white-space:nowrap;color:#eceae4;font:600 13px/1.25 var(--font-mono)}
   i {min-width:3ch;text-align:right;color:#b3b2ae;font:500 12px/1.25 var(--font-mono)}
   [data-gain] b {color:#8bf4c9}
 }

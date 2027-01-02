@@ -11,6 +11,7 @@ import {
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
+  TorusGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -26,7 +27,7 @@ import type { Body } from '../lib/astro/types';
 import type { Vec3 } from '../lib/astro/kepler';
 import { isLagrange } from '../lib/flight/lagrange';
 import { balanceMarker } from './balance-marker';
-import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture } from './textures';
+import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture, makeThinRings } from './textures';
 
 // A flat chart has no vanishing point, and its orbits are drawn to one scale
 // wherever they lie. A sphere under a lens is not: off to the side it is
@@ -63,7 +64,13 @@ const hazes: Record<string, [number, number]> = {
   saturn: [0xffda8c, 0.028],
   uranus: [0x80e6ed, 0.04],
   neptune: [0x6daaff, 0.045],
+  // Smog three hundred km deep, and the thin blue that New Horizons saw against the Sun.
+  titan: [0xffa94a, 0.085],
+  triton: [0xbfd4ff, 0.012],
+  pluto: [0x8fb8ff, 0.03],
 };
+// Without air to soften it, the line between day and night is sharp.
+const airless = new Set(['mercury', 'callisto', 'titania', 'triton', 'charon']);
 
 /** The globe of a world, or the buoy that stands for a place with none. */
 export const planet = (body: Body, wake: () => void): Globe => (isLagrange(body) ? balanceMarker(body) : globe(body, wake));
@@ -84,7 +91,9 @@ function globe(body: Body, wake: () => void) {
   const ringMap = body.rings
     ? body.id === 'saturn'
       ? new TextureLoader().load('/worlds/saturn-ring.png', wake)
-      : makeRingTexture(body.color)
+      : body.id === 'uranus'
+        ? makeThinRings([0, 0.042, 0.078, 0.31, 0.413, 0.57, 0.62, 0.695, 1])
+        : makeRingTexture(body.color)
     : null;
   if (ringMap) ringMap.colorSpace = SRGBColorSpace;
   const inner = body.rings ? body.rings.innerKm / body.radiusKm : 0;
@@ -100,7 +109,7 @@ function globe(body: Body, wake: () => void) {
       rings: { value: ringMap },
       inner: { value: inner },
       outer: { value: outer },
-      rugged: { value: body.kind === 'dwarf-planet' || body.id === 'mercury' },
+      rugged: { value: body.kind === 'dwarf-planet' || airless.has(body.id) },
       clouds: { value: clouds },
       earth: { value: earth },
       moon: { value: moon },
@@ -214,6 +223,7 @@ function globe(body: Body, wake: () => void) {
     shell.scale.setScalar(1 + atmosphere[1]);
     pole.add(shell);
   }
+  let edge: Mesh | undefined;
   const rings =
     ringMap &&
     new Mesh(
@@ -253,6 +263,13 @@ function globe(body: Body, wake: () => void) {
   if (rings) {
     rings.rotation.x = Math.PI / 2;
     pole.add(rings);
+    // Seen from a moon in their own plane they are one line, and a sheet without an edge would be nothing at all.
+    if (body.rings?.line) {
+      const line = new Mesh(new TorusGeometry(inner + body.rings.line * (outer - inner), 0.0045, 4, 192), rings.material);
+      line.rotation.x = Math.PI / 2;
+      pole.add(line);
+      edge = line;
+    }
   }
   // On a chart the globe is picked by the disc that is drawn there.
   for (const part of pole.children)
@@ -313,6 +330,7 @@ function globe(body: Body, wake: () => void) {
       geometry.dispose();
       air?.dispose();
       rings?.geometry.dispose();
+      edge?.geometry.dispose();
       ringMap?.dispose();
       rings?.material.dispose();
     },

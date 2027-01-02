@@ -102,6 +102,42 @@ export const FACTIONS: Record<FactionId, Faction> = {
   }),
 };
 
+/** The powers past the belt. Only the far ports of `/uncharted` know them, so a
+ * career in the living Sol, which keeps a standing with every `FactionId`, stays as it was saved. */
+export const FAR_FACTION_IDS = ['jovian', 'titan-assembly', 'longline', 'far-wardens'] as const;
+export type FarFactionId = (typeof FAR_FACTION_IDS)[number];
+export interface FarFaction extends Omit<Faction, 'id' | 'home'> { id: FarFactionId }
+export const FAR_FACTIONS: Record<FarFactionId, FarFaction> = {
+  jovian: {
+    id: 'jovian',
+    name: 'Jovian League',
+    short: 'Jovian',
+    kind: 'government',
+    wants: 'Machines and food for the moons of Jupiter, and a fair price for its helium.',
+  },
+  'titan-assembly': {
+    id: 'titan-assembly',
+    name: 'Titan Assembly',
+    short: 'Titan',
+    kind: 'government',
+    wants: 'Medicine, glass and hands. It has air and seas enough.',
+  },
+  longline: {
+    id: 'longline',
+    name: 'Longline Deep Space',
+    short: 'Longline',
+    kind: 'company',
+    wants: 'The freight nobody else would quote for, past Saturn and back.',
+  },
+  'far-wardens': {
+    id: 'far-wardens',
+    name: 'The Far Wardens',
+    short: 'Wardens',
+    kind: 'independents',
+    wants: 'The last lights kept on, and news that is less than a year old.',
+  },
+};
+
 // ── Relations ─────────────────────────────────────────────────────────────
 // Every pair of powers has a stance and a tension from 0 to 100. Rivals whose
 // tension runs high can flare into incidents; tension moves with events, so

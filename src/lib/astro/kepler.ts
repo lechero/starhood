@@ -21,6 +21,13 @@ function wrapPi(x: number): number {
   return x;
 }
 
+/** A start for a comet from far out: `sin E` as far as its cube, which has an exact solution. It lies at or under the root of the whole equation, and never past π. */
+function nearParabola(M: number, e: number): number {
+  const p = (2 * (1 - e)) / e, q = (3 * M) / e;
+  const s = Math.cbrt(q + Math.sqrt(q * q + p * p * p));
+  return s ? Math.min(Math.PI, s - p / s) : 0;
+}
+
 /**
  * Solve Kepler's equation `M = E − e·sin E` for the eccentric anomaly.
  * Newton's method, started at π for high eccentricity where it is
@@ -30,7 +37,7 @@ export function solveKepler(M: number, e: number): number {
   const m = wrapPi(M);
   const sign = m < 0 ? -1 : 1;
   const target = Math.abs(m);
-  let E = e < 0.8 ? target + e * Math.sin(target) : Math.PI;
+  let E = e < 0.8 ? target + e * Math.sin(target) : e > 0.99 ? nearParabola(target, e) : Math.PI;
   for (let k = 0; k < 60; k++) {
     const dE = (E - e * Math.sin(E) - target) / (1 - e * Math.cos(E));
     E -= dE;

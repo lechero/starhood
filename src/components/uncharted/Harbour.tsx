@@ -4,6 +4,7 @@ import { berthNames, merchantArms } from '~/lib/flight/ship-docking';
 import {
   berthFee, buyProvisions, daysAboard, departureBill, fuelQuote, payBerth, payCrew, provisionsQuote, type crossingSupplies,
 } from '~/lib/uncharted/harbour';
+import { larderDays, storesHold } from '~/lib/uncharted/larder';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -75,6 +76,10 @@ export function Harbour(props: OfficeProps) {
   const stores = createMemo(() => provisionsQuote(game(), props.town));
   const ten = createMemo(() => provisionsQuote(game(), props.town, aboard() + 10));
   const voyage = createMemo(() => provisionsQuote(game(), props.town, props.trip?.stores));
+  /** Food of our own in the hold: the cook opens it when the store room is empty. */
+  const larder = createMemo(() => larderDays(game()));
+  /** Why the crossing is too long for both together. */
+  const hungry = () => props.trip && storesHold(game(), props.trip.days, props.town);
   const short = () => (props.trip?.fuelKg ?? 0) - fuel();
   const closed = () => !['arrived', 'parked'].includes(props.deck.status().phase);
   // Fees, wages, fuel and food for the job in hand, in one payment. Each can still be paid apart below.
@@ -149,13 +154,13 @@ export function Harbour(props: OfficeProps) {
           </section>
           <section class="uc-supply uc-stores" data-part="stores" data-pick={props.pick === 'stores'}>
             <Supply name="Provisions" rate={cr(towns[props.town].provisionsPerHeadDay) + ' per person/day · ' + stores().heads + ' aboard'}
-              value={daysAboard(game())} max={stores().limit} reading={aboard() + ' / ' + daysOf(stores().limit)}
-              warning={props.trip && props.trip.days > stores().limit ? 'This crossing exceeds storage capacity.' : undefined} />
+              value={daysAboard(game())} max={stores().limit} reading={aboard() + ' / ' + daysOf(stores().limit) + (larder() && props.trip && props.trip.days > stores().limit ? ' + ' + larder() + ' in the hold' : '')}
+              warning={hungry()} />
             <div class="uc-buys">
               <Show when={props.trip}>
                 {trip => (
                   <Buy primary label={trip().to} cost={voyage().cost} amount={tripAmount()}
-                    off={trip().days > stores().limit ? 'Too far' : voyage().full ? 'Stocked' : storesOff()} onBuy={() => buy(trip().stores)} />
+                    off={hungry() ? 'Too far' : voyage().full ? 'Stocked' : storesOff()} onBuy={() => buy(trip().stores)} />
                 )}
               </Show>
               <Buy label={'Add ' + daysOf(stores().full ? 10 : Math.min(10, ten().limit - aboard()))}

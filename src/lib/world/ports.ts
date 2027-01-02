@@ -1,7 +1,7 @@
 // The ports of the living Sol: where ships dock, refuel and find work. Each
 // one belongs to a power. Its security is never set by hand: it follows from
 // how fast a navy can get there and who guards it (see security.ts).
-import type { FactionId } from './factions';
+import type { FactionId, FarFactionId } from './factions';
 
 export const PORT_IDS = [
   'highport',
@@ -108,3 +108,57 @@ export const PORTS: Record<PortId, Port> = {
 };
 
 export const portList = () => PORT_IDS.map((id) => PORTS[id]);
+
+// ── Beyond the belt ───────────────────────────────────────────────────────
+// Only `/uncharted` goes there. The living Sol keeps its patrols, its prices
+// and its careers between Mercury and Psyche, so these are a list of their own.
+export const FAR_PORT_IDS = ['callisto', 'titan', 'titania', 'triton', 'pluto'] as const;
+export type FarPortId = (typeof FAR_PORT_IDS)[number];
+export interface FarPort extends Omit<Port, 'id' | 'owner' | 'licensedBy'> {
+  id: FarPortId;
+  owner: FarFactionId;
+}
+export const FAR_PORTS: Record<FarPortId, FarPort> = {
+  callisto: {
+    id: 'callisto',
+    name: 'Valhalla Landing',
+    bodyId: 'callisto',
+    owner: 'jovian',
+    role: 'The harbour of Jupiter’s moons, out where its radiation is bearable.',
+    services: ['fuel', 'repair', 'market', 'contracts'],
+  },
+  titan: {
+    id: 'titan',
+    name: 'Kraken Harbour',
+    bodyId: 'titan',
+    owner: 'titan-assembly',
+    role: 'The ferry down to the methane seas, and helium-3 from the clouds of Saturn.',
+    services: ['fuel', 'repair', 'market', 'contracts'],
+  },
+  titania: {
+    id: 'titania',
+    name: 'Messina Station',
+    bodyId: 'titania',
+    owner: 'longline',
+    role: 'A company pumping station at Uranus: helium-3 from the easiest giant to leave.',
+    services: ['fuel', 'repair', 'market', 'contracts'],
+  },
+  triton: {
+    id: 'triton',
+    name: 'Cipango Dock',
+    bodyId: 'triton',
+    owner: 'longline',
+    role: 'The dock of the long ships, over the geysers of Neptune’s large moon.',
+    services: ['fuel', 'repair', 'market', 'contracts'],
+  },
+  pluto: {
+    id: 'pluto',
+    name: 'Tombaugh Halt',
+    bodyId: 'pluto',
+    owner: 'far-wardens',
+    role: 'A lamp at the end of the map, and the people who keep it lit.',
+    services: ['fuel', 'market', 'contracts'],
+  },
+};
+/** A port of either list. */
+export const portOf = (id: PortId | FarPortId): Port | FarPort => (id in FAR_PORTS ? FAR_PORTS[id as FarPortId] : PORTS[id as PortId]);

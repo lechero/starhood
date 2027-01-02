@@ -3,6 +3,7 @@ import { freePods, goodsNames, purchasePods, unstow } from './goods';
 import { loadHours } from './jobs';
 import { short } from './money';
 import { roomDoes, settleOutposts, windowOf, worldName } from './outposts';
+import { regions, sizeWords } from './rocks';
 import { cutting, goodsIn, kitPods, missing, RIG, RIG_HOURS, roomFor, rooms, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roomIds, HOUR, type Deed, type Did, type Game, type GoodsId, type RoomId, type TownId } from './types';
@@ -68,6 +69,7 @@ function groundHold(game: Game, id: string) {
   const s = siteOf(id);
   const deed = deedOf(game, id);
   if (!s || !deed) return 'You hold no deed of ' + (s?.name ?? 'that rock') + '.';
+  if (rockUnder(deed)?.region && regions[rockUnder(deed)!.region].comet === 'free') return s.name + ' has not been stopped. Whatever is bolted to it leaves with it.';
   if (!rockUnder(deed)) return s.name + ' is out of the cabinet. The claims office sends builders there.';
   if (!game.inPort || game.world !== s.near) return 'She must lie at ' + worldName(s) + ' to bring the parts down.';
   // Under a seam that is dug out a shaft still reaches deep ore. Rubble has no under.
@@ -135,7 +137,7 @@ export function roomHold(game: Game, id: string, room: RoomId) {
   const now = cutting(deed);
   if (now) return 'The drill is on the ' + rooms[now.id].name.toLowerCase() + '. One room at a time.';
   if (room !== 'shaft' && !begun.length) return 'The shaft comes first.';
-  if (begun.length > roomFor(rock.metres)) return 'A rock of ' + rock.metres + ' m has no room for more.';
+  if (begun.length > roomFor(rock.metres)) return 'A rock of ' + sizeWords(rock.metres) + ' has no room for more.';
   return lackWords(game, rooms[room].kit);
 }
 /** Begin a room. It is open when the drill is through, whether she stays or not. */

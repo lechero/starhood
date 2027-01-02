@@ -289,7 +289,7 @@ describe('the clock', () => {
     expect(castOffHold(slip)).toMatch(/On the slip: .*6 hours more/);
     expect(castOffHold(tick(slip, at(6 * HOUR + 1, 'earth', 'parked')))).toBeUndefined();
     const ask = { from: 'mars', to: 'ceres', seconds: 121 * DAY, fuelKg: 9_000 };
-    expect(courseHold(paid, ask)).toBe('121 days. She carries provisions for 120.');
+    expect(courseHold(paid, ask)).toBe('121 days, and she carries food for 120. One more pod of food in the hold would cover it.');
     expect(courseHold(paid, { ...ask, seconds: 116 * DAY })).toBeUndefined();
     // A world with no port: she must carry the way back.
     expect(courseHold(paid, { from: 'ceres', to: 'jupiter', seconds: 77 * DAY, fuelKg: 9_000 })).toBe(

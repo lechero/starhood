@@ -3,7 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
-import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
+import { beltSite, berthAt, sitesIn } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { alongBelt, beltReach } from '../lib/flight/belt-reaches';
 import { voyageSol } from '../lib/flight/lagrange';
@@ -150,9 +150,8 @@ export class Navigation {
     private readonly departureReady: () => boolean = () => true,
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
-    this.sites = sim.gravity.layout.nodes.filter(({ body }) =>
-      this.constantDrive ? shipSite(body) : launchable(body),
-    );
+    const site = this.constantDrive ? sitesIn(sim.gravity.layout.system) : launchable;
+    this.sites = sim.gravity.layout.nodes.filter(({ body }) => site(body));
     this.siteOffsets = this.sites.map(({ index }) => index * 3);
     if (typeof destination === 'string') this.draft.target = destination;
     else this.draft = { ...destination };

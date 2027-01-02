@@ -4,6 +4,7 @@ import type { StationPier } from './orbital-station';
 import type { DeckStatus, Port } from './ship-ports';
 import type { ColliderLoop } from './uncharted/collider-loop';
 import type { EarthRing } from './uncharted/earth-ring';
+import type { RealSky } from './real-sky';
 
 /**
  * How a main drive looks as it burns, for a hull that does not burn as Aurora
@@ -91,4 +92,6 @@ export interface PlayerHullSpec {
   ring?: () => EarthRing;
   /** The ring of the collider, through its eight halls. */
   loop?: () => ColliderLoop;
+  /** The sky over her, for a page that has the real one. */
+  sky?: (pixelRatio: number) => RealSky;
 }

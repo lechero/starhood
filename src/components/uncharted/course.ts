@@ -5,6 +5,7 @@ import { lagrangePoint } from '~/lib/flight/lagrange';
 import { designFor, facilityKey, stationOf, type Design, type Port } from '~/lib/flight/ship-stations';
 import { spotName, wayPicture } from '~/lib/uncharted/anchorages';
 import { destination } from '~/lib/uncharted/destinations';
+import { farStationArt, isFarTown } from '~/lib/uncharted/far-ports';
 import type { Order } from '~/lib/uncharted/story-script';
 import { townOn } from '~/lib/uncharted/towns';
 import { DAY, type Game, type Job } from '~/lib/uncharted/types';
@@ -57,6 +58,9 @@ const drawnAt: Partial<Record<Design, string>> = {
 export function stationPicture(stop?: string) {
   // The places at the balance points are not in the encyclopedia. Each design has a picture of its own.
   const port = stop?.startsWith('station/') ? stationOf(stop) : undefined;
+  // Nor are the far ports. Each of their stations has one, the two masts at Pluto too.
+  const town = port && townOn(port.id);
+  if (town && isFarTown(town.id)) return farStationArt(stop!);
   // The buoys of a reach are small lights and a mast: the mark of a station says as much.
   if (port && designFor(port) === 'buoy') return;
   if (port && lagrangePoint(port.id)) return drawnAt[designFor(port)] ?? wayPicture(port.id);

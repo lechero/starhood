@@ -3,21 +3,25 @@ import { departures, sameSailing } from './convoys';
 import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
+import { powersSchema } from './powers-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
-import { bayIds, loadKinds, sums, wants } from './company-types';
+import { airs, bayIds, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
 import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
 import { stages } from './ring-orders';
+import { nearStar } from './star-data';
 import { hullIds, useIds } from './old-hulls';
 import { slotIds } from './refits';
 import { TRIALS_MOST } from './labs';
 import { wayStations } from './anchorages';
 import { craftKinds, isShuttle } from './ship';
 import { MAX_PLAN } from './shuttle-roster';
+import { cometIds, skyParts } from '../flight/comets';
+import { mooringPlaces } from './rocks';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { engineIds, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
+import { engineIds, engineWays, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, mishapIds, routeWays, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -109,15 +113,30 @@ const companySchema = v.object({
     ship: id,
     stops: v.pipe(v.array(v.object({ at: id, loads: v.pipe(v.array(v.picklist([...loadKinds, ...goodsIds])), v.maxLength(4)), ring: v.optional(v.boolean()) })), v.minLength(2), v.maxLength(STOPS_MOST)),
     next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
-    cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id) })), v.maxLength(60)),
+    cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id), net: v.optional(v.boolean()) })), v.maxLength(60)),
     guests: v.optional(v.object({ n: v.pipe(count, v.integer()), fare: count })),
-    bill: v.optional(v.object({ wages: count, fuel: count })),
+    bill: v.optional(v.object({ wages: count, fuel: count, ice: v.optional(count) })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
   })), v.maxLength(PAPERS_MOST)),
   halls: v.optional(partial(townIds, n)),
   weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),
   news: v.pipe(v.array(v.object({ at: n, text, about: v.optional(id) })), v.maxLength(40)),
+});
+const starId = v.pipe(v.string(), v.check((star) => !!nearStar(star)));
+const starName = v.pipe(v.string(), v.minLength(2), v.maxLength(24));
+/** What the company does about the stars. */
+const starsSchema = v.object({
+  mirrors: v.pipe(v.array(v.object({ at: v.picklist(mirrorSites), ready: n })), v.maxLength(4)),
+  job: v.optional(v.variant('kind', [
+    v.object({ kind: v.literal('mirror'), at: v.picklist(mirrorSites), given: partial(goodsIds, count) }),
+    v.object({ kind: v.literal('probe'), probe: v.picklist(probeKinds), star: starId, given: partial(goodsIds, count) }),
+    v.object({ kind: v.literal('keel'), name: starName, given: partial(goodsIds, count) }),
+  ])),
+  look: v.optional(v.object({ star: starId, planet: v.optional(v.pipe(count, v.integer(), v.maxValue(20))), since: n, until: n })),
+  known: v.record(starId, v.object({ planet: v.optional(v.pipe(count, v.integer(), v.maxValue(20))), air: v.optional(v.picklist(airs)), water: v.optional(v.picklist(waters)), told: v.optional(v.picklist(['all', 'own'])), name: v.optional(text) })),
+  probe: v.optional(v.object({ kind: v.picklist(probeKinds), star: starId, since: n })),
+  keel: v.optional(v.object({ name: starName, since: n })),
 });
 export const gameSchema = v.object({
   v: v.literal(1),
@@ -131,6 +150,7 @@ export const gameSchema = v.object({
   ledger: v.array(v.object({ at: n, kind: v.picklist(ledgerKinds), text, amount: n })),
   provisions: count,
   short: v.boolean(),
+  dose: v.optional(v.literal(true)),
   hull: count,
   hold: v.array(v.object({ goods, pods: count, job: v.optional(id), cost: v.optional(count) })),
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
@@ -169,7 +189,10 @@ export const gameSchema = v.object({
     refit: v.optional(v.object({ slot: v.picklist(slotIds), level: v.picklist([1, 2, 3]), cr: count, at: v.optional(id), until: v.optional(n) })),
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
+  powers: v.optional(powersSchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
+  // A star that is no longer on our list costs the work on the stars, and never the whole game.
+  stars: v.optional(v.fallback(v.optional(starsSchema), undefined)),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
     served: v.pipe(v.array(id), v.maxLength(townIds.length * 3)),
@@ -200,7 +223,7 @@ export const gameSchema = v.object({
   upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
   engines: v.optional(v.pipe(v.object({
     fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
-    burnt: v.optional(count), plain: v.optional(v.boolean()),
+    burnt: v.optional(count), plain: v.optional(v.boolean()), marks: v.optional(partial(engineIds, v.pipe(count, v.integer()))),
   }), v.check((shed) => shed.owned.includes(shed.fitted)))),
   craft: v.array(
     v.object({
@@ -269,8 +292,18 @@ export const gameSchema = v.object({
     found: v.pipe(v.array(id), v.maxLength(80)),
     tips: v.pipe(v.array(id), v.maxLength(80)),
     sold: v.record(id, v.object({ to: v.picklist([...ownerIds, 'register']), day: n, cr: count })),
-    tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n })),
+    tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n, ours: v.optional(v.boolean()), crates: v.optional(count) })),
     from: v.optional(id),
+  })),
+  comets: v.optional(v.object({
+    posts: v.pipe(v.array(v.object({ part: v.picklist(skyParts), from: n })), v.maxLength(8)),
+    chase: v.optional(v.object({
+      comet: v.picklist(cometIds), step: v.picklist(['out', 'met', 'haul']), since: n, due: n, owner: v.optional(v.picklist(ownerIds)),
+      engine: v.optional(v.picklist(engineWays)), route: v.optional(v.picklist(routeWays)), place: v.optional(v.picklist(mooringPlaces)), lost: v.optional(v.pipe(n, v.minValue(0), v.maxValue(1))),
+      ahead: v.optional(v.pipe(v.array(v.object({ id: v.picklist(mishapIds), at: n })), v.maxLength(5))),
+      ask: v.optional(v.object({ id: v.picklist(mishapIds), until: n })), spent: count,
+    })),
+    stopped: count,
   })),
   engineering: v.optional(v.object({
     wear: partial(systemIds, v.pipe(count, v.maxValue(100))),

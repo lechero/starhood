@@ -8,6 +8,7 @@ import { baseView, bayRows, callersAt, growWords, handOvers, liesBy, sizedName, 
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { listed } from '~/lib/uncharted/partners';
+import { sizeWords } from '~/lib/uncharted/rocks';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
@@ -80,7 +81,7 @@ function BaseCard(props: CardProps) {
               <Show when={view().rock}>{(rock) => <RockFace rock={rock()} size={54} />}</Show>
               <span>
                 <strong>{view().name}</strong>
-                <small>{view().ore ? goodsNames[view().ore!] : 'No ore'}{view().rock ? ' · ' + view().rock!.metres + ' m' : ''}</small>
+                <small>{view().ore ? goodsNames[view().ore!] : 'No ore'}{view().rock ? ' · ' + sizeWords(view().rock!.metres) : ''}</small>
                 <em>{view().town ? 'A town of ' + view().people + ' people' : view().people ? view().people + ' people live here' : view().taken ? 'Nobody lives here yet' : 'A rig and a bunker'}</em>
               </span>
               <Show when={calls()}>{(n) => <i class="uc-co-alarm" role="img" aria-label={many(n(), 'thing') + ' to look at'}>{n()}</i>}</Show>

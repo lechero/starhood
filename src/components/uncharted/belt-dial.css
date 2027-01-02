@@ -21,6 +21,13 @@
 .bd [data-fuel] i {border-color:#7deeb9}
 .bd [data-home] i {width:24px;height:24px;background:#e7e2d6;border-color:#fffaf0}
 .bd [data-bound] i {border-style:dashed;border-color:#ffd694}
+/* Past Neptune, and the comets: smaller, and over the rest. */
+.bd .bd-far {fill:none;stroke:#3a3d45;stroke-width:1.4;stroke-dasharray:2 5}
+.bd [data-kind] {width:15%;z-index:1}
+.bd [data-kind=far] i {width:13px;height:13px;border-radius:3px;rotate:45deg;font-size:0}
+.bd [data-kind=far][data-found] i {background:#dcd8ce}
+.bd [data-kind=comet] i {width:10px;height:10px;border-color:#a8f2ea;background:#d9fbf7;box-shadow:0 0 7px #8fe9e0}
+.bd [data-kind=comet][data-ours] i {border-color:#ffe0a3;background:#f5bc57}
 /* She herself: a green ring round the place. */
 .bd [data-here]::before {content:"";position:absolute;width:33px;height:33px;border-radius:50%;border:2px solid #8bf0c9}
 .bd [aria-pressed=true] i {background:#f5bc57;border-color:#ffe0a3;color:#2b1c04}

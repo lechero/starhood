@@ -18,7 +18,7 @@ const ice = { goods: 'deuterium' as const, pods: 2, cost: 0 };
 describe('what is said about the engines', () => {
   it('has a word of its own from everybody on every engine', () => {
     const said = engineIds.flatMap((id) => [standing(game(), 'mirela-castellan'), standing(game(), 'ingrid-mwangi'), standing(game())].map((g) => wordOn(g, id).text));
-    expect(new Set(said).size).toBe(15);
+    expect(new Set(said).size).toBe(18);
     expect(wordOn(standing(game()), 'hush').mate).toBeUndefined();
     expect(wordOn(game(), 'hush').mate?.station).toBe('engineer');
   });
@@ -27,7 +27,7 @@ describe('what is said about the engines', () => {
     expect(engineCounsel(game({ purse: 4_000 }), 'highport').pick).toBeUndefined();
     expect(engineCounsel(game({ purse: 13_000 }), 'highport').pick).toBeUndefined();
     expect(engineCounsel(game({ purse: 14_000 }), 'highport').pick).toBe('lantern');
-    for (const purse of [4_000, 14_000, 18_000, 40_000, 400_000])
+    for (const purse of [4_000, 14_000, 18_000, 40_000, 190_000])
       for (const town of ['highport', 'shackleton', 'phobos-yard'] as const)
         for (const meetings of [0, 5])
           for (const fitted of engineIds) {
@@ -59,9 +59,10 @@ describe('what is said about the engines', () => {
     expect(text).toContain(lines[pick!].name.toLowerCase());
     expect(text).toContain(trips === 1 ? 'One full trip' : trips + ' full trips');
     expect(lineCounsel(game({ purse: 2_000 }), 'highport').pick).toBeUndefined();
-    // Once nothing pays for itself the lane is what is left.
-    const done = lineCounsel(game({ purse: 90_000, upgrades: { hold: 3, cabins: 3, sickbay: 3 } }), 'highport');
-    expect(done.text).toMatch(/lane/);
+    // Once nothing pays for itself, what is left is to go farther, and for who has the stores the lane.
+    const paid = { hold: 3, cabins: 3, sickbay: 3 } as const, done = (upgrades: Game['upgrades']) => lineCounsel(game({ purse: 90_000, upgrades }), 'highport');
+    expect(done(paid)).toMatchObject({ pick: 'provisions', text: expect.stringContaining(towns.callisto.name) });
+    expect(done({ ...paid, provisions: 4 }).text).toMatch(/lane/);
   });
 });
 

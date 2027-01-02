@@ -443,6 +443,8 @@ export function ShipDeck(props: {
   const [saveError, setSaveError] = createSignal('');
   // The ship the store keeps: Aurora's own, unless the deck was given another.
   const kept = () => storeShip(props.profile);
+  /** What the frame draws past the last planet. */
+  let beyond: import('~/engine/beyond').Beyond | undefined;
   const store = new ShipStore(setSaveError, undefined, kept);
   // What her game keeps, as the deck last read it.
   const [played, setPlayed] = createSignal<unknown>();
@@ -466,6 +468,11 @@ export function ShipDeck(props: {
   const chartLanes = createMemo(() => {
     const state = played();
     return state === undefined ? undefined : profile().game?.lanes?.(state);
+  });
+  // What falls through the system, for the same chart.
+  const chartComets = createMemo(() => {
+    const state = played();
+    return state === undefined ? undefined : profile().game?.comets?.(state);
   });
   const ringStage = createMemo(() => {
     const state = played();
@@ -3877,12 +3884,12 @@ export function ShipDeck(props: {
         interior: interiorFrame,
         fits: scene.industry.locker.fits,
         // The belt's fields and her craft working them, for the solar chart.
-        prospects: practice ? undefined : prospectPicture(
+        prospects: practice ? undefined : { ...prospectPicture(
           current.industry,
           current.voyage.epoch,
           current.voyage.elapsed,
           current.voyage.position,
-        ),
+        ), comets: chartComets() },
         security: !practice,
         flags: chartFlags(),
         figures: profile().figures,
@@ -3890,6 +3897,7 @@ export function ShipDeck(props: {
         docked: practice ? undefined : chartDocked(),
         field: practice ? undefined : chartField(),
         lanes: practice ? undefined : chartLanes(),
+        beyond: practice ? undefined : beyond,
         ringStage: ringStage(),
         economy: practice ? undefined : economyPicture(),
       });
@@ -4712,6 +4720,17 @@ export function ShipDeck(props: {
     pickTrack: (key) => pickContact(key, false),
     railStops(stops) {
       setFrameStops(stops ?? []);
+    },
+    beyond(scene) {
+      beyond = scene;
+      wake();
+    },
+    lookOut(km) {
+      leaving();
+      setHost('');
+      setVesselTarget(undefined);
+      view?.zoomKm(km);
+      wake();
     },
     fitBand(km) {
       leaving();

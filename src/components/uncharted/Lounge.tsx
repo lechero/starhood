@@ -15,7 +15,7 @@ import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game } from '~/lib/uncharted/types';
 import { cargoOf, flagOf, sideNames, stationNamed, visitorHulls, visitorOf, type Flag, type Visitor } from '~/lib/uncharted/visitors';
 import { goodsNames } from '~/lib/uncharted/goods';
-import { Seal } from './OwnerOffice';
+import { Seal } from './Seal';
 import { captainFace, captainPicture } from './captain-art';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';

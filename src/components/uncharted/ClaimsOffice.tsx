@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import {
-  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, assay, assayed, assayFee, buyClaim, claimBudget,
+  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, deedsNear, assay, assayed, assayFee, buyClaim, claimBudget,
   knownRange, listing, look, priceOf, sellBackHold, sellBackValue, siteOf, type Site,
 } from '~/lib/uncharted/claims';
 import { whereOf, type HandedBack } from '~/lib/uncharted/deed-paper';
@@ -157,7 +157,7 @@ export function ClaimsOffice(props: OfficeProps) {
         }</Show>
       </Show>
       <Show when={view() === 'deeds'}>
-        <Show when={game().deeds.length}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
+        <Show when={deedsNear(game())}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
         <Show when={game().deeds.length > 1}>
           <label class="uc-deed-select">Site
             <select value={selected()?.site} onChange={event => choose(event.currentTarget.value)}>
@@ -222,7 +222,7 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
         <Show when={reply()}><p aria-live="polite">{reply()}</p></Show>
         <CounterOrder icon="deed" label="Read the paper" note={game().assays[site().id] ? 'Review the original listing.' :
           'A prospector aboard can narrow the range for free.'} onOrder={() => run(look)} />
-        <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site())} purse={game().purse}
+        <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site(), game())} purse={game().purse}
           note={span(ASSAY_HOURS * HOUR) + ' · Within 10% of the reserve'}
           off={unchecked() ? 'Assays are available at Occator and Rheasilvia.' : !props.listed ? 'Listing expired' :
             assayed(game(), site()) ? 'Already assayed' : undefined} onOrder={() => run(assay)} />

@@ -95,7 +95,7 @@ describe('the Windfall in one piece', () => {
     // The fire and the dark inside her two drive bells stand free, where nobody sees past the lip.
     expect(rest.filter((g) => g.max > 11.1)).toEqual([]);
   }, 30_000);
-  it.each(['lantern', 'hotfoot', 'hush', 'torch'] as EngineId[])('has nothing that hangs loose with %s on her mounts and the last tier of every line', (engine) => {
+  it.each(['lantern', 'hotfoot', 'hush', 'torch', 'bonfire'] as EngineId[])('has nothing that hangs loose with %s on her mounts and the last tier of every line', (engine) => {
     const upgrades = Object.fromEntries(dressLines.map((id) => [id, 4 as Tier]));
     const [hull, ...rest] = loose({ pods: 0, cradles: craft, upgrades, engine });
     expect(hull.min).toBeLessThan(3);

@@ -8,6 +8,8 @@ import { beltPlan, stranded, type BeltPlan } from '~/lib/uncharted/belt-plan';
 import { clustersAt, contactWord, covered, lookIcons, looking, lookHold, looks, startLook, stopLook, type ClusterRow } from '~/lib/uncharted/belt-scout';
 import { buyTip, chartHold, chartOffers, relief, reliefQuote, sellChart, settledBy, tipHere, workedBy } from '~/lib/uncharted/belt-trade';
 import type { ClusterId } from '~/lib/uncharted/clusters';
+import { farReach, farReaches } from '~/lib/flight/far-reaches';
+import { cometsOpen, farOpen } from '~/lib/uncharted/far-ground';
 
 import { portStop } from '~/lib/uncharted/port-clock';
 import { survey, surveyHold, unseen } from '~/lib/uncharted/prospecting';
@@ -15,6 +17,7 @@ import { DAY, HOUR, cr, daysOf, lookKinds, type Did, type Game, type LookKind } 
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { left, span, tonnes } from '~/lib/uncharted/readings';
+import { CometList, Depot } from './Comets';
 import './scouting.css';
 
 // Scouting the long belt, the same beside the Belt view and on the Belt board:
@@ -78,10 +81,12 @@ export function ReachCard(props: ReachProps) {
       <p class="sc-where"><b>Known so far</b><Cover share={share()} /></p>
       <p class="sc-note">{props.reach.note}</p>
       <Show when={stop()} fallback={
-        <p class="sc-dark"><Icon name="fuel" size={16} />{owner() ? 'No fuel yet. A tender of ' + owner()!.name + ' is here in ' + daysOf(owner()!.days) + '.' : 'Buoys only. No fuel, no stores, nobody to ask.'}</p>
+        <Show when={!farReach(props.reach.id) || !game().belt?.tenders[props.reach.id]}><p class="sc-dark"><Icon name="fuel" size={16} />{owner() ? 'No fuel yet. A tender of ' + owner()!.name + ' is here in ' + daysOf(owner()!.days) + '.' : 'Buoys only. No fuel, no stores, nobody to ask.'}</p></Show>
       }>{(at) => <p class="sc-dark" data-lit><Icon name="fuel" size={16} />{at().role} · fuel {cr(at().fuelPerTonne)} a tonne</p>}</Show>
       <Show when={news()}><p class="uc-told" aria-live="polite">{news()}</p></Show>
       <Show when={plan()}>{(p) => <PlanCard plan={p()} onCourse={() => { const { drive } = p(); props.ui.setBoard(undefined); props.deck.course(props.reach.id, undefined, drive); }} />}</Show>
+
+      <Show when={farReach(props.reach.id)}>{(far) => <Depot deck={props.deck} ui={props.ui} reach={far().id} run={run} />}</Show>
 
       <Show when={stuck()}>{(short) =>
         <section class="sc-plan" data-hold>
@@ -139,7 +144,7 @@ function LookKey(props: { kind: LookKind; hold?: string; done: number; onLook: (
   );
 }
 
-function Cluster(props: { row: ClusterRow; here: boolean; deck: DeckFrame; ui: Ui; run: (move: (g: Game) => Did) => void }) {
+export function Cluster(props: { row: ClusterRow; here: boolean; deck: DeckFrame; ui: Ui; run: (move: (g: Game) => Did) => void }) {
   const { game } = usePlay(() => props.deck, () => props.ui);
   const [open, setOpen] = createSignal(false);
   const id = () => props.row.id as ClusterId;
@@ -212,8 +217,10 @@ export function ReachList(props: { deck: DeckFrame; ui: Ui; pick: (id: string) =
     { name: 'Behind Ceres', list: beltReaches.filter((r) => r.arm === 'astern') },
     { name: 'Opposite Ceres', list: beltReaches.filter((r) => r.arm === 'opposite') },
   ];
+  const all = createMemo(() => (farOpen(game()) ? [...arms, { name: 'Past Neptune', list: farReaches }] : arms));
   return (
-    <For each={arms}>{(arm) => <>
+    <>
+    <For each={all()}>{(arm) => <>
       <h3>{arm.name}</h3>
       <ul class="sc-list">
         <For each={arm.list}>{(reach) => {
@@ -221,7 +228,7 @@ export function ReachList(props: { deck: DeckFrame; ui: Ui; pick: (id: string) =
           return (
             <li style={{ '--ink': reach.color }} data-here={game().inPort && game().world === reach.id}>
               <button onClick={() => props.pick(reach.id)}>
-                <i>{Math.abs(reach.turn)}°</i>
+                <i>{'au' in reach ? Math.round(reach.au) + ' AU' : Math.abs(reach.turn) + '°'}</i>
                 <span><b>{reach.name}</b><small>{darkAt(game(), reach.id) ? 'No fuel' : 'Fuel ' + cr(stopAt(game(), reach.id)!.fuelPerTonne)} · {charted(known())}</small></span>
                 <Cover share={covered(game(), reach.id)} />
               </button>
@@ -230,5 +237,7 @@ export function ReachList(props: { deck: DeckFrame; ui: Ui; pick: (id: string) =
         }}</For>
       </ul>
     </>}</For>
+    <Show when={cometsOpen(game())}><CometList deck={props.deck} ui={props.ui} pick={props.pick} /></Show>
+    </>
   );
 }
