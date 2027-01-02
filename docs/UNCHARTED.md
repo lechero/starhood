@@ -665,6 +665,8 @@ There are places where the pull of a world and of what it circles balance, so th
 
 L1 is between the two bodies, L2 behind the smaller one and L3 on the far side of the larger one. L4 runs 60 degrees ahead and L5 follows 60 degrees behind.
 
+Beside Halfway, Magpie Bridge, O’Neill Yards and Cold Harbour the Earth Navy has a base, as it has at the Moon, Mars, Callisto and Titan. You see it from your berth, and that is all you can do with it: [the bases](navy/bases.md).
+
 **Navigation** shows them under **Stops**, with the time and the fuel like any port. A pod with a flask is a place that waits for an experiment you carry, and one with a hull is where an old ship of yours waits for an order. Both stand first. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
 
 Mooring is free, for as long as you like. Nobody lives there, so there is no job board and no crew to hire. The board with the buoy’s name opens on what the place is known for. While you are moored its pages are the pods on the outer ring around the ship controls, with a gold light where something of yours waits, and the **G** key opens the board. Its page **Supplies** sells fuel and stores. A yard also mends the hull and fits upgrades up to its tier.

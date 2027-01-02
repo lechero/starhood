@@ -6,6 +6,7 @@ import type { SpeciesId } from '~/data/new-species/text';
 import type { Body } from '../lib/astro/types';
 import type { Class } from '../lib/flight/registry';
 import type { NavyId } from '../lib/world/navy';
+import type { NavyBaseId } from '../lib/world/navy-bases';
 import type { PointShipId } from '../lib/world/point-ships';
 import type { SpaceNavyId } from '../lib/world/space-navy';
 import type { Round } from './aurora/ordnance-flight';
@@ -46,6 +47,8 @@ export type Drawing = 'technology' | 'battle' | 'place' | 'line-up' | 'houses' |
 export type Picture =
   | { capital: Capital }
   | { port: Port }
+  /** A base of the Navy, with the ships that lie there and what flies round it. */
+  | { base: NavyBaseId }
   | { site: Site }
   | { body: Body }
   | { model: Specimen }

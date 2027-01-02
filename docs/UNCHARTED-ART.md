@@ -290,6 +290,8 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 
 The five classes have pages in the encyclopedia. Nobody can buy or fly one yet.
 
+**The bases of the Navy.** At the Moon, Mars, Callisto and Titan, and at Halfway, Magpie Bridge, O’Neill Yards and Cold Harbour, a base with ships of the second flight keeps station beside the berths: [bases.md](navy/bases.md).
+
 **The view.** At the Earth's berths, and within 120 km of the Ring on the way out and home, the camera looks up at it from below (`ringEye`). `/admiral` has neither the Ring nor that view.
 
 In the arrival picture it runs further back than beside a berth, so that a whole tower shows beside the wheel.
@@ -313,6 +315,7 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
 | The Roads, and which ship of the second flight lies where | `booms` and `holds` in `src/engine/uncharted/navy-roads.ts` |
 | What moves about the Roads | `src/engine/uncharted/navy-roads-work.ts`. `navy-roads.test.ts` checks both |
+| The eight bases away from Norfolk | One file each in `src/engine/uncharted/navy-bases`, and their sheets in `src/lib/world/navy-bases.ts` |
 | Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
 | What moves about the harbour, and its ways | `src/engine/uncharted/navy-work.ts`: a list of stops for each, checked by `navy-work.test.ts` against everything that stands there. `navy-routes.ts` turns the list into a way |
 | What no flight may pass through | `ringWorks` in `src/lib/flight/clear-of-ring.ts` |

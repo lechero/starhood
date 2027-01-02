@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
+import { sternName } from '../../../lib/world/space-navy';
 import { coat, lettering, paint, type Ctx, type Place } from '../kit';
 import { array, drawn, facing, from, hoop, onRidge, skin, spot, stood, type Ridge } from './barracuda-ii-form';
 import { black } from './barracuda-ii-paint';
@@ -82,7 +83,7 @@ const along = (c: Ctx, turn: number, from: number, to: number, hex: number, wide
 
 /** Three long arrays on each side, which hear along the whole of her. */
 const ARRAYS = [80, 106.5, 149];
-export function flanks(c: Ctx) {
+export function flanks(c: Ctx, number: string) {
   for (const side of [1, -1]) {
     const at = (t: number) => (side > 0 ? t : 1 - t);
     for (const s of ARRAYS) {
@@ -102,7 +103,7 @@ export function flanks(c: Ctx) {
     turnedOn(c, ring, [[2.35, 0.75], [2.25, 0.15]], black.pit, c.fine ? 32 : 12);
     turnedOn(c, ring, [[2.25, 0.15], [0, 0.3]], black.panel, c.fine ? 32 : 12);
     hoop(c, (a, u, l) => ring(a, u, l + 0.05), 3.9, 0.24, black.mark);
-    lettering(c, 'MORAY', 3.4, skin(72, at(0.348)), black.mark);
+    lettering(c, sternName(number, 'Moray'), 3.4, skin(72, at(0.348)), black.mark);
     badge(c, skin(150, at(0.35)), 3.3);
   }
 }

@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
+import { sternName } from '../../../lib/world/space-navy';
 import * as kit from '../../classes/kit';
 import {
   AFT,
@@ -164,7 +165,7 @@ function plating(c: Ctx, w: number, h: number, cut: number) {
 }
 
 /** The landing deck, with her name on its edge where the stern of a ship has it. */
-export function landingDeck(c: Ctx) {
+export function landingDeck(c: Ctx, number: string) {
   const z = landing;
   const deck = keep(
     c,
@@ -176,7 +177,7 @@ export function landingDeck(c: Ctx) {
     (tier) => (tier ? paint.pale : paint.haze),
     paint.deck,
   );
-  lettering(c, 'FARRAGUT', 3.1, deck(0, AFT).place);
+  lettering(c, sternName(number, 'Farragut'), 3.1, deck(0, AFT).place);
   const middle = 24.5,
     r = 9.2,
     n = c.fine ? 44 : 16;
