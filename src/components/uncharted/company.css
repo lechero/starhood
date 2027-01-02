@@ -223,8 +223,8 @@
   .uc-co-sure {grid-column:1/-1}
 }
 .uc-co-sure {
-  display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;
-  small {flex:1;min-width:0;color:#d9d7d2;font:500 12.5px/1.3 var(--font-sans)}
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0;
+  small {flex:1 1 190px;min-width:0;color:#d9d7d2;font:500 12.5px/1.3 var(--font-sans)}
   .uc-counter-action {flex:none}
 }
 
@@ -287,6 +287,7 @@
 .uc-co-cut {
   max-height:290px;
   text {font-size:10px;font-weight:600}
+  text[data-long] {font-size:9px}
   .uc-cut-size {font-size:11px}
   pattern path {stroke:#e9c98a;stroke-width:2;stroke-opacity:.5}
 }

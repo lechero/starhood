@@ -48,7 +48,9 @@ const low = (goods: GoodsId) => goodsNames[goods].toLowerCase();
 function waits(game: Game, plant: BayId) {
   for (const deed of bases(game)) if (deed.gallery!.bays.some((bay) => bay.id === plant && opened(bay, game.at) && !bay.rest)) {
     const short = [bays[plant].from![0], ...goodsIn(bays[plant].also ?? {})].find((goods) => inStore(deed.gallery, goods) < 1);
-    return 'The ' + bays[plant].name.toLowerCase() + ' at ' + baseName(deed) + (short ? ' waits for ' + low(short) + '.' : ' runs slow. Look at its light and hands.');
+    const who = 'The ' + bays[plant].name.toLowerCase() + ' at ' + baseName(deed);
+    if (short && siteOf(deed.site)?.ore === short && !deed.gallery!.bays.some((bay) => bay.id === 'drill')) return who + ' eats more ' + low(short) + ' than we dig. A deep drill helps.';
+    return who + (short ? ' waits for ' + low(short) + '.' : ' runs slow. Look at its light and hands.');
   }
 }
 export function chainFor(game: Game, goods: GoodsId): Chain {

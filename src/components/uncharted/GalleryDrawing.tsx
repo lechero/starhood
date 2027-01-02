@@ -59,7 +59,7 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
             <Show when={spot().id}>{(id) => <>
               <path class="uc-co-mark" d={bayMarks[id()]} transform={`translate(${spot().w / 2} 12)`} />
               <Repeat count={level() + (grows() ? 1 : 0)}>{(n) => <circle class="uc-co-size" data-grows={n >= level()} cx={spot().w - 7 - 7 * n} cy="7" r="2.3" />}</Repeat>
-              <text x={spot().w / 2} y={spot().h - 5}>{bays[id()].name}</text>
+              <text data-long={bays[id()].name.length > 12} x={spot().w / 2} y={spot().h - 5}>{bays[id()].name}</text>
             </>}</Show>
           </g>
         );

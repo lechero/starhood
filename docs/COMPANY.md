@@ -80,6 +80,8 @@ Some plants live on what other plants made. A rock has one ore, so most of these
 - Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
 - A plant that waits for something says so on the Company page, with who has it.
 
+**What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
+
 ### A larger bay
 
 A bay that is open can be **enlarged** twice, in place of digging another. It then does twice and three times what it did when it was cut. Plants and people ask for about half as much again each time in light and hands, and the cells, food and ore go up with the work. It works on at the old size until the new part is open. The second time it takes what only our own plants make.
@@ -160,6 +162,8 @@ One plain object in the save, and functions from one game to the next, as everyw
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
+| What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
+| What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | Types | `src/lib/uncharted/company-types.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |

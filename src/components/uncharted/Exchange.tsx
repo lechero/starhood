@@ -42,7 +42,12 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
   // Pip's whole cargo for a run lies on a side of its own.
   createEffect(() => props.pick === 'runs', (runs) => { if (runs) setView('runs'); });
   const selling = () => view() === 'sell';
-  const lots = () => selling() ? towns[props.town].wants : towns[props.town].sells;
+  // What we carry lies in front. It stays there when the last pod is sold, so that no card moves under a finger.
+  const carried = createMemo<{ town: TownId; goods: GoodsId[] }>((was) => {
+    const { town } = props, before = was?.town === town ? was.goods : [];
+    return { town, goods: [...before, ...towns[town].wants.filter((goods) => !before.includes(goods) && ownPods(game(), goods))] };
+  });
+  const lots = () => selling() ? [...carried().goods, ...towns[props.town].wants.filter((goods) => !carried().goods.includes(goods))] : towns[props.town].sells;
   const trade = (goods: GoodsId, pods: number) => {
     const move = selling() ? sell : buy;
     const town = props.town;

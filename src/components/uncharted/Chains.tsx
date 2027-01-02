@@ -37,8 +37,7 @@ function ChainCard(props: { chain: Chain }) {
       <ol>
         <For each={props.chain.steps} keyed={(step) => step.goods}>{(step, i) =>
           <li>
-            <Show when={i() > 0}><Glyph name="right" size={14} /></Show>
-            <Show when={step().also.length}><span class="uc-chain-also"><For each={step().also} keyed={(a) => a.goods}>{(a) => <Node goods={a().goods} state={a().state} small />}</For></span></Show>
+            <Show when={i() > 0}><span class="uc-chain-link"><For each={step().also} keyed={(a) => a.goods}>{(a) => <Node goods={a().goods} state={a().state} small />}</For><Glyph name="right" size={14} /></span></Show>
             <Node goods={step().goods} state={step().state} by={step().plant && bays[step().plant!].name} />
           </li>
         }</For>
