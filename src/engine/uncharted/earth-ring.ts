@@ -21,6 +21,8 @@ import { paneLights, StationKit, type P } from '../station-kit';
 import { HARBOR } from './navy-patrol';
 import { flames } from './navy-ships';
 import { squads as navySquads } from './navy-work';
+import { roadShapes } from './navy-roads';
+import { roadSquads } from './navy-roads-work';
 import { navyShapes } from './navy-yard';
 import {
   JOINT,
@@ -85,6 +87,7 @@ const WORKS_FAR = 3;
 /** All that moves about the Ring: the Navy, the cars of the elevator, and the tugs that bring plates. */
 const squads = [
   ...navySquads,
+  ...roadSquads(),
   { name: 'Ring/car', build: liftCar, movers: cars },
   { name: 'Ring/tug', build: plateTug, movers: tugs },
 ];
@@ -1071,10 +1074,10 @@ export function makeEarthRing() {
   const span = part(row(bridgeShape, 1), { bridge: true });
   stand(span.geometry, [0]);
   // The harbor of the Navy, and what goes round it.
-  const harborShape = taken('Navy/yard', shapeOf('Navy/yard'))
-    .rotateX(Math.PI / 2)
-    .translate(HARBOR.x, HARBOR.y, HARBOR.z);
-  const harbor = part(row(harborShape, 1), { reach: HARBOR_FAR * JOINT, grey: true });
+  const harborShapes = harbors.map((name) =>
+    taken(name, shapeOf(name)).rotateX(Math.PI / 2).translate(HARBOR.x, HARBOR.y, HARBOR.z),
+  );
+  const harbor = harborShapes.map((shape) => part(row(shape, 1), { reach: HARBOR_FAR * JOINT, grey: true }));
   const shapes = beside.map(([name, build]) => taken(name, build));
   const works = beside.map(([, , at, far], i) => part(row(shapes[i], at.length), { reach: far * JOINT, lamplit: 0.8 }));
   const hulls = squads.map(({ name, build }) => taken(name, build));
@@ -1095,7 +1098,7 @@ export function makeEarthRing() {
       mesh.geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(size * movers.length), size));
     return mesh;
   });
-  const navy = [harbor, ...fleets];
+  const navy = [...harbor, ...fleets];
   /** Seconds since she came to the Ring, for all that moves about the harbor. */
   let watch = 0,
     sailed = NaN;
@@ -1218,7 +1221,7 @@ export function makeEarthRing() {
       joints.visible = farJoints.visible = range < FAR * JOINT;
       const manned = Math.abs(ahead) < HARBOR_FAR && range < HARBOR_FAR * JOINT;
       // With the harbour side closed the cranes are gone, and so are the rafts and their tugs.
-      navy.forEach((mesh, i) => { mesh.visible = manned && (!closed || squads[i - 1]?.name !== 'Ring/tug'); });
+      navy.forEach((mesh, i) => { mesh.visible = manned && (!closed || squads[i - harbor.length]?.name !== 'Ring/tug'); });
       works.forEach((mesh, i) => { mesh.visible = (!closed || beside[i][0] === 'Ring/lift') && Math.abs(ahead) < 2 * HARBOR_FAR && range < HARBOR_FAR * JOINT; });
       if (manned) {
         watch += view.dt;
@@ -1251,7 +1254,7 @@ export function makeEarthRing() {
         saucerShape,
         postShape,
         bridgeShape,
-        harborShape,
+        ...harborShapes,
         ...shapes,
         ...hulls,
       ])
@@ -1261,7 +1264,10 @@ export function makeEarthRing() {
   };
 }
 
-const shapeOf = (name: string) => navyShapes.find(([n]) => n === name)![1];
+/** The old piers, and the Roads one level below them. */
+const harbors = ['Navy/yard', 'Navy/roads'];
+const harborParts = [...navyShapes, ...roadShapes()];
+const shapeOf = (name: string) => harborParts.find(([n]) => n === name)![1];
 /** All the ships of a patrol are counted from the same great tower. */
 const patrolled = (mesh: Mesh, s: number) =>
   Array.from({ length: (mesh.geometry.attributes.arc as InstancedBufferAttribute).count }, () => s);
@@ -1278,7 +1284,7 @@ export function* ringParts(): Generator<void> {
     stock('Ring/' + name, build);
     yield;
   }
-  for (const [name, build] of [...navyShapes, ...beside, ...squads.map(({ name, build }) => [name, build] as const)]) {
+  for (const [name, build] of [...harborParts, ...beside, ...squads.map(({ name, build }) => [name, build] as const)]) {
     stock(name, build);
     yield;
   }

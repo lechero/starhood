@@ -90,10 +90,15 @@ const capitals: Record<string, string> = {
   B: '11101001111010011110',
   I: '11111',
   E: '11111000111010001111',
+  A: '01101001111110011001',
+  C: '11111000100010001111',
+  D: '11101001100110011110',
+  S: '11111000111100011111',
 };
 /** Between two letters, in cells. */
 const GAP = 1.1;
-export function lettering(k: StationKit, text: string, x: number, y: number, z: number, size: number) {
+/** A word on a floor. What lies under it in coats of paint has to be below `over`. */
+export function lettering(k: StationKit, text: string, x: number, y: number, z: number, size: number, over = 0) {
   const cell = size / 5,
     starts = [0];
   for (const letter of text) starts.push(starts[starts.length - 1] + capitals[letter].length / 5 + GAP);
@@ -111,7 +116,7 @@ export function lettering(k: StationKit, text: string, x: number, y: number, z: 
           let end = j;
           while (end < across - 1 && bits[row * across + end + 1] === '1') end++;
           const mid = y + (2 - row + dy) * cell;
-          line(k, [x0 + j * cell, mid], [x0 + (end + 1) * cell, mid], cell * 1.01, z + 0.2 * n, tone, n);
+          line(k, [x0 + j * cell, mid], [x0 + (end + 1) * cell, mid], cell * 1.01, z + 0.2 * n, tone, n + over);
           j = end;
         }
     });
@@ -129,7 +134,7 @@ function star(k: StationKit, x: number, y: number, z: number, r: number) {
   k.fan(ring(10, r * 0.9, r * 0.35, 0.9), white, coat(3));
 }
 /** A house whose sides lean in and whose corners are cut. `faces` come round from the south. */
-function tower(
+export function tower(
   k: StationKit,
   x: number,
   y: number,
@@ -175,7 +180,7 @@ function tower(
   };
 }
 type Face = ReturnType<typeof tower>;
-function radar(k: StationKit, face: Face, storey: number, side: number, wide = 0.74, tall = 0.7, mid = 0.5) {
+export function radar(k: StationKit, face: Face, storey: number, side: number, wide = 0.74, tall = 0.7, mid = 0.5) {
   for (const [s, n, tone] of [
     [1, 1, shaded],
     [0.86, 2, white],
@@ -190,7 +195,7 @@ function radar(k: StationKit, face: Face, storey: number, side: number, wide = 0
       coat(n),
     );
 }
-function glazing(
+export function glazing(
   k: StationKit,
   face: Face,
   storey: number,
