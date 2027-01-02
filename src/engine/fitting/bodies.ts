@@ -6,6 +6,8 @@ import { explorerGeometry } from '../aurora/fittings';
 import { canonFleet, type CanonHull } from '../canon-fleet';
 import { canonGeometry } from '../canon-hulls';
 import { aircraft } from '../capital-model';
+import { simurghGeometry } from '../carrier/hull';
+import { metres as simurghMetres } from '../carrier/ship';
 import { craft, isCraft, modelMetres } from '../capitals';
 import { frigateGeometry } from '../frigates';
 import { hullGeometry } from '../hull-material';
@@ -34,6 +36,7 @@ export function bodyOf(hull: string): { mesh: BufferGeometry; metres: number } |
     const canon = hull as CanonHull;
     return { mesh: canonGeometry(canon), metres: canonFleet[canon].metres };
   }
+  if (hull === 'simurgh') return { mesh: simurghGeometry({ detail: 0.6 }), metres: simurghMetres };
   const small = craft.find((c) => c.hull === hull);
   if (small && isCraft(small.hull)) return { mesh: aircraft(small.hull), metres: small.span };
   if (isJungShip(hull)) return { mesh: jungGeometry(hull), metres: jungMetres[hull] };

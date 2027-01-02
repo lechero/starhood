@@ -195,6 +195,7 @@ export const hullDrives = {
   'ev-01': { g: 1.1, deltaV: 32 },
   defender: { g: 0.48, deltaV: 18 },
   intrepid: { g: 0.4, deltaV: 16 },
+  simurgh: { g: 0.55, deltaV: 20 },
   // The captain's own trader on the uncharted run: one g all day, this in a hurry.
   magpie: { g: 1.5, deltaV: 28 },
 } satisfies Record<string, Drive>;

@@ -71,7 +71,7 @@ describe('vessel roster', () => {
 
   it('puts EDF and Alliance hulls under the flag and leaves the rest alone', () => {
     const under = roster.filter(commandable).map((vessel) => vessel.name);
-    expect(under).toEqual(['Vigil', 'Wayfarer', 'Defender', 'Intrepid', 'FTL scout', 'Aurora EV-01']);
+    expect(under).toEqual(['Vigil', 'Wayfarer', 'Defender', 'Intrepid', 'FTL scout', 'Aurora EV-01', 'Simurgh']);
     expect(named('Avendahl').authority).toBe('allied');
     expect(named('Karuzara').authority).toBe('allied');
     expect(line).toContain(named('Ton-Emora'));

@@ -37,6 +37,8 @@ import { craftGeometry } from './craft/hulls';
 import { craftPlans, isCraftId, ofCraft, type CraftId } from './craft/plans';
 import { karuzara } from './karuzara';
 import { canonFleet, type CanonHull } from './canon-fleet';
+import { simurghGeometry } from './carrier/hull';
+import { drives as simurghDrives, lips as simurghLips, metres as simurghMetres } from './carrier/ship';
 import type { Changes } from '../lib/fitting/locker';
 import { wornParts } from './fitting/worn';
 import { fleetRange } from './fleet-range';
@@ -90,6 +92,8 @@ export function hullGeometry(hull: Hull) {
     case 'vigil':
     case 'wayfarer':
       return frigateGeometry(hull);
+    case 'simurgh':
+      return simurghGeometry();
     default:
       return canonGeometry(hull);
   }
@@ -194,6 +198,9 @@ export function makeCapital(
   } else if (body && isCanon(ship.hull)) {
     const x = nozzles[ship.hull] ?? -201;
     for (const [y, z, r] of plumes[ship.hull]) for (const s of [-1, 1]) light(body, x, s * y, z, r);
+  } else if (body && ship.hull === 'simurgh') {
+    const k = 1 / metresPerModelUnit;
+    for (const [y, z, r] of simurghDrives) for (const s of [-1, 1]) light(body, (simurghLips - 3) * k, s * y * k, z * k, r * 3.4 * k);
   } else if (body && jung) {
     // A drive on the keel line has one halo. The others are mirrored.
     for (const [y, z, r, x = jung.lips] of jung.drives) for (const s of y ? [-1, 1] : [1]) light(body, x, s * y, z, r);
@@ -323,7 +330,7 @@ export function makeCapital(
         reference.scale.setScalar(metresPerUnit / metresPerModelUnit);
         const beam = ship.merchant ? bounds?.max.y : isCanon(ship.hull)
           ? Math.max(...canonFleet[ship.hull].stations.map(([half]) => half)) * 0.4
-          : jung && bounds
+          : (jung || ship.hull === 'simurgh') && bounds
             ? bounds.max.y
             : undefined;
         const clear = beam === undefined ? undefined : abeam(beam, metresPerModelUnit);
@@ -456,6 +463,12 @@ const views: Record<Hull, Views> = {
     Bays: [84, -60, 2, -0.5, 1.2, 170],
     Scale: [0, -260, 0, 0, 0.06, 1560],
   },
+  simurgh: {
+    Hull: [0, 0, 2, 0.66, 0.98, 640],
+    Battery: [104, 0, 2, 0.62, 1.02, 150],
+    Bays: [24, -52, 2, 1.04, 1.3, 150],
+    Scale: scalePose(92, simurghMetres / 400),
+  },
   ...jungViews,
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
@@ -475,6 +488,7 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
       if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];
       if (hull === 'battleship') return [116, -24, 8, 0.66, 1.1, 170];
+      if (hull === 'simurgh') return [112, -17, 4, 0.66, 1.12, 84];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
       if (hull === 'defender') return [22, -32, 36, 0.66, 1.16, 84];

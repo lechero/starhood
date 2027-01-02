@@ -19,6 +19,9 @@ import {
   gunReach,
   pair,
   platformRails,
+  simurghGuns,
+  simurghReach,
+  simurghSpacing,
 } from './gun-points';
 import { jungMuzzles } from './jung/hulls';
 
@@ -151,6 +154,17 @@ export const arsenal: Record<ArmedHull, Profile> = {
     range: 216,
     size: 0.92,
   },
+  simurgh: {
+    name: 'Shoulder and keel rails',
+    bolt: 'rail',
+    color: 0x9ce9ff,
+    cycle: 1.3,
+    volleys: 4,
+    gap: 0.12,
+    speed: 510,
+    range: 206,
+    size: 0.8,
+  },
   'ton-emora': {
     name: 'Radial rail batteries',
     bolt: 'rail',
@@ -177,6 +191,8 @@ export function portsFor(hull: ArmedHull) {
     points = citadelGuns.slice(0, 2).flatMap(([x, y, z]) => pair(x + citadelReach, y, z, citadelSpacing));
   } else if (hull === 'battleship') {
     points = bastionGuns.slice(0, 6).flatMap(([x, y, z]) => pair(x + bastionReach, y, z, bastionSpacing));
+  } else if (hull === 'simurgh') {
+    points = simurghGuns.flatMap(([x, y, z]) => pair(x + simurghReach, y, z, simurghSpacing));
   } else if (hull === 'vigil' || hull === 'wayfarer') {
     points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
   } else if (hull === 'defender' || hull === 'intrepid' || hull === 'cruiser') {
