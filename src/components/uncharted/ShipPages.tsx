@@ -222,8 +222,9 @@ export function ShipPage(props: PageProps) {
 const made: Record<ItemId, (game: Game) => number> = {
   patch: (g) => g.bench.patches, decoy: (g) => g.bench.decoys, belt: (g) => g.bench.belts, missiles: (g) => g.salvos ?? 0,
   plating: () => 0, harvester: (g) => g.craft.filter((craft) => craft.kind === 'harvester').length,
+  crates: (g) => g.fab?.kits?.crates ?? 0, eyes: (g) => g.fab?.kits?.eyes ?? 0, boat: (g) => g.craft.filter((craft) => craft.kind === 'wren').length,
 };
-const drawnAs: Record<ItemId, IconName> = { patch: 'hull', decoy: 'echo', belt: 'rounds', missiles: 'missile', plating: 'shield', harvester: 'lander' };
+const drawnAs: Record<ItemId, IconName> = { patch: 'hull', decoy: 'echo', belt: 'rounds', missiles: 'missile', plating: 'shield', harvester: 'lander', crates: 'pod', eyes: 'radar', boat: 'lander' };
 
 export function BenchPage(props: PageProps) {
   const { game, now, passTime } = usePlay(() => props.deck, () => props.ui);

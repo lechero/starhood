@@ -1,3 +1,4 @@
+import type { Cradle } from './fab-types';
 import type { HullId } from './old-hulls';
 import type { GoodsId, TownId } from './types';
 
@@ -93,10 +94,14 @@ export interface Gallery {
   /** What was short yesterday. */
   short?: Want[];
   /** A ship on the slip, and when she is done. One without a class is an Ox. */
-  hull?: { name: string; ready: number; hull?: HullId };
+  hull?: { name: string; ready: number; hull?: HullId; light?: boolean };
   /** The class the slip builds next, if it is not an Ox. */
   keel?: HullId;
   name?: string;
+  /** What the base lays down for somebody else. */
+  cradle?: Cradle;
+  /** The slip builds in titanium. */
+  light?: boolean;
 }
 
 // ── The company ────────────────────────────────────────────────────────

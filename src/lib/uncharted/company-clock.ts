@@ -3,6 +3,8 @@ import { bays, baseName, dayAt, isTown, swap } from './bays';
 import { OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
+import { cratesDay } from './fab-crates';
+import { orderDay } from './fab-orders';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
@@ -43,8 +45,8 @@ function daily(game: Game, t: number, dry: boolean): Game {
   let next: Game = { ...game, company: { ...game.company!, day: game.company!.day + 1 } };
   for (const old of game.deeds) {
     if (!old.gallery) continue;
-    const { deed, docking } = dayAt(next, old, t);
-    next = enter(swap(next, deed), 'docking', docking, t);
+    const { deed, docking, lifted } = dayAt(next, old, t);
+    next = orderDay(enter(swap(next, deed), 'docking', docking, t), old.site, lifted, t, dry);
     if (dry) continue;
     const name = baseName(deed);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' Six people move in.' : ''), t, deed.site);
@@ -55,11 +57,11 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (hull && hull.ready <= t) {
       const draft = draftOf(hull.hull);
       // Two slips may be done in the same second, so the place is in her papers too.
-      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near };
+      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft, hull.light), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near, ...(hull.light ? { light: true } : {}) };
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
-  next = starDay(next, t);
+  next = starDay(cratesDay(next, t, dry), t);
   return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;
 }
 /** Run the company up to the game's clock. */

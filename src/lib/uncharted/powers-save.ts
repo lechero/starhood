@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { bayIds } from './company-types';
+import { pieceIds, printIds } from './fab-types';
 import { hullIds } from './old-hulls';
 import { ownerIds } from './owners';
 import { contractKinds, rivalIds } from './powers-types';
@@ -17,8 +18,9 @@ const contract = v.pipe(
   v.object({
     id, of: owner, kind: v.picklist(contractKinds), title: text, town: v.optional(v.picklist(townIds)), goods: v.optional(v.picklist(goodsIds)), bay: v.optional(v.picklist(bayIds)),
     want: v.pipe(whole, v.minValue(1)), days: count, each: count, prize: count, advance: v.optional(count), open: n, versus: v.optional(id), signed: v.optional(n), done: v.optional(whole),
+    piece: v.optional(v.picklist(pieceIds)), print: v.optional(v.picklist(printIds)), forPrint: v.optional(v.boolean()),
   }),
-  v.check((c) => (c.kind === 'build' ? !!c.bay : !!c.town && (c.kind !== 'supply' || !!c.goods))),
+  v.check((c) => (c.kind === 'build' ? !!c.bay : !!c.town && (c.kind !== 'supply' || !!c.goods) && (c.kind !== 'piece' || !!c.piece))),
 );
 export const powersSchema = v.object({
   regard: each(v.pipe(n, v.integer(), v.minValue(-200), v.maxValue(200))),

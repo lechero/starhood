@@ -2,6 +2,7 @@ import { bayCost, bayHold, bays, opened } from './bays';
 import { rankOf } from './company';
 import { enter, tell, weekOf } from './company-books';
 import type { BayId } from './company-types';
+import { begunOrder, pieceHow, pieceOffer, pieceTerms } from './fab-orders';
 import { goodsNames, listPrice, wantsHere } from './goods';
 import { isLiner } from './passengers';
 import { ownerIds, type OwnerId } from './owners';
@@ -86,7 +87,7 @@ function newOffers(game: Game, t: number): Contract[] {
   const of = ask.find((id) => (left -= weight(id)) < 0);
   if (!of) return [];
   const k = r('kind'), kind = k < 0.55 ? 'supply' : k < 0.78 ? 'people' : 'build', id = 'contract/' + week + '/' + of;
-  const first = makers[kind](game, of, id, t) ?? supplyOffer(game, of, id, t), foe = powers[of].foe;
+  const first = pieceOffer(game, of, id, t) ?? makers[kind](game, of, id, t) ?? supplyOffer(game, of, id, t), foe = powers[of].foe;
   if (!first) return [];
   if (!foe || !ask.includes(foe) || !(inQuarrel(game, of, t) || r('both') < 0.25)) return [first];
   const other = supplyOffer(game, foe, 'contract/' + week + '/' + foe, t);
@@ -98,10 +99,11 @@ function newOffers(game: Game, t: number): Contract[] {
 export const contractPays = (c: Contract) => c.each * c.want + c.prize;
 /** What it pays, in a line. */
 export const contractTerms = (c: Contract) =>
-  c.kind === 'build' ? cr(c.advance!) + ' in advance, and ' + cr(c.prize) + ' when it is open'
+  c.kind === 'piece' ? pieceTerms(c) : c.kind === 'build' ? cr(c.advance!) + ' in advance, and ' + cr(c.prize) + ' when it is open'
     : cr(c.each) + (c.kind === 'people' ? ' a head on top of the fare' : ' a pod on top of the price there') + ', and ' + cr(c.prize) + ' at the end';
 export const contractHow = (c: Contract) =>
   c.kind === 'supply' ? 'Any ship of ours counts, and so does ' + magpie.name + '. Give a line the goods to load, and a stop there.'
+    : c.kind === 'piece' ? pieceHow(c)
     : c.kind === 'people' ? 'Every passenger who gets off a liner of ours there counts.'
     : 'Order it on the Bases page. It counts from the day it is open.';
 export const contractLeft = (game: Pick<Game, 'at'>, c: Contract) => Math.ceil(((c.signed === undefined ? c.open : contractUntil(c)) - game.at) / DAY);
@@ -126,6 +128,7 @@ export function sign(game: Game, id: string): Did {
   let next = withPowers(game, { offers: p.offers.filter((o) => o !== c && o.id !== c.versus).map((o) => (o.versus === c.id ? { ...o, versus: undefined } : o)), signed: [...p.signed, { ...c, signed: game.at, done: 0 }] });
   if (c.advance) next = enter(next, 'contracts', c.advance);
   if (cost) next = mark(next, cost.foe, cost.by, 'We signed with ' + powers[c.of].called, game.at, 'foe/' + c.of);
+  next = begunOrder(next, c.id);
   return did(tell(next, 'Signed with ' + powers[c.of].called + ': ' + c.title + '.', game.at, c.id), 'Signed. We have ' + daysOf(c.days) + '.');
 }
 /** Give one back. They will remember. */

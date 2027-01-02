@@ -1,3 +1,4 @@
+import type { PieceId, PrintId } from './fab-types';
 import type { HullId } from './old-hulls';
 import type { OwnerId } from './owners';
 import type { BayId } from './company-types';
@@ -18,7 +19,7 @@ export interface Mark {
   /** Pods, people or days in that line. */
   n?: number;
 }
-export const contractKinds = ['supply', 'people', 'build'] as const;
+export const contractKinds = ['supply', 'people', 'build', 'piece'] as const;
 export type ContractKind = (typeof contractKinds)[number];
 export interface Contract {
   id: string;
@@ -45,6 +46,10 @@ export interface Contract {
   /** What we have signed. */
   signed?: number;
   done?: number;
+  /** What is ordered by the piece, and the drawings they would give in place of the prize. `forPrint`: that is how we signed. */
+  piece?: PieceId;
+  print?: PrintId;
+  forPrint?: boolean;
 }
 /** How one ended, for the page. */
 export interface Ended { id: string; of: OwnerId; at: number; how: 'done' | 'late' | 'rival'; by?: RivalId; text: string }

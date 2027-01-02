@@ -11,7 +11,7 @@ import { cutting, RIG_HOURS, rooms } from './rooms';
 import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
 import { left } from './readings';
-import { draftOf } from './slip';
+import { draftFor } from './slip';
 
 // A rock near the port as the main view draws it: what stands on it, what is
 // being done to it at a moment, and how far along that is. It is worked out
@@ -87,7 +87,7 @@ export function baseLook(deed: Deed, now: number): BaseLook | undefined {
   let places = known.get(g.bays);
   if (!places) known.set(g.bays, (places = plotsFor(g.bays, galleryFor(rock.metres))));
   // A slip builds an Ox, unless the save says what else.
-  const hull = g.hull && { name: g.hull.name, kind: g.hull.hull ?? 'ox', share: share(now, g.hull.ready - draftOf(g.hull.hull).days * DAY, g.hull.ready) };
+  const hull = g.hull && { name: g.hull.name, kind: g.hull.hull ?? 'ox', share: share(now, g.hull.ready - draftFor(g.hull.hull, g.hull.light).days * DAY, g.hull.ready) };
   return {
     name: baseName(deed),
     bays: g.bays.map((bay, i) => ({

@@ -5,6 +5,7 @@ import { crossed, leftBelt, looking, looks, refugeHold, settleLook } from './bel
 import { thereAndBack } from './legs';
 import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
+import { studied } from './fab-prints';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { cometHold, cometDue, settleComets } from './comet-watch';
@@ -414,7 +415,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     }
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
-  next = settleEngineering(game, fleetNews(finishWork(next), game.at), dt);
+  next = settleEngineering(game, fleetNews(studied(finishWork(next)), game.at), dt);
   next = trackConvoy(next, facts);
   if (left) next = leftBerth(castOff(leftBelt(next, game.world), mooredAt(game)));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);

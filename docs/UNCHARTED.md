@@ -1065,6 +1065,9 @@ The bench is a page of the engineer’s desk, and a list in the engine room. Her
 | Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | One salvo for the missile cells |
 | Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
 | Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
+| Rig in crates | 420 kg metal, 80 kg basalt | 20 h | nothing more | A whole rig for a claim. It stands four hours after it is set down |
+| Watch eye | 120 kg metal, 4 kg platinum group | 14 h | nothing more | Left over a world, it keeps half the raiders off our lanes there |
+| Wren of our own | 380 kg metal, 60 kg basalt | 30 h | nothing more | A shuttle with the drill pack fitted, from no yard at all |
 
 ## Crew
 

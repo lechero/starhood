@@ -71,7 +71,9 @@ export const slots: Record<SlotId, { name: string; steps: readonly [Step, Step, 
     ],
   },
 };
-type Fitted = Pick<OldShip, 'hull' | 'fit'>;
+type Fitted = Pick<OldShip, 'hull' | 'fit' | 'light'>;
+/** What titanium frames do to a hull. */
+export const LIGHT = { pace: 1.1, pods: 1.06, fuel: 0.8 } as const;
 /** What is fitted in a place, or what would come next there. */
 export const stepIn = (ship: Pick<OldShip, 'fit'>, slot: SlotId): Step | undefined => (slots[slot].steps as readonly Step[])[(ship.fit?.[slot] ?? 0) - 1];
 export const nextIn = (ship: Pick<OldShip, 'fit'>, slot: SlotId): Step | undefined => (slots[slot].steps as readonly Step[])[ship.fit?.[slot] ?? 0];
@@ -79,7 +81,8 @@ const over = (ship: Fitted, what: keyof Change) => slotIds.reduce((n, slot) => n
 
 /** How she flies: her class, and what she was refitted with. A platform has no such row, and never asks. */
 export function trimOf(ship: Fitted): Trim {
-  const trim = hullClasses[ship.hull].trim ?? hullClasses.mule.trim!;
+  const plain = hullClasses[ship.hull].trim ?? hullClasses.mule.trim!;
+  const trim = ship.light ? { ...plain, pace: plain.pace * LIGHT.pace, pods: Math.round(plain.pods * LIGHT.pods), fuel: plain.fuel * LIGHT.fuel } : plain;
   if (!ship.fit) return trim;
   const { pods, pace, wage, fuel, turn } = trim;
   return { pods: Math.round(pods * over(ship, 'pods')), pace: pace * over(ship, 'pace'), wage: wage * over(ship, 'wage'), fuel: fuel * over(ship, 'fuel'), turn: turn * over(ship, 'turn') };

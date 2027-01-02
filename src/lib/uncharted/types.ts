@@ -731,6 +731,8 @@ export interface Game {
   prospects?: Prospects;
   belt?: BeltLog;
   comets?: CometLog;
+  /** What we learned to make, and what is under way of it. Left out: nothing yet. */
+  fab?: import('./fab-types').Fab;
   /** The engine room: what is worn, what is in hand and what has been built. Left out: nobody has wanted anything of it yet. */
   engineering?: Engineering;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */

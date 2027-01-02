@@ -87,7 +87,7 @@ const auOf = (place: string) => (isTownId(place) ? towns[place].au : (Object.val
 /** Whether raiders may come on a leg, and how likely. Eyes at a base on either end make it half. */
 export function legRisk(game: Game, line: Pick<Line, 'escort' | 'ship'>, from: string, to: string) {
   if (line.escort || worldAt(from) === worldAt(to) || Math.max(auOf(from), auOf(to)) <= PATROLLED_AU) return 0;
-  const eyes = [from, to].some((p) => { const deed = deedAt(game, p); return !!deed?.outpost && (deed.outpost.works.includes('beacon') || hasRoom(deed, 'watch')) && riskOf(deed) === 'quiet'; });
+  const eyes = [from, to].some((p) => { const deed = deedAt(game, p); return !!deed?.outpost && (deed.outpost.works.includes('beacon') || hasRoom(deed, 'watch')) && riskOf(deed) === 'quiet'; }) || [from, to].some((p) => !!game.fab?.eyes?.includes(worldAt(p)));
   return (eyes ? LANE_RISK / 2 : LANE_RISK) * riskFor(shipOf(game, line.ship)) * riskShare(game, !isTownId(from) || !isTownId(to));
 }
 /** What a leg costs: her crew for the days of it and of the stop before, and fuel, which is free where a still of ours stands. */

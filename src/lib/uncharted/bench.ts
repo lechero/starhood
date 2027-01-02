@@ -1,5 +1,9 @@
 import { credit, workPace } from './crew';
 import { built, JIGS_PACE } from './engine-room';
+import { partDone } from './fab-bench';
+import { knows } from './fab-pieces';
+import { withFab } from './fab-prints';
+import type { PrintId } from './fab-types';
 import { goodsNames, unstow, ownPods } from './goods';
 import { note } from './money';
 import { POD_KG } from './ship';
@@ -11,7 +15,7 @@ import { spoken } from './readings';
 // small bunker. It makes small things from metal and stone, and the board
 // says why it cannot make the rest yet.
 
-export type ItemId = 'patch' | 'decoy' | 'belt' | 'missiles' | 'plating' | 'harvester';
+export type ItemId = 'patch' | 'decoy' | 'belt' | 'missiles' | 'plating' | 'harvester' | 'crates' | 'eyes' | 'boat';
 export interface Recipe {
   id: ItemId;
   name: string;
@@ -24,6 +28,8 @@ export interface Recipe {
   lines?: number;
   tooling?: number;
   mounts?: number;
+  /** The drawings it takes. */
+  print?: PrintId;
 }
 export const recipes: Record<ItemId, Recipe> = {
   patch: { id: 'patch', name: 'Patch plate', does: 'Mends 5 hull points under way, or puts a breakdown right on the spot', metal: 30, hours: 2 },
@@ -32,6 +38,9 @@ export const recipes: Record<ItemId, Recipe> = {
   missiles: { id: 'missiles', name: 'Four missiles', does: 'One salvo for the missile cells', metal: 80, basalt: 20, hours: 3, mounts: 4 },
   plating: { id: 'plating', name: 'Light plating', does: 'A medium part for the armor belt', metal: 200, basalt: 60, hours: 12, tooling: 2 },
   harvester: { id: 'harvester', name: 'Harvester', does: 'A craft that digs alone and brings 4 pods', metal: 400, basalt: 120, pgm: 5, hours: 24, lines: 2 },
+  crates: { id: 'crates', name: 'Rig in crates', does: 'A whole rig for a claim. It stands four hours after it is set down', metal: 420, basalt: 80, hours: 20, print: 'crates' },
+  eyes: { id: 'eyes', name: 'Watch eye', does: 'Left over a world, it keeps half the raiders off our lanes there', metal: 120, pgm: 4, hours: 14, print: 'eyes' },
+  boat: { id: 'boat', name: 'Wren of our own', does: 'A shuttle with the drill pack fitted, from no yard at all', metal: 380, basalt: 60, hours: 30, print: 'boat' },
 };
 export const PATCH_POINTS = 5;
 export const metals: GoodsId[] = ['metals', 'iron-nickel'];
@@ -46,12 +55,14 @@ export const hoursFor = (game: Game, id: ItemId) => Math.round(recipes[id].hours
 export function benchHold(game: Game, id: ItemId) {
   const r = recipes[id];
   const s = sheet(game);
+  if (r.print && !knows(game, r.print)) return 'We have no drawings for it.';
+  if (game.fab?.study) return 'The engineer has something in pieces on the bench.';
   if (r.lines && s.lines < r.lines) return 'Needs a second fabricator line.';
   if (r.tooling && s.tooling < r.tooling) return 'Needs tooling ' + r.tooling + '. A medium part is past hand tools.';
   if (r.mounts && s.mounts < r.mounts) return 'Needs the weapon bay fitted: gun mounts at tier 2.';
   if (id === 'missiles' && !game.equipment?.rack) return 'Fit missile cells at a shipyard first.';
   if (game.bench.queue.length >= s.lines) return s.lines === 1 ? 'The line is busy.' : 'All ' + s.lines + ' lines are busy.';
-  if (id === 'harvester' && game.craft.length >= s.cradles) return 'Needs an empty cradle.';
+  if ((id === 'harvester' || id === 'boat') && game.craft.length >= s.cradles) return 'Needs an empty cradle.';
   if (metalKg(game) < r.metal) return 'Needs ' + r.metal + ' kg of metal in the bunker. There is ' + Math.floor(metalKg(game)) + ' kg.';
   if (r.basalt && (game.bench.stock.basalt ?? 0) < r.basalt) return 'Needs ' + r.basalt + ' kg of basalt in the bunker.';
   if (r.pgm && (game.bench.stock.pgm ?? 0) < r.pgm) return 'Needs ' + r.pgm + ' kg of platinum group in the bunker.';
@@ -98,12 +109,15 @@ export function make(game: Game, id: ItemId): Did {
   );
 }
 
+/** What the crew calls a boat they built themselves. */
+const boatName = (game: Game) => ['Our Own', 'Second Try', 'Spare Time'].find((n) => !game.craft.some((c) => c.name === n)) ?? 'Another One';
 /** Take finished work off the bench. */
 export function finishWork(game: Game): Game {
   const ready = game.bench.queue.filter((w) => w.until <= game.at);
   if (!ready.length) return game;
   let next: Game = { ...game, bench: { ...game.bench, queue: game.bench.queue.filter((w) => w.until > game.at) } };
   for (const work of ready) {
+    if (work.item === 'part') { next = partDone(next); continue; }
     const r = recipes[work.item as ItemId];
     if (!r) continue;
     const bench = next.bench;
@@ -113,6 +127,8 @@ export function finishWork(game: Game): Game {
     else if (r.id === 'missiles') next = { ...next, salvos: (next.salvos ?? 0) + 1 };
     else if (r.id === 'harvester' && next.craft.length < sheet(next).cradles)
       next = { ...next, craft: [...next.craft, { kind: 'harvester', name: 'Harvester ' + (next.craft.filter((c) => c.kind === 'harvester').length ? 'Two' : 'One') }] };
+    else if (r.id === 'crates' || r.id === 'eyes') next = withFab(next, { kits: { ...next.fab?.kits, [r.id]: (next.fab?.kits?.[r.id] ?? 0) + 1 } });
+    else if (r.id === 'boat' && next.craft.length < sheet(next).cradles) next = { ...next, craft: [...next.craft, { kind: 'wren', name: boatName(next), pack: 'drill' }] };
     next = { ...next, tally: { ...next.tally, made: next.tally.made + r.metal + (r.basalt ?? 0) } };
     next = credit(next, 'engineer', r.metal + (r.basalt ?? 0));
     next = note(next, r.name + ' is off the bench.');
