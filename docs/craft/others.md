@@ -15,7 +15,7 @@ Four craft with names from the books and hulls of our own design. Two fly from A
 | Triangles | 50,300 | 45,200 | 55,200 | 58,600 |
 | Hull | [`corinari.ts`](../../src/engine/aurora/corinari.ts) | [`takaran.ts`](../../src/engine/aurora/takaran.ts) | [`reaper.ts`](../../src/engine/craft/hulls/reaper.ts) | [`cobra.ts`](../../src/engine/craft/hulls/cobra.ts) |
 
-Their plans are in [`src/engine/craft/plans`](../../src/engine/craft/plans), and what their hulls share is in [`others-kit.ts`](../../src/engine/craft/others-kit.ts). On the weapons range the Cobra fires her torpedo cannons only. Her turrets and twin mounts are drawn and do not shoot.
+Their plans are in [`src/engine/craft/plans`](../../src/engine/craft/plans), and what their hulls share is in [`others-kit.ts`](../../src/engine/craft/others-kit.ts). On the weapons range the Cobra fires her torpedo cannons only, and her turrets and twin mounts are drawn and do not shoot. In a [live battle](../CAC.md#weapons) all ten are point defense: a third of them bear on any one side, and they take rounds within 60 km of her.
 
 ## What is drawn and what is ours
 

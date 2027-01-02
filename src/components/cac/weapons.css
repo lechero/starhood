@@ -1,0 +1,46 @@
+/* The weapons card of the CAC view: release, bays, the shot in hand and the rounds in the air. */
+.cac-side[data-side=ours] {gap:10px}
+.cac-arms {flex:none;max-height:64%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bc .cac-arms h3 {gap:10px;align-items:baseline}
+.bc .cac-arms h3 span {font:500 11px/1.3 var(--font-sans);text-transform:none;letter-spacing:0;text-align:right;color:#b8c7d1}
+.cac-release {display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,auto));gap:4px;align-items:center}
+.cac-release b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px var(--font-sans);color:#b8c7d1}
+.cac-release[data-apart] b {color:#c4a4ff}
+.cac-release button {min-height:38px;padding-inline:9px}
+.cac-stores {display:flex;flex-direction:column;gap:4px}
+.bc .cac-stores button {
+  position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:6px 10px 8px;
+  text-align:left;background:#18202ad9
+}
+.bc .cac-stores button:disabled {opacity:1;border-color:transparent;background:#18202a66}
+.cac-stores strong {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cac-stores small {flex:none}
+.cac-stores [data-empty] {color:#8d99a6}
+.cac-stores i {position:absolute;left:10px;right:10px;bottom:3px;height:2px;border-radius:2px;background:#ffffff1c}
+.cac-stores i::after {content:'';display:block;height:100%;width:calc(100% * var(--left));background:#a8f0ff;border-radius:2px}
+.bc .cac-keep {display:flex;justify-content:space-between;min-height:38px;padding-inline:10px}
+.cac-keep::after {
+  content:'';flex:none;width:30px;height:16px;border-radius:9px;
+  background:radial-gradient(circle at 8px 8px,#dfe9ee 5px,#0000 6px),#39434d
+}
+.cac-keep[aria-checked=true]::after {background:radial-gradient(circle at 22px 8px,#190d2c 5px,#0000 6px),#c4a4ff}
+/* The launch stays in sight when the card is taller than its place. */
+.cac-shot {position:sticky;bottom:-1px;display:flex;align-items:center;gap:10px;padding-block:4px;background:#0d1219}
+.cac-shot p {flex:1;min-width:0}
+.cac-shot :is(strong,small) {display:block}
+.cac-shot strong {color:#ffc562}
+.cac-shot[data-good] strong {color:#a8f0ff}
+.cac-shot .cac-send {flex:none;padding-inline:16px}
+.cac-rounds {margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font:500 12px var(--font-sans);font-variant-numeric:tabular-nums}
+.cac-rounds li {display:flex;justify-content:space-between;gap:8px}
+.cac-rounds span {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cac-rounds em {flex:none;font-style:normal;color:#a8f0ff}
+
+/* One panel at a time: the flights and the weapons share the same place. */
+@media (max-width:900px) {
+  .cac[data-tab=Weapons] .cac-side[data-side=ours] {display:flex}
+  .cac[data-tab=Weapons] .cac-side[data-side=ours]>:not(.cac-arms),.cac:not([data-tab=Weapons]) .cac-arms {display:none}
+  .cac-arms {flex:0 1 auto;max-height:none}
+  .cac-release button,.bc .cac-keep {min-height:44px}
+  .bc .cac-stores button {min-height:44px}
+}

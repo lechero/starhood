@@ -64,7 +64,7 @@ This is what the plans load, in the order of the bays. Another module of the sam
 
 | Module | Size | Length | Price | In a fight | What one sees |
 | --- | --- | ---: | ---: | --- | --- |
-| Missile rack, `bay-rack` | XS | 3.9 m | 1,250 | Two missiles at once | Each is pushed out cold, falls clear, and lights |
+| Missile rack, `bay-rack` | XS | 3.9 m | 1,250 | Two missiles. In a battle the pilot sends them one by one | Each is pushed out cold, falls clear, and lights |
 | Swarm pod, `bay-swarm` | XS | 3.4 m | 1,250 | 24 darts in two waves, close in. Too many for point defense | They open like a hand and close on the target |
 | Rail pod, `bay-railpod` | XS | 4.2 m | 1,200 | A gun that shoots ahead | The rails fill with light, it kicks back, and a hot line fades |
 | Decoy and jammer pod, `bay-decoy` | XS | 2.8 m | 850 | Fools two missiles, and a quarter of all seekers lose her | Flares bloom, and missiles turn to them |
@@ -75,7 +75,21 @@ This is what the plans load, in the order of the bays. Another module of the sam
 
 They need a bay with doors (`indoors`). The open bays of larger ships do not take them, and a bay with doors takes nothing else. So the fits and the balance of the large ships are what they were.
 
-Live battles in Admiral do not count them yet. `batteryFor` in `battle-loadout.ts` leaves a bay with doors out, because `vessel-battle.ts` depends on the order of its dice, and its fighters have racks of their own.
+### In a live battle
+
+In the battles of Admiral every module does what the table says, on both sides. [Combat air control](../CAC.md#weapons) has the rules, and its weapons card the controls. The doors, the drop and the motor keep the times of the clock below.
+
+| Module | What counts there |
+| --- | --- |
+| `bay-rack`, `bay-rotary` | 18 points a hit. Against craft from about 250 km, against missiles on their way to a ship, and in numbers against a ship |
+| `bay-swarm` | 12 darts fly as one wave, 1.5 points each. Every burst of point defense stops one of them |
+| `bay-railpod` | 5 points, every 25 seconds. It never runs dry |
+| `bay-lance` | 11 points at a ship. Small craft are missed 19 times in 20 |
+| `bay-torpedo` | 32 points at a ship. It drifts for 8 seconds, and interceptors do not find it |
+| `bay-decoy` | A flare takes one missile, or half a wave of darts. The jammer takes a quarter of the chances of every seeker |
+| `bay-recon` | A fifth more range for her sensors, and a fifth better odds for all she fires |
+
+The points are those of `vessel-battle.ts`, where a fighter has 24. `batteryFor` in `battle-loadout.ts` still leaves a bay with doors out, because it says what guns and racks a ship has that are always ready.
 
 ## The space of a bay
 

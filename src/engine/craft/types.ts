@@ -55,6 +55,8 @@ export type CraftPlan = {
   weapon: Profile;
   /** What one gun is called on the fitting screen, and the catalog part that stands for it. */
   gun: { name: string; part: string };
+  /** Turrets that take rounds which come near her, whatever her pilot does. */
+  turrets?: number;
   /** A hard point under her, or one under each wing. In units of 400 to her length. */
   pylon: Vec3;
   bays: readonly WeaponBay[];

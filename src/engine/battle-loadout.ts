@@ -18,7 +18,7 @@ export function batteryFor(model: string, fits?: Fits) {
     const { fit } = loadoutOf(ship, fits?.[ship.id]);
     for (const point of ship.frame.hardpoints) {
       const part = partById(fit[point.id] ?? '');
-      // A module behind bay doors does not count here yet: these battles know guns and racks that are always out.
+      // A module behind bay doors is not for the gun order. Pilots use it by rules of their own, in cac/weapons.ts.
       if (!part || point.indoors) continue;
       const e = part.effect;
       if (e.kind === 'launcher' && e.rounds.includes('torpedo')) tubes = true;
