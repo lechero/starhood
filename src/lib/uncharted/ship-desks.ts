@@ -1,4 +1,6 @@
-import { metalKg, recipes, type ItemId } from './bench';
+import { benchItem, metalKg } from './bench';
+import { captainOf } from './captains';
+import { aPart, askHere } from './fab-bench';
 import { hires, mateAt, officers, people, stationNames } from './crew';
 import { cutOut } from './faces';
 import { engineerSays } from './engine-desk';
@@ -157,7 +159,9 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
       return own();
     case 'bench': {
       const work = game.bench.queue[0];
-      if (work) return 'The bench is at work: ' + (recipes[work.item as ItemId]?.name ?? work.item).toLowerCase() + ', ' + spoken(work.until - sight.now) + ' to go.';
+      if (work) return 'The bench is at work: ' + benchItem(game, work.item).toLowerCase() + ', ' + spoken(work.until - sight.now) + ' to go.';
+      const ask = askHere(game);
+      if (ask) return captainOf(ask.by)?.ship.name + ' wants ' + aPart(ask.part) + ' from our bench. Shall I?';
       return metalKg(game) < 1 ? 'The bunker has no metal. Give me a pod of it and I’ll make what we need.' : 'The bench is free. What shall I make?';
     }
     case 'ledger':

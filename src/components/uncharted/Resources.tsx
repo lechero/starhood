@@ -9,7 +9,6 @@ import { freightOf } from '~/lib/uncharted/port-kit';
 import { oreInk } from '~/lib/uncharted/rock-look';
 import { towns } from '~/lib/uncharted/towns';
 import { HOUR, cr, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
-import { Chains } from './Chains';
 import { usePlay, type Ui } from './play';
 import { span } from '~/lib/uncharted/readings';
 import './resources.css';
@@ -66,7 +65,6 @@ export function Resources(props: { deck: DeckFrame; ui: Ui; run: (move: (g: Game
   return (
     <>
       <Plants game={game()} run={props.run} />
-      <Show when={firm()}><Chains game={game()} /></Show>
       <h3 class="rs-head">What the belt is dug for
         <span role="group" aria-label="Order">
           <button aria-pressed={by() === 'worth' ? 'true' : 'false'} onClick={() => setBy('worth')}>By price</button>

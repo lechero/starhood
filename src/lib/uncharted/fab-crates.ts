@@ -30,7 +30,7 @@ export const comingTo = (game: Game, site: string) => (game.fab?.coming ?? []).f
 export const comingPods = (game: Game, site: string, goods: GoodsId) => comingTo(game, site).reduce((n, c) => n + (c.goods === goods ? c.pods : 0), 0);
 
 export interface Offer { from: string; name: string; pods: number; cr: number; days: number; own: boolean }
-/** Who could send so many pods to a base: another base of ours that has them to spare, and the port where it comes to least. */
+/** Who could send so many pods to a base: another base of ours that has them to spare, and the port that is the best mix of cheap and soon. */
 export function offersFor(game: Game, site: string, goods: GoodsId, want: number): Offer[] {
   const pods = Math.min(CRATE_MOST, Math.ceil(want));
   if (pods < 1) return [];
@@ -41,7 +41,8 @@ export function offersFor(game: Game, site: string, goods: GoodsId, want: number
   const bought = sourcesOf(goods).filter((s) => game.tally.visited.includes(s.town)).map((s): Offer => {
     const days = daysTo(game, s.town, site);
     return { from: s.town, name: towns[s.town].name, pods, cr: Math.round(pods * (s.each * OVER + days * WAY)), days, own: false };
-  }).sort((a, b) => a.cr - b.cr).slice(0, 1);
+    // Two months on the way weigh as much as the price again.
+  }).sort((a, b) => a.cr * (1 + a.days / 60) - b.cr * (1 + b.days / 60)).slice(0, 1);
   return [...own, ...bought];
 }
 export function sendFor(game: Game, site: string, goods: GoodsId, want: number, from: string): Did {
@@ -60,6 +61,34 @@ export function sendFor(game: Game, site: string, goods: GoodsId, want: number, 
   }
   const crate: Coming = { to: site, from, goods, pods: offer.pods, due: game.at + offer.days * DAY };
   return did(withFab(next, { coming: [...now, crate] }), podWords(goods, offer.pods) + ' from ' + offer.name + ' for ' + cr(offer.cr) + '. There in ' + daysOf(offer.days) + '.');
+}
+
+/** Everything a base lacks of a list, from whoever has it: our own bases first, and the cheapest port for the rest. */
+export interface Basket { cr: number; days: number; parts: { goods: GoodsId; pods: number; from: string; name: string }[]; missing: GoodsId[] }
+export function basketFor(game: Game, site: string, kit: Kit): Basket {
+  const basket: Basket = { cr: 0, days: 0, parts: [], missing: [] };
+  for (const goods of goodsIn(kit)) {
+    let left = Math.ceil(kit[goods]! - comingPods(game, site, goods));
+    for (const offer of left > 0 ? offersFor(game, site, goods, left) : []) {
+      const pods = Math.min(left, offer.pods);
+      if (pods < 1) continue;
+      basket.parts.push({ goods, pods, from: offer.from, name: offer.name });
+      basket.cr += offersFor(game, site, goods, pods).find((o) => o.from === offer.from)!.cr;
+      basket.days = Math.max(basket.days, offer.days);
+      left -= pods;
+    }
+    if (left > 0) basket.missing.push(goods);
+  }
+  return basket;
+}
+/** Send for all of it at once. */
+export function sendAll(game: Game, site: string, kit: Kit): Did {
+  const { parts, days, cr: sum } = basketFor(game, site, kit);
+  if (!parts.length) return no('Nobody we know has it.');
+  if (!game.company || game.company.account < sum) return no('The account is ' + cr(sum - (game.company?.account ?? 0)) + ' short.');
+  let next = game;
+  for (const part of parts) { const sent = sendFor(next, site, part.goods, part.pods, part.from); if ('no' in sent) return sent; next = sent.game; }
+  return did(next, 'Sent for, for ' + cr(sum) + '. All of it is there in ' + daysOf(days) + '.');
 }
 
 // ── A rig in crates ────────────────────────────────────────────────────

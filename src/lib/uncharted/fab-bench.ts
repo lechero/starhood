@@ -88,3 +88,5 @@ export function leaveEye(game: Game): Did {
 }
 /** The ports an eye of ours looks down on. */
 export const watched = (game: Game) => townIds.filter((id) => game.fab?.eyes?.some((w) => townOn(w)?.id === id));
+/** "a pump seal", "an airlock dog". */
+export const aPart = (part: number) => (/^[aeiou]/i.test(parts[part].name) ? 'an ' : 'a ') + parts[part].name.toLowerCase();

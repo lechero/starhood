@@ -1,15 +1,14 @@
-import { baseName, bays, flows, inStore, isEaten, lacking, opened } from './bays';
+import { baseName, bays, flows, inStore, opened } from './bays';
 import { buyersOf, resources } from './belt-works';
 import { siteOf } from './claims';
 import { bayIds, type BayId } from './company-types';
 import { goodsNames, ores } from './goods';
 import { sourcesOf } from './lines';
 import { goodsIn } from './rooms';
-import { towns } from './towns';
-import type { Deed, Game, GoodsId } from './types';
+import type { Game, GoodsId } from './types';
 
 // What becomes what, for the pages: the road from the rock to each finished good,
-// how far along it we are, and what a base makes, lacks and sells to whom today.
+// how far along it we are, and who pays most for it today.
 
 /** What plants make last: nothing is made of these any more, but larger bays and what somebody orders. */
 export const finished: GoodsId[] = ['sheet', 'medicine', 'bits', 'sections', 'drones', 'titanium', 'electronics'];
@@ -73,25 +72,4 @@ export function chainFor(game: Game, goods: GoodsId): Chain {
 export function chains(game: Game): Chain[] {
   const near = (chain: Chain) => chain.steps.filter((step) => step.state === 'ours' || step.state === 'slow').length / chain.steps.length;
   return finished.map((goods) => chainFor(game, goods)).sort((a, b) => near(b) - near(a));
-}
-
-export interface Trade {
-  makes: { goods: GoodsId; aDay: number; to?: string; best?: Buyer }[];
-  lacks: { goods: GoodsId; aDay: number; days: number; from?: string }[];
-}
-/** What a base has over, and for whom; what it lacks, for how long that lasts, and who has it. */
-export function tradeOf(game: Game, deed: Deed): Trade {
-  const rows = flows(game, deed), others = bases(game).filter((d) => d !== deed), parts = lacking(deed);
-  const wants = (d: Deed, goods: GoodsId) => (lacking(d)[goods] ?? 0) > 0 || flows(game, d).some((f) => f.goods === goods && f.out > f.in);
-  const has = (d: Deed, goods: GoodsId) => flows(game, d).some((f) => f.goods === goods && f.in > f.out);
-  return {
-    makes: rows.filter((f) => f.in > f.out).map((f) => {
-      const next = others.find((d) => wants(d, f.goods));
-      return { goods: f.goods, aDay: f.in - f.out, to: next && baseName(next), best: bestBuyer(game, f.goods) };
-    }).sort((a, b) => b.aDay * (b.best?.price ?? 0) - a.aDay * (a.best?.price ?? 0)),
-    lacks: rows.filter((f) => f.out > f.in && !parts[f.goods]).map((f) => {
-      const from = others.find((d) => has(d, f.goods)), port = sourcesOf(f.goods).find((s) => game.tally.visited.includes(s.town));
-      return { goods: f.goods, aDay: f.out - f.in, days: Math.floor(inStore(deed.gallery, f.goods) / (f.out - f.in)), from: from ? baseName(from) : port && towns[port.town].name };
-    }).sort((a, b) => Number(isEaten(a.goods)) - Number(isEaten(b.goods)) || a.days - b.days),
-  };
 }

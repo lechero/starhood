@@ -10,6 +10,7 @@ import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, type Did, type Game } from '~/lib/uncharted/types';
 import { bringUp, Sure } from './CompanyKeys';
 import { CounterOrder } from './CounterTools';
+import { FabOrder } from './FabOrders';
 import { Icon } from './icons';
 import { usePlay } from './play';
 import { EnvoyBand, EnvoyHead, PowerFacts, PowerStanding, QuarrelNote } from './PowerCards';
@@ -52,8 +53,8 @@ export function PowersPage(props: PageProps) {
         <Show when={firm()}>
           <section class="uc-supply uc-contracts" data-part="contracts">
             <header><Icon name="deed" size={24} /><div><h3>Contracts</h3><small>{room().n ? 'We keep ' + room().n + ' of the ' + room().most + ' we can' : room().most === 1 ? 'We can keep one at a time' : 'We can keep ' + room().most + ' at a time'}</small></div></header>
-            <For each={signedOnes()} keyed={(c) => c.id}>{(c) => <Signed c={c()} run={props.run} go={props.open} />}</For>
-            <For each={offers()} keyed={(c) => c.id} fallback={<Show when={!signedOnes().length}><p>Nobody asks for anything at the moment. They look at the calendar once a week, and at us.</p></Show>}>{(c) => <Offer c={c()} run={props.run} />}</For>
+            <For each={signedOnes()} keyed={(c) => c.id}>{(c) => <Signed c={c()} game={game()} run={props.run} go={props.open} />}</For>
+            <For each={offers()} keyed={(c) => c.id} fallback={<Show when={!signedOnes().length}><p>Nobody asks for anything at the moment. They look at the calendar once a week, and at us.</p></Show>}>{(c) => <Offer c={c()} game={game()} run={props.run} />}</For>
             <Show when={past().length}>
               <ol class="uc-power-why" aria-label="What became of the others">
                 <For each={past()} keyed={false}>{(row) => <li><b data-sign={row().sign}>{row().word}</b><span>{row().text}</span><small>{row().when}</small></li>}</For>
@@ -77,26 +78,28 @@ export function PowersPage(props: PageProps) {
 
 // ── Contracts ──────────────────────────────────────────────────────────
 
-function Offer(props: { c: ContractView; run: Run }) {
+function Offer(props: { c: ContractView; game: Game; run: Run }) {
   return (
     <article class="uc-contract" data-part={props.c.id} style={{ '--flag': props.c.ink }}>
       <header><EnvoyHead id={props.c.envoy.id} ink={props.c.ink} /><div><small>{props.c.name} asks for</small><h4>{props.c.title}</h4></div><b>{props.c.pays}</b></header>
       <p>{props.c.terms}. {daysOf(props.c.days)} to do it in.</p>
       <Show when={props.c.versus}>{(text) => <p data-warn>{text()}</p>}</Show>
+      <FabOrder id={props.c.id} game={props.game} run={props.run} />
       <p class="uc-contract-small">{[props.c.cost, props.c.rival, 'The offer stands for ' + daysOf(Math.max(0, props.c.left)) + '.'].filter(Boolean).join(' ')}</p>
       <CounterOrder icon="deed" label="Sign it" off={props.c.hold} onOrder={() => { const { id } = props.c; props.run((game) => sign(game, id)); }} />
     </article>
   );
 }
-function Signed(props: { c: ContractView; run: Run; go: PageProps['open'] }) {
+function Signed(props: { c: ContractView; game: Game; run: Run; go: PageProps['open'] }) {
   const share = () => Math.min(100, (100 * (props.c.done ?? 0)) / props.c.want);
-  const to = () => (props.c.unit === 'open' ? 'bases' as const : 'lines' as const);
+  const to = () => (props.c.unit === 'open' || props.c.unit === 'made' ? 'bases' as const : 'lines' as const);
   return (
     <article class="uc-contract" data-part={props.c.id} data-signed style={{ '--flag': props.c.ink }}>
       <header><EnvoyHead id={props.c.envoy.id} ink={props.c.ink} /><div><small>Signed with {props.c.name}</small><h4>{props.c.title}</h4></div><b data-late={props.c.left <= 30}>{daysOf(Math.max(0, props.c.left))}</b></header>
       <div class="uc-contract-done"><span>{props.c.done} of {props.c.want} {props.c.unit}</span><span>{props.c.terms}</span></div>
       <div class="uc-level" role="meter" aria-label={props.c.title} aria-valuemin={0} aria-valuemax={props.c.want} aria-valuenow={props.c.done}><i style={{ width: share() + '%' }} /></div>
       <p data-warn={!!props.c.stuck}>{props.c.stuck ?? props.c.how}</p>
+      <FabOrder id={props.c.id} game={props.game} run={props.run} />
       <div class="uc-co-orders">
         <button class="uc-counter-action" onClick={() => props.go(to())}><Icon name={to()} size={17} />{to() === 'bases' ? 'To the bases' : 'To the lines'}</button>
         <Sure label="Give it back" ask="They will remember it." yes="Give it back" onYes={() => { const { id } = props.c; props.run((game) => breakContract(game, id)); }} />

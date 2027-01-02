@@ -9,7 +9,7 @@ import { askHere, leaveEye, takeAsk, watched } from './fab-bench';
 import { cratesDay, offersFor, rigFrom, sendFor, sendRig, setCrates } from './fab-crates';
 import { forDrawings, haulOf, lackOf, lengthOf, makersFor, orderFor, pieceHow, pieceStuck, piecePrice, plantsFor, setMaker } from './fab-orders';
 import { pieces } from './fab-pieces';
-import { askPrint, buyPrint, prints, studied, studyHold, studyPrint } from './fab-prints';
+import { askPrint, buyPrint, studied, studyHold, studyPrint } from './fab-prints';
 import { pieceIds, printIds, type PieceId } from './fab-types';
 import { newGame } from './game';
 import { storePrice } from './goods';

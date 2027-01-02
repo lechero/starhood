@@ -4,7 +4,7 @@ import { useDeckWord } from '~/components/ship/deck-words';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { dressOf } from '~/engine/uncharted/windfall-look';
-import { benchHold, feed, hoursFor, make, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
+import { benchHold, benchItem, feed, hoursFor, knownItems, make, metals, patch, recipes, stockKg } from '~/lib/uncharted/bench';
 import { built, conditionOf, engineOf, systems, wearOf, works } from '~/lib/uncharted/engine-room';
 import { bunkerWord, conditionWord, driveWords, engineDesk, firstPick, readList, readSystems, roundsWord, torchWord, workWord, type EngineKey, type EnginePick } from '~/lib/uncharted/engine-desk';
 import { engineIn, markOf } from '~/lib/uncharted/engines';
@@ -17,6 +17,7 @@ import { answerHum, heardHum, humCard, humNews, humState, type HumAsk, type HumC
 import { HOUR, did, systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
+import { BenchAsk, Drawings } from './FabBench';
 import { holdDialog } from './held-dialog';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
@@ -210,6 +211,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
           </Show>
 
           <Show when={tab() === 'bench'}>
+            <BenchAsk game={game()} run={run} />
             <p class="uc-aft-note">{some(s().lines, 'line')} · tooling {s().tooling} · {Math.round(stockKg(game()))} of {s().bunkerKg} kg in the bunker.
               Aboard: {some(game().bench.patches, 'patch plate')}, {some(game().bench.decoys, 'decoy')}, {some(game().bench.belts, 'ammo pack')}, {some(game().salvos ?? 0, 'missile salvo')}.</p>
             <div class="uc-aft-feed">
@@ -219,10 +221,10 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
               <Show when={game().bench.patches > 0 && game().hull < s().hullPoints}><button onClick={() => run(patch)}>Fit a patch plate</button></Show>
             </div>
             <Show when={game().bench.queue.length}>
-              <p class="uc-aft-sent"><Icon name="clock" size={17} />On the bench: {game().bench.queue.map((w) => recipes[w.item as ItemId]?.name + ', ' + left(w.until - now())).join(' · ')}</p>
+              <p class="uc-aft-sent"><Icon name="clock" size={17} />On the bench: {game().bench.queue.map((w) => benchItem(game(), w.item) + ', ' + left(w.until - now())).join(' · ')}</p>
             </Show>
             <ul>
-              <For each={Object.keys(recipes) as ItemId[]}>{(id) =>
+              <For each={knownItems(game())}>{(id) =>
                 <li class="uc-part" data-held={!!benchHold(game(), id)}>
                   <i><Icon name="bench" size={21} /></i>
                   <span>
@@ -234,6 +236,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
                 </li>
               }</For>
             </ul>
+            <Drawings game={game()} run={run} />
           </Show>
         </div>
         <Show when={desk().job || desk().main}>

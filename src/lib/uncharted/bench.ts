@@ -1,6 +1,6 @@
 import { credit, workPace } from './crew';
 import { built, JIGS_PACE } from './engine-room';
-import { partDone } from './fab-bench';
+import { partDone, parts } from './fab-bench';
 import { knows } from './fab-pieces';
 import { withFab } from './fab-prints';
 import type { PrintId } from './fab-types';
@@ -145,3 +145,7 @@ export function patch(game: Game): Did {
   const next = { ...game, hull: game.hull + points, bench: { ...game.bench, patches: game.bench.patches - 1 } };
   return did(credit({ ...next, tally: { ...next.tally, mended: next.tally.mended + points } }, 'engineer', points), 'A plate is on: ' + points + ' hull points mended.');
 }
+/** What the bench can make, without what nobody here has drawings for. */
+export const knownItems = (game: Game) => (Object.keys(recipes) as ItemId[]).filter((id) => !recipes[id].print || knows(game, recipes[id].print));
+/** What lies on the bench, whoever asked for it. */
+export const benchItem = (game: Game, item: string) => recipes[item as ItemId]?.name ?? (game.fab?.ask ? parts[game.fab.ask.part].name : item);

@@ -1,24 +1,25 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { bayHold, bayList, bayPrice, canRest, dropBay, flows, growBay, leaveAt, nameBase, orderBay, restBay, takeAt, TOWN } from '~/lib/uncharted/bays';
-import { counted, kitWords } from '~/lib/uncharted/bases';
+import { flows, leaveAt, nameBase, takeAt, TOWN } from '~/lib/uncharted/bays';
 import { alerts, basesOf } from '~/lib/uncharted/company';
-import type { BayId, Stock, Want } from '~/lib/uncharted/company-types';
-import { baseView, bayRows, callersAt, growWords, handOvers, liesBy, sizedName, wantedAt } from '~/lib/uncharted/company-views';
+import type { Stock, Want } from '~/lib/uncharted/company-types';
+import { baseView, callersAt, handOvers, liesBy } from '~/lib/uncharted/company-views';
+import { vitalFixes } from '~/lib/uncharted/fab-plant';
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { listed } from '~/lib/uncharted/partners';
 import { sizeWords } from '~/lib/uncharted/rocks';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
-import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
+import { goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
-import { BaseTrade, Chains } from './Chains';
-import { bringUp, Sure } from './CompanyKeys';
+import { Chains } from './Chains';
+import { bringUp } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
 import { Icon, type IconName } from './icons';
 import { usePlay } from './play';
 import { RockFace } from './RockDrawing';
+import { CradleCard, Fixes, PlantView } from './PlantView';
 import { showPart } from './RingMenu';
 import type { PageProps } from './ShipPages';
 import { Slip } from './Slip';
@@ -108,10 +109,10 @@ function BaseCard(props: CardProps) {
                   <button class="uc-counter-action" onClick={() => { const { id } = props; props.go('belt'); props.ui.setAim(id); }}><Icon name="claim" size={17} />The shaft, on the belt desk</button>
                 </div>
               }>
-                <Vitals game={game} deed={deed()} />
-                <BaseTrade game={game()} deed={deed()} />
-                <Wanted game={game} deed={deed()} lines={() => props.go('lines')} />
-                <BayRows {...props} game={game} deed={deed()} />
+                <Vitals game={game} deed={deed()} run={props.run} />
+                <CradleCard game={game} deed={deed()} run={props.run} go={(order) => { props.go('powers'); props.ui.setAim(order); }} />
+                <Callers game={game} deed={deed()} lines={() => props.go('lines')} />
+                <PlantView game={game} deed={deed()} run={props.run} />
                 <Slip {...props} game={game} deed={deed()} />
                 <Store {...props} game={game} deed={deed()} />
               </Show>
@@ -125,7 +126,7 @@ function BaseCard(props: CardProps) {
 type PartProps = { game: ReturnType<typeof usePlay>['game']; deed: Deed };
 
 /** Light and hands: what there is, and what the bays ask for. */
-function Vitals(props: PartProps) {
+function Vitals(props: PartProps & Pick<PageProps, 'run'>) {
   const view = createMemo(() => baseView(props.game(), props.deed));
   const short = () => props.deed.gallery?.short ?? [];
   return (
@@ -133,6 +134,7 @@ function Vitals(props: PartProps) {
       <Vital icon="heat" name="Light" have={view().light} want={view().lightWant} />
       <Vital icon="crew" name="People" have={view().people} want={view().hands} />
       <Show when={short().length}><p data-warn>Short of {short().map((want) => wantWords[want]).join(', ')}. Everything here goes at a slower pace.</p></Show>
+      <Fixes fixes={vitalFixes(props.game(), props.deed)} run={props.run} />
       <Show when={!view().town && view().people}><p>With {TOWN} people it is a town, and ships that are not ours pay for a berth.</p></Show>
     </div>
   );
@@ -149,80 +151,14 @@ function Vital(props: { icon: IconName; name: string; have: number; want: number
   );
 }
 
-/** Parts that are still to come, where they are sold, and who brings them. */
-function Wanted(props: PartProps & { lines: () => void }) {
-  const wanted = createMemo(() => wantedAt(props.game(), props.deed));
-  const callers = createMemo(() => listed(callersAt(props.game(), props.deed.site).map((ship) => ship.name)));
+/** Who of ours calls here. Nothing moves without a line. */
+function Callers(props: PartProps & { lines: () => void }) {
+  const names = createMemo(() => callersAt(props.game(), props.deed.site).map((ship) => ship.name));
+  const callers = () => (names().length > 3 ? names().slice(0, 2).join(', ') + ' and ' + (names().length - 2) + ' more' : listed(names()));
   return (
-    <>
-      <Show when={wanted().length}>
-        <section class="uc-co-part">
-          <h4>Still to come</h4>
-          <ul class="uc-co-goods">
-            <For each={wanted()} keyed={(row) => row.goods}>{(row) =>
-              <li><img src={freightOf(row().goods).small} alt="" /><span><b>{counted(row().goods, row().pods)}</b>
-                <small>{row().coming ? (row().coming >= row().pods ? 'On the way in our ships' : row().coming + ' on the way in our ships') : row().from.length ? 'Sold at ' + row().from.map((port) => port.name + ' for ' + cr(port.each)).join(', ') : 'Nobody sells it'}</small></span></li>
-            }</For>
-          </ul>
-        </section>
-      </Show>
-      <Show when={callers()} fallback={
-        <div class="uc-co-first"><p>No ship of ours calls here. A line brings what the base needs, and takes what it makes.</p><button class="uc-counter-action" onClick={() => props.lines()}><Icon name="lines" size={17} />Put a ship on it</button></div>
-      }><p class="uc-co-callers"><Icon name="lines" size={16} />{callers()} call{callers().includes(' and ') ? '' : 's'} here</p></Show>
-    </>
-  );
-}
-
-/** The bays as a list, each with its order, and the picker for the next one. */
-function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
-  const list = createMemo(() => bayRows(props.deed, props.game().at));
-  const site = () => props.deed.site;
-  const [picking, setPicking] = createSignal(false);
-  const view = createMemo(() => baseView(props.game(), props.deed));
-  const full = () => view().taken >= view().of;
-  const order = (id: BayId) => { const at = site(); props.run((game) => orderBay(game, at, id)); };
-  return (
-    <section class="uc-co-part">
-      <h4>Bays <span>{view().taken} of {view().of}</span></h4>
-      <Show when={list().length}>
-        <ul class="uc-co-rows">
-          <For each={list()} keyed={(row) => row.index}>{(row) =>
-            <li data-state={row().state}>
-              <span><b>{sizedName(row().id, row().level)}{row().n > 1 ? ' × ' + row().n : ''}</b><small>{row().word}</small></span>
-              <Show when={row().state === 'waits'}><Sure label="Take back" ask="Nothing is lost by it." yes="Take back" onYes={() => { const at = site(), { index } = row(); props.run((game) => dropBay(game, at, index)); }} /></Show>
-              <Show when={row().grows === 'can'}><Sure label="Enlarge" ask={growWords(row().id, row().level as 0 | 1, row().ran)} yes="Order the parts" onYes={() => { const at = site(), { index } = row(); props.run((game) => growBay(game, at, index)); }} /></Show>
-              <Show when={row().grows === 'waits'}><Sure label="Take back" ask="It stays the size it is. Nothing is lost by it." yes="Take back" onYes={() => { const at = site(), { index } = row(); props.run((game) => dropBay(game, at, index)); }} /></Show>
-              <Show when={canRest(row().id) && (row().state === 'open' || row().state === 'rests')}>
-                <button class="uc-counter-action" data-quiet={row().state === 'open'} onClick={() => { const at = site(), { index, state } = row(); props.run((game) => restBay(game, at, index, state === 'open')); }}>{row().state === 'rests' ? 'Run again' : 'Stand still'}</button>
-              </Show>
-            </li>
-          }</For>
-        </ul>
-      </Show>
-      <Show when={!full()} fallback={<p class="uc-hint">This rock has no room for more bays.</p>}>
-        <button class="uc-counter-action" aria-expanded={picking() ? 'true' : 'false'} onClick={() => setPicking((on) => !on)}><Icon name="bases" size={17} />{picking() ? 'Put the list away' : 'Order a bay'}</button>
-        <Show when={picking()}>
-          <div class="uc-co-picker">
-            <For each={bayList}>{(kind) => {
-              const hold = createMemo(() => bayHold(props.game(), site(), kind.id));
-              return (
-                <button disabled={!!hold()} onClick={() => order(kind.id)}>
-                  <strong>{kind.name}<b>{bayPrice(kind.id)}</b></strong>
-                  <span>{kind.does}</span>
-                  <small>{kitWords(kind.kit)} · {daysOf(kind.days)}</small>
-                  <small class="uc-co-gives">
-                    <i data-sign={kind.power < 0 ? 'out' : 'in'}>{(kind.power < 0 ? '−' : '+') + Math.abs(kind.power)} power</i>
-                    <Show when={kind.people}><i data-sign={kind.people < 0 ? 'out' : 'in'}>{(kind.people < 0 ? '−' : '+') + Math.abs(kind.people)} people</i></Show>
-                  </small>
-                  <Show when={hold()}><small data-warn>{hold()}</small></Show>
-                </button>
-              );
-            }}</For>
-          </div>
-          <p class="uc-hint">The price is what the parts cost about. Our ships buy and bring them, and the drill begins when they are there.</p>
-        </Show>
-      </Show>
-    </section>
+    <Show when={callers()} fallback={
+      <div class="uc-co-first"><p>No ship of ours calls here. A line brings what the base needs, and takes what it makes.</p><button class="uc-counter-action" onClick={() => props.lines()}><Icon name="lines" size={17} />Put a ship on it</button></div>
+    }><p class="uc-co-callers"><Icon name="lines" size={16} />{callers()} call{names().length > 1 ? '' : 's'} here</p></Show>
   );
 }
 
@@ -230,14 +166,18 @@ function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
 function Store(props: PartProps & Pick<PageProps, 'run'>) {
   const near = createMemo(() => liesBy(props.game(), props.deed.site));
   const rows = createMemo(() => {
-    const store: Stock = props.deed.gallery?.store ?? {}, run = new Map(flows(props.game(), props.deed).map((flow) => [flow.goods, flow]));
+    const store: Stock = props.deed.gallery?.store ?? {}, run = new Map(flows(props.game(), props.deed, true).map((flow) => [flow.goods, flow]));
     return goodsIds.filter((goods) => store[goods] || run.has(goods)).map((goods) => ({ goods, has: Math.floor((store[goods] ?? 0) + 1e-6), in: run.get(goods)?.in ?? 0, out: run.get(goods)?.out ?? 0 }));
   });
+  // By the base the store lies open, for what goes over by hand.
+  const [turned, show] = createSignal<boolean>();
+  const shown = () => turned() ?? near();
   const ours = createMemo(() => (near() ? handOvers(props.game()) : []));
   const move = (way: typeof leaveAt, goods: GoodsId, pods: number) => { const at = props.deed.site; props.run((game) => way(game, at, goods, pods)); };
   return (
     <section class="uc-co-part">
-      <h4>In store <span>a day</span></h4>
+      <button class="uc-counter-action" data-quiet aria-expanded={shown() ? 'true' : 'false'} onClick={() => show(!shown())}><Icon name="pod" size={17} />{shown() ? 'Close the store' : 'Everything in store · ' + many(rows().reduce((n, row) => n + row.has, 0), 'pod')}</button>
+      <Show when={shown()}>
       <ul class="uc-co-goods">
         <For each={rows()} keyed={(row) => row.goods} fallback={<li><small>Nothing yet. Once a line calls here, the ore comes up into the store.</small></li>}>{(row) =>
           <li>
@@ -250,6 +190,7 @@ function Store(props: PartProps & Pick<PageProps, 'run'>) {
           </li>
         }</For>
       </ul>
+      </Show>
       <Show when={near()}>
         <Show when={ours().length} fallback={<p class="uc-hint">We lie by it. What is ours in the hold could be left here, and there is nothing of ours aboard.</p>}>
           <h4>Out of our hold</h4>

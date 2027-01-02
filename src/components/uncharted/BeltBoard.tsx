@@ -27,6 +27,7 @@ import { BeltDial, DialKey } from './BeltDial';
 import { BoardBlank } from './BoardHead';
 import { GangCall } from './Comets';
 import { Icon } from './icons';
+import { RigCrates } from './FabBench';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
 import { StepKey } from './StepKey';
@@ -446,14 +447,15 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
         <RockCut game={props.game} deed={props.deed} pick={meant()} />
         <Show when={props.inSight}><button class="uc-see uc-deal" onClick={() => props.onSee()}>Look at it</button></Show>
       </div>
-      <Show when={b()} fallback={
+      <Show when={b()} fallback={<>
         <button class="uc-room-row" data-pick={meant() === 'rig'} disabled={!!rig()} onClick={raise}>
           <span><b>Raise a rig</b><small>{kitWords(RIG)} · {span(RIG_HOURS * HOUR)}</small>
             <Show when={rig()}>{(why) => <small class="uc-why">{why()}</small>}</Show>
           </span>
           <em>Raise</em>
         </button>
-      }>{(store) =>
+        <RigCrates game={props.game} site={id()} run={(move) => props.run(move, id())} />
+      </>}>{(store) =>
         <div class="uc-store">
           <span>{store().building ? 'The rig stands in ' + left(store().hoursToStand * HOUR) : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
           <b>{store().pods} / {store().size} pods</b>

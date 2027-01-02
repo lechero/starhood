@@ -1,19 +1,27 @@
-/* What becomes what: a road of pictures for every finished good, and what a base makes and lacks. */
+/* What becomes what: a road of pictures for every finished good. */
 @scope (:root) {
 .uc-chains {
-  > ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;margin:0;padding:0;list-style:none}
-  > ul > li {display:grid;align-content:start;gap:9px;min-width:0;padding:11px 12px;border-radius:13px;background:#15171b;box-shadow:inset 0 0 0 1px #d3d0c81c}
-  > ul > li[data-done] {background:#1b211d;box-shadow:inset 0 0 0 1px #97f4d045}
   ol {display:flex;align-items:flex-start;gap:2px;margin:0;padding:0;list-style:none}
   ol li {display:flex;align-items:flex-start;gap:2px;min-width:0;flex:0 1 auto}
   p {margin:0;color:#c6c4bf;font:500 13px/1.4 var(--font-sans)}
+}
+/* One tile for every finished good, and below them the road to the one that is picked. */
+.uc-chain-tiles {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:5px;
+  button {display:grid;justify-items:center;padding:7px 2px 6px;border:1px solid transparent;border-radius:12px;background:none;cursor:pointer}
+  button[aria-pressed=true] {background:#22252b;border-color:#d3d0c83d}
+  button:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px}
+}
+.uc-chain-road {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;padding:11px 12px;border-radius:13px;background:#15171b;box-shadow:inset 0 0 0 1px #d3d0c81c;
+  &[data-done] {background:#1b211d;box-shadow:inset 0 0 0 1px #97f4d045}
 }
 .uc-chain-top {
   display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;
   strong {color:#fff;font:660 15.5px/1.25 var(--font-sans)}
   em {color:#97f4d0;font:600 12.5px/1.2 var(--font-mono);font-style:normal}
 }
-.uc-chains .uc-chain-top small,.uc-base-trade small {
+.uc-chains .uc-chain-top small {
   display:block;color:#cdcbc5;font:520 12.5px/1.3 var(--font-sans);text-transform:none;letter-spacing:0;
   b {color:#ffdc89;font:640 12.5px/1.2 var(--font-mono)}
   i {margin-left:5px;font:640 12px/1.2 var(--font-mono);font-style:normal}
@@ -51,19 +59,5 @@
   i[data-state=coming] {box-shadow:inset 0 0 0 2px #e9c98a}
   i[data-state=bought] {box-shadow:inset 0 0 0 2px #c6c3bb}
   i[data-state=none] {box-shadow:none;border:2px dashed #5c6067}
-}
-.uc-base-trade {
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px 14px;
-  > div {min-width:0}
-  > button {grid-column:1/-1}
-  h4 {gap:6px}
-  ul {display:grid;gap:5px;margin:6px 0 0;padding:0;list-style:none}
-  li {display:flex;align-items:center;gap:9px;min-height:44px;padding:4px 10px 4px 6px;border-radius:11px;background:#1b1d22}
-  li[data-warn] {box-shadow:inset 3px 0 #ffb27d}
-  img {flex:none;width:34px;height:34px;object-fit:contain}
-  span {flex:1;min-width:0}
-  span b {display:block;color:#f4f2ec;font:620 13.5px/1.25 var(--font-sans)}
-  small b {display:inline}
-  em {flex:none;font:640 13px/1.2 var(--font-mono);font-style:normal}
 }
 }

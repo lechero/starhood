@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { baseName, bays, deedAt, feeds, flows, makes, needs, orderBay, shelf } from './bays';
 import { alerts, buyVi, register, startLine, transfer, VI } from './company';
-import { chainFor, chains, finished, tradeOf } from './company-chains';
+import { chainFor, chains, finished } from './company-chains';
+import { waysOf } from './fab-plant';
 import { settleCompany } from './company-clock';
 import { ideas, suggestLines } from './company-plans';
 import { bayIds, type BayId, type Stop } from './company-types';
@@ -196,14 +197,21 @@ describe('the chain at a glance', () => {
     const dry = run(built(some, wet, [...light, 'greenhouse', 'vats'], food), 3);
     expect(chainFor(dry, 'medicine').word).toMatch(/vat house at .* waits for glass/);
   });
-  test('tells for a base what is over and for whom, and what it lacks and who has it', () => {
+  test('tells for a base what each plant takes and makes, for whom, and what would mend a short one', () => {
     const { game, sites: [stone, wet] } = company('basalt', 'ice');
     const some = built(built(game, stone, [...light, 'glassworks'], food), wet, [...light, 'greenhouse', 'vats'], { food: 60, cells: 20 });
-    const glass = tradeOf(some, deedAt(some, stone)!).makes.find((m) => m.goods === 'glass')!;
-    expect(glass.to).toBe(baseName(deedAt(some, wet)!));
-    const lacks = tradeOf(some, deedAt(some, wet)!).lacks;
-    expect(lacks.find((l) => l.goods === 'glass')).toMatchObject({ days: 0, from: baseName(deedAt(some, stone)!) });
-    expect(lacks.find((l) => l.goods === 'filters')).toMatchObject({ days: 0, from: 'Occator Exchange' });
-    expect(tradeOf(some, deedAt(some, wet)!).makes.find((m) => m.goods === 'medicine')?.best?.price).toBeGreaterThan(1_000);
+    const way = (g: Game, site: string, key: string) => waysOf(g, deedAt(g, site)!).find((w) => w.key === key)!;
+    expect(way(some, stone, 'glassworks').outs[0]).toMatchObject({ goods: 'glass', note: 'for ' + baseName(deedAt(some, wet)!) });
+    expect(way(some, wet, 'vats').ins.find((i) => i.goods === 'glass')).toMatchObject({ has: 0, low: true });
+    // The rock comes first, then what is made of it, and the people last.
+    expect(waysOf(some, deedAt(some, wet)!).map((w) => w.key)).toEqual(['drill', 'greenhouse', 'vats', 'house']);
+    const dry = run(some, 2), vats = way(dry, wet, 'vats');
+    expect(vats).toMatchObject({ state: 'slow', word: 'Nothing to do' });
+    expect(vats.why).toMatch(/^No glass left/);
+    const sent = way(dry, wet, 'vats').fixes.find((f) => f.key === 'send');
+    expect(sent?.label ?? 'Send for it').toMatch(/^Send for it/);
+    expect(way(dry, wet, 'house').fixes[0].note).toMatch(/air filters from/);
+    const fixed = ok(way(dry, wet, 'house').fixes[0].go(dry));
+    expect(way(fixed, wet, 'house').why).toMatch(/A courier brings/);
   });
 });

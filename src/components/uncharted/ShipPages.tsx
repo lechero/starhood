@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
+import { BenchAsk, Drawings } from './FabBench';
+import { benchHold, benchItem, feed, hoursFor, knownItems, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
 import { inertMass } from '~/lib/flight/fuel';
 import { captainOf } from '~/lib/uncharted/captains';
 import { recall } from '~/lib/uncharted/claims';
@@ -245,13 +246,14 @@ export function BenchPage(props: PageProps) {
         <header><Icon name="bench" size={24} /><div><h3>On the bench</h3><small>{s().lines} {s().lines === 1 ? 'line' : 'lines'} · tooling {s().tooling}</small></div>
           <strong>{game().bench.queue.length ? left(ends() - now()) : 'Free'}</strong></header>
         <Show when={game().bench.queue.length}>
-          <ul class="uc-own-points"><For each={game().bench.queue}>{(work) => <li><span>{recipes[work.item as ItemId]?.name}</span><b>{left(work.until - now())}</b></li>}</For></ul>
+          <ul class="uc-own-points"><For each={game().bench.queue}>{(work) => <li><span>{benchItem(game(), work.item)}</span><b>{left(work.until - now())}</b></li>}</For></ul>
           <Show when={game().inPort}>
             <button class="uc-go" data-skip onClick={() => passTime(ends() - now() + 1)}><Icon name="clock" size={18} />Skip ahead</button>
           </Show>
         </Show>
+        <BenchAsk game={game()} run={props.run} />
         <ul class="uc-recipes">
-          <For each={Object.keys(recipes) as ItemId[]}>
+          <For each={knownItems(game())}>
             {(id) => (
               <li data-held={!!benchHold(game(), id)}>
                 <i><Icon name={drawnAs[id]} size={22} /><Show when={made[id](game())}>{(n) => <em title="Aboard">{n()}</em>}</Show></i>
@@ -267,6 +269,7 @@ export function BenchPage(props: PageProps) {
           </For>
         </ul>
       </section>
+      <Drawings game={game()} run={props.run} />
       <Refits game={game()} dept="Engineering" ashore={props.ashore} />
     </Page>
   );
