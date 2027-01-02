@@ -12,5 +12,5 @@ export const yorktownII: SpaceNavySheet = {
   armament: 'Her fighters, 32 missile cells and eight close-in guns',
   before: 'yorktown',
   room: { beam: 340, up: 210, down: 150 },
-  ready: false,
+  ready: true,
 };

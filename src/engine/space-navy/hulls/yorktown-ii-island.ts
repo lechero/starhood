@@ -62,10 +62,10 @@ export function island(c: Ctx, number: string, tall: number) {
       for (let i = 1; i < n; i++) if (n < 14 || (side === PORT ? i < 6 : i > 8)) raised(c, on(isle, 2, side, i / n, 0.54), 0.22, 1.9 * k, 0.25, paint.haze, { bevel: 0.04 });
   for (const side of [PORT, STARBOARD]) {
     figures(c, number, 4.6 * k + 0.4, on(isle, 0, side, side === PORT ? 0.3 : 0.7, 0.54));
-    ports(c, on(isle, 0, side, side === PORT ? 0.68 : 0.32, 0.72), 10, 9, 0.45);
-    ports(c, on(isle, 0, side, side === PORT ? 0.68 : 0.32, 0.4), 10, 9, 0.45);
+    ports(c, on(isle, 0, side, side === PORT ? 0.71 : 0.29, 0.72), 8.6, 8, 0.45);
+    ports(c, on(isle, 0, side, side === PORT ? 0.71 : 0.29, 0.4), 8.6, 8, 0.45);
     ports(c, on(isle, 4, side, 0.5, 0.16), 9, 8, 0.4);
-    ports(c, on(isle, 4, side, 0.5, 0.72), 6, 6, 0.4);
+    ports(c, on(isle, 4, side, side === PORT ? 0.6 : 0.4, 0.74), 5, 5, 0.4);
   }
   // The box from which the deck is run: glass on three sides, out over the deck where nobody can be in the way.
   const box = house(
@@ -147,7 +147,7 @@ export function island(c: Ctx, number: string, tall: number) {
   const foot = on(isle, 0, PORT, 0.9, 0.24);
   raised(c, foot, 1.5, 2.2, 0.16, paint.belt, { bevel: 0.1 });
   lens(c, (a, u, l) => foot(a, u + 1.6, l), 0.2, paint.warm, 2);
-  lettering(c, 'E', 1.9, on(isle, 4, PORT, 0.16, 0.44));
-  lettering(c, 'E', 1.9, on(isle, 4, STARBOARD, 0.84, 0.44));
+  lettering(c, 'E', 1.9, on(isle, 4, PORT, 0.26, 0.74));
+  lettering(c, 'E', 1.9, on(isle, 4, STARBOARD, 0.74, 0.74));
   for (let i = 0; i < 5; i++) block(c, flat(112.6 + (i % 2) * 1.5, y + 4.2 - i * 1.5, TOP, 'up'), 1, 1.2, 0.8, i % 2 ? paint.belt : paint.pale, { lean: 0.1 });
 }

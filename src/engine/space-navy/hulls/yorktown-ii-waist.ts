@@ -64,7 +64,7 @@ function bow(c: Ctx) {
   thrusters(c, band(1.5), 2.6);
   for (const half of [-1, 1]) if (c.fine) ports(c, bowSide(219, 1, half, 0.84), 13, 11, 0.42);
   if (!c.fine) return;
-  for (const r of [0.55, 0.72, 0.89]) raised(c, band(r), 1.7, 3, 0.35, paint.shaded, { bevel: 0.3 });
+  for (const r of [1.02, 1.15, 1.28]) raised(c, band(r), 1.7, 3, 0.35, paint.shaded, { bevel: 0.3 });
   for (const r of [2, 2.14, 2.28]) lens(c, band(r), 0.42, paint.glass, 0.7);
 }
 
@@ -98,7 +98,7 @@ function gateWall(c: Ctx) {
 }
 
 /** One gill: a dark panel that leans aft, and is hottest where it grows out of her. */
-function gill(c: Ctx, s: number, y: number) {
+function gill(c: Ctx, s: number, y: number, first: boolean) {
   const spot = (u: number, v: number, lift: number): Vec3 => [at(s - 4.6 * u + lift), y + 9.4 * u + lift * 0.49, (8.2 - 1.2 * u) * v];
   const heat: [number, number, number][] = [
     [0, paint.ember, 0.9],
@@ -107,6 +107,12 @@ function gill(c: Ctx, s: number, y: number) {
     [0.22, 0x62291a, 0.3],
     [0.32, paint.panel, 0],
   ].filter((_, i) => c.fine || i % 2 === 0) as [number, number, number][];
+  // Ahead of the first stands a cover of armor, or somebody in front of her would see the heat.
+  if (first) {
+    const plate = (u: number, v: number): Vec3 => spot(u, v, 0.9);
+    c.b.quad(plate(0, -1), plate(0.96, -1), plate(0.96, 1), plate(0, 1), paint.haze);
+    c.b.quad(plate(0.96, -1), plate(0.96, 1), spot(1, 1, 0.25), spot(1, -1, 0.25), paint.pale);
+  }
   for (const k of [-0.25, 0.25]) {
     heat.forEach(([u, hex, glow], i) => {
       const end = heat[i + 1]?.[0] ?? 1;
@@ -125,7 +131,7 @@ function gills(c: Ctx) {
   const y = 14.6;
   c.b.quad([at(50), y, -UNDER], [at(hangar.s0), y, -UNDER], [at(hangar.s0), y, UNDER], [at(50), y, UNDER], paint.gap);
   const n = c.fine ? 10 : 4;
-  for (let i = 0; i < n; i++) gill(c, 86 - (i * 28) / (n - 1), y);
+  for (let i = 0; i < n; i++) gill(c, 86 - (i * 28) / (n - 1), y, i === 0);
   // The mains that feed them, above and below.
   for (const z of [-9.1, 9.1]) kit.tube(c, [at(54), y + 1.2, z], [at(hangar.s0), y + 1.2, z], 0.8, paint.shaded, { seg: c.fine ? 12 : 6 });
   for (const z of [-7.6, 7.6]) beam(c, [at(54), 21.6, z], [at(hangar.s0), 21.6, z], 0.5, 0.5, paint.pale);
@@ -148,23 +154,19 @@ function drives(c: Ctx) {
   if (c.fine) for (const side of [-1, 1]) for (const z of [-9, -6.3, -3.6, 3.6, 6.3, 9]) c.b.box(at(10.5), y + side * (w / 2 - 2.8), z, 9, 0.7, 0.5, paint.shaded);
   // Armor in sheets over her quarter, and the nozzles that turn her.
   const out = flat(25.6, y + w / 2, 0, 'port');
-  if (c.fine)
   for (const [a, long] of [
-    [-10.6, 17],
-    [7.6, 15],
+    [-10.7, 16.6],
+    [5.8, 13.6],
   ])
-    raised(c, moved(out, a, 0), long, h - 14.4, 0.6, paint.haze, { bevel: 0.6, rim: paint.shaded });
-  thrusters(c, moved(out, 17.8, 0), 3);
+    if (c.fine || a > 0) raised(c, moved(out, a, 0), long, h - 14.4, 0.6, paint.haze, { bevel: 0.6, rim: paint.shaded });
+  thrusters(c, moved(out, 16.5, 0), 2.8);
+  /** The two slopes at her corners outboard. */
   const cut = (z: number): Place => {
-    const r = ring(s1 - 0.9, 0),
-      q = ring(5.4, 0);
-    // The two slopes at the corners outboard.
-    const [i, j] = z > 0 ? [3, 4] : [1, 2];
-    return z > 0 ? onWall(r[i], q[i], r[j], q[j]) : onWall(r[i], q[i], r[j], q[j]);
+    const [r, q] = [ring(s1 - 0.9, 0), ring(5.4, 0)],
+      i = z > 0 ? 3 : 1;
+    return onWall(r[i], q[i], r[i + 1], q[i + 1]);
   };
-  for (const z of [-1, 1]) {
-    if (c.fine) for (const a of [-12, 0, 12]) raised(c, moved(cut(z), a, 0), 10.6, 5.6, 0.45, a ? paint.haze : paint.pale, { bevel: 0.45, rim: paint.shaded });
-  }
+  if (c.fine) for (const z of [-1, 1]) for (const a of [-12, 0, 12]) raised(c, moved(cut(z), a, 0), 10.6, 5.6, 0.45, a ? paint.haze : paint.pale, { bevel: 0.45, rim: paint.shaded });
 }
 
 /** The gate in her stern, which a fighter may use when the lanes are full. */
