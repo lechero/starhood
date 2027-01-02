@@ -1,0 +1,67 @@
+import { farReach, farReaches, type FarId } from '../flight/far-reaches';
+import { beltLog } from './belt-scout';
+import { rankOf } from './company';
+import { enter, tell } from './company-books';
+import { cometLog, cometRows } from './comet-watch';
+import { freePods, stow } from './goods';
+import { leg } from './legs';
+import { spotName, tenderAt } from './anchorages';
+import { dateOf, towns, USUAL_JD } from './towns';
+import { cr, daysOf, did, no, DAY, type Did, type Game } from './types';
+
+// The Kuiper belt as a place to go. It is three years off in an old ship, so
+// nobody begins with it: it is on the board from the day a company is large
+// enough to send somebody. There is no port in it. What fuel and food there is
+// was sent ahead, and it goes at the pace of whoever carries it.
+
+/** The rank a company has to have before anybody talks of Neptune: a house. */
+const TALKS = 2;
+/** Whether the far grounds are on her board: the company is large enough, or she has been out past Jupiter herself. */
+export const farOpen = (game: Game) =>
+  farReaches.some((r) => beltLog(game).looks[r.id] || beltLog(game).tenders[r.id] || game.world === r.id) ||
+  game.tally.visited.some((town) => towns[town].au > 5) || (!!game.company && rankOf(game).n >= TALKS);
+/** Whether there is anything about comets to say: one is on the chart, or somebody of ours listens. */
+export const cometsOpen = (game: Game) => (!!game.company || !!game.belt || !!game.prospects) && (cometRows(game).length > 0 || !!game.company || !!cometLog(game).chase || cometLog(game).posts.length > 0);
+
+// ── A depot of our own ─────────────────────────────────────────────────
+
+/** Two ways to send one: on an old freighter that is never in a hurry, or on the fastest thing for hire. */
+export const carriers = {
+  slow: { name: 'By freighter', pace: 1, day: 24, does: 'Cheap, and she is in no hurry.' },
+  fast: { name: 'By clipper', pace: 2.2, day: 150, does: 'The fastest hull for hire, half of it engine.' },
+} as const;
+export type Carrier = keyof typeof carriers;
+/** The tank, the hut and what is in them. */
+const DEPOT_LOAD = 22_000;
+/** Crates of food in the hut, for the way home. */
+export const DEPOT_CRATES = 60;
+export function depotOffer(game: Game, reach: FarId, by: Carrier) {
+  const days = Math.ceil(leg('ceres', reach, dateOf(game) ?? USUAL_JD, 0.05, carriers[by].pace).days);
+  return { days, cost: Math.round((DEPOT_LOAD + days * carriers[by].day) / 500) * 500 };
+}
+export function depotHold(game: Game, reach: string, by: Carrier): string | undefined {
+  const far = farReach(reach);
+  if (!far) return 'A depot is for where nobody else has one.';
+  if (!game.company) return 'This is work for a company. The registrar at Occator Exchange enters them.';
+  const tender = beltLog(game).tenders[reach];
+  if (tender) return tender.from <= game.at ? 'There is a depot at ' + far.name + ' already.' : 'A depot is on its way to ' + far.name + '.';
+  const { cost } = depotOffer(game, far.id, by);
+  if (game.company.account < cost) return 'The account of ' + game.company.name + ' is ' + cr(cost - game.company.account) + ' short.';
+}
+export function sendDepot(game: Game, reach: string, by: Carrier): Did {
+  const hold = depotHold(game, reach, by);
+  if (hold) return no(hold);
+  const { days, cost } = depotOffer(game, reach as FarId, by), log = beltLog(game);
+  const next: Game = { ...enter(game, 'yard', -cost), belt: { ...log, tenders: { ...log.tenders, [reach]: { owner: 'freehold', from: game.at + days * DAY, ours: true, crates: DEPOT_CRATES } } } };
+  const words = 'A tank, a hut and ' + DEPOT_CRATES + ' crates of food leave for ' + spotName(reach) + ' ' + carriers[by].name.toLowerCase() + '. They are there in ' + daysOf(days) + '.';
+  return did(tell(next, words), words);
+}
+/** What is left in the hut where she lies. */
+export const cratesHere = (game: Game) => (game.inPort && game.world && tenderAt(game, game.world)?.role === 'Our depot' ? beltLog(game).tenders[game.world]?.crates ?? 0 : 0);
+export function loadCrates(game: Game): Did {
+  const have = cratesHere(game), pods = Math.min(have, freePods(game));
+  if (!have) return no('There are no crates here.');
+  if (!pods) return no('The hold is full.');
+  const log = beltLog(game), at = game.world!;
+  return did({ ...game, hold: stow(game.hold, 'food', pods), belt: { ...log, tenders: { ...log.tenders, [at]: { ...log.tenders[at], crates: have - pods } } } }, pods + ' crates of food are aboard. They were ours to begin with.');
+}

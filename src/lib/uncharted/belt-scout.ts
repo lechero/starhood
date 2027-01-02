@@ -1,4 +1,6 @@
-import { beltReach, beltReaches, type BeltReach, type ReachId } from '../flight/belt-reaches';
+import { beltReach, beltReaches, inRing, type BeltReach, type ReachId } from '../flight/belt-reaches';
+import { comets } from '../flight/comets';
+import { farReaches } from '../flight/far-reaches';
 import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
 import { spotName, stopAt, wayStations } from './anchorages';
@@ -8,7 +10,8 @@ import { burnOf, leg, longitude } from './legs';
 import { note } from './money';
 import { beltKey, clusterIds, regions, regionsOf, type Region } from './rocks';
 import { dronesOut } from './soundings';
-import { dateOf, USUAL_JD } from './towns';
+import { crateDays } from './larder';
+import { dateOf, towns, USUAL_JD } from './towns';
 import { did, no, roll, DAY, HOUR, lookKinds, type BeltLog, type Did, type Game, type LookKind } from './types';
 import { spoken, tonnes } from './readings';
 
@@ -59,7 +62,7 @@ export const eyes = (game: Pick<Game, 'equipment' | 'crew'>) => (game.equipment?
 
 const beside = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 /** The reaches one step away. Opposite Ceres the two ways meet. */
-export const nextTo = (reach: BeltReach) => beltReaches.filter((r) => beside(r.turn, reach.turn) === 30);
+export const nextTo = (reach: BeltReach): readonly BeltReach[] => (inRing(reach) ? beltReaches.filter((r) => beside(r.turn, reach.turn) === 30) : []);
 
 /** What her looks at a cluster add up to, from nought to one and over. */
 export function signal(game: Game, id: ClusterId): number {
@@ -171,10 +174,10 @@ export function settleLook(game: Game): Game {
 /** Degrees ahead of Ceres, along the belt. The worlds move against her, so theirs is that of the day. */
 export const turnOf = (world: string, jd: number) => {
   const reach = beltReach(world);
-  if (reach) return reach.turn;
+  if (reach && inRing(reach)) return reach.turn;
   return world === 'ceres' ? 0 : ((longitude(world, jd) - longitude('ceres', jd) + 540) % 360) - 180;
 };
-const inBelt = (world: string) => !!beltReach(world) || ['ceres', 'vesta', 'pallas', 'psyche'].includes(world);
+const inBelt = (world: string) => inRing(beltReach(world)) || ['ceres', 'vesta', 'pallas', 'psyche'].includes(world);
 /** The reaches a crossing goes by. The straight way between two places far apart cuts through the middle, and passes none. */
 export function passed(from: string, to: string, jd: number): ReachId[] {
   if (!inBelt(from) || !inBelt(to)) return [];
@@ -195,14 +198,18 @@ export function crossed(game: Game, world: string): Game {
 }
 /** She casts off from a place in the belt. What is running is called off. */
 export const leftBelt = (game: Game, world: string | undefined): Game =>
-  world && inBelt(world) ? { ...game, belt: { ...beltLog(game), look: undefined, from: world } } : game;
+  world && inBelt(world) ? { ...game, belt: { ...beltLog(game), look: undefined, from: world } } : beltReach(world) && looking(game) ? { ...game, belt: { ...beltLog(game), look: undefined } } : game;
 
-/** The places in the belt where she can fill up. */
-export const refuges = (game: Pick<Game, 'belt' | 'at'>, at = game.at): string[] => [
+/** Where she can fill up beside the belt: every port and way station there is. Out past Neptune, and from a comet, they are all as far. */
+const elsewhere = () => [...new Set([...Object.values(towns).map((t) => t.world as string), ...wayStations.map((s) => s.id)])];
+/** The places where she can fill up: those in the belt, and from a place that does not go round with it all others as well. */
+export const refuges = (game: Pick<Game, 'belt' | 'at'>, at = game.at, from?: string): string[] => [
   'ceres', 'vesta', 'pallas', 'psyche',
   ...wayStations.filter((s) => beltReach(s.id)).map((s) => s.id),
   ...beltReaches.filter((r) => !r.camp && stopAt({ belt: game.belt, at }, r.id)).map((r) => r.id),
-];
+  ...(from && beltReach(from) && !inRing(beltReach(from)) ? elsewhere() : []),
+  ...[...farReaches, ...comets].filter((r) => stopAt({ belt: game.belt, at }, r.id)).map((r) => r.id),
+].filter((id, i, all) => all.indexOf(id) === i);
 export interface WayBack {
   to: string;
   name: string;
@@ -215,13 +222,13 @@ const settings = [...LOW_DRIVES, 1];
 /** The ways from a place to fuel on a date, the quickest first. Each at the setting that burns least. */
 export function waysBack(game: Game, from: string, jd: number, mass: MassProfile, fuelKg = mass.tankKg): WayBack[] {
   const then = game.at + (jd - (dateOf(game) ?? jd)) * DAY;
-  return refuges(game, then).filter((to) => to !== from).map((to) => settings.map((drive): WayBack => {
+  return refuges(game, then, from).filter((to) => to !== from).map((to) => settings.map((drive): WayBack => {
     const { days, deltaV } = leg(from, to, jd, drive, mass.pace);
     return { to, name: spotName(to), days, drive, fuelKg: Math.ceil(burnOf(deltaV, mass, fuelKg, drive) * 1.1) };
   }).sort((a, b) => a.fuelKg - b.fuelKg)[0]).sort((a, b) => a.days - b.days);
 }
 /** The days of stores she has aboard. */
-export const storesAboard = (game: Pick<Game, 'provisions' | 'crew' | 'cabins' | 'jobs'>) => game.provisions / heads(game as Game);
+export const storesAboard = (game: Pick<Game, 'provisions' | 'crew' | 'cabins' | 'jobs' | 'hold'>) => game.provisions / heads(game as Game) + crateDays(game);
 
 /** Why a reach with no fuel in it is out of reach: she has to be able to go on from there. */
 export function refugeHold(game: Game, ask: { to: string; days: number; wait: number; fuelKg: number }, mass: MassProfile, limit: number): string | undefined {

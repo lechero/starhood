@@ -1,6 +1,8 @@
 import type { Body, Orbit, StarSystem } from '../astro/types';
 import { livingSol } from '../world/system';
 import { beltReach, beltReaches, type BeltReach } from './belt-reaches';
+import { comets } from './comets';
+import { farReaches } from './far-reaches';
 
 // The places where a world's pull and its primary's balance, so that what is
 // left there keeps its place beside them. Nothing is there but what people
@@ -238,7 +240,7 @@ export const isLagrange = (body: Pick<Body, 'kind'>) => body.kind === 'lagrange'
  * every other page keeps the system it has. */
 export const voyageSol: StarSystem = {
   ...livingSol,
-  bodies: [...livingSol.bodies, ...lagrangePoints.map((p) => p.body), ...beltReaches.map((r) => r.body)],
+  bodies: [...livingSol.bodies, ...lagrangePoints.map((p) => p.body), ...beltReaches.map((r) => r.body), ...farReaches.map((r) => r.body), ...comets.map((c) => c.body)],
 };
 
 /** The worlds a balance point belongs to: the one it keeps its place beside, and what both circle. */

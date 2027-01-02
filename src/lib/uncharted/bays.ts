@@ -3,7 +3,7 @@ import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } fro
 import { leftIn, rockUnder, siteOf } from './claims';
 import { freePods, goodsNames, listPrice, ownPods, plantGoods, storePrice, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
-import { shareOf } from './rocks';
+import { shareOf, sizeWords } from './rocks';
 import { goodsIn, hasRoom, kitPods, type Kit } from './rooms';
 import { keelKit } from './slip';
 import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
@@ -90,7 +90,7 @@ const STOCK = 40, OWN_STOCK = 8;
 const FEED = 60;
 
 /** How many bays a rock has the size for. */
-export const galleryFor = (metres: number) => (metres < 180 ? 3 : metres < 350 ? 5 : 8);
+export const galleryFor = (metres: number) => (metres < 180 ? 3 : metres < 350 ? 5 : metres < 1_000 ? 8 : metres < 5_000 ? 12 : metres < 15_000 ? 16 : 20);
 const near0 = (n: number) => Math.round(n * 1000) / 1000;
 export const inStore = (g: Gallery | undefined, goods: GoodsId) => g?.store[goods] ?? 0;
 export function put(store: Stock, goods: GoodsId, pods: number): Stock {
@@ -122,7 +122,7 @@ export function bayHold(game: Game, site: string, id: BayId): string | undefined
   if (!deed || !rock) return 'A gallery is cut in a rock of our own.';
   if (!hasRoom(deed, 'shaft')) return 'The shaft comes first.';
   const begun = deed.gallery?.bays ?? [];
-  if (begun.length >= galleryFor(rock.metres)) return 'A rock of ' + rock.metres + ' m has no room for more bays.';
+  if (begun.length >= galleryFor(rock.metres)) return 'A rock of ' + sizeWords(rock.metres) + ' has no room for more bays.';
   const { most, name } = bays[id];
   if (most && begun.filter((b) => b.id === id).length >= most) return baseName(deed) + ' has a ' + name.toLowerCase() + ' already.';
 }

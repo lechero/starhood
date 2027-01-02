@@ -24,6 +24,9 @@ const habits: Record<RockClass, { lumps: number; faces: number; craters: number;
   V: { lumps: 0.08, faces: 7, craters: 13, layers: 0.022, depth: 0.78, height: 0.6 },
   D: { lumps: 0.13, faces: 3, craters: 26, layers: 0, depth: 0.88, height: 0.76 },
   A: { lumps: 0.06, faces: 12, craters: 11, layers: 0.012, depth: 0.72, height: 0.68 },
+  R: { lumps: 0.06, faces: 3, craters: 17, layers: 0, depth: 0.86, height: 0.78 },
+  F: { lumps: 0.09, faces: 10, craters: 12, layers: 0.008, depth: 0.76, height: 0.7 },
+  K: { lumps: 0.13, faces: 6, craters: 20, layers: 0.01, depth: 0.8, height: 0.72 },
 };
 /** How large the rooms of a rock are made: a small one has no face for a full-sized dock. */
 export const roomScale = (metres: number) => Math.max(0.55, Math.min(1, metres / 230));
@@ -47,7 +50,9 @@ export interface RockForm {
   stones: { at: V3; r: number }[];
 }
 
-export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid'>): RockForm {
+/** Two lumps that met and stuck: how far the small one stands out from the middle of the large one, its size, and how deep the neck between them is. */
+const PAIR = { out: 1.38, size: 0.68, neck: 0.1 };
+export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid' | 'pair'>): RockForm {
   const own = habits[rock.cls];
   const r = (...part: (string | number)[]) => roll(rock.id, 'form', ...part);
   const pick = (name: string, i: number): V3 => {
@@ -64,8 +69,18 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid'>): R
   const faces = Array.from({ length: own.faces }, (_, i) => ({ way: pick('face', i), off: 0.8 + 0.18 * r('off', i) })).filter((f) => f.way[2] < 0.72);
   const pits = Array.from({ length: own.craters }, (_, i) => ({ at: pick('pit', i), size: i < 3 ? 0.3 + 0.2 * r('pit', i) : 0.07 + 0.15 * r('pit', i) ** 2 }));
   const lean = TAU * r('lean');
+  // The small one of a pair sits on the side the camera does not come from, a little low, so the rig keeps the large one to itself.
+  const mate = rock.pair && unit([r('mate') < 0.5 ? -1 : 1, 0.3 * r('mate', 'y'), -0.22 * r('mate', 'z')]);
+  const turned = Math.asin(PAIR.size / PAIR.out);
   const bare = (d: V3) => {
     let k = 1;
+    if (mate) {
+      const c = Math.max(-1, Math.min(1, dot(d, mate))), off = Math.acos(c);
+      // Where the way out of the middle leaves the small ball again. Past its edge the ground falls back to the large one, and there is the neck.
+      const inside = PAIR.size ** 2 - PAIR.out ** 2 * (1 - c * c);
+      if (c > 0 && inside > 0) k = Math.max(k, k + (PAIR.out * c + Math.sqrt(inside) - k) * (1 - smooth(turned * 0.86, turned, off)));
+      k -= PAIR.neck * Math.exp(-(((off - turned * 1.04) / 0.1) ** 2));
+    }
     for (const w of waves) k += w.high * Math.sin(dot(d, w.way) + w.at);
     for (const f of faces) {
       // The corner where a face begins is worn round.

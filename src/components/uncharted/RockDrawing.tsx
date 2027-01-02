@@ -2,7 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import { baseOf } from '~/lib/uncharted/bases';
 import { CUT, chambers, outline, pits, rockInks, smooth, surfaceAt } from '~/lib/uncharted/rock-look';
 import type { Rock } from '~/lib/uncharted/rocks';
-import { classes } from '~/lib/uncharted/rocks';
+import { classes, sizeWords } from '~/lib/uncharted/rocks';
 import type { Deed, Game, RoomId } from '~/lib/uncharted/types';
 
 /** A rock from outside, as the survey saw it. */
@@ -80,7 +80,7 @@ export function RockCut(props: { game: Game; deed: Deed; pick?: string }) {
         <path d="M-34 3V-9h15V3M22 3v-8h13v8" />
         <Show when={rig() === 'stands'}><circle cx="0" cy="-35" r="2.6" /></Show>
       </g>
-      <text class="uc-cut-size" x="8" y="17">{classes[rock().cls].name} · {rock().metres} m</text>
+      <text class="uc-cut-size" x="8" y="17">{classes[rock().cls].name} · {sizeWords(rock().metres)}</text>
     </svg>
   );
 }

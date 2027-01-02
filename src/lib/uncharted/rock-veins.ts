@@ -25,6 +25,7 @@ export const strengths = ['', 'Faint', 'Fair', 'Strong'] as const;
 const looksLike: Partial<Record<GoodsId, [SignKind, SignKind]>> = {
   hydrate: ['water', 'water'], ice: ['water', 'water'], 'iron-nickel': ['metal', 'heavy'], basalt: ['layers', 'layers'], pgm: ['heavy', 'metal'],
   ammonia: ['water', 'layers'], tar: ['layers', 'water'], cobalt: ['metal', 'heavy'], pallasite: ['heavy', 'metal'], deuterium: ['water', 'heavy'],
+  nitrogen: ['water', 'layers'], tholin: ['layers', 'water'], 'comet-ice': ['water', 'water'],
 };
 /** What misleads the scouts, by the surface. */
 const misleads: Record<RockClass, [SignKind, number][]> = {
@@ -34,6 +35,9 @@ const misleads: Record<RockClass, [SignKind, number][]> = {
   V: [['layers', 0.65], ['metal', 0.35]],
   D: [['water', 0.6], ['layers', 0.4]],
   A: [['heavy', 0.6], ['metal', 0.4]],
+  R: [['layers', 0.6], ['water', 0.4]],
+  F: [['water', 0.75], ['layers', 0.25]],
+  K: [['water', 0.6], ['layers', 0.4]],
 };
 
 export interface Sign {
@@ -75,6 +79,8 @@ function drawn<T>(list: [T, number][], r: number): T {
   return list[list.length - 1][0];
 }
 
+/** However large a rock is, nobody looks deeper into it than into one of this size: the rest is out of the reach of any drill. */
+const DUG = (metres: number) => Math.min(metres, 1_200 + metres * 0.04);
 const known = new Map<string, Ground>();
 export function groundOf(rock: Rock): Ground {
   let ground = known.get(rock.id);
@@ -120,7 +126,7 @@ function lay(rock: Rock): Ground {
   const half = rock.metres / 2;
   const veins = weights.map((weight, i): Vein => {
     const share = weight / all, hidden = i >= shown;
-    const depth = Math.max(3, Math.round(rock.metres * (hidden ? 0.24 + 0.08 * r('depth', i) : 0.025 + 0.08 * r('depth', i))));
+    const depth = Math.max(3, Math.round(DUG(rock.metres) * (hidden ? 0.24 + 0.08 * r('depth', i) : 0.025 + 0.08 * r('depth', i))));
     const start: V3 = hidden ? unit([r('dx') - 0.5, r('dy') - 0.5, 0.6 * r('dz') - 0.3]) : ways[i];
     const along = aside(start, TAU * r('along', i)), across = aside(start, TAU * r('along', i) + Math.PI / 2);
     const top = 1 - depth / half;

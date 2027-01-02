@@ -1,4 +1,6 @@
 import { beltReaches } from './belt-reaches';
+import { comets } from './comets';
+import { farReaches } from './far-reaches';
 import { lagrangePoints } from './lagrange';
 import { mines } from './ship-belt';
 import { hubs } from './ship-traffic';
@@ -20,7 +22,7 @@ const ports: Record<string, PortRow> = {
 };
 // The stations at the balance points and round the belt. They are a list of their own: the
 // trade, the contracts and the encyclopedia go by `stationWorlds`, and know the worlds.
-const buoyed = [...lagrangePoints, ...beltReaches];
+const buoyed = [...lagrangePoints, ...beltReaches, ...farReaches, ...comets];
 const pointPorts: Record<string, PortRow> = Object.fromEntries(
   buoyed.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
 );

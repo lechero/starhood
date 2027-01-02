@@ -43,7 +43,7 @@ export function groundMesh(rock: Rock, form: RockForm, detail: number, scan: Sca
 /** Rock with grit, pits and veins down to a hand’s breadth, so the corners of the mesh never show. */
 function stone(rock: Pick<Rock, 'cls'>, scan: ScanUniforms, echo: EchoUniforms) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: rock.cls === 'M' ? 0.62 : 0.96, metalness: rock.cls === 'M' ? 0.34 : 0.02 });
-  const vein = { C: '0.10', S: '0.16', M: '0.22', V: '0.30', D: '0.12', A: '0.26' }[rock.cls];
+  const vein = { C: '0.10', S: '0.16', M: '0.22', V: '0.30', D: '0.12', A: '0.26', R: '0.20', F: '0.08', K: '0.34' }[rock.cls];
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, scan, echo);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;' + scanShader.vertexHead)

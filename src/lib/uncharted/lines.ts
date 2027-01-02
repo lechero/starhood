@@ -26,7 +26,7 @@ import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type
 export const HAUL = hullClasses.mule.trim!.pods;
 export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium'];
 /** What an ore train takes: whatever can lie in an open barge. */
-export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite'];
+export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', 'nitrogen', 'tholin'];
 export const STOPS_MOST = 4;
 /** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;

@@ -7,7 +7,9 @@ import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
+import { cometHold, cometDue, settleComets } from './comet-watch';
 import { companyDue, settleCompany } from './company-clock';
+import { crateDays, openCrates } from './larder';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
 import { burnerOf } from './engines';
@@ -161,7 +163,7 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
   if (ask.wait && !moored && Math.round(game.owed + wagesPerDay(game) * ask.wait / DAY) > game.purse)
     return 'The crew’s wages will exceed your balance before departure. Choose an earlier window.';
   const days = ask.seconds / DAY;
-  const limit = sheet(game).provisionsDays;
+  const limit = Math.floor(sheet(game).provisionsDays + crateDays(game));
   if (days > limit && !(moored && (townOn(ask.to) || (darkAt(game, ask.from) && stopAt(game, ask.to))))) return daysOf(Math.ceil(days)) + '. She carries provisions for ' + limit + '.';
   return iceHold(game, ask.fuelKg) ?? farHold(game, ask);
 }
@@ -172,12 +174,16 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
  */
 export function farHold(game: Game, ask: CourseAsk): string | undefined {
   if (townOn(ask.to) || ask.to === ask.from) return;
-  const stop = stopAt(game, ask.to);
-  const name = worldName(ask.to);
   const days = ask.seconds / DAY;
-  const limit = sheet(game).provisionsDays;
+  // What counts is what lies there when she comes in: a tender may be on its way, and a comet on its way out.
+  const then = { ...game, at: game.at + (ask.wait ?? 0) + ask.seconds };
+  const gone = cometHold(game, ask.to, (dateOf(then) ?? USUAL_JD));
+  if (gone) return gone;
+  const stop = stopAt(then, ask.to);
+  const name = worldName(ask.to);
+  const limit = Math.floor(sheet(game).provisionsDays + crateDays(game));
   // Out on the long belt the way on is as good as the way back, and nobody sells stores.
-  if (darkAt(game, ask.to)) return refugeHold(game, { to: ask.to, days, wait: (ask.wait ?? 0) / DAY, fuelKg: ask.fuelKg }, massOf(game), limit);
+  if (darkAt(then, ask.to)) return refugeHold(game, { to: ask.to, days, wait: (ask.wait ?? 0) / DAY, fuelKg: ask.fuelKg }, massOf(game), limit);
   // From a place with no fuel she may always go to one that has it. They fill a ship for what is in her purse.
   if (stop && darkAt(game, ask.from)) return;
   if (!stop && days * 2 > limit)
@@ -198,7 +204,7 @@ export function farHold(game: Game, ask: CourseAsk): string | undefined {
 /** What the captain should know before a course is flown, though it may be. */
 export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
   const days = ask.seconds / DAY;
-  const aboard = game.provisions / heads(game);
+  const aboard = game.provisions / heads(game) + crateDays(game);
   if (days > aboard + 0.25)
     return 'You are short ' + daysOf(Math.ceil(days - aboard)) + ' of provisions for ' + (townOn(ask.to)?.name ?? worldName(ask.to)) +
       '. On short rations every skill counts one lower.';
@@ -373,6 +379,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     tugDue(game, facts.elapsed) ||
     companyDue(game, facts.elapsed) ||
+    cometDue(game, facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station) ||
     facts.leaves !== game.leaves;
@@ -392,7 +399,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     next = { ...next, owed: next.owed + (wagesPerDay(next) * dt) / DAY };
     const alone = !!game.inPort && darkAt(game, game.world);
     if (!game.inPort || alone) {
-      const provisions = Math.max(0, next.provisions - (mouths(next) * dt) / DAY);
+      const fed = openCrates(next, next.provisions - (mouths(next) * dt) / DAY), provisions = Math.max(0, fed.provisions);
+      next = fed.game;
       const short = next.short || (provisions <= 0 && (!inPort || alone));
       if (short && !next.short) next = note(next, say.log('shortRations'));
       next = { ...next, provisions, short };
@@ -413,6 +421,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleLook(settleDrones(settleErrands(settleDigs(next))));
   // The company first: it reckons its own bunkers, ship by ship and day by day.
   next = settleCompany(next);
+  next = settleComets(next, game.at);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);
