@@ -1192,7 +1192,7 @@ It comes onto the **Scouting** tab, the dial and the Belt view when your company
 Everything works as it does on the long belt. You moor at the buoys, look, survey, prospect and file, and a rig or a base goes down the same way. It is only much further.
 
 - **The way there** takes 630 to 900 days from Ceres, one way, on today's engines. The card says how long it is on the day, and what it burns. Any ship may go that has the fuel and the stores for it.
-- **Food in the hold.** The galley's stores last a few months. After that the crew opens crates of food from the hold, and a crate keeps one person for 50 days.
+- **Food in the hold.** The galley's stores last a few months. After that the crew opens crates of food from the hold, and a crate keeps one person for 60 days.
 - **A depot of your own.** Nobody sells fuel out there. A company can send a tank, a hut and 60 crates of food ahead: by freighter, which is cheap and takes three years or so, or by clipper, which costs twice as much and takes less than half as long. Once it stands there you can fuel at it and load the crates, and the ship will cast off for that place.
 - **Looking** takes longer. It is so cold that a rock hardly glows, and the infrared sees less of it.
 

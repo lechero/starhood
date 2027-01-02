@@ -6,7 +6,7 @@ import type { Game } from './types';
 // and no crew goes past Jupiter on them, so on a long way out they begin on
 // the crates: a pod of beans keeps one person for so many days.
 
-export const CRATE_DAYS = 50;
+export const CRATE_DAYS = 60;
 type Fed = Pick<Game, 'hold' | 'crew' | 'cabins' | 'jobs'>;
 /** Days the crates in the hold would last, once the stores are empty. */
 export const crateDays = (game: Fed) => (ownPods(game, 'food') * CRATE_DAYS) / heads(game as Game);

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { siteOf, sites } from './claims';
-import { listPrice } from './goods';
+import { listPrice, ores } from './goods';
 import { classRows, regionRows } from './guide';
 import { farClusterIds } from './far-clusters';
-import { bearingAt, beltKey, regionIds, regions, regionsOf, rockId, rockOf, rocksIn, roundOf, SPIN_LIMIT, spinWords } from './rocks';
+import { townIds } from './types';
+import { bearingAt, beltKey, regionIds, regions, regionsOf, rockId, rockOf, rocksIn, roundOf, shareOf, SPIN_LIMIT, spinWords } from './rocks';
 
 const seeds = Array.from({ length: 60 }, (_, i) => i * 7919 + 3);
 /** Past Neptune the rocks are of another size, and have a test of their own. */
@@ -109,5 +110,16 @@ describe('the rocks nobody has filed', () => {
     expect(bearingAt(lane, roundOf(lane) * 40)).toBeCloseTo(lane.bearing, 4);
     expect(spinWords(0.5)).toBe('30m');
     expect(spinWords(2.6)).toBe('2h 36m');
+  });
+});
+
+describe('what deep ground earns', () => {
+  it('no ore pays far more than the others: what is dear is thin in the ground', () => {
+    // One deep drill for a year, sold where it is dearest.
+    for (const ore of ores) {
+      const best = Math.max(...townIds.map((town) => listPrice(town, ore) ?? 0)), year = 2 * 365 * shareOf(ore) * best;
+      expect(year, ore).toBeGreaterThan(60_000);
+      expect(year, ore).toBeLessThan(500_000);
+    }
   });
 });
