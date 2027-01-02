@@ -3,17 +3,24 @@ import { lengthM } from '../../aurora/airframes';
 import { pair } from '../pair';
 import type { CraftPlan } from '../types';
 
+const sheet = 'https://frontierssaga.com/wp-content/uploads/2014/01/Development-Drawing-for-EDF-Fighter.jpg';
+
+// Her hull is measured from the author's drawing: see docs/craft/eagle.md. The
+// drawing has no scale, so how long she is stays ours.
 export const eagle: CraftPlan = {
   name: 'Eagle',
   faction: 'EDF',
   kind: 'Carrier fighter',
-  role: 'Folding wingtips clear Aurora’s launch tubes and deploy after the nose clears the hull.',
+  role: 'Her outer wings lie inside the inner ones in space and swing out to fly in air. Two fans with ducts lift her off the ground.',
   color: 0x74d5ff,
   metres: lengthM.eagle,
   basis: 'ours',
-  sources: [{ title: 'Concept art on the author’s site', url: sources.concept }],
+  sources: [
+    { title: 'The author’s drawing of the EDF fighter', url: sheet },
+    { title: 'Concept art on the author’s site', url: sources.concept },
+  ],
   mesh: 14.4,
-  guns: pair(4.38, 0, 0, 0.5),
+  guns: pair(4.38, 0, 0.01, 0.57),
   weapon: {
     name: 'Twin railguns',
     bolt: 'rail',
@@ -26,9 +33,22 @@ export const eagle: CraftPlan = {
     size: 1.04,
   },
   gun: { name: 'Railgun', part: 'rail-xs' },
-  pylon: [-70, 133, -0.7],
-  bays: [],
-  outline: [50, 0, 27, 7, 11, 9, -17, 44, -30, 43, -26, 17, -47, 22, -40, 6, -45, 0],
+  pylon: [-66, 62, -12],
+  bays: [
+    {
+      id: 'belly',
+      name: 'Belly bay',
+      at: [0.36, 0, -0.955],
+      out: [0, 0, -1],
+      length: 3.81,
+      width: 1.016,
+      depth: 0.847,
+      doors: 'split',
+      stations: 2,
+      size: 'XS',
+    },
+  ],
+  outline: [50, 0, 36, 4, 33, 8, 11, 14, -23, 23, -28, 24, -32, 9, -38, 11, -45, 16, -50, 8, -43, 8, -38, 4, -38, 0],
   wide: true,
   ready: true,
 };

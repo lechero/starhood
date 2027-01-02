@@ -24,7 +24,7 @@ import {
   parking,
   standRows,
 } from '../airframes';
-import { eagleParts } from '../eagles';
+import { eagleParts, wingsIn } from '../eagles';
 import { makeFlightDeck } from '../flight-deck';
 import { registryPaint } from '../paint';
 import { explorerGeometry, hangars } from '../fittings';
@@ -177,10 +177,6 @@ function standMarkings(type: Wing) {
   return b.geometry();
 }
 
-// The same hinge and fold as an Eagle rigged with its wings up.
-export const wingFold = sides.map((s) =>
-  new Matrix4().makeTranslation(0, s * 3, 0).multiply(new Matrix4().makeRotationX(s * 1.13)),
-);
 // One folded airframe drawn on every stand that keeps its fighter.
 export function parkedWing(material: Material) {
   const root = new Group();
@@ -189,7 +185,7 @@ export function parkedWing(material: Material) {
   const count = parking('eagle').stands.length;
   const marks = new Mesh(standMarkings('eagle'), material);
   const body = new InstancedMesh(parts.bodies.eagle, material, count),
-    gear = new InstancedMesh(parts.struts, material, count),
+    gear = new InstancedMesh(parts.gear, material, count),
     wings = parts.wings.map((panel) => new InstancedMesh(panel, material, count));
   root.add(marks, body, gear, ...wings);
   const stand = new Matrix4(),
@@ -213,12 +209,13 @@ export function parkedWing(material: Material) {
     replay = duty;
     wing = type;
     body.geometry = parts.bodies[type];
+    gear.geometry = type === 'eagle' ? parts.gear : parts.struts;
     for (const mesh of wings) mesh.visible = type === 'eagle';
     for (const [i, { x, y }] of berths.entries()) {
       stand.compose(at.set(x, y, fighterPadZ(type)), level, size.setScalar(deckScale(type)));
       body.setMatrixAt(i, stand);
       gear.setMatrixAt(i, stand);
-      for (const [j, mesh] of wings.entries()) mesh.setMatrixAt(i, panel.multiplyMatrices(stand, wingFold[j]));
+      for (const [j, mesh] of wings.entries()) mesh.setMatrixAt(i, panel.multiplyMatrices(stand, wingsIn[j]));
     }
     for (const mesh of [body, gear, ...wings]) {
       mesh.count = berths.length;
@@ -232,7 +229,8 @@ export function parkedWing(material: Material) {
     equip,
     dispose() {
       marks.geometry.dispose();
-      for (const geometry of [...Object.values(parts.bodies), parts.struts, ...parts.wings]) geometry.dispose();
+      for (const geometry of [...Object.values(parts.bodies), parts.struts, parts.gear, ...parts.legs, ...parts.wings])
+        geometry.dispose();
       for (const mesh of [body, gear, ...wings]) mesh.dispose();
     },
   };
