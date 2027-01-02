@@ -81,13 +81,37 @@ const tonesOf = (paint: number | undefined) =>
     ? { rim: slate, face: steel, dark: navy, edge: silver }
     : { rim: tint(paint, 0.78), face: paint, dark: tint(paint, 0.55), edge: tint(paint, 1.3) };
 
+/** What lies on a door: a box without the face that nobody sees. Without `walls` it is its upper face alone. */
+function plate(
+  b: HullBuilder,
+  x: number,
+  y: number,
+  z: number,
+  l: number,
+  w: number,
+  h: number,
+  paint: number,
+  walls = true,
+) {
+  const top = z + h / 2,
+    foot = z - h / 2;
+  const at = (i: number, high: number): [number, number, number] => [
+    x + (i % 3 ? l / 2 : -l / 2),
+    y + (i > 1 ? w / 2 : -w / 2),
+    high,
+  ];
+  b.quad(at(0, top), at(1, top), at(2, top), at(3, top), paint);
+  if (walls)
+    for (let i = 0; i < 4; i++) b.quad(at(i, top), at((i + 1) % 4, top), at((i + 1) % 4, foot), at(i, foot), paint);
+}
+
 /** The outside of a leaf: armor with a darker rim, service panels, and hinges that show. */
 export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: boolean, paint?: number) {
   const { rim, face, dark, edge } = tonesOf(paint);
   const long = l - 2 * GAP,
     mid = -wide / 2;
   b.box(0, mid, -0.011, long, wide, 0.018, rim);
-  b.box(0, mid, -0.004, long - 0.05, wide - 0.05, 0.008, face);
+  plate(b, 0, mid, -0.004, long - 0.05, wide - 0.05, 0.008, face);
   // Plates of different lengths, so the eye has something to measure the door by.
   const inner = wide - 0.16;
   const plates = [0.3, 0.17, 0.33, 0.2];
@@ -95,11 +119,12 @@ export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: bool
   const room = long - 0.18;
   plates.forEach((share, i) => {
     const size = room * share;
-    b.box(x + size / 2, mid, -0.001, size - 0.035, inner, 0.004, i % 2 ? rim : edge);
-    b.box(x + size / 2, mid, 0.001, size - 0.06, inner - 0.025, 0.003, i % 2 ? dark : face);
+    plate(b, x + size / 2, mid, -0.001, size - 0.035, inner, 0.004, i % 2 ? rim : edge);
+    plate(b, x + size / 2, mid, 0.001, size - 0.06, inner - 0.025, 0.003, i % 2 ? dark : face);
     for (const end of [-1, 1])
       for (const side of [-1, 1])
-        b.box(
+        plate(
+          b,
           x + size / 2 + end * (size / 2 - 0.05),
           mid + side * (inner / 2 - 0.03),
           0.003,
@@ -107,14 +132,15 @@ export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: bool
           0.016,
           0.004,
           edge,
+          false,
         );
     x += size;
   });
   // A mark at each end of the free edge: keep clear, this opens.
-  for (const end of [-1, 1]) b.box(end * (long / 2 - 0.2), 0.06 - wide, 0, 0.22, 0.022, 0.003, gold);
+  for (const end of [-1, 1]) plate(b, end * (long / 2 - 0.2), 0.06 - wide, 0, 0.22, 0.022, 0.003, gold);
   if (!hinged) return;
   const n = Math.max(3, Math.round(l / 1.1));
-  for (let i = 0; i < n; i++) b.box(((i + 0.5) / n - 0.5) * long, -0.016, 0, 0.17, 0.026, 0.006, bronze);
+  for (let i = 0; i < n; i++) plate(b, ((i + 0.5) / n - 0.5) * long, -0.016, 0, 0.17, 0.026, 0.006, bronze);
 }
 
 /** The inside of a leaf: a pale lining between frames, with a seal round the edge. */

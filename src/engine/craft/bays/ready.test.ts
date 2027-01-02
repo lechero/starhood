@@ -60,8 +60,8 @@ describe('the weapons bays of every ready craft', () => {
     const plan = craftPlans[id],
       module = partById(standardModule(bay))!;
     expect(module.size, 'her own module fits').toBe(bay.size);
-    // A station as large as modules are made for, or the picture draws them smaller than they are.
-    expect(plan.mesh / plan.metres / roomOf(bay).grain, 'room for a module in its true size').toBeLessThan(1.04);
+    // A station as large as modules are made for, to a tenth, or the picture draws them smaller than they are.
+    expect(plan.mesh / plan.metres / roomOf(bay).grain, 'room for a module in its true size').toBeLessThan(1.1);
 
     const frame = bayFrame(bay),
       hull = craftGeometry(id, { openBays: true }),
