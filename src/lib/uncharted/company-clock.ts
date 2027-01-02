@@ -6,6 +6,7 @@ import type { Line } from './company-types';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
+import { powersWeek, tookRoot } from './powers-clock';
 import { draftOf, draftWorth } from './slip';
 import { DAY, type Game } from './types';
 
@@ -45,7 +46,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
     const name = baseName(deed);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' Six people move in.' : ''), t, deed.site);
     deed.gallery!.bays.forEach((bay, i) => { if ((bay.level ?? 0) > (old.gallery!.bays[i]?.level ?? 0)) next = tell(next, 'The ' + bays[bay.id].name.toLowerCase() + ' at ' + name + ' is ' + (bay.level === 2 ? 'three times' : 'twice') + ' the size it was cut.', t, deed.site); });
-    if (isTown(deed, t) && !isTown(old, t - DAY)) next = tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site);
+    if (isTown(deed, t) && !isTown(old, t - DAY)) next = tookRoot(deed.site, name, tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site), t);
     if (deed.gallery!.short && !old.gallery.short) next = tell(next, name + ' runs short, and works at a slower pace.', t, deed.site);
     const hull = deed.gallery!.hull;
     if (hull && hull.ready <= t) {
@@ -55,7 +56,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
-  return next.company!.day % 7 === 0 ? payIn(next, t) : next;
+  return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;
 }
 /** Run the company up to the game's clock. */
 export function settleCompany(game: Game, end = game.at, dry = false): Game {

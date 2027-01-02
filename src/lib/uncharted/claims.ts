@@ -5,6 +5,7 @@ import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
 import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
+import { assayShare, filedByOthers, groundShare } from './powers-standing';
 import { nearName, rockOf, type Rock } from './rocks';
 import { hasRoom } from './rooms';
 import { towns } from './towns';
@@ -110,7 +111,7 @@ function gone(game: Pick<Game, 'seed'>, window: number) {
  */
 export function listing(game: Game, town: TownId = officeOf(game)): Site[] {
   const window = Math.floor(dayOf(game.at) / LISTING_DAYS);
-  const held = new Set(game.deeds.map((d) => d.site));
+  const held = new Set([...game.deeds.map((d) => d.site), ...filedByOthers(game)]);
   const lost = gone(game, window);
   const { rings, unchecked } = towns[town].cabinet ?? {};
   const free = order(game).filter((s) => !held.has(s.id) && !lost.has(s.id) && (!rings || rings.includes(s.ring)));
@@ -132,11 +133,13 @@ export const knownRange = (game: Game, s: Site): [number, number] => {
 /** The price today. Good news from an assay raises it by a third after a day's grace. */
 export function priceOf(game: Game, s: Site, town: TownId = officeOf(game)) {
   const assay = game.assays[s.id];
-  const price = assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  const list = assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  // Whoever’s ground it is may have put in a word.
+  const word = groundShare(game, s.near), price = word === 1 ? list : Math.round((list * word) / 50) * 50;
   // A table that checks no paper asks a quarter less for it.
   return towns[town].cabinet?.unchecked ? Math.round((price * (1 - LOOSE_OFF)) / 50) * 50 : price;
 }
-export const assayFee = (s: Site) => Math.round(s.price * ASSAY_SHARE);
+export const assayFee = (s: Site, game?: Game) => Math.round(s.price * ASSAY_SHARE * (game ? assayShare(game) : 1));
 
 /** What can actually go into a first dig once the port and crew are paid. */
 export function claimBudget(game: Game, site: Site) {
@@ -172,7 +175,7 @@ export function assay(game: Game, id: string): Did {
   const known = game.assays[id];
   const real = trueReserve(game, s);
   if (known && assayed(game, s)) return no(answer(game, game.call?.town, 'claims', 'assayed', 'It has been assayed: ' + known.low + ' to ' + known.high + ' pods.'));
-  const fee = assayFee(s);
+  const fee = assayFee(s, game);
   const paid = pay(game, 'Claim', say.booking('assay', { site: s.name }), fee);
   if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   const above = real > s.reserve[1];

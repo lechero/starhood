@@ -1,6 +1,7 @@
 import { credit, haggle } from './crew';
 import { swingOn } from './market';
 import { book, short } from './money';
+import { landed } from './powers-signed';
 import { sheet } from './upgrades';
 import { cr, did, no, dayOf, townIds, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
 import { towns } from './towns';
@@ -362,7 +363,7 @@ export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Di
 /** Sales to the exchange and the station owner both supply the local market. */
 export function deliverToPort(game: Game, town: TownId, buyer: string, goods: GoodsId, pods: number, gain: number) {
   const { next, cost } = deliverPods(game, buyer, goods, pods, gain);
-  return { next: { ...next, glut: push(game, town, goods, pods) }, cost };
+  return { next: landed({ ...next, glut: push(game, town, goods, pods) }, town, goods, pods), cost };
 }
 
 export function deliverPods(game: Game, buyer: string, goods: GoodsId, pods: number, gain: number) {

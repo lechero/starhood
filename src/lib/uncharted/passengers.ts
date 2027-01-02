@@ -1,6 +1,8 @@
 import { enterFor, lineOf, putLine, tell } from './company-books';
 import type { Guests, Line } from './company-types';
 import type { OldShip } from './old-hulls';
+import { gotOff } from './powers-signed';
+import { carried, fareShare } from './powers-standing';
 import { daysOf, DAY, type Game, type TownId } from './types';
 
 // People who would rather be somewhere else. They gather at every port, a few
@@ -40,13 +42,14 @@ export function board(game: Game, line: Line, town: TownId, berths: number, mule
   const there = inHall(game, town, t), n = Math.min(Math.floor(berths), there);
   if (n < 1) return { game };
   const halls = { ...game.company!.halls, [town]: Math.round(t - ((there - n) / perDayFrom(town)) * DAY) };
-  return { game: { ...game, company: { ...game.company!, halls } }, guests: { n, fare: fareFor(muleDays) } };
+  return { game: { ...game, company: { ...game.company!, halls } }, guests: { n, fare: Math.round(fareFor(muleDays) * fareShare(game)) } };
 }
 /** They get off and pay. */
 export function land(game: Game, id: string, t: number): Game {
   const line = lineOf(game, id), guests = line?.guests;
   if (!line || !guests) return game;
-  return enterFor(putLine(game, { ...line, guests: undefined }), id, 'fares', guests.n * guests.fare, t);
+  const paid = enterFor(putLine(game, { ...line, guests: undefined }), id, 'fares', guests.n * guests.fare, t);
+  return gotOff(carried(paid, line.from, line.to, guests.n), line.to as TownId, guests.n, t, id);
 }
 /** Raiders go through the cabins, and who was robbed on our ship pays less for the trip. */
 export function robbed(game: Game, ship: OldShip, share: number, t: number): Game {

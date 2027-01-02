@@ -6,6 +6,7 @@ import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
 import { carries } from './lines';
 import { isLiner } from './passengers';
+import { firstPick } from './powers-standing';
 import { riskFor, slots, trimOf } from './refits';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, DAY, daysOf, did, no, roll, type Did, type Game, type TownId } from './types';
@@ -68,6 +69,9 @@ const namesBehind = [
   'Quiet Word',
 ];
 
+/** What a partner of Selene is shown first. */
+const namesKept = ['First Pick', 'Showroom', 'New Keys', 'Good Word', 'Kept Back', 'Plastic Seats'];
+
 export interface ShipOffer {
   id: string;
   hull: HullId;
@@ -103,6 +107,8 @@ export function shipsFor(game: Game, stop: WayStation): ShipOffer[] {
   return [
     ...row(dealer.ships, dealer.hulls, names, ''),
     ...(game.company && dealer.also ? row(dealer.also.ships, dealer.also.hulls, namesBehind, 'x') : []),
+    // A partner of Selene is shown the one that was kept back. She has hardly been flown.
+    ...(firstPick(game) ? row(1, dealer.hulls, namesKept, 's').map((offer) => ({ ...offer, sound: 96, lore: 'Kept back for you. She has hardly been flown, and the seats are still in plastic.', price: Math.round(hullClasses[offer.hull].price * 1.05 / 10) * 10 })) : []),
   ].filter((offer) => !game.taken.includes(offer.id));
 }
 
