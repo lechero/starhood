@@ -13,8 +13,13 @@ type Plate = { paint: Paint; points: number[] };
 type Drawing = Plate[];
 export type Mark = BattleModel | 'unknown';
 const marks = new Map<Mark, Drawing>();
+/** A craft that is broader than she is long is drawn smaller, so that her wings stay on the plate. */
+const fitted = (half: readonly number[]) => {
+  const size = Math.min(1, 48 / Math.max(...half.filter((_, i) => i % 2)));
+  return size < 1 ? half.map((n) => n * size) : half;
+};
 const wings = {
-  ...ofCraft((plan) => plan.outline),
+  ...ofCraft((plan) => fitted(plan.outline)),
   jung: [50, 0, 36, 5, 23, 5, 10, 20, 8, 8, -7, 12, -30, 42, -37, 42, -27, 17, -49, 14, -43, 0],
   'jung-bomber': [50, 0, 29, 13, -27, 43, -43, 36, -34, 20, -48, 17, -38, 0],
   'jung-drone': [50, 0, 0, 12, -8, 42, -24, 36, -22, 9, -46, 8, -47, 0],
@@ -54,15 +59,24 @@ function makeDrawing(model: Mark): Drawing {
     panel('light', -43, -6, 9, 12);
   } else if (listed(wings, model)) {
     body(wings[model]);
+    if (model === 'corinari') {
+      // A broad shell between two engines that stand on the wings.
+      for (const s of [-1, 1]) {
+        add('stripe', -12, s * 39, -25, s * 42, -25, s * 46, -15, s * 43);
+        add('deck', -2, s * 16, -23, s * 17, -23, s * 27, -4, s * 27);
+        add('glass', 0, s * 16, -4, s * 16, -7, s * 27, -3, s * 27);
+        panel('light', -27, s * 21 - 4, 4, 8);
+      }
+      add('deck', 6, -9, 6, 9, -25, 13, -25, -13);
+      add('glass', 21, 0, 15, -3, 9, 0, 15, 3);
+      return parts;
+    }
     for (const s of [-1, 1]) {
-      const swept = model === 'corinari';
-      const tip = swept ? 22 : -30;
-      add('deck', 10, s * 7, tip, s * 33, -16, s * 12, -32, s * 8);
-      add('stripe', 6, s * 10, tip, s * 34, tip + 7, s * 30);
-      if (model === 'falcon' || swept) {
-        const y = s * (swept ? 36 : 20);
-        panel('glass', -33, y - 3, 64, 6);
-        panel('light', -29, y - 2, 42, 2);
+      add('deck', 10, s * 7, -30, s * 33, -16, s * 12, -32, s * 8);
+      add('stripe', 6, s * 10, -30, s * 34, -23, s * 30);
+      if (model === 'falcon') {
+        panel('glass', -33, s * 20 - 3, 64, 6);
+        panel('light', -29, s * 20 - 2, 42, 2);
       }
       panel('glass', -42, s * 7 - 4, 22, 8);
       panel('light', -46, s * 7 - 3, 6, 6);

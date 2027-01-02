@@ -56,7 +56,7 @@ export const fighterWorks = {
     cost: {},
     needs: { airframe: 1, engine: 1, avionics: 1, guns: 2 },
     hours: 3,
-    text: 'Forward-swept wings, with a second pair of guns.',
+    text: 'Short and broad, with drooping wings. She takes a second pair of guns.',
   },
   takaran: {
     name: 'Takaran',

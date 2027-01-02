@@ -1,29 +1,29 @@
 # The Corinari, the Takaran, the Reaper and the Cobra
 
-Four craft with names from the books and hulls of our own design. Two fly from Aurora, and two are larger than her fighters.
+Four craft with names from the books. The hull of the Corinari follows the author’s drawing, and [her own page](corinari.md) says how. The other three are our own design. Two of the four fly from Aurora, and two are larger than her fighters.
 
 | | Corinari | Takaran | Reaper | Cobra |
 | --- | --- | --- | --- | --- |
 | Id | `corinari` | `takaran` | `reaper` | `cobra` |
 | Kind | Strike fighter | Interceptor | Multirole jump craft | Fast attack gunship |
 | Flown by | The Corinari | The Takaran wing | EDF | EDF |
-| Length | 21 m | 23 m | 28 m | 66 m |
-| Wingspan | 13 m | 14 m | 20 m | 22 m |
+| Length | 8 m | 23 m | 28 m | 66 m |
+| Wingspan | 14 m | 14 m | 20 m | 22 m |
 | Crew | 1 | 1 | 2, and 12 in the pod | 6 |
-| Guns | 2 strike pods | 2 lances | 4 cheek guns | 4 torpedo cannons, 2 quad turrets, 8 twin mounts |
+| Guns | 2 strike cannons | 2 lances | 4 cheek guns | 4 torpedo cannons, 2 quad turrets, 8 twin mounts |
 | Weapons bays | 2 XS | 1 XS | 2 S | 3 S |
-| Triangles | 50,300 | 45,200 | 55,200 | 58,600 |
+| Triangles | 25,500 | 45,200 | 55,200 | 58,600 |
 | Hull | [`corinari.ts`](../../src/engine/aurora/corinari.ts) | [`takaran.ts`](../../src/engine/aurora/takaran.ts) | [`reaper.ts`](../../src/engine/craft/hulls/reaper.ts) | [`cobra.ts`](../../src/engine/craft/hulls/cobra.ts) |
 
 Their plans are in [`src/engine/craft/plans`](../../src/engine/craft/plans), and what their hulls share is in [`others-kit.ts`](../../src/engine/craft/others-kit.ts). On the weapons range the Cobra fires her torpedo cannons only. Her turrets and twin mounts are drawn and do not shoot.
 
 ## What is drawn and what is ours
 
-**The names are the author’s. The rest is ours:** the shapes, the colors, the sizes, the crews, the guns and the bays. No craft here is a model of a drawing, and no page may say that one is.
+**The names are the author’s, and so is the shape of the Corinari.** It is measured from [his drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg), which also shows her two bays. Her size, colors and guns are ours: see [her page](corinari.md).
 
-For the Corinari that leaves something to do. The author has published [a drawing of the Corinari fighter](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). We did not open it, measure it or trace it for this hull, so no test compares the two. Her page links to the drawing and says that our shape is another. A hull measured from it is a piece of work of its own, done as [CANON-FLEET.md](../CANON-FLEET.md) did the Jung fighter.
+For the Takaran, the Reaper and the Cobra all but the name is ours: the shapes, the colors, the sizes, the crews, the guns and the bays. None of the three is a model of a drawing, and no page may say that one is.
 
-The other three have no drawing to follow. On 2 January 2027 the author’s [concept art page](https://frontierssaga.com/concept-art/) had none of a Takaran fighter, a Reaper or a Cobra.
+They have no drawing to follow. On 2 January 2027 the author’s [concept art page](https://frontierssaga.com/concept-art/) had none of a Takaran fighter, a Reaper or a Cobra.
 
 These few facts from the sources shaped the designs:
 
@@ -48,10 +48,12 @@ The ids stay as they were, because saves hold them. On their own branch the four
 
 ## The Corinari
 
-- **Look.** Bone white with coal and marigold. From above she is an axe: a chisel nose, small canards and wings swept forward.
-- **Gun pods.** Each wing ends in a pod with a blade along it and two barrels in one brake. They stand far apart, so the heat stays clear of the crew.
-- **Engines.** One nacelle on each side, with a ducted intake that has a fan deep inside. The fins lean outward.
-- **Bays.** Two in line down the keel, so a load never pulls her to one side.
+Measured from the author’s drawing. What is drawn, what is ours and why she is 8 m long is on [her own page](corinari.md).
+
+- **Look.** Bone white with coal and marigold. She is nearly twice as broad as she is long.
+- **Guns.** A cannon in the root of each wing.
+- **Engines.** One through each drooping wing, with a slanted mouth. The fins lean outward.
+- **Bays.** Two side by side in the belly, as he drew them.
 
 ## The Takaran
 
@@ -76,7 +78,7 @@ The ids stay as they were, because saves hold them. On their own branch the four
 
 ## Weapons bays
 
-The rooms are as large as the modules are made for: 4.5 by 1.2 by 1 m for XS, 8 by 2.4 by 1.6 m for S. Each takes one module. The plans load the first choice.
+The rooms are as large as the modules are made for: 4.5 by 1.2 by 1 m for XS, 8 by 2.4 by 1.6 m for S. Those of the Corinari are a tenth smaller. Each takes one module. The plans load the first choice.
 
 | Craft | Bay | Size | Doors | First choice | Second choice |
 | --- | --- | --- | --- | --- | --- |
@@ -93,7 +95,7 @@ Load both bays of the Reaper alike. They are 7.3 m apart, and one torpedo on one
 
 ## What the flight deck counts on
 
-These stayed as they were in both fighters, so Aurora’s tubes, lifts and stands needed no change: the length of the mesh, the landing shoes, the engines, the lift, turning and braking jets, and the points where the shots start. The tests in `src/engine/aurora` hold them.
+The Takaran kept these as they were, so Aurora’s tubes, lifts and stands needed no change: the length of the mesh, the landing shoes, the engines, the lift, turning and braking jets, and the points where the shots start. The Corinari brings her own legs and jets, and stands on the same shoes. The tests in `src/engine/aurora` hold both.
 
 ## Other fighters worth building
 

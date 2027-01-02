@@ -1,128 +1,944 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { shutDoors } from '../craft/bay-kit';
+import { corinariFrame as sheet } from '../craft/corinari-sheet';
 import {
-  barrel,
-  blended,
+  between,
+  close,
+  flowing,
+  intake,
+  leg,
+  loft,
+  mirrored,
+  near,
+  onSheet,
+  pen,
+  plank,
+  plating,
+  plug,
+  section,
+  stationsOf,
+  trace,
+  type Flat,
+  type Pen,
+  type Profile,
+  type Side,
+  type Spar,
+} from '../craft/hulls/eagle-kit';
+import {
   cockpit,
-  decals,
-  duct,
-  hatch,
   jet,
   lamp,
-  lay,
-  nozzle,
   numerals,
   openBay,
   openCockpit,
-  openDuct,
   roundel,
-  seam,
-  seams,
   sides,
   type Cockpit,
+  type On,
 } from '../craft/others-kit';
 import { corinari as plan } from '../craft/plans/corinari';
 import { gunLength } from '../gun-points';
 import { black, HullBuilder, ice, navy, red, silver, slate, steel } from './mesh';
-import { block, body, coarse, foil, level, spin, wing, type Rib } from './surfaces';
+import { block, coarse, spin } from './surfaces';
 
-// The Corinari, the strike fighter of Aurora's allies from Corinair. The name
-// is from the books and the shape is Starhood's own: an axe. The haft is a flat-nosed fuselage that
-// spreads into one skin with the engines. Her wings sweep forward to two gun
-// pods, and each pod stands between an upper and a lower blade. The engines,
-// the guns and the catapult shoes stand where Aurora's tubes expect them.
+// The Corinari, the strike fighter of Aurora's allies from Corinair, after the
+// author's own drawing. A blunt nose widens into a low shell with a crest along
+// it, and short wings droop from its sides. Each wing carries an engine right
+// through it, and a fin outboard of that. Every table below is laid out as on
+// a sheet: aft from the nose, out to port and up, in thousandths of a
+// half-span. docs/craft/corinari.md says what was measured and what is ours.
 const bone = 0xd9d2c0,
   ash = 0x8d9297,
   coal = 0x30353d,
   marigold = 0xf0a11f,
   ember = 0x9c3d1c;
+const at = onSheet(sheet),
+  r = sheet.unit;
+type Knots = readonly (readonly number[])[];
+const on = (knots: Knots, s: number, smooth = false): Flat => {
+  const [, y, z] = (smooth ? flowing : between)(knots, s);
+  return [y, z];
+};
 
-/** Her skin: the fuselage, the two engines, the spine and the shoulders that join them. */
-export const corinariSkin = blended([
-  {
-    crown: 2.3,
-    belly: 4.4,
-    knots: [
-      [-5.6, 0.62, 0.46, 0.56],
-      [-4.4, 0.92, 0.72, 0.92],
-      [-3, 1.1, 0.86, 1.04],
-      [0, 1.14, 0.88, 1.04],
-      [1.9, 1, 0.84, 1.02],
-      [3.5, 0.74, 0.7, 0.72],
-      [5.2, 0.62, 0.45, 0.5],
-      [6.6, 0.5, 0.24, 0.3],
-      [7.5, 0.36, 0.09, 0.14],
-      [7.84, 0.2, 0.02, 0.03],
-    ],
-  },
-  {
-    y: 1.72,
-    crown: 2.1,
-    belly: 2.3,
-    knots: [
-      [-5.6, 0.94, 0.94, 0.94],
-      [-4.5, 1.05, 1.04, 1],
-      [-3, 1.1, 1.08, 1.03],
-      [-1.2, 1.04, 0.94, 0.98],
-      [0.4, 0.86, 0.58, 0.86],
-      [1.5, 0.6, 0.16, 0.5],
-      [2.1, 0.4, 0, 0.1],
-    ],
-  },
-  {
-    crown: 2.6,
-    knots: [
-      [-5.6, 0.16, 0.5, 0],
-      [-4.6, 0.3, 0.98, 0],
-      [-2.4, 0.46, 1.3, 0],
-      [0.2, 0.56, 1.44, 0],
-      [1.6, 0.6, 1.24, 0],
-      [3, 0.56, 0.9, 0],
-      [4.6, 0.36, 0.5, 0],
-      [6, 0.16, 0, 0],
-    ],
-  },
-  {
-    crown: 2,
-    belly: 2,
-    knots: [
-      [-5.6, 2.68, 0.1, 0.1],
-      [-3.4, 2.96, 0.2, 0.18],
-      [-0.6, 2.96, 0.24, 0.2],
-      [1, 2.66, 0.22, 0.16],
-      [2.2, 2.1, 0.18, 0.1],
-      [3, 1.3, 0.13, 0.06],
-      [3.5, 0.78, 0.08, 0.04],
-    ],
-  },
-]);
+// ---- The body ---------------------------------------------------------------
 
+/** Where the shell starts behind the cockpit, and where its roof ends. */
+const mouthOf = 490,
+  stern = 1268;
+// The belly is a flat tray that rises a little from a low keel to both sides.
+// Its front is an arrowhead, and behind that its flanks fall from the edge of
+// the hull.
+const slope = 0.15,
+  keelHalf = 16,
+  low = -46,
+  arrow = 374;
+const floorAt = (y: number) => low + slope * Math.max(0, y - keelHalf);
+const keel: Knots = [
+  [0, 0, 0],
+  [95, 0, -22],
+  [146, 0, -40],
+  [200, 0, low],
+  [1028, 0, low],
+  [1062, 0, -33],
+  [stern, 0, 94],
+];
+const tray: Knots = [
+  [0, 0, 0],
+  [95, 0.5, -22],
+  [146, 3, -39.6],
+  [arrow, 203, floorAt(203)],
+  [1028, 231, floorAt(231)],
+  [1062, 236, 0],
+  [stern, 322, 97],
+];
+const bilge: Knots = [
+  [0, 0, 0],
+  [95, 1, -21.7],
+  [146, 50, -16],
+  [212, 97, -12],
+  [285, 145, -11],
+  [arrow, 203.5, floorAt(203) + 0.5],
+  [arrow + 0.01, 244, 46],
+  [512, 248, 46],
+  [739, 250, 50],
+  [1028, 254, 62],
+  [stern, 338, 99],
+];
+/** The edge all round her, where the leading edge of the wing comes out of the nose. */
+const chine: Knots = [
+  [0, 0, 0],
+  [12, 15, 4],
+  [40, 37, 13],
+  [90, 80, 21],
+  [140, 120, 28],
+  [190, 151, 34],
+  [240, 179, 37],
+  [290, 203, 40],
+  [340, 226, 44],
+  [arrow, 244.2, 46.2],
+  [430, 262, 52],
+  [447, 269, 56],
+  [600, 285, 66],
+  [1028, 326, 90],
+  [stern, 348, 102],
+];
+/** The top of the band along that edge, the round of the deck, the foot of the cockpit, and the middle line. */
+const band: Knots = [
+  [0, 0, 0],
+  [12, 11, 8],
+  [40, 30, 20],
+  [90, 69, 33],
+  [140, 106, 46],
+  [190, 136, 57],
+  [240, 163, 67],
+  [290, 186, 75],
+  [340, 206, 82],
+  [arrow, 218, 87],
+  [430, 228, 91],
+  [mouthOf, 230, 91],
+  [530, 226, 90],
+  [1028, 280, 100],
+  [stern, 330, 100],
+];
+const deck: Knots = [
+  [0, 0, 0],
+  [12, 5, 9],
+  [40, 15, 25],
+  [90, 36, 45],
+  [140, 58, 63],
+  [190, 88, 79],
+  [240, 118, 88],
+  [290, 142, 94],
+  [340, 165, 101],
+  [arrow, 180, 107],
+  [430, 188, 114],
+  [mouthOf, 190, 118],
+  [530, 188, 114],
+  [1028, 190, 116],
+  [stern, 200, 101],
+];
+const ridge: Knots = [
+  [0, 0, 0],
+  [12, 2, 10],
+  [40, 5, 27],
+  [90, 8, 51],
+  [144, 12, 74],
+  [200, 38, 94],
+  [255, 50, 104],
+  [320, 55, 111],
+  [arrow, 57, 118],
+  [430, 70, 125],
+  [mouthOf, 110, 134],
+  [530, 110, 126],
+  [1028, 110, 124],
+  [stern, 110, 99],
+];
+const spine: Knots = [
+  [0, 0, 0],
+  [12, 0, 10.5],
+  [40, 0, 29],
+  [90, 0, 53],
+  [144, 0, 77],
+  [200, 0, 98],
+  [255, 0, 107],
+  [320, 0, 114],
+  [arrow, 0, 120],
+  [430, 0, 126],
+  [mouthOf, 0, 130],
+  [530, 0, 126],
+  [1028, 0, 124],
+  [stern, 0, 98],
+];
+const marksOf = (...tables: Knots[]) =>
+  [...new Set(tables.flatMap((table) => table.map((row) => row[0])))].sort((a, c) => a - c);
+
+/** Nose, belly and the deck the shell stands on, in one skin. */
+function under(b: HullBuilder) {
+  const half = (s: number) =>
+    trace(
+      [
+        on(keel, s),
+        on(tray, s),
+        on(bilge, s),
+        on(chine, s, true),
+        on(band, s, true),
+        on(deck, s, true),
+        on(ridge, s, true),
+        on(spine, s, true),
+      ],
+      [-1, 0, 0, 0, 0.2, 0.42, 0.3, -1],
+      4,
+      false,
+    );
+  // The keel strip is level, and the tray rises from it to both sides.
+  const keeled = (s: number): Flat[] => {
+    const [first, ...rest] = half(s),
+      wide = Math.min(keelHalf, rest[0][0] * 0.5);
+    return [first, [wide, first[1]], ...rest];
+  };
+  const stations = stationsOf(marksOf(keel, tray, bilge, chine, ridge), 40);
+  const rings = stations.map((s) => section(s, mirrored(keeled(s))));
+  const n = rings[0].length;
+  loft(b, at, rings, (i, s) => {
+    const row = Math.min(i, n - 1 - i);
+    if (row < 2) return s > 146 ? ash : coal;
+    if (row < 6) return coal;
+    return s < 46 ? marigold : s < 52 ? coal : bone;
+  });
+  plug(b, at, rings.at(-1)!, navy, { aft: true });
+}
+
+// The shell over the engines' plumbing: a foot on the wing, a steep side, a
+// broad shoulder and the crest.
+const foot: Knots = [
+    [mouthOf, 275, 66],
+    [660, 295, 79],
+    [960, 325, 98],
+    [stern, 350, 108],
+  ],
+  side: Knots = [
+    [mouthOf, 240, 80],
+    [660, 262, 92],
+    [960, 297, 110],
+    [1180, 325, 114],
+    [stern, 338, 109],
+  ],
+  brow: Knots = [
+    [mouthOf, 226, 118],
+    [712, 257, 131],
+    [960, 285, 138],
+    [1190, 308, 134],
+    [1230, 314, 126],
+    [stern, 322, 109],
+  ],
+  roof: Knots = [
+    [mouthOf, 186, 144],
+    [712, 205, 149],
+    [960, 222, 151],
+    [1160, 234, 147],
+    [1210, 238, 135],
+    [stern, 244, 108],
+  ],
+  crestFoot: Knots = [
+    [mouthOf, 118, 158],
+    [712, 118, 161],
+    [1060, 119, 165],
+    [1130, 120, 156],
+    [1200, 121, 130],
+    [stern, 122, 105],
+  ],
+  crestTop: Knots = [
+    [mouthOf, 61, 169],
+    [712, 62, 171],
+    [1060, 63, 177],
+    [1120, 64, 165],
+    [1200, 66, 131],
+    [stern, 67, 103],
+  ];
+const shellHalf = (s: number) =>
+  trace(
+    [
+      on(foot, s),
+      on(side, s, true),
+      on(brow, s, true),
+      on(roof, s, true),
+      on(crestFoot, s, true),
+      on(crestTop, s, true),
+      [0, on(crestTop, s, true)[1]],
+    ],
+    [-1, 0, 0.14, 0.3, 0, 0.1, -1],
+    4,
+    false,
+  );
+const across = (half: Flat[]): Flat[] => [
+  ...half,
+  ...half
+    .slice(0, -1)
+    .reverse()
+    .map(([y, z]): Flat => [-y, z]),
+];
+function shell(b: HullBuilder) {
+  const stations = stationsOf(marksOf(foot, side, brow, roof, crestTop), 44);
+  // The lip is as thick as a plate, and the dark behind it is an intake.
+  const inner = (s: number, drop: number, sunk = 0) =>
+    section(s, across(shellHalf(mouthOf).map(([y, z]): Flat => [y * (1 - drop / 300), Math.max(60, z - drop - sunk)])));
+  const lip = [inner(537, 8, 90), inner(534, 8), inner(mouthOf + 4, 6), inner(mouthOf - 1, 4.6), inner(mouthOf - 1, 1)];
+  const rings = [
+    ...lip,
+    ...stations.map((s) => section(s, across(shellHalf(s)))),
+    section(
+      stern + 1.5,
+      across(shellHalf(stern)).map(([y, z]): Flat => [y, z - 9]),
+    ),
+  ];
+  const n = rings[0].length;
+  loft(
+    b,
+    at,
+    rings,
+    (i, s, y) => {
+      if (s < mouthOf - 0.9) return steel;
+      if (s > stern) return navy;
+      const row = Math.min(i, n - 2 - i);
+      return Math.abs(y) < 64 ? bone : row < 1 ? coal : row < 3 ? ash : bone;
+    },
+    { open: true },
+  );
+}
+
+// ---- Wings, engines and fins ---------------------------------------------------
+
+/** The leading edge is a blunt band, and behind it the wing is a thin, flat plate. */
+const slab: Profile = (c) => (c < 0.1 ? 0.8 + 2 * c : c < 0.72 ? 1 : 1 - (0.84 * (c - 0.72)) / 0.28);
+/** The first rib is inside the hull, and the second is where the wing leaves it. */
+const wingHeel: Spar = { le: [446, 226, 54], te: [stern, 318, 98], t: 26 },
+  wingRoot: Spar = { le: [447, 270, 70], te: [stern, 348, 106], t: 35 },
+  wingTip: Spar = { le: [983, 1000, -128], te: [1270, 1107, -171], t: 15 };
+const along = (a: Vec3, c: Vec3, t: number) => a.map((v, i) => v + (c[i] - v) * t) as Vec3;
+/** A place on the wing, as shares of its span and its chord. */
+const onWing = (span: number, chord: number): Flat => {
+  const [s, y] = along(along(wingRoot.le, wingTip.le, span), along(wingRoot.te, wingTip.te, span), chord);
+  return [s, y];
+};
+function wing(b: HullBuilder, starboard: boolean) {
+  plank(
+    b,
+    at,
+    [wingHeel, wingRoot, wingTip],
+    slab,
+    (span, c, up) =>
+      !up ? coal : span > 0.965 ? coal : c > 0.8 ? ash : span > 0.9 ? marigold : span > 0.885 ? ember : bone,
+    { starboard, m: 9, cut: 62, marks: [0.1, 0.8], spans: [0.885, 0.9, 0.965], tip: 5, edge: bone },
+  );
+}
+
+// The engine goes right through the wing: a round mouth behind the leading
+// edge, half a barrel on the wing and a shorter one below it. The drawing hides
+// where it blows, so the nozzle that stands on the wing is ours.
+const engine = { y: 494, z: 20, yaw: 0.292 };
+const cowl: Knots = [
+  // Station, half width, height above the wing, depth below it, and how much of the slant of the mouth is left.
+  [667, 118, 118, 118, 1],
+  [672, 121.5, 121.5, 121, 1],
+  [690, 124, 125, 122, 0.95],
+  [770, 127, 130, 120, 0.8],
+  [865, 128, 132, 106, 0.5],
+  [925, 128, 132, 74, 0.3],
+  [990, 127, 131, 28, 0.12],
+  [1035, 126, 125, 16, 0.05],
+  [1085, 121, 108, 12, 0],
+  [1140, 113, 88, 10, 0],
+];
+/** How far the wing falls from the middle of the engine to a place beside it. */
+const fall = (u: number) => -0.3 * u;
+const cowlRing = (s: number, k = 1, aft = 0): Vec3[] => {
+  const [, w, up, down, slant] = flowing(cowl, s),
+    n = close() ? 48 : near() ? 32 : 16,
+    // The mouth is level. Further aft the barrel stands square on the wing.
+    lean = Math.min(1, Math.max(0, (s - 700) / 260));
+  return Array.from({ length: n }, (_, i): Vec3 => {
+    const a = (2 * Math.PI * i) / n - Math.PI / 2,
+      u = Math.cos(a) * w * k,
+      v = Math.sin(a) * (Math.sin(a) > 0 ? up : down) * k;
+    return [
+      s + aft + Math.sin(engine.yaw) * u * slant,
+      engine.y + u * (1 - (1 - Math.cos(engine.yaw)) * slant),
+      engine.z + v + fall(u) * lean,
+    ];
+  });
+};
+function nacelle(b: HullBuilder, s: number) {
+  const starboard = s < 0,
+    ring = cowlRing(667).length;
+  const stations = stationsOf(
+    cowl.map((row) => row[0]),
+    46,
+  );
+  loft(
+    b,
+    at,
+    [...stations.map((x) => cowlRing(x)), cowlRing(1140), cowlRing(1140, 0.965, 3), cowlRing(1140, 0.9, 1)],
+    (i, x, y) =>
+      x > 1139.5
+        ? steel
+        : i < ring / 4 || i >= (3 * ring) / 4
+          ? coal
+          : x - Math.sin(engine.yaw) * (Math.abs(y) - engine.y) < 690
+            ? marigold
+            : bone,
+    { starboard },
+  );
+  const lip = cowlRing(667);
+  intake(b, at, lip, { starboard, throat: 796, fan: { y: engine.y, z: engine.z, r: 108 }, trim: silver });
+  plug(
+    b,
+    at,
+    cowlRing(1140, 0.93, -74).map(([x, y, z]): Vec3 => [x, s * y, z]),
+    navy,
+    { aft: true },
+  );
+  // A flat-bottomed nozzle, so that the exhaust clears the wing behind it.
+  const n = close() ? 20 : near() ? 12 : 8;
+  const dee = (k: number, x: number): Vec3[] => {
+    const base = 63 + (1 - k) * 20;
+    return [
+      ...Array.from({ length: n + 1 }, (_, i): Vec3 => {
+        const a = (Math.PI * i) / n;
+        const u = 86 * k * Math.cos(a);
+        return [x, engine.y + u, base + fall(u) + 37 * k * Math.sin(a) ** 0.85];
+      }),
+      ...[-0.5, 0, 0.5].map((v): Vec3 => [x, engine.y + 86 * k * v, base + fall(86 * k * v)]),
+    ];
+  };
+  const pass = (rings: [number, number][], paint: number, glow = 0) =>
+    loft(
+      b,
+      at,
+      rings.map(([k, x]) => dee(k, x)),
+      paint,
+      { starboard, glow },
+    );
+  pass(
+    [
+      [1, 1126],
+      [1.03, 1146],
+      [1, 1158],
+    ],
+    slate,
+  );
+  pass(
+    [
+      [1, 1158],
+      [0.95, 1160],
+      [0.91, 1156],
+    ],
+    marigold,
+  );
+  pass(
+    [
+      [0.91, 1156],
+      [0.88, 1126],
+      [0.84, 1096],
+    ],
+    navy,
+  );
+  pass(
+    [
+      [0.84, 1096],
+      [0.8, 1078],
+      [0.5, 1074],
+    ],
+    0x248eff,
+    1,
+  );
+  pass(
+    [
+      [0.5, 1074],
+      [0.01, 1074],
+    ],
+    ice,
+    1.9,
+  );
+  if (!near()) return;
+  for (const u of [-0.6, -0.2, 0.2, 0.6]) {
+    const top = 66 + 37 * 0.86 * (1 - u * u) ** 0.42,
+      [x, y, z] = at(1122, s * (engine.y + 86 * u * 0.86), (66 + top) / 2 + fall(86 * u * 0.86));
+    b.box(x, y, z, 54 * r, 3.4 * r, (top - 66) * r, steel);
+  }
+}
+
+// Fins on the wings, outboard of the engines. They lean out and their noses point in.
+const finRoot: Spar = { le: [937, 662, -32], te: [1225, 718, -36], t: 17 },
+  finTip: Spar = { le: [1030, 789, 184], te: [1252, 857, 201], t: 9 };
+function fin(b: HullBuilder, s: number) {
+  const starboard = s < 0,
+    split = 0.72;
+  const part = ({ le, te, t }: Spar, from: number, to: number, k = 1): Spar => ({
+    le: along(le, te, from),
+    te: along(le, te, to),
+    t: t * k,
+  });
+  const coat = (rest: number) => (span: number, c: number) =>
+    span > 0.86 ? marigold : span > 0.82 ? ember : c < 0.08 && rest === bone ? coal : rest;
+  plank(
+    b,
+    at,
+    [part(finRoot, 0, split), part(finTip, 0, split)],
+    (c) => (c < 0.3 ? 0.35 + 0.65 * Math.sqrt(c / 0.3) : 1),
+    coat(bone),
+    { starboard, m: 7, cut: 34, marks: [0.08], spans: [0.82, 0.86], tip: 3, edge: coal },
+  );
+  plank(
+    b,
+    at,
+    [part(finRoot, split + 0.016, 1, 0.9), part(finTip, split + 0.016, 1, 0.9)],
+    (c) => 1.04 - 0.9 * c,
+    coat(ash),
+    { starboard, m: 3, cut: 40, spans: [0.82, 0.86], tip: 3, edge: coal },
+  );
+  const [x, y, z] = along(finTip.le, finTip.te, 0.5);
+  block(b, ...at(x, s * y, z + 4), 0.34, 0.06, 0.05, s > 0 ? red : 0x3dff9a, { n: 8, glow: 2 });
+}
+
+// ---- The cockpit ------------------------------------------------------------------
+
+/** One row of the canopy: a station, its half width, and the levels of its crown and its sill. */
+const pane = (s: number, half: number, crown: number, sill: number) => [
+  at(s, 0, 0)[0],
+  half * r,
+  (crown - sill) * r,
+  (sill + sheet.rise) * r,
+];
 const pit: Cockpit = {
   canopy: [
-    [-0.1, 0, 0, 1.38],
-    [0.7, 0.4, 0.3, 1.16],
-    [1.5, 0.5, 0.56, 0.98],
-    [2.5, 0.52, 0.6, 0.82],
-    [3.5, 0.42, 0.4, 0.68],
-    [4.5, 0.06, 0.02, 0.5],
+    pane(500, 8, 131, 126),
+    pane(460, 28, 146, 127),
+    pane(405, 43, 160, 120),
+    pane(334, 51, 164, 112),
+    pane(299, 51, 160, 108),
+    pane(255, 46, 149, 103),
+    pane(205, 36, 128, 94),
+    pane(170, 24, 104, 84),
+    pane(146, 6, 82, 77),
   ],
-  clear: [1.1, 4.3],
-  bows: [2.1, 3.35],
-  seats: [[2.05, 0]],
-  floor: 0.12,
-  scale: 1.3,
+  clear: [at(342, 0, 0)[0], at(152, 0, 0)[0]],
+  bows: [at(299, 0, 0)[0], at(255, 0, 0)[0]],
+  seats: [[at(292, 0, 0)[0], 0]],
+  floor: at(0, 0, 30)[2],
+  scale: 1.35,
+  board: 0.6,
   trim: bone,
   frame: coal,
   helmet: marigold,
 };
+/** The face of the crest, between the two slits. The canopy ends at its foot. */
+function hood(b: HullBuilder) {
+  const rows: [s: number, half: Flat[]][] = [
+    [
+      466,
+      [
+        [84, 122],
+        [60, 126],
+        [30, 127],
+        [0, 127],
+      ],
+    ],
+    [
+      478,
+      [
+        [110, 124],
+        [102, 141],
+        [55, 149],
+        [0, 149],
+      ],
+    ],
+    [
+      489.2,
+      [
+        [116.5, 124],
+        [116.5, 156],
+        [60, 167.4],
+        [0, 167.4],
+      ],
+    ],
+    [
+      500,
+      [
+        [116.5, 124],
+        [116.5, 156],
+        [60, 167.4],
+        [0, 167.4],
+      ],
+    ],
+  ];
+  loft(
+    b,
+    at,
+    rows.map(([s, half]) => section(s, across(trace(half, [-1, 0, 0.1, -1], 4, false)))),
+    bone,
+    { open: true },
+  );
+}
 
-const podKnots = [
-  [-2.5, 0.16, 0.2, -0.04],
-  [-1.5, 0.34, 0.42, -0.28],
-  [0.2, 0.43, 0.52, -0.38],
-  [1.8, 0.44, 0.53, -0.38],
-  [2.9, 0.34, 0.42, -0.27],
+// ---- Guns and gear ------------------------------------------------------------------
+
+/** A cannon in the root of each wing, where the leading edge is thickest. */
+function cannon(b: HullBuilder, [x, y, z]: Vec3) {
+  const muzzle = x + gunLength;
+  spin(
+    b,
+    [muzzle, y, z],
+    [
+      [0.1, -0.5],
+      [0.105, -0.2],
+      [0.09, -0.16],
+      [0.09, -0.16],
+      [0.076, -0.15],
+      [0.072, -0.05],
+      [0.084, -0.04],
+      [0.084, 0],
+      [0.06, 0],
+      [0.05, -0.02],
+      [0.045, -0.2],
+      [0, -0.2],
+    ],
+    (k) => (k < 3 ? coal : k < 5 ? steel : k < 8 ? ember : k < 10 ? silver : ice),
+    { n: 16, glow: (k) => (k > 9 ? 1.7 : 0) },
+  );
+}
+
+const legs: { top: Vec3; foot: Vec3; brace?: Vec3; size?: number }[] = [
+  ...sides.map((s) => ({
+    top: [-2.72, s * 1.72, 0.1] as Vec3,
+    foot: [-2.95, s * 1.74, -1.575] as Vec3,
+    brace: [-1.9, s * 1.72, 0.05] as Vec3,
+  })),
+  { top: [3.4, 0, 0], foot: [3.32, 0, -1.575], brace: [2.7, 0, -0.1] as Vec3, size: 0.92 },
 ];
+/** Her three legs, down on the shoes that every clamp of Aurora expects. */
+export function corinariGear() {
+  const b = new HullBuilder();
+  for (const { top, foot: shoe, ...o } of legs) leg(b, top, shoe, o);
+  return b.geometry();
+}
+
+/** Where her jets blow on the port side: the two engines, and the small ones that turn her. */
+export const corinariJets = {
+  main: at(1158, engine.y, 78),
+  lift: at(780, 530, -104),
+  down: at(1046, 232, 148),
+  retro: at(470, 292, 66),
+  side: at(930, 622, 30),
+} satisfies Record<string, Vec3>;
+function lights(b: HullBuilder, s: number) {
+  const mirror = ([x, y, z]: Vec3): Vec3 => [x, s * y, z];
+  jet(b, mirror(corinariJets.lift), 'z', -1);
+  jet(b, mirror(corinariJets.down), 'z', 1);
+  jet(b, mirror(corinariJets.retro), 'x', 1, 0.07);
+  jet(b, mirror(corinariJets.side), 'y', s, 0.09);
+  // Red to port and green to starboard, and a white one at the stern.
+  lamp(b, at(1100, s * 1047, -147), 0.22, 0.05, 0.05, s > 0 ? red : 0x3dff9a, 2);
+  lamp(b, at(stern - 2, s * 200, 101), 0.05, 0.5, 0.05, 0xe7fbff, 1.4);
+}
+
+// ---- Joints and paint ----------------------------------------------------------------
+
+const flip = (path: Flat[], s: number): Flat[] => path.map(([x, y]): Flat => [x, s * y]);
+/** What the drawing shows on her skin: vents, grilles, hatches and the joints between her plates. */
+function joints(top: Pen, below: Pen) {
+  for (const s of sides) {
+    // Two vents across each shoulder, widest where the side turns down.
+    for (const [path, wide] of [
+      [
+        [
+          [682, 140],
+          [650, 182],
+          [622, 216],
+          [606, 246],
+          [600, 253],
+          [590, 260],
+        ],
+        11,
+      ],
+      [
+        [
+          [628, 156],
+          [598, 192],
+          [575, 222],
+          [564, 243],
+          [559, 250],
+          [548, 257],
+        ],
+        8,
+      ],
+    ] as [Flat[], number][]) {
+      const edge = (k: number) =>
+        flip(path, s).map(([x, y], i): Flat => [x + k * wide * [0, 0.6, 1, 0.9, 0.7, 0][i], y]);
+      top.plate(edge(0.5), edge(-0.5), black, { lift: 1.2, step: 7, wide: 12 });
+    }
+  }
+  if (!near()) return;
+  const draw = (ink: Pen, path: Flat[], width = 2.2, paint: number = coal, step = 16) => {
+    for (const s of sides) ink.line(flip(path, s), width, paint, { step });
+  };
+  // The nose: two bands round the deck, a grille beside the canopy, the cover
+  // of the nose cone and a hatch in front of the cockpit.
+  draw(top, [
+    [418, 72],
+    [419, 130],
+    [420, 200],
+    [423, 226],
+  ]);
+  draw(top, [
+    [331, 62],
+    [338, 105],
+    [341, 168],
+    [352, 210],
+  ]);
+  for (const [x, y, aft] of [
+    [347, 122, -4],
+    [325, 138, 2],
+  ])
+    for (const s of sides)
+      top.plate(
+        flip(
+          [
+            [x + aft, 62],
+            [x - 4, 84],
+            [x, y],
+          ],
+          s,
+        ),
+        flip(
+          [
+            [x + aft + 7, 62],
+            [x + 3, 84],
+            [x + 1, y],
+          ],
+          s,
+        ),
+        black,
+        { lift: 1.1, step: 9 },
+      );
+  draw(top, [
+    [214, 56],
+    [158, 42],
+    [131, 60],
+    [121, 94],
+  ]);
+  draw(top, [
+    [186, 104],
+    [148, 78],
+    [140, 92],
+    [176, 122],
+    [186, 104],
+  ]);
+  top.line(
+    [
+      [34, 0],
+      [132, 0],
+    ],
+    2,
+    coal,
+  );
+  // The shell: a cover over each side of the plumbing, and one on the crest.
+  for (const x of [760, 1010])
+    draw(top, [
+      [x, 0],
+      [x, 60],
+      [x + 1, 116],
+      [x + 4, 214],
+      [x + 6, 250],
+    ]);
+  draw(top, [
+    [760, 166],
+    [1010, 172],
+  ]);
+  draw(
+    top,
+    [
+      [800, 30],
+      [800, 46],
+      [960, 46],
+      [960, 30],
+      [800, 30],
+    ],
+    1.8,
+    ash,
+  );
+  // The flap along the trailing edge with its ribs, and the joint of the leading edge.
+  for (const [from, to] of [
+    [0.02, 0.06],
+    [0.52, 0.96],
+  ]) {
+    draw(top, [onWing(from, 0.8), onWing(to, 0.8)]);
+    draw(below, [onWing(from, 0.8), onWing(to, 0.8)], 2.2, black);
+  }
+  draw(top, [onWing(0.53, 0.8), onWing(0.53, 0.985)]);
+  draw(top, [onWing(0.5, 0.1), onWing(0.96, 0.1)], 2, ash);
+  draw(top, [onWing(0.02, 0.1), onWing(0.13, 0.1)], 2, ash);
+  draw(top, [onWing(0.68, 0.14), onWing(0.68, 0.78)], 1.8, ash);
+  // Hoops round the barrel of the engine, slanted as its mouth is.
+  for (const hoop of [
+    [
+      [690, 420],
+      [684, 468],
+      [731, 534],
+      [786, 576],
+      [806, 594],
+    ],
+    [
+      [846, 400],
+      [857, 474],
+      [946, 540],
+      [1000, 574],
+      [1030, 592],
+    ],
+  ] as Flat[][])
+    draw(top, hoop, 2.2, coal, 7);
+  // Below: the doors of the gear, and the outline of the fairing beside each engine.
+  for (const s of sides) {
+    below.line(
+      flip(
+        [
+          [152, 0],
+          [152, 1],
+          [214, 17],
+          [262, 17],
+          [262, 0],
+        ],
+        s,
+      ),
+      2,
+      coal,
+    );
+    below.line(
+      flip(
+        [
+          [900, 204],
+          [1006, 204],
+          [1006, 224],
+          [900, 221],
+          [900, 204],
+        ],
+        s,
+      ),
+      2,
+      coal,
+    );
+  }
+  draw(below, [onWing(0.5, 0.2), onWing(0.56, 0.52), onWing(0.5, 0.78)], 2, black);
+  draw(
+    below,
+    [
+      [218, 18],
+      [268, 78],
+      [330, 156],
+    ],
+    1.8,
+    coal,
+  );
+}
+
+// Her colors. The drawing has none, so these are ours.
+function livery(top: Pen, port: Pen, starboard: Pen) {
+  // The pilot looks over a dark panel, so that the nose does not blind them.
+  for (const s of sides)
+    top.plate(
+      flip(
+        [
+          [52, 1.6],
+          [140, 1.6],
+        ],
+        s,
+      ),
+      flip(
+        [
+          [52, 5],
+          [96, 12],
+          [140, 15],
+        ],
+        s,
+      ),
+      coal,
+      { lift: 0.5, step: 9, wide: 6 },
+    );
+  for (const s of sides) {
+    // A flash behind each vent, and two bars on the wing beside the fin.
+    for (const [from, paint] of [
+      [694, marigold],
+      [724, ember],
+    ])
+      top.plate(
+        flip(
+          [
+            [from, 136],
+            [from - 34, 184],
+            [from - 58, 222],
+          ],
+          s,
+        ),
+        flip(
+          [
+            [from + (paint === ember ? 9 : 22), 136],
+            [from - 34 + (paint === ember ? 9 : 22), 184],
+            [from - 58 + (paint === ember ? 9 : 22), 222],
+          ],
+          s,
+        ),
+        paint,
+        { lift: 0.9, step: 10 },
+      );
+    // The two small windows in the outer flank of each engine.
+    const flank = s > 0 ? port : starboard;
+    for (const x of [852, 886])
+      flank.plate(
+        [
+          [x, 84],
+          [x + 20, 81],
+        ],
+        [
+          [x + 4, 56],
+          [x + 24, 53],
+        ],
+        black,
+        { lift: 1.2, step: 8, wide: 8 },
+      );
+    // Strips that a wingman flies by.
+    top.line(
+      flip(
+        [
+          [1016, 196],
+          [1096, 200],
+        ],
+        s,
+      ),
+      6,
+      ice,
+      { lift: 1.5, glow: 1.2 },
+    );
+  }
+}
 
 /** The Corinari fighter. A parked row asks for a coarser build: see surfaces.ts. */
 export function corinariGeometry(detail = 1, openBays = false) {
@@ -130,346 +946,35 @@ export function corinariGeometry(detail = 1, openBays = false) {
 }
 
 function airframe(openBays: boolean) {
-  const b = new HullBuilder(),
-    fine = level() >= 0.6;
-  const top = { z: corinariSkin.z },
-    belly = { z: corinariSkin.z, face: -1 as const };
-  lay(b, corinariSkin, (x, _, up) => (x > 6.9 ? marigold : x > 6.78 ? coal : up ? bone : x > 5.2 ? ash : coal), {
-    n: 120,
-    step: 0.22,
-    at: [5.2, 6.78, 6.9],
-    aft: black,
-    fore: marigold,
-  });
+  const b = new HullBuilder();
+  under(b);
+  shell(b);
+  hood(b);
   openCockpit(b, pit);
-  for (const s of sides) openDuct(b, [1.5, s * 1.72, -0.48], 0.9, 0.72, 1.6);
   if (openBays) for (const bay of plan.bays) openBay(b, bay);
-  else for (const bay of plan.bays) shutDoors(b, bay);
-
+  for (const s of sides) {
+    wing(b, s < 0);
+    nacelle(b, s);
+  }
+  const skin = plating(b.geometry(), sheet),
+    ink = (side: Side) => pen(b, at, skin, side);
+  joints(ink('top'), ink('under'));
+  livery(ink('top'), ink('port'), ink('starboard'));
+  const marks: On = {
+    z: (x, y) => ((skin('top', (sheet.nose - x) / r, y / r) ?? 0) + sheet.rise) * r,
+  };
+  for (const s of sides) {
+    fin(b, s);
+    const [u, v] = at(858, s * 218, 0);
+    numerals(b, marks, '21', [u, v], 0.42, s, coal);
+    const [p, q] = onWing(0.62, 0.42),
+      disc = at(p, s * q, 0);
+    roundel(b, marks, [disc[0], disc[1]], 0.27, 0.36, coal);
+    roundel(b, marks, [disc[0], disc[1]], 0.001, 0.14, marigold);
+    lights(b, s);
+  }
   cockpit(b, pit);
-
-  // The axe head in paint: a marigold blade across each shoulder, edged in
-  // ember, and a dark glare panel ahead of the windscreen.
-  decals(
-    b,
-    top,
-    [
-      [-0.9, 1.05],
-      [0.15, 1.0],
-      [-1.1, 2.9],
-      [-2.5, 2.9],
-    ],
-    marigold,
-  );
-  decals(
-    b,
-    top,
-    [
-      [-1.14, 1.05],
-      [-0.9, 1.05],
-      [-2.5, 2.9],
-      [-2.8, 2.9],
-    ],
-    ember,
-  );
-  decals(
-    b,
-    top,
-    [
-      [4.62, 0.02],
-      [6.72, 0.02],
-      [6.72, 0.17],
-      [4.62, 0.34],
-    ],
-    coal,
-  );
-  decals(
-    b,
-    top,
-    [
-      [4.62, 0.36],
-      [6.72, 0.19],
-      [6.72, 0.23],
-      [4.62, 0.41],
-    ],
-    marigold,
-  );
-  // The engine bays: bare metal over the hot section, with cooling slots.
-  decals(
-    b,
-    top,
-    [
-      [-5.58, 1.0],
-      [-4.62, 1.0],
-      [-4.62, 2.46],
-      [-5.58, 2.46],
-    ],
-    ash,
-  );
-  for (const x of [-5.36, -5.14, -4.92])
-    decals(
-      b,
-      top,
-      [
-        [x, 1.3],
-        [x + 0.11, 1.3],
-        [x + 0.11, 2.14],
-        [x, 2.14],
-      ],
-      black,
-      { lift: 0.018 },
-    );
-  // Plates: across the hull, along the engines and round the covers.
-  for (const x of [5.2, 4.55])
-    seam(b, top, [
-      [x, -0.58],
-      [x, 0.58],
-    ]);
-  for (const x of [-0.35, -2.9, -4.6]) {
-    seams(b, top, [
-      [x, 0.5],
-      [x, 2.9],
-    ]);
-    seams(b, belly, [
-      [x, 1.15],
-      [x, 2.9],
-    ]);
-  }
-  seams(b, top, [
-    [0.6, 0.62],
-    [-4.6, 0.62],
-  ]);
-  seams(b, top, [
-    [1.5, 1.2],
-    [0.4, 1.3],
-    [-4.6, 1.3],
-  ]);
-  seams(b, top, [
-    [1.9, 2.0],
-    [-0.35, 2.5],
-    [-4.6, 2.5],
-  ]);
-  for (const s of sides) {
-    hatch(b, top, -3.7, s * 1.9, 0.9, 0.62);
-    hatch(b, top, -1.7, s * 0.86, 0.7, 0.36);
-    hatch(b, top, 4.9, s * 0.36, 0.42, 0.2);
-    hatch(b, belly, 0.9, s * 0.76, 0.6, 0.3);
-    numerals(b, top, '21', [0.75, s * 2.06], 0.44, s, coal);
-    roundel(b, top, [-2.05, s * 1.86], 0.24, 0.34, coal);
-    roundel(b, top, [-2.05, s * 1.86], 0.001, 0.13, marigold);
-  }
-  // Doors over the gear: one under the nose, and one under each engine.
-  seam(b, belly, [
-    [2.7, -0.3],
-    [4, -0.3],
-    [4, 0.3],
-    [2.7, 0.3],
-    [2.7, -0.3],
-  ]);
-  seam(b, belly, [
-    [2.7, 0],
-    [4, 0],
-  ]);
-  seams(b, belly, [
-    [-3.7, 1.42],
-    [-2.3, 1.42],
-    [-2.3, 2.06],
-    [-3.7, 2.06],
-    [-3.7, 1.42],
-  ]);
-  // A sensor window under the nose, and the aerials.
-  block(b, 5.9, 0, -0.38, 0.62, 0.3, 0.2, navy, { n: 12, round: 2.6 });
-  lamp(b, [6.12, 0, -0.42], 0.22, 0.2, 0.14, 0x1f6f9c, 0.35);
-  wing(
-    b,
-    [
-      { le: [-0.9, 0, 1.36], te: [-1.5, 0, 1.36], t: 0.05 },
-      { le: [-1.24, 0, 1.78], te: [-1.56, 0, 1.78], t: 0.03 },
-    ],
-    coal,
-    { up: [0, 1, 0], m: 4, tip: 0.02 },
-  );
-  // Louvres over the reactor, along the spine.
-  for (let i = 0; i < 5; i++) {
-    const x = -2.1 - i * 0.42;
-    block(b, x, 0, corinariSkin.z(x, 0, 1) + 0.01, 0.2, 0.54, 0.1, i % 2 ? steel : slate, { n: 8 });
-  }
-  lamp(b, [-0.35, 0, 1.46], 0.2, 0.13, 0.12, ice, 1.3);
-  // The tail between the engines: a faired boom with the fuel port and a white lamp.
-  body(
-    b,
-    [
-      [-6.3, 0.14, 0.16, -0.12],
-      [-5.9, 0.34, 0.32, -0.34],
-      [-5.4, 0.5, 0.42, -0.5],
-    ],
-    (_, up) => (up > 0.5 ? ash : coal),
-    { n: 16, step: 0.2, aft: 0.1 },
-  );
-  lamp(b, [-6.36, 0, 0.02], 0.1, 0.12, 0.12, 0xe7fbff, 1.5);
-
-  for (const s of sides) {
-    const y = s * 1.72;
-    // The intake hangs under the shoulder, which feeds it clean flow. Its
-    // trunk runs back into the skin of the engine.
-    const trunk = body(
-      b,
-      [
-        [-1.5, 0.66, -0.1, -0.94],
-        [0, 0.6, -0.06, -0.96],
-        [1.5, 0.54, -0.05, -0.92],
-      ],
-      (_, up) => (up < 0.34 ? coal : bone),
-      { y, n: 32, crown: 4.4, step: 0.4 },
-    );
-    duct(b, trunk.rings.at(-1)!, { lead: ([, , z]) => 0.62 * ((z + 0.95) / 0.9), depth: 1.5, lip: marigold });
-    // A splitter keeps the slow air of the fuselage out of the duct.
-    block(b, 1.5, s * 1.13, -0.46, 1.1, 0.05, 0.84, steel, { n: 8 });
-    nozzle(b, [-5.56, y, 0], 0.9, -6.475, { collar: marigold, petal: slate });
-    // The after bulkhead shows a ring of ribs round each engine.
-    if (fine)
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6;
-        block(b, -5.63, y + 0.9 * Math.cos(a), 0.9 * Math.sin(a), 0.1, 0.1, 0.1, steel, { n: 8 });
-      }
-
-    // Canard: a short blade beside the cockpit.
-    wing(
-      b,
-      [
-        { le: [5.35, s * 0.5, 0.06], te: [4, s * 0.58, 0.06], t: 0.13 },
-        { le: [4.5, s * 1.5, 0.16], te: [3.86, s * 1.5, 0.16], t: 0.08 },
-        { le: [4.1, s * 1.98, 0.21], te: [3.74, s * 1.98, 0.21], t: 0.05 },
-      ],
-      (span, chord) => (span > 0.8 ? marigold : chord < 0.08 ? coal : chord > 0.74 ? ash : bone),
-      { up: [0, 0, 1], m: 9, cut: 0.2, tip: 0.05 },
-    );
-
-    // Wing: swept forward from deep in the shoulder out to the gun pod.
-    const at = (out: number, le: number, te: number, z: number, t: number): Rib => ({
-      le: [le, s * out, z],
-      te: [te, s * out, z],
-      t,
-    });
-    const ribs = [
-      at(2.3, 0.5, -4.9, 0.02, 0.42),
-      at(2.9, 0.82, -3.75, 0.05, 0.36),
-      at(3.4, 1.36, -2.55, 0.08, 0.3),
-      at(4, 2.2, -1.5, 0.1, 0.24),
-    ];
-    wing(b, ribs, (_, chord, upper) => (chord < 0.06 ? coal : !upper ? coal : chord > 0.76 ? ash : bone), {
-      up: [0, 0, 1],
-      m: 14,
-      cut: 0.16,
-      tip: 0,
-    });
-    const chordAt = (out: number) => {
-      let i = 1;
-      while (i < ribs.length - 1 && Math.abs(ribs[i].le[1]) < out) i++;
-      const [a, c] = [ribs[i - 1], ribs[i]],
-        u = (out - Math.abs(a.le[1])) / (Math.abs(c.le[1]) - Math.abs(a.le[1]));
-      const mix = (p: number, q: number) => p + (q - p) * u;
-      return { le: mix(a.le[0], c.le[0]), te: mix(a.te[0], c.te[0]), z: mix(a.le[2], c.le[2]), t: mix(a.t, c.t) };
-    };
-    const camber = {
-      z: (x: number, out: number) => {
-        const { le, te, z, t } = chordAt(Math.abs(out));
-        return z + t * foil(Math.min(1, Math.max(0, (le - x) / (le - te))));
-      },
-    };
-    // The blade runs on over the wing, and the flap has a joint of its own.
-    const spot = (out: number, c: number): [number, number] => {
-      const { le, te } = chordAt(out);
-      return [le + (te - le) * c, s * out];
-    };
-    seam(b, camber, [spot(3.0, 0.76), spot(3.25, 0.76), spot(3.5, 0.76)]);
-    seam(b, camber, [spot(3.28, 0.06), spot(3.28, 0.5), spot(3.28, 0.99)]);
-    for (const c of [0.3, 0.37]) seam(b, camber, [spot(3.0, c), spot(3.55, c)], 0.05, c < 0.35 ? marigold : ember);
-
-    // The gun pod, and the blades above and below it: the head of the axe.
-    const py = s * 4;
-    const pod = body(b, podKnots, (x, up) => (x > 2.42 ? coal : x > 2.3 ? marigold : up < 0.3 ? coal : bone), {
-      y: py,
-      n: 28,
-      crown: 2.3,
-      step: 0.24,
-      aft: 0.4,
-      capFore: black,
-    });
-    void pod;
-    const blade = (z0: number, z1: number, tip: number, paint: number) =>
-      wing(
-        b,
-        [
-          { le: [1.5, py, z0], te: [-2.1, py, z0], t: 0.2 },
-          { le: [1.66, py, z0 + (z1 - z0) * 0.5], te: [-1.5, py, z0 + (z1 - z0) * 0.5], t: 0.14 },
-          { le: [1.2 + tip, py, z1], te: [-1.5, py, z1], t: 0.06 },
-        ],
-        (span, chord) => (span > 0.72 ? marigold : chord < 0.07 ? silver : paint),
-        { up: [0, 1, 0], m: 12, cut: 0.14, tip: 0.05 },
-      );
-    blade(0.3, 1.22, 0, bone);
-    blade(-0.2, -1.05, -0.3, coal);
-    for (const dz of [0.13, -0.13])
-      barrel(b, [3.37 - 0.5, py, 0.08 + dz], gunLength + 0.5, 0.088, { band: ember, n: 12 });
-    block(b, 2.9, py, 0.08, 0.6, 0.5, 0.56, coal, { n: 16, round: 3 });
-    block(b, 4.2, py, 0.08, 0.12, 0.26, 0.46, steel, { n: 8 });
-    // One brake holds both muzzles, so a shot leaves on the line of the pod.
-    block(b, 3.26 + gunLength, py, 0.08, 0.2, 0.28, 0.54, ember, { n: 16, round: 3.4 });
-    for (const dz of [0.13, -0.13])
-      spin(
-        b,
-        [3.37 + gunLength, py, 0.08 + dz],
-        [
-          [0.1, -0.03],
-          [0.1, 0.006],
-          [0.1, 0.006],
-          [0.07, 0.006],
-          [0.07, 0.006],
-          [0, 0.002],
-        ],
-        (k) => (k < 3 ? silver : ice),
-        { n: 12, glow: (k) => (k < 3 ? 0 : 1.9) },
-      );
-    lamp(b, [-2.86, py, 0.08], 0.16, 0.16, 0.14, s > 0 ? red : 0x3dff9a, 2);
-    lamp(b, [0.9, s * 4.43, 0.1], 0.9, 0.05, 0.08, ice, 1.3);
-
-    // Canted tail fins with cropped tips, and a rudder joint.
-    wing(
-      b,
-      [
-        { le: [-1.9, s * 1.96, 0.6], te: [-5.3, s * 1.96, 0.6], t: 0.3 },
-        { le: [-3.1, s * 2.36, 1.7], te: [-5.6, s * 2.36, 1.7], t: 0.2 },
-        { le: [-4.05, s * 2.72, 2.72], te: [-5.86, s * 2.72, 2.72], t: 0.1 },
-      ],
-      (span, chord) =>
-        span > 0.86
-          ? marigold
-          : span > 0.8
-            ? ember
-            : chord < 0.07
-              ? coal
-              : chord > 0.68 && chord < 0.72
-                ? coal
-                : chord > 0.72
-                  ? ash
-                  : bone,
-      { m: 16, cut: 0.14, tip: 0.05 },
-    );
-    lamp(b, [-5.5, s * 2.76, 2.76], 0.34, 0.07, 0.07, ice, 1.5);
-
-    // Turning jets stand where their flares are drawn.
-    jet(b, [-2.5, y, corinariSkin.z(-2.5, y, 1)], 'z', 1);
-    jet(b, [-2.16, y, corinariSkin.z(-2.16, y, -1)], 'z', -1);
-    jet(b, [-1.55, s * 2.98, 0.16], 'y', s, 0.09);
-    jet(b, [3.54, s * 0.8, -0.16], 'x', 1, 0.09);
-    block(b, 3.3, s * 0.78, -0.16, 0.44, 0.2, 0.2, coal, { n: 8 });
-    // Formation strips.
-    const strip: [Vec3, number][] = [
-      [[4.1, s * 0.69, 0.1], 0.6],
-      [[-3.9, s * 2.9, 0.05], 0.8],
-    ];
-    for (const [p, l] of strip) lamp(b, p, l, 0.05, 0.08, ice, 1.1);
-  }
+  for (const gun of plan.guns) cannon(b, gun);
+  if (!openBays) for (const bay of plan.bays) shutDoors(b, bay);
   return b.geometry();
 }

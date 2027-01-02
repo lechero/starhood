@@ -4,8 +4,10 @@ import { metresPerUnit, surface } from './profile';
 
 // Nose to tail, excluding exhaust. The fleet inspector and the carrier
 // use the same lengths, even with the wings folded and the gear down.
-export const lengthM = { eagle: 17, corinari: 21, takaran: 23, petrel: 42 };
-const meshLength = { eagle: 14.4, corinari: 14.315, takaran: 14.475, petrel: 12.03 };
+// The Corinari is short and broad. Her wings do not fold, and at 8 m long she
+// is 14 m across, which the launch tubes still take.
+export const lengthM = { eagle: 17, corinari: 8, takaran: 23, petrel: 42 };
+const meshLength = { eagle: 14.4, corinari: 10.1608, takaran: 14.475, petrel: 12.03 };
 export const petrelMetres = lengthM.petrel / meshLength.petrel;
 export const deckScale = (type: Wing | 'petrel') => lengthM[type] / meshLength[type] / metresPerUnit;
 
@@ -37,7 +39,7 @@ export const apronSpots = locks.flatMap((lock, lane) =>
   (['fore', 'aft'] as const).map((row) => ({ lane, row, x: apronRows[row], y: lock.y, door: lock })),
 );
 export type ApronSpot = (typeof apronSpots)[number];
-// A folded Eagle fits twelve to a row. The longer, fixed-wing interceptors
+// A folded Eagle fits twelve to a row. The interceptors, which do not fold,
 // still need the wider ten-place spacing. All four rows share one pitch.
 export const bay = { aft: 40.8, fore: 80, inner: 6.5, outer: 16.3 };
 export const standRows = [9.35, 13.8];

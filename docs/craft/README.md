@@ -20,7 +20,7 @@ Ryk Brown owns these names and designs. Link to his drawings. Never copy one int
 | --- | --- | --- |
 | Falcon | [An isometric development drawing](https://frontierssaga.com/wp-content/uploads/2014/01/Development-Drawing-FalconIsometric-01-15-14.jpg) and [an action shot](https://frontierssaga.com/wp-content/uploads/2014/01/Falcon-Action-Shot-1-29-14.jpg), and [a size reference with people](https://frontierssaga.com/wp-content/uploads/2015/09/Ships-Size-Reference.jpg). 23 m long: see [her own page](falcon.md) | The author. The length is our measurement |
 | Eagle | [The development drawing of the EDF fighter](https://frontierssaga.com/wp-content/uploads/2014/01/Development-Drawing-for-EDF-Fighter.jpg). Its title block says “EDF FIGHTER (EAGLE)”. See [eagle.md](eagle.md). A lifting body, with retracting wings, intakes, and fans for vertical flight | The author. The lifting body is a reader’s word |
-| Corinari | [A development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). Her wings do not fold. [Our hull](others.md) is not measured from it | The author |
+| Corinari | [A development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). Her wings do not fold. Our hull is measured from it: see [corinari.md](corinari.md). It has no scale, so her 8 m are ours | The author |
 | Takaran | No drawing found. Her wings do not fold | The author |
 | Super Eagle | No drawing found. She takes the floor space of an Eagle. A jump drive would cost her the fans and room for weapons, and nobody says she has one | [The author](https://frontierssaga.com/community/frontiers-saga-ship-designs/jump-drive-equipped-super-eagle/) |
 | Super Falcon | No drawing found. She takes the floor space of a Falcon. [Our design](falcon.md) | [The author](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) |
@@ -42,4 +42,4 @@ Where no drawing exists the design is ours, and her page and her notes say so. N
 6. Set `ready: true`. Then draw her outline with `node --import tsx scripts/silhouettes.ts <id>`, and take her small picture as `docs/SHIP-FINISH.md` says.
 7. Write down what is drawn and what is ours in `docs/craft/<family>.md`.
 
-Aurora’s tubes, lifts and bays are built round the Eagle, the Corinari and the Takaran. Their engines, guns, landing shoes and folded width stand where the catapult expects them: see `airframes.ts`. Ids of mounts and bays are in saves, so they never change.
+Aurora’s tubes, lifts and bays are built round the Eagle, the Corinari and the Takaran. Their landing shoes and folded width stand where the catapult expects them, and `jets` in `eagles.ts` says where the engines of each blow: see `airframes.ts`. Ids of mounts and bays are in saves, so they never change.

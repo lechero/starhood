@@ -19,7 +19,7 @@ Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at 
 | Airframe | Model length | Flight hardware |
 | --- | ---: | --- |
 | Eagle | 17 m | Folding wingtips and carrier catapult |
-| Corinari | 21 m | Forward-swept fixed wings, paired gun pods and carrier catapult |
+| Corinari | 8 m | Short and broad, with fixed wings and an engine through each. Measured on the author’s drawing ([sources](craft/corinari.md)). Carrier catapult |
 | Takaran | 23 m | Fixed delta, twin drives and carrier catapult |
 | Falcon | 23 m | Measured on the author’s drawings ([sources](craft/falcon.md)). Her own tunnel at Karuzara |
 | Jung fighter | 14 m | Hostile type, shown for recognition. It cannot be fitted |
@@ -34,7 +34,7 @@ Choose **Weapons** on any armed ship in the fleet list. The FTL scout, Aurora EV
 
 | Model | Demonstration |
 | --- | --- |
-| Eagle and Corinari | Paired railguns and strike pods |
+| Eagle and Corinari | Paired railguns, and a cannon in each wing root of the Corinari |
 | Takaran | Paired plasma cannons |
 | Falcon and Super Falcon | The ball turret under the nose. The Super Falcon adds a cannon in each wing root |
 | Vigil and Wayfarer | Forward point defense and two escort batteries |
@@ -50,6 +50,6 @@ The inspector demonstrates one selected battery per hull. Its timing, colors, we
 
 - Ryk Brown describes [the former mining operation](https://frontierssaga.com/community/general-discussion/asteroid-shipyards-and-the-oap/) and the protection a thick rock shell offers a shipyard. The model retains a hollow interior with a continuous entrance, inner wall and distinct lower crust.
 - In [Brown’s account of the Explorer refits](https://frontierssaga.com/community/frontiers-saga-tech-talk/question-jump-drives-the-eapd-and-antimatter-power/), Karuzara synchronized more than thirty jump systems before crews salvaged them. This model depicts the earlier mobile configuration. Starhood uses 32 generator and bank assemblies, each with eight emitter heads. Their positions, test controls and visible field are artistic choices.
-- [Brown’s fighter comparison](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) distinguishes the Eagle’s retracting wings, the rigid Corinari and Takaran airframes and the larger Falcon. The lengths, paint, contours, weapons and cockpit details here are Starhood designs.
+- [Brown’s fighter comparison](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) distinguishes the Eagle’s retracting wings, the rigid Corinari and Takaran airframes and the larger Falcon. The lengths, paint, weapons and cockpit details here are Starhood designs, and so are the contours of the Takaran.
 - Reader discussions on the author’s site informed the [approximate 60 km span](https://frontierssaga.com/community/the-frontiers-saga-episodes/episode-12-spoiler-thread-discussion/paged/4/), [separate Falcon hangar and Earth placement](https://frontierssaga.com/community/the-frontiers-saga-episodes/episode-12-spoiler-thread-discussion/paged/5/) and [four Explorer-sized berths](https://frontierssaga.com/community/the-frontiers-saga-episodes/what-is-in-the-darvano-system/paged/7/). Treat these as reader reports. The layout, number of parked fighters and demonstration flight path are interpretations.
 - **Vigil** (720 m) and **Wayfarer** (630 m) are original Starhood frigates. The picket carries a sensor sail and patrol bays. The tender carries propellant flasks, transfer cranes and service bays. Their names, roles, sizes and orbits are invented for the Earth fleet.
