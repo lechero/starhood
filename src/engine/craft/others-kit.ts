@@ -20,7 +20,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /**
  * One body inside a blended skin. Each knot is a station x, then the half
  * beam, the height above the waterline and the depth below it. A lobe off the
- * centreline stands on both sides. It ends where its knots end.
+ * centreline stands on both sides, and a fifth figure moves it in or out along
+ * the way. It ends where its knots end.
  */
 export type Lobe = { y?: number; crown?: number; belly?: number; knots: number[][] };
 /** The level of a skin at a place: above the waterline for 1, below it for -1. */
@@ -45,8 +46,8 @@ export function blended(lobes: Lobe[], waterline = 0, tight = 3.4): Skin {
   const at = (x: number) =>
     lobes.flatMap(({ y = 0, crown = 2.2, belly = crown, knots }, i) => {
       if (x < ends[i][0] - 1e-9 || x > ends[i][1] + 1e-9) return [];
-      const [, half, top, bottom] = ease(knots, x);
-      return [{ y, half, top, bottom, crown, belly }];
+      const [, half, top, bottom, out = y] = ease(knots, x);
+      return [{ y: out, half, top, bottom, crown, belly }];
     });
   const half = (x: number) => Math.max(...at(x).map((l) => l.y + l.half));
   const z: Level = (x, y, face) => {
@@ -102,13 +103,19 @@ export function blended(lobes: Lobe[], waterline = 0, tight = 3.4): Skin {
   return { from, to, marks, half, z, ring };
 }
 
+/** The same skin moved across, for a marking on a hull that stands off the centreline. */
+export const moved =
+  ({ z }: Skin, aside: number): Level =>
+  (x, y, face) =>
+    z(x, y - aside, face);
+
 /** The paint of a skin at a place. `up` is true above the waterline. */
 export type Livery = (x: number, y: number, up: boolean) => number;
 export function lay(
   b: HullBuilder,
   skin: Skin,
   paint: Livery,
-  o: { n?: number; step?: number; at?: number[]; aft?: number; fore?: number } = {},
+  o: { n?: number; step?: number; at?: number[]; aft?: number; fore?: number; y?: number } = {},
 ) {
   const n = count(o.n ?? 96, 24);
   // A change of paint at a station gets a ring of its own, so its edge is straight.
@@ -117,9 +124,10 @@ export function lay(
     marks.map((x) => [x]),
     (o.step ?? 0.3) / level(),
   );
-  const rings = xs.map((x) => skin.ring(x, n));
+  const aside = o.y ?? 0;
+  const rings = xs.map((x) => skin.ring(x, n).map(([u, y, z]): Vec3 => [u, y + aside, z]));
   b.shell(rings, (j, i) => {
-    const y = (rings[j][i][1] + rings[j][(i + 1) % n][1]) / 2;
+    const y = (rings[j][i][1] + rings[j][(i + 1) % n][1]) / 2 - aside;
     return paint((xs[j] + xs[j + 1]) / 2, y, i >= n / 4 && i < (3 * n) / 4);
   });
   if (o.aft !== undefined) bulkhead(b, rings[0], o.aft);
