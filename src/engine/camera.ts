@@ -65,6 +65,8 @@ export class OrbitInput {
    * met is not reported, so no view can zoom differently from place to place.
    */
   onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean) => void;
+  /** Another outward gesture at the far limit: what lies farther out belongs to another view. */
+  onFarZoom?: () => void;
   private readonly abort = new AbortController();
 
   constructor(
@@ -192,6 +194,7 @@ export class OrbitInput {
     // Only another inward gesture at the close limit can enter the local map.
     // Flying to a focus, a resize or an automatic dolly must never trigger it.
     if (deltaLog < 0 && this.distance <= this.minDistance * 1.02) this.onCloseZoom?.();
+    else if (deltaLog > 0 && this.distance >= this.maxDistance / 1.02) this.onFarZoom?.();
     this.targetLog += deltaLog * speed;
     this.zoomGeneration++;
     this.wake();

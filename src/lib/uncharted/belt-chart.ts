@@ -4,7 +4,7 @@ import { farReaches } from '../flight/far-reaches';
 import { clustersAt, covered, type ClusterState } from './belt-scout';
 import { AU_KM } from '../astro/constants';
 import { placeAu } from './legs';
-import { roll, type Game } from './types';
+import { roll, type FarTownId, type Game } from './types';
 
 // The belt as the Belt view draws it. Tens of thousands of rocks, every one on
 // an orbit of its own, spread the way the real ones are: thick between 2.1 and
@@ -196,10 +196,17 @@ export function clusterMarks(game: Game, reach: ReachId, jd: number): ClusterMar
 }
 /** How close the picture of the belt is: beside the buoys, along one way round, all of it, or out past Neptune. */
 export type BeltLevel = 'reach' | 'arm' | 'belt' | 'far';
+/** The ports past the belt, each with the world whose light it shares: out there a moon and its planet are one dot. */
+export const farPorts: Record<FarTownId, string> = { callisto: 'jupiter', titan: 'saturn', titania: 'uranus', triton: 'neptune', pluto: 'pluto' };
+export const isFarPort = (id: string | undefined): id is FarTownId => !!id && Object.hasOwn(farPorts, id);
+/** The part of the whole that a place belongs to. A world of the belt belongs to none of them. */
+export type Part = Arm | 'port';
+export const partOf = (id: string | undefined): Part | undefined => (isFarPort(id) ? 'port' : beltReach(id)?.arm);
 /** What is picked, as far as the picture minds: which part of the whole it belongs to, and how far from the Sun it is, in AU. */
-export interface Spot { arm?: Arm; au: number }
+export interface Spot { arm?: Part; au: number }
 /** The levels there are for what is picked. A comet has no buoys worth coming down to, and past Neptune the belt is a small ring by the Sun. */
-export function levelsFor(arm: Arm | undefined, far: boolean): BeltLevel[] {
+export function levelsFor(arm: Part | undefined, far: boolean): BeltLevel[] {
+  if (arm === 'port') return ['belt', ...(far ? ['far' as const] : [])];
   if (arm === 'kuiper') return ['reach', 'arm', 'far'];
   if (arm === 'comet') return ['arm', far ? 'far' : 'belt'];
   return [...(arm ? ['reach' as const] : []), 'arm', 'belt', ...(far ? ['far' as const] : [])];
@@ -230,7 +237,7 @@ export const isBeltPlace = (id: string | undefined): id is string => !!id && (be
 /** The worlds from Saturn on, which only show when the picture goes that far. */
 export const farWorlds = ['saturn', 'uranus', 'neptune', 'pluto', 'haumea', 'makemake', 'eris', 'sedna', 'halley'] as const;
 /** What is only worth a name out there. */
-export const isFarPlace = (id: string) => (farWorlds as readonly string[]).includes(id) || farReaches.some((r) => r.id === id) || id.startsWith('post/');
+export const isFarPlace = (id: string) => (farWorlds as readonly string[]).includes(id) || (isFarPort(id) && id !== 'callisto') || farReaches.some((r) => r.id === id) || id.startsWith('post/');
 /** Where a listening post keeps, in AU: out where it is quiet, in the part of the sky it listens to. */
 export const postSpots: Record<SkyPart, [number, number, number]> = { hunter: [2.2, 25.6, -3], archer: [0, -25.8, 2], dragon: [0, 2, 24], swordfish: [-2, 0, -24] };
 export { beltReach };

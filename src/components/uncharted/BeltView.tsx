@@ -9,14 +9,16 @@ import { beltReach, beltReaches, inRing } from '~/lib/flight/belt-reaches';
 import { cometOf } from '~/lib/flight/comets';
 import { farReaches } from '~/lib/flight/far-reaches';
 import { spotName, stopAt } from '~/lib/uncharted/anchorages';
-import { clusterMarks, farWorlds, isBeltPlace, levelsFor, reachSpan, seenKm, standAt, surveyed, type BeltLevel } from '~/lib/uncharted/belt-chart';
+import { clusterMarks, farPorts, farWorlds, isBeltPlace, isFarPort, levelsFor, partOf, reachSpan, seenKm, standAt, surveyed, type BeltLevel } from '~/lib/uncharted/belt-chart';
 import { beltPlan } from '~/lib/uncharted/belt-plan';
 import { clustersAt, covered, looking } from '~/lib/uncharted/belt-scout';
 import { cometLog, parts, skyParts } from '~/lib/uncharted/comet-watch';
 import { cometMarks, farRound, farShown } from '~/lib/uncharted/far-ground';
 import { hunted } from '~/lib/uncharted/hunt';
 import { placeAu } from '~/lib/uncharted/legs';
-import { dateOf, townOn, USUAL_JD } from '~/lib/uncharted/towns';
+import { farStops } from '~/lib/uncharted/star-cards';
+import { dateOf, townOn, towns, USUAL_JD } from '~/lib/uncharted/towns';
+import type { FarTownId } from '~/lib/uncharted/types';
 import { BeltDial, beltRound } from './BeltDial';
 import { CometCard } from './Comets';
 import { Icon } from './icons';
@@ -29,7 +31,7 @@ const levels: { key: BeltLevel; name: RailStop['name']; title: string }[] = [
   { key: 'reach', name: 'Reach', title: 'The rocks beside the buoys' },
   { key: 'arm', name: 'Arm', title: 'One way round from Ceres' },
   { key: 'belt', name: 'Belt', title: 'The whole belt' },
-  { key: 'far', name: 'Far', title: 'Out past Neptune, and what falls from there' },
+  { key: 'far', name: 'Far', title: 'The far ports, the Kuiper belt and the comets' },
 ];
 
 /** The long belt in the main view: where the known stretches are, what was found, and where she can go and still get away. */
@@ -61,11 +63,11 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
   const show = (next: BeltLevel) => { setWant((now) => ({ level: next, asked: now.asked + 1 })); };
   const far = createMemo(() => farShown(game()));
   const comets = createMemo(() => cometMarks(game(), props.deck.status().state.elapsed));
-  const open = createMemo(() => levelsFor(reach()?.arm, far()));
+  const open = createMemo(() => levelsFor(partOf(pick()), far()));
   /** The level to look at a place from, when one comes to it from another. */
   const levelFor = (id: string, now: BeltLevel): BeltLevel => {
-    const at = beltReach(id), has = levelsFor(at?.arm, far());
-    return has.includes(now) ? now : at?.arm === 'kuiper' ? 'far' : 'arm';
+    const part = partOf(id), has = levelsFor(part, far());
+    return has.includes(now) ? now : part === 'kuiper' ? 'far' : part === 'port' ? 'belt' : 'arm';
   };
   const choose = (id: string) => {
     if (id === pick() && beltReach(id)) return show(level() === open()[0] ? open()[1] : open()[0]);
@@ -73,8 +75,8 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
     // A comet is worth seeing from close by, and a place of the ring is not in the picture from out there.
     const at = beltReach(id);
     if (at?.arm === 'comet') show('arm');
-    else if (want().level === 'far' && (!at || inRing(at))) show('belt');
-    props.ui.showBelt(id, want().level === 'reach' && open().includes('reach') && levelsFor(beltReach(id)?.arm, far()).includes('reach'));
+    else if (want().level === 'far' && !isFarPort(id) && (!at || inRing(at))) show('belt');
+    props.ui.showBelt(id, want().level === 'reach' && open().includes('reach') && levelsFor(partOf(id), far()).includes('reach'));
   };
   const stepBy = (n: number) => {
     const round = [...beltRound, ...farRound(game())], at = round.indexOf(pick());
@@ -90,7 +92,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
     return p && { to: placeAu(p.to, p.there), on: p.on && placeAu(p.on.to, p.there + p.on.days), safe: !p.hold };
   });
   /** Where the place that is picked belongs, and how far from the Sun it is. */
-  const spot = () => ({ arm: reach()?.arm, au: reach()?.arm === 'comet' ? Math.hypot(...placeAu(reach()!.id, jd())) : 0 });
+  const spot = () => ({ arm: partOf(pick()), au: reach()?.arm === 'comet' ? Math.hypot(...placeAu(reach()!.id, jd())) : 0 });
   const wide = (id: string | undefined) => beltReach(id)?.arm === 'kuiper';
   /** The course she is on, thinned out. */
   const path = createMemo((): V3[] | undefined => {
@@ -101,6 +103,8 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
   });
   // A world has no buoys to come down to, and what lies past Neptune is not in the picture of the belt.
   createEffect(() => { const id = pick(), now = want().level; return levelFor(id, now) === now ? undefined : levelFor(id, now); }, (to) => { if (to) show(to); });
+  // A port out there is looked at from out there.
+  createEffect(() => isFarPort(pick()) && far(), (port) => { if (port) show('far'); });
   // She has come in: down to the buoys.
   createEffect(() => props.ui.beltClose() && !!reach(), (close) => { if (close && open().includes('reach')) show('reach'); });
   createEffect(() => [pick(), want(), cover(), clusters(), route(), path(), drift(), tools(), comets()] as const, () => { props.deck.wake(); });
@@ -117,7 +121,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
     // Pip stands under the panel, and taller while he speaks.
     panel.style.setProperty('--under', Math.max(84, (pip?.height ? all.bottom - pip.top : 0) + 10, low + 10) + 'px');
     // The names of the stops stand beside the rail.
-    const right = rail?.height ? all.right - rail.left + (narrow ? 0 : 52) : 0;
+    const right = rail?.height ? all.right - rail.left + (narrow ? 0 : 68) : 0;
     return (clear = narrow
       ? { top: 64, right, bottom: box.height ? Math.max(0, all.bottom - box.top) : 0, left: 0 }
       : { top: 62, right, bottom: all.height < 560 ? 0 : Math.max(Math.min(low, 110), strip?.height ? all.bottom - strip.top : 0), left: Math.max(0, box.right - all.left) });
@@ -142,6 +146,11 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
       }, marks, () => props.deck.wake(), () => {
         // Closer than the buoys there is only herself.
         if (pick() === lies()) leave();
+      }, () => {
+        // Farther out than this is the chart’s, which goes on to the stars.
+        const km = view!.reachKm()[1] * 1.15;
+        leave();
+        props.deck.lookOut(km);
       });
       let told = 0, high = false;
       const frame: InteriorFrame = (renderer, dt, reduced) => {
@@ -165,7 +174,14 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
       const stage = view, seen = (key: BeltLevel) => seenKm(standAt(key, clusters(), spot()));
       const alongCourse = () => show(far() && (wide(props.deck.status().course?.target) || wide(pick())) ? 'far' : open().includes('belt') ? 'belt' : 'arm');
       const camera: VisitCamera = {
-        stops: () => levels.filter(({ key }) => open().includes(key)).map(({ key, name, title }) => ({ name, title, km: seen(key), press: () => show(key) })),
+        stops: () => [
+          ...levels.filter(({ key }) => open().includes(key)).map(({ key, name, title }) => ({ name, title, km: seen(key), press: () => show(key) })),
+          // And on past it, where the chart takes over.
+          ...farStops(game(), true).map(({ name, title, au }) => ({ name, title, km: au * AU_KM, press: () => {
+            leave();
+            props.deck.lookOut(au * AU_KM);
+          } })),
+        ],
         km, above, leave,
         reach: () => stage.reachKm(),
         seek: (to) => { stage.seek(to); },
@@ -234,7 +250,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
           if (id && id !== pick()) choose(id);
         }}>
         <div class="uc-bv-marks" data-plain={!tools().names.on}>
-          <For each={worlds}>{(id) =>
+          <For each={worlds.filter((id) => id !== 'jupiter' || !far())}>{(id) =>
             <Show when={isBeltPlace(id)} fallback={<span class="uc-bv-mark" data-kind="far" data-rank="9" data-long={id.length} ref={(el) => { marks.set(id, el); }}><b>{spotName(id)}</b></span>}>
               <button class="uc-bv-mark" data-kind="world" data-rank={id === 'ceres' ? 2 : 6} data-long={id.length} data-picked={pick() === id} ref={(el) => { marks.set(id, el); }} onClick={() => choose(id)}><b>{spotName(id)}</b></button>
             </Show>
@@ -249,7 +265,15 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
             );
           }}</For>
           <Show when={far()}>
-            <For each={farWorlds}>{(id) => <span class="uc-bv-mark" data-kind="far" data-rank="8" data-long={id.length} ref={(el) => { marks.set(id, el); }}><b>{id[0].toUpperCase() + id.slice(1)}</b></span>}</For>
+            <For each={Object.keys(farPorts) as FarTownId[]}>{(id) => {
+              const at = spotName(farPorts[id]), name = spotName(id), says = at === name ? name : at + ' · ' + name;
+              return (
+                <button class="uc-bv-mark" data-kind="world" data-rank="2.5" data-long={says.length + 3} data-picked={pick() === id} title={says + ' · ' + towns[id].name} ref={(el) => { marks.set(id, el); }} onClick={() => choose(id)}>
+                  <b><Icon name="harbour" size={13} />{says}</b>
+                </button>
+              );
+            }}</For>
+            <For each={farWorlds.filter((id) => !(Object.values(farPorts) as string[]).includes(id))}>{(id) => <span class="uc-bv-mark" data-kind="far" data-rank="8" data-long={id.length} ref={(el) => { marks.set(id, el); }}><b>{id[0].toUpperCase() + id.slice(1)}</b></span>}</For>
             <For each={farReaches}>{(place) => {
               const state = createMemo(() => ({ found: clustersAt(game(), place.id).filter((c) => c.own).length, fuel: !!stopAt(game(), place.id) }));
               return (
@@ -298,7 +322,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
             <button onClick={() => stepBy(1)} title="The next place ahead · ." aria-label="The next place ahead"><Glyph name="right" size={18} /></button>
           </div>
           <Show when={reach()} fallback={<>
-            <Show when={pick() === 'ceres'} fallback={<p class="sc-note">{townOn(pick())?.name ?? 'Nobody lives here'}. Fuel, stores and a market, at a world that keeps its own time round the Sun.</p>}>
+            <Show when={pick() === 'ceres'} fallback={<p class="sc-note">{isFarPort(pick()) ? townOn(pick())!.line + ' Fuel, stores and a market.' : (townOn(pick())?.name ?? 'Nobody lives here') + '. Fuel, stores and a market, at a world that keeps its own time round the Sun.'}</p>}>
               <p class="sc-note">The long belt goes both ways from here, and the two meet on the far side of the Sun. What lies out there is dark and flat in the plane of the planets. Somebody has to fly to it and look.</p>
               <TwoWays deck={props.deck} ui={props.ui} pick={(id) => { choose(id); show('arm'); }} />
               <p class="sc-where"><b>The belt is known for</b><Cover share={cover().reduce((a, b) => a + b, 0) / 12} /></p>
