@@ -13,7 +13,7 @@ export const eagle: CraftPlan = {
   basis: 'ours',
   sources: [{ title: 'Concept art on the author’s site', url: sources.concept }],
   mesh: 14.4,
-  guns: pair(2.24, 0, 0.03, 1.72),
+  guns: pair(4.38, 0, 0, 0.5),
   weapon: {
     name: 'Twin railguns',
     bolt: 'rail',
