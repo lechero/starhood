@@ -209,7 +209,7 @@ export function CometList(props: Frame & { pick: (id: string) => void }) {
       <Show when={rows().length || hauled()} fallback={<p class="uc-hint">None on the chart today. They come by themselves, every year or so, out of a cloud two thousand times as far off as the Sun.</p>}>
         <ul class="sc-list">
           <Show when={hauled()}>{(c) =>
-            <li style={{ '--ink': '#9fe8ff' }}><button onClick={() => props.pick(c().comet)}><i><Icon name="comet" size={22} /></i><span><b>{spotName(c().comet)}</b><small>Ours, and on its way to {spotName(c().place!)}</small></span><em class="cm-when">{left(c().due - now())}</em></button></li>
+            <li style={{ '--ink': '#a8f2ea' }}><button onClick={() => props.pick(c().comet)}><i><Icon name="comet" size={22} /></i><span><b>{spotName(c().comet)}</b><small>Ours, and on its way to {spotName(c().place!)}</small></span><em class="cm-when">{left(c().due - now())}</em></button></li>
           }</Show>
           <For each={rows()} keyed={(r) => r.comet.id}>{(r) =>
             <li style={{ '--ink': r().comet.color }} data-here={game().inPort && game().world === r().comet.id}>
@@ -261,7 +261,7 @@ export function Depot(props: Frame & { reach: FarId; run: (move: (g: Game) => Di
           <div class="cm-two">
             <For each={['slow', 'fast'] as const}>{(by: Carrier) => {
               const offer = createMemo(() => depotOffer(game(), props.reach, by)), hold = createMemo(() => depotHold(game(), props.reach, by));
-              return <button class="uc-room-row" disabled={!!hold()} title={hold()} onClick={() => props.run((g) => sendDepot(g, props.reach, by))}><span><b>{carriers[by].name}</b><small>{span(offer().days * DAY)}</small></span><em>{cr(offer().cost)}</em></button>;
+              return <button class="uc-room-row" disabled={!!hold()} title={hold()} onClick={() => { const to = props.reach; props.run((g) => sendDepot(g, to, by)); }}><span><b>{carriers[by].name}</b><small>{span(offer().days * DAY)}</small></span><em>{cr(offer().cost)}</em></button>;
             }}</For>
           </div>
           <Show when={depotHold(game(), props.reach, 'slow')}>{(why) => <p class="uc-hint">{why()}</p>}</Show>

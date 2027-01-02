@@ -3,7 +3,7 @@ import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } fro
 import { leftIn, rockUnder, siteOf } from './claims';
 import { freePods, goodsNames, listPrice, ownPods, plantGoods, storePrice, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
-import { shareOf, sizeWords } from './rocks';
+import { deepShare, sizeWords } from './rocks';
 import { goodsIn, hasRoom, kitPods, type Kit } from './rooms';
 import { keelKit } from './slip';
 import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
@@ -237,7 +237,7 @@ export function balance(deed: Deed, at: number) {
   return { light, lightWant: sum((k) => -k.power), people, hands: sum((k) => -k.people), cold };
 }
 /** Pods a day a deep drill follows down at its size. */
-const digs = (bay: Bay, ore: GoodsId, at: number) => DRILL_RATE * shareOf(ore) * SIZES[levelOf(bay, at)];
+const digs = (site: string, bay: Bay, ore: GoodsId, at: number) => DRILL_RATE * deepShare(site, ore) * SIZES[levelOf(bay, at)];
 const share = (have: number, want: number) => (want > 0 ? Math.min(1, have / want) : 1);
 
 /** One whole day of a base, up to the moment it ends. */
@@ -273,7 +273,7 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
   for (const bay of open) {
     const k = kindOf(bay, noon);
     if (bay.id === 'drill' && ore) {
-      const rate = digs(bay, ore, noon), dug = Math.min(rate * pace, Math.max(0, most - (g.store[ore] ?? 0)));
+      const rate = digs(deed.site, bay, ore, noon), dug = Math.min(rate * pace, Math.max(0, most - (g.store[ore] ?? 0)));
       g = { ...g, store: put(g.store, ore, dug) };
       ran.set(bay, dug / rate);
     } else if (k.from && k.to) {
@@ -315,7 +315,7 @@ export function flows(game: Game, deed: Deed) {
   for (const bay of working(deed, at)) {
     const k = kindOf(bay, at);
     for (const goods of goodsIn(k.uses ?? {})) add(goods, 'out', k.uses![goods]!);
-    if (bay.id === 'drill' && ore) add(ore, 'in', digs(bay, ore, at) * pace);
+    if (bay.id === 'drill' && ore) add(ore, 'in', digs(deed.site, bay, ore, at) * pace);
     if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); for (const goods of goodsIn(k.also ?? {})) add(goods, 'out', k.also![goods]! * pace); }
   }
   return (Object.keys(out) as GoodsId[]).map((goods) => ({ goods, in: near0(out[goods]!.in), out: near0(out[goods]!.out), store: Math.floor(inStore(deed.gallery, goods)) }));

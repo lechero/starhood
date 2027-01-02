@@ -804,7 +804,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       input.dispose();
       resize.disconnect();
       seed([]);
-      for (const id of [...fallers.keys()]) drop(id);
+      for (const id of Array.from(fallers.keys())) drop(id);
       scene.traverse((o) => {
         if (o instanceof Sprite) return o.material.dispose();
         if (o instanceof Mesh || o instanceof Points || o instanceof LineLoop) {

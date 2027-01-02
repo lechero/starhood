@@ -1,5 +1,5 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers,comets]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `bases`: what a base adds once it has plants,
@@ -8,12 +8,16 @@
 // enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
 // captain who puts every credit back into the company, the day each rank comes
 // and the day each stage of the Ring is closed. `refits`: the captain with the
-// ships, who has them refitted once there are no papers for more. Every step goes through the rule functions the
+// ships, who has them refitted once there are no papers for more. `comets`: a
+// concern that stops a comet, puts a base on it and sends one ship there, against
+// the same one that does not. Every step goes through the rule functions the
 // pages call.
 import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
 import { alerts, buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
+import { cometLog, gangHold, routesFor, sendGang, settleComets, stopComet } from '../src/lib/uncharted/comet-watch';
+import { cometOf } from '../src/lib/uncharted/comet-path';
 import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
@@ -196,6 +200,39 @@ function refit(game: Game, id: string): Game {
     return gain > 0 ? [{ slot, days: offer.price / gain }] : [];
   }).sort((a, b) => a.days - b.days)[0];
   return best && best.days < 365 ? ok(orderRefit(game, id, best.slot)) : game;
+}
+if (!only || only.includes('comets')) {
+  console.log('\nA concern with 400,000 cr that stops a comet, lays a base in it and gives it one Mule, against the same one that does not. The middle of ' + Math.min(SEEDS, 5) + ' saves.');
+  const live = (game: Game, days: number) => { const at = game.at + days * DAY; return settleComets(settleCompany({ ...game, at }), game.at); };
+  for (const id of ['comet-1', 'comet-3', 'comet-4', 'comet-5'] as const) for (const engine of ['steam', 'torch'] as const) {
+    const rows = Array.from({ length: Math.min(SEEDS, 5) }, (_, i) => {
+      const { game } = begin(i + 1, 'iron-nickel', 20_000, 10_000);
+      let now = mule({ ...game, epoch: 2_461_400.5, company: { ...game.company!, account: 400_000 } }, 0);
+      while (gangHold(now, id)) { if (now.at > 3_000 * DAY) return; now = { ...now, at: now.at + 10 * DAY }; }
+      let plain = now;
+      const sent = now.at, before = total(now);
+      now = ok(sendGang(now, id));
+      let still = 0, paid = Infinity, spent = 0;
+      const part: number[] = [];
+      for (let d = 10; d <= 3_000; d += 10) {
+        now = live(now, 10); plain = live(plain, 10);
+        const { chase, stopped } = cometLog(now);
+        if (chase?.step === 'met') { if (chase.owner) return; const [route] = routesFor(now).slice(-1); now = ok(stopComet(now, { engine, route, place: 'ceres' })); }
+        if (!still && stopped) {
+          const deed = now.deeds.at(-1)!;
+          still = d; spent = before - total(now) + GROUND;
+          now = { ...now, company: { ...now.company!, account: now.company!.account - GROUND }, deeds: now.deeds.map((x) => (x === deed ? { ...x, outpost: { ready: now.at, pods: 0, at: now.at, works: ['drill'], seen: 99 }, base: { rooms: [{ id: 'shaft', since: 0, ready: 1 }], cut: 1 } } : x)) };
+          for (const bay of ['reactor', 'habitat', 'drill'] as BayId[]) now = ok(orderBay(now, deed.site, bay));
+          now = ok(startLine(now, 'ship/new0', [{ at: 'occator', loads: ['needs'] }, { at: deed.site, loads: ['makes'] }, { at: 'highport', loads: ['needs'] }]));
+        }
+        if (still && d % 365 < 10) part.push(total(now) - total(plain));
+        if (total(now) < total(plain)) paid = Infinity; else if (paid === Infinity) paid = d;
+      }
+      return { still, paid, spent, year: part, left: now.deeds.at(-1)!.taken, sent };
+    }).filter((r) => r !== undefined);
+    if (!rows.length) { console.log('  ' + cometOf(id)!.name + ', ' + engine + ': nobody got it'); continue; }
+    console.log('  ' + (cometOf(id)!.name + ', ' + engine).padEnd(26) + 'still after ' + mid(rows.map((r) => r.still)) + ' days for ' + mid(rows.map((r) => r.spent)).toLocaleString('en') + ' cr, paid back on day ' + mid(rows.map((r) => r.paid)) + ', after 3,000 days ' + mid(rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + ' cr ahead (' + Math.min(...rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + ' to ' + Math.max(...rows.map((r) => r.year.at(-1)!)).toLocaleString('en') + '), ' + mid(rows.map((r) => r.left)) + ' pods dug');
+  }
 }
 for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
   // The other two put nothing into the ground.

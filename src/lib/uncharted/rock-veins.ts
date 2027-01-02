@@ -18,7 +18,7 @@ export const signs: Record<SignKind, { name: string; seen: string; maybe: string
   water: { name: 'Water', seen: 'The neutron counter reads hydrogen in the ground.', maybe: 'Hydrated ore, ice or salts', nothing: 'Frost in the dust, a hand deep' },
   metal: { name: 'Metal', seen: 'The radar comes back bright from here.', maybe: 'Iron-nickel, or something better', nothing: 'One loose boulder of metal' },
   heavy: { name: 'Heavy ground', seen: 'A scout sinks a little every time she passes over.', maybe: 'Platinum group, pallasite or iron-nickel', nothing: 'Packed gravel, and no ore in it' },
-  layers: { name: 'Layers', seen: 'The infrared shows bands, the way lava leaves them.', maybe: 'Basalt or carbon tar', nothing: 'Glass from an old impact' },
+  layers: { name: 'Layers', seen: 'The infrared shows bands, the way lava and tar leave them.', maybe: 'Basalt, or tar of either kind', nothing: 'Glass from an old impact' },
 };
 export const strengths = ['', 'Faint', 'Fair', 'Strong'] as const;
 /** What an ore looks like from above: most of the time the first, now and then the second. */

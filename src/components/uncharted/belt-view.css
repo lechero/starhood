@@ -28,7 +28,7 @@ button.uc-bv-mark:hover b {background:#24272ee6}
 .uc-bv-mark[data-kind=dark] b {border-style:dashed;color:color-mix(in srgb,var(--ink) 76%,#84878d)}
 .uc-bv-mark[data-picked] b {background:#3e2e15;color:#ffd694;border:1px solid #f5bc57}
 .uc-bv-mark[data-picked]::after {content:'';position:absolute;left:-13px;top:-13px;width:22px;height:22px;border:2px solid #f5bc57;border-radius:50%;pointer-events:none}
-.uc-bv-mark[data-kind=comet] {--ink:#9fe8ff}
+.uc-bv-mark[data-kind=comet] {--ink:#a8f2ea}
 .uc-bv-mark[data-kind=comet][data-ours] {--ink:#ffd694}
 .uc-bv-mark[data-kind=ship] {--ink:#7ff5d2}
 .uc-bv-mark[data-kind=ship][data-off] b {display:none}

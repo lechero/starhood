@@ -140,6 +140,8 @@ export interface Rock {
   solid: boolean;
   /** Two lumps that met slowly and stuck. Past Neptune many are like that. */
   pair?: boolean;
+  /** How much of a comet is left where it was stopped, from 0 to 1. */
+  kept?: number;
   /** What a core finds, or nothing worth the trip. */
   site?: Site;
 }
@@ -175,6 +177,8 @@ export const isRemote = (near: string | undefined) => { const arm = beltReach(ne
 export const sizeWords = (metres: number) => (metres < LARGE ? metres + ' m' : (metres < 10 * LARGE ? (metres / LARGE).toFixed(1) : Math.round(metres / LARGE)) + ' km');
 /** How much of an ore a rock holds, next to what it would hold of iron. */
 export const shareOf = (ore: GoodsId | undefined) => (ore && shares[ore]) ?? 1;
+/** What deep ground gives for every pod of iron: a comet that was boiled down to half gives half. */
+export const deepShare = (site: string, ore: GoodsId | undefined) => shareOf(ore) * (rockOf(site)?.kept ?? 1);
 
 function drawn<T>(list: [T, number][], r: number): T {
   let sum = 0;
@@ -241,7 +245,7 @@ function stopped(id: string, region: Region, key: string, n: number, r: (what: s
   const { spin, solid, pair, ore, grade } = was, name = beltReach(comet)!.name;
   // What was boiled off to stop it is gone from its size and from what it holds.
   const metres = Math.round((was.metres * Math.cbrt(1 - lost)) / 100) * 100;
-  return { id, region: region.id, n, name, cls: 'K', metres, spin, solid, ...(pair && { pair }), site: claim(id, region, name, metres, spin, ore, grade, r, SOFT * (1 - lost)) };
+  return { id, region: region.id, n, name, cls: 'K', metres, spin, solid, ...(pair && { pair }), ...(lost && { kept: 1 - lost }), site: claim(id, region, name, metres, spin, ore, grade, r, SOFT * (1 - lost)) };
 }
 /** The claim a rock makes once it is filed. The bigger the rock, the better its odds. */
 function claim(id: string, region: Region, name: string, metres: number, spin: number, ore: GoodsId, given: Grade | undefined, r: (what: string) => number, left = 1): Site {

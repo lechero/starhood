@@ -26,7 +26,7 @@
 .bd [data-kind] {width:15%;z-index:1}
 .bd [data-kind=far] i {width:13px;height:13px;border-radius:3px;rotate:45deg;font-size:0}
 .bd [data-kind=far][data-found] i {background:#dcd8ce}
-.bd [data-kind=comet] i {width:10px;height:10px;border-color:#9fe8ff;background:#d8f6ff;box-shadow:0 0 7px #7fd8ff}
+.bd [data-kind=comet] i {width:10px;height:10px;border-color:#a8f2ea;background:#d9fbf7;box-shadow:0 0 7px #8fe9e0}
 .bd [data-kind=comet][data-ours] i {border-color:#ffe0a3;background:#f5bc57}
 /* She herself: a green ring round the place. */
 .bd [data-here]::before {content:"";position:absolute;width:33px;height:33px;border-radius:50%;border:2px solid #8bf0c9}

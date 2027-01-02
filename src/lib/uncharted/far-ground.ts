@@ -73,6 +73,7 @@ export function loadCrates(game: Game): Did {
 /** A comet as the picture needs it: where it is, or how far it has come to the place where it is to lie. */
 export interface CometMark { id: CometId; name: string; towards?: string; share?: number; ours: boolean }
 export function cometMarks(game: Game, now = game.at): CometMark[] {
+  if (!cometsOpen(game)) return [];
   const chase = cometLog(game).chase, rows = cometRows(game).map(({ comet, ours }): CometMark => ({ id: comet.id, name: comet.name, ours: ours || chase?.comet === comet.id }));
   if (chase?.step !== 'haul' || rows.some((r) => r.id === chase.comet)) return rows;
   return [{ id: chase.comet, name: cometOf(chase.comet)!.name, towards: chase.place, share: Math.max(0, Math.min(1, (now - chase.since) / (chase.due - chase.since))), ours: true }, ...rows];
@@ -80,7 +81,7 @@ export function cometMarks(game: Game, now = game.at): CometMark[] {
 /** The same for the chart of the system, which draws them with their tails. */
 export function chartComets(game: Game): ChartComet[] {
   const jd = dateOf(game) ?? USUAL_JD;
-  return (cometsOpen(game) ? cometMarks(game) : []).filter((c) => !c.towards).map(({ id, name }) => {
+  return cometMarks(game).filter((c) => !c.towards).map(({ id, name }) => {
     const { color, fresh } = cometOf(id)!, now = placeAu(id, jd), then = placeAu(id, jd + 1);
     return { id, name, color, fresh, position: now.map((v) => v * AU_KM) as [number, number, number], going: now.map((v, i) => (then[i] - v) * AU_KM) as [number, number, number] };
   });
@@ -88,4 +89,4 @@ export function chartComets(game: Game): ChartComet[] {
 /** Whether the picture of the belt goes out past Neptune at all: when there is something for her out there. */
 export const farShown = (game: Game) => farOpen(game) || cometLog(game).posts.length > 0;
 /** The far places one steps through after the ring: the reaches of the Kuiper belt, and every comet on the chart. */
-export const farRound = (game: Game): string[] => [...(farShown(game) ? farReaches.map((r) => r.id) : []), ...(cometsOpen(game) ? cometMarks(game).map((c) => c.id) : [])];
+export const farRound = (game: Game): string[] => [...(farShown(game) ? farReaches.map((r) => r.id) : []), ...cometMarks(game).map((c) => c.id)];

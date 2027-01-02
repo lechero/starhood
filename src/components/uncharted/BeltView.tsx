@@ -163,6 +163,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
         return more;
       };
       const stage = view, seen = (key: BeltLevel) => seenKm(standAt(key, clusters(), spot()));
+      const alongCourse = () => show(far() && (wide(props.deck.status().course?.target) || wide(pick())) ? 'far' : open().includes('belt') ? 'belt' : 'arm');
       const camera: VisitCamera = {
         stops: () => levels.filter(({ key }) => open().includes(key)).map(({ key, name, title }) => ({ name, title, km: seen(key), press: () => show(key) })),
         km, above, leave,
@@ -175,7 +176,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
         },
         drifting: drift,
         drift: (on) => { setDrift(on); },
-        get course() { return path() || route() ? () => show(far() && (wide(props.deck.status().course?.target) || wide(pick())) ? 'far' : open().includes('belt') ? 'belt' : 'arm') : undefined; },
+        get course() { return path() || route() ? alongCourse : undefined; },
       };
       props.deck.visit(frame, camera);
       setStage(view);

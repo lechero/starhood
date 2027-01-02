@@ -33,7 +33,6 @@ export const kernel = (game: Pick<Game, 'seed'>, comet: CometId) => nucleus({ ke
 
 /** `heard`: by our posts only. `seen`: by everybody. `hidden`: nobody knows of it, or it is gone again. */
 export type CometState = 'hidden' | 'heard' | 'seen';
-const postsOn = (game: Pick<Game, 'comets'>, part: SkyPart, at: number) => cometLog(game).posts.filter((p) => p.part === part && p.from <= at).length;
 /** The moment our posts pick a comet up: as soon as it is close enough for those that stand there by then. */
 export function pickedUp(game: Pick<Game, 'comets' | 'epoch' | 'at'>, comet: Comet): number {
   const own = cometLog(game).posts.filter((p) => p.part === comet.part).map((p) => p.from).sort((a, b) => a - b);
@@ -45,7 +44,7 @@ export function cometState(game: Pick<Game, 'comets' | 'epoch' | 'at'>, comet: C
   return jd < from && pickedUp(game, comet) <= at ? 'heard' : 'hidden';
 }
 /** One that was stopped is no longer where its orbit says. */
-export const mooredComet = (game: Pick<Game, 'deeds'>, comet: CometId) => game.deeds.find((d) => /^rock\/moor-/.test(d.site) && rockOf(d.site)?.name === cometOf(comet)?.name);
+export const mooredComet = (game: Pick<Game, 'deeds'>, comet: CometId) => game.deeds.find((d) => d.site.startsWith('rock/moor-') && rockOf(d.site)?.name === cometOf(comet)?.name);
 /** Stopped, or being stopped. */
 const taken = (game: Game, comet: CometId) => !!mooredComet(game, comet) || (cometLog(game).chase?.step === 'haul' && cometLog(game).chase!.comet === comet);
 

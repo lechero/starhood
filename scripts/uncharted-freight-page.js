@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-// Eight pieces of freight, each on a pallet, in the light, the ink and the three
+// Eleven pieces of freight, each on a pallet, in the light, the ink and the three
 // tones of the painted ones. `uncharted-freight.ts` opens this page and keeps
 // what it draws. A new good is one more entry in `pieces`.
 const navy = '#26374f', steel = '#aeb6c4', white = '#eceae6', gold = '#ffc21f', orange = '#f07a1c', blue = '#3f7fdc';
@@ -208,6 +208,66 @@ export const pieces = {
       for (const s of [-1, 1]) p.box(0.06, 0.3, 0.1, gold, [x + s * 0.09, 0.62, 0.88], [0.5, 0, s * 0.3]);
     }
     p.tube(0.025, 0.42, steel, [0.3, 1.92, -0.2]); p.ball(0.075, '#ff5a3c', [0.3, 2.15, -0.2], { glow: true });
+    return p.g;
+  },
+  nitrogen() {
+    const p = piece(); p.pallet();
+    // Blocks of frozen air in a cold crate with its lid up, and the frost that has crept over the edge.
+    p.box(2.0, 0.84, 1.42, white, [0, 0.8, 0], undefined, { r: 0.09 });
+    p.box(1.72, 0.1, 1.14, navy, [0, 1.19, 0], undefined, { r: 0.04 });
+    for (const y of [0.58, 1.0]) p.box(2.06, 0.1, 1.48, '#3a4b68', [0, y, 0], undefined, { r: 0.04 });
+    const ice = ['#f4fbff', '#dcefff', '#c9e3fb'];
+    [[-0.56, 0.24, 0.62, 0.08], [0.02, 0.3, 0.7, -0.12], [0.58, 0.22, 0.58, 0.1], [-0.3, -0.26, 0.78, -0.06], [0.36, -0.28, 0.9, 0.14]].forEach(([x, z, h, a], i) => {
+      p.box(0.5, h, 0.46, ice[i % 3], [x, 1.18 + h / 2, z], [0, a, 0], { r: 0.05, lit: 0.1 });
+      p.box(0.52, 0.07, 0.48, '#ffffff', [x, 1.17 + h, z], [0, a, 0], { r: 0.03, lit: 0.2 });
+      const face = new T.Group(); face.position.set(x, 1.18, z); face.rotation.y = a; p.g.add(face);
+      p.add(pressed([[0, 0], [0.07, 0], [0.17, h * 0.55], [0.1, h * 0.55]], 0.004), '#ffffff', [-0.17, h * 0.3, 0.233], undefined, { to: face, flat: true, glow: true });
+    });
+    // Frost over the rim.
+    for (const [x, r] of [[-0.82, 0.13], [-0.5, 0.17], [-0.12, 0.13], [0.24, 0.18], [0.62, 0.14], [0.86, 0.11]]) p.ball(r, '#ffffff', [x, 1.2, 0.66], { lit: 0.2 });
+    for (const x of [-0.72, 0.72]) { p.box(0.16, 0.4, 0.07, gold, [x, 0.72, 0.74]); p.box(0.24, 0.1, 0.1, navy, [x, 0.84, 0.77]); }
+    // How cold it is, on a dial.
+    p.tube(0.22, 0.07, navy, [0, 0.76, 0.74], [Math.PI / 2, 0, 0]); p.tube(0.16, 0.08, '#8be9ff', [0, 0.76, 0.75], [Math.PI / 2, 0, 0], { glow: true }); p.box(0.03, 0.15, 0.02, navy, [0.04, 0.72, 0.8], [0, 0, 0.9], { flat: true, r: 0 });
+    return p.g;
+  },
+  tholin() {
+    const p = piece(); p.pallet();
+    // Two drums of red tar, and an open tray of it, broken out in lumps.
+    const red = '#8f2f22', deep = '#6b2019', bright = '#c4543a';
+    for (const [x, z] of [[-0.56, -0.34], [0.56, -0.34]]) {
+      p.tube(0.5, 1.3, steel, [x, 1.02, z]);
+      for (const y of [0.42, 0.84, 1.24, 1.66]) p.tube(0.53, 0.08, navy, [x, y, z]);
+      p.tube(0.44, 0.06, x < 0 ? navy : red, [x, 1.7, z]);
+      if (x < 0) { p.tube(0.11, 0.1, gold, [x + 0.18, 1.77, z + 0.12]); p.tube(0.06, 0.08, gold, [x - 0.2, 1.76, z - 0.08]); }
+      p.box(0.44, 0.3, 0.05, bright, [x, 1.04, z + 0.49], undefined, { r: 0.03 });
+      p.box(0.26, 0.06, 0.03, white, [x, 1.04, z + 0.525], undefined, { flat: true, r: 0 });
+    }
+    // Over the rim of the open one, slowly.
+    p.ball(0.34, red, [0.56, 1.66, -0.34]); p.ball(0.15, bright, [0.44, 1.9, -0.26], { flat: true });
+    for (const [x, l] of [[0.34, 0.34], [0.58, 0.52], [0.8, 0.26]]) { p.tube(0.07, l, red, [x, 1.68 - l / 2, 0.16], undefined, { n: 18 }); p.ball(0.085, red, [x, 1.68 - l, 0.16]); }
+    p.box(1.96, 0.34, 0.66, navy, [0, 0.54, 0.44], undefined, { r: 0.05 });
+    p.box(2.04, 0.09, 0.74, gold, [0, 0.7, 0.44], undefined, { r: 0.03 });
+    [[-0.74, 0.25, 0.3], [-0.3, 0.3, 1.1], [0.16, 0.24, 2.0], [0.56, 0.28, 0.7], [0.84, 0.19, 1.6], [-0.06, 0.2, 2.6]].forEach(([x, r, a], i) => p.add(new T.DodecahedronGeometry(r), [red, deep, bright][i % 3], [x, 0.72 + r * 0.45, 0.42 + (i % 2) * 0.08], [a, a * 2, 0]));
+    return p.g;
+  },
+  'comet-ice'() {
+    const p = piece(); p.pallet();
+    // One piece of the first ice there was, dark on the outside and clear within, held in a cradle and never touched.
+    p.tube(0.98, 0.16, navy, [0, 0.45, 0], undefined, { n: 8 });
+    p.tube(0.84, 0.1, gold, [0, 0.57, 0], undefined, { n: 8 });
+    const chunk = new T.IcosahedronGeometry(0.72, 1), at = chunk.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); const k = 1 + 0.16 * Math.sin(v.x * 5.1 + v.y * 3.3) * Math.cos(v.z * 4.7 - v.y * 2.1); v.multiplyScalar(k); at.setXYZ(i, v.x, v.y * 1.12, v.z); }
+    chunk.computeVertexNormals();
+    p.add(chunk, '#9fe9f4', [0, 1.34, 0], [0.2, 0.5, 0.1], { lit: 0.3 });
+    // The crust it came with, still on its back and its foot.
+    for (const [x, y, z, r, a] of [[-0.46, 1.66, -0.2, 0.34, 0.4], [-0.12, 1.98, -0.18, 0.32, 1.3], [0.36, 1.82, -0.3, 0.33, 2.1], [-0.62, 1.2, -0.06, 0.28, 0.9], [0.52, 0.92, -0.06, 0.25, 1.9], [-0.28, 0.82, 0.3, 0.2, 2.7]]) p.add(new T.DodecahedronGeometry(r), '#4a3b3a', [x, y, z], [a, a * 1.7, 0]);
+    for (const [x, y, l, t] of [[0.1, 1.42, 0.5, 0.5], [0.34, 1.2, 0.3, 0.5], [-0.14, 1.2, 0.26, 0.5]]) p.box(0.06, l, 0.02, '#ffffff', [x, y, 0.72 - Math.abs(x) * 0.2], [0, 0, -t], { flat: true, glow: true, r: 0 });
+    // The cradle: three arms with soft fingers, and a lamp on each.
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * 2 * Math.PI + Math.PI / 4, arm = new T.Group(); arm.rotation.y = -a; p.g.add(arm);
+      p.box(0.14, 0.94, 0.16, white, [1.0, 0.96, 0], [0, 0, 0.16], { to: arm }); p.box(0.34, 0.13, 0.15, white, [0.83, 1.42, 0], [0, 0, -0.2], { to: arm });
+      p.ball(0.11, orange, [0.68, 1.42, 0], { to: arm }); p.ball(0.06, '#8dffcf', [1.0, 1.52, 0], { to: arm, glow: true });
+    }
     return p.g;
   },
 };

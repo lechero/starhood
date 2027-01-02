@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { comets, fallDays } from '../flight/comets';
 import { allComets, cometOf, daysFrom, lostBy, shows, stopSpeed, sunAu } from './comet-path';
@@ -7,10 +8,11 @@ import { newGame } from './game';
 import { placeAu } from './legs';
 import { raiseRig, rigHold } from './bases';
 import { bayHold, galleryFor } from './bays';
-import { rockOf } from './rocks';
+import { deepShare, rockOf, rocksIn, shareOf } from './rocks';
 import { stow } from './goods';
 import { RIG } from './rooms';
 import { readGame } from './save';
+import { cometTable, farRows } from './guide';
 import { DAY, mishapIds, type Did, type Game } from './types';
 
 const BEGIN = 2_461_400.5;
@@ -44,6 +46,24 @@ describe('the way a comet falls', () => {
       expect(torch).toBeGreaterThan(0);
       expect(steam).toBeLessThan(0.96);
     }
+  });
+});
+
+describe('what is left of it', () => {
+  test('decides what the deep ground gives', () => {
+    const [whole, torch, steam] = [0, 0.27, 0.64].map((lost) => deepShare(moorId({ seed: 7 }, 'comet-3', 'ceres', lost), 'comet-ice'));
+    expect(whole).toBe(shareOf('comet-ice'));
+    expect(torch / whole).toBeGreaterThan(0.65);
+    expect(steam / torch).toBeLessThan(0.65);
+    const plain = rocksIn(newGame(7, BEGIN), 'kuiper-step-a')[0];
+    expect(deepShare(plain, 'nitrogen')).toBe(shareOf('nitrogen'));
+  });
+});
+
+describe('the guide', () => {
+  test('has the places past Neptune and the comets as the rules have them', () => {
+    const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
+    for (const row of [...farRows(), ...cometTable()]) expect(guide, row).toContain(row);
   });
 });
 
