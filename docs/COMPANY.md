@@ -54,7 +54,7 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 | Abacus | 270 pods | × 1.25 | 18 cr | × 2.8 | × 0.5 | Long loops with many stops. She counts, and never rounds. |
 | Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
 
-A Centipede carries ore, metals, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
+A Centipede carries ore, metals, hard alloy, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
 
 ## Passengers
 
@@ -228,7 +228,7 @@ The eighth chapter stays as it is. Its suggestions no longer end the story: chap
 
 ## See it
 
-Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
+Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
 
 Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
@@ -257,7 +257,7 @@ One plain object in the save, and functions from one game to the next, as everyw
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |
 | What the page tells the 3D view about the company | `src/engine/uncharted/company-look.ts`, filled in `Frame.tsx`. `src/lib/uncharted/company-callers.ts` says which ships are where |
-| The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
+| The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, `plant-works.ts` for the plants of the second step, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
 | Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station. A hull too large for a lane (`LANE_HOLDS`) gets one of the vast places, and one too large for those (`VAST_HOLDS`) fails the test |
 | Tugs, trains of pods and welding torches at a port | `src/engine/uncharted/port-hands.ts` |
 | The three great days | `src/lib/uncharted/company-moments.ts` for what counts as one, `Moments.tsx` for when it is shown, `castOff` in `shots.ts` and the film in `rock-view.ts` for the camera |

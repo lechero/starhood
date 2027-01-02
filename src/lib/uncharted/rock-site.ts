@@ -1,7 +1,7 @@
 import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tugLoad, tugName, weekly } from './outposts';
 
 import { plotsFor } from './base-ground';
-import { baseName, bays, galleryFor, isTown, opened, peopleIn } from './bays';
+import { baseName, bays, galleryFor, isTown, levelOf, opened, peopleIn } from './bays';
 import { siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
 import type { HullId } from './old-hulls';
@@ -39,7 +39,7 @@ export interface SiteLook {
   base?: BaseLook;
 }
 /** The works of one bay: on which place they stand, and whether they wait for their parts, are going up, run or stand still. A bay this file has never heard of is one like any other. */
-export interface BayLook { id: string; plot?: number; state: 'waits' | 'cut' | 'runs' | 'still'; share: number }
+export interface BayLook { id: string; plot?: number; state: 'waits' | 'cut' | 'runs' | 'still'; share: number; /** How often it was enlarged. */ size?: 1 | 2; /** It is being enlarged now. */ grows?: boolean }
 export interface BaseLook {
   name: string;
   bays: BayLook[];
@@ -94,6 +94,7 @@ export function baseLook(deed: Deed, now: number): BaseLook | undefined {
       id: bay.id, plot: places[i],
       state: bay.ready === undefined ? 'waits' : !opened(bay, now) ? 'cut' : bay.rest || bay.ran === 0 ? 'still' : 'runs',
       share: bay.ready === undefined ? 0 : share(now, bay.ready - (bays[bay.id]?.days ?? 5) * DAY, bay.ready),
+      ...(levelOf(bay, now) ? { size: levelOf(bay, now) as 1 | 2 } : {}), ...(bay.more?.ready && bay.more.ready > now ? { grows: true } : {}),
     })),
     people: peopleIn(deed, now), town: isTown(deed, now),
     ...(hull ? { hull } : {}),

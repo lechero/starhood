@@ -48,7 +48,8 @@ describe('the place of a bay', () => {
   it('is its own, and stays where it is when more are cut', () => {
     for (const of of [3, 5, 8])
       for (let first = 0; first < bayIds.length; first++) {
-        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 3) % bayIds.length]);
+        // Eight different ones, as no rock has two slips.
+        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 5) % bayIds.length]);
         let before: (number | undefined)[] = [];
         for (let n = 1; n <= of; n++) {
           const now = plotsFor(cut(ids.slice(0, n)), of);

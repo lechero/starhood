@@ -198,6 +198,8 @@ function refit(game: Game, id: string): Game {
   return best && best.days < 365 ? ok(orderRefit(game, id, best.slot)) : game;
 }
 for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
+  // The other two put nothing into the ground.
+  const builds = bot === 'plants' || bot === 'makers';
   if (!only || only.includes(bot)) {
     console.log('\nA captain who puts everything back into ' + ({ ships: 'ships', refits: 'ships, and refits them when there are no papers for more', plants: 'ships, rocks and plants, and builds the Ring', makers: 'ships, and bases that feed one another' })[bot] + ': the day each rank comes.');
     const plans: Partial<Record<GoodsId, BayId[]>> = bot === 'makers' ? {
@@ -217,7 +219,7 @@ for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
       for (let d = 0; d <= 2_500; d += 10) {
         now = run(now, 10);
         const funds = () => now.company!.account, r = rankOf(now);
-        if (bot !== 'ships') {
+        if (builds) {
           // Electronics come with the captain: nobody near Ceres sells them.
           for (const deed of now.deeds) {
             const bay = plans[siteOf(deed.site)!.ore]?.[deed.gallery?.bays.length ?? 0];
@@ -236,7 +238,7 @@ for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
         if (funds() > MULE * 1.5 && now.oldShips!.length < r.papers) { now = mule(now, d); spend(MULE); }
         for (const s of now.oldShips!) if (canFly(s) && !lineHold(now, s.id)) {
           // Every base gets a ship before the best line gets a second one.
-          const bare = bot !== 'ships' && now.deeds.find((x) => !now.company!.lines.some((l) => l.stops.some((p) => p.at === x.site)));
+          const bare = builds && now.deeds.find((x) => !now.company!.lines.some((l) => l.stops.some((p) => p.at === x.site)));
           const stops: Stop[] | undefined = bare ? [{ at: 'highport', loads: ['needs', 'trade'] }, { at: 'occator', loads: ['needs', 'trade'] }, { at: bare.site, loads: ['ring', 'makes'] }] : suggestLines(now, s.id, 1, bot === 'makers' ? 40 : 24)[0]?.stops;
           if (stops) now = ok(startLine(now, s.id, stops));
         }
@@ -250,7 +252,7 @@ for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
       }
       const at = new Map<string, number>();
       for (const l of now.company!.lines) { const k = l.stops.map((p) => p.at.split('/')[0]).join('–'); at.set(k, (at.get(k) ?? 0) + 1); }
-      console.log('  ' + got.join(', ') + '\n      at the end ' + worth(now).toLocaleString('en') + ' cr, ' + now.oldShips!.length + ' ships: ' + [...at].map(([k, n]) => n + ' ' + k).join(', ') + (bot !== 'ships' ? '; bays ' + now.deeds.map((x) => x.gallery?.bays.filter((b) => b.ready).length ?? 0).join('+') : ''));
+      console.log('  ' + got.join(', ') + '\n      at the end ' + worth(now).toLocaleString('en') + ' cr, ' + now.oldShips!.length + ' ships: ' + [...at].map(([k, n]) => n + ' ' + k).join(', ') + (builds ? '; bays ' + now.deeds.map((x) => x.gallery?.bays.filter((b) => b.ready).length ?? 0).join('+') : ''));
     }
   }
 }

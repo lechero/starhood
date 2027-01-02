@@ -1,22 +1,21 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Uint32BufferAttribute, Vector3,
+  BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Uint32BufferAttribute, Vector3,
 } from 'three';
 import { TAU } from '~/lib/astro/constants';
 import { groundAt, walk, type Plot } from '~/lib/uncharted/base-ground';
 import { PAD, type RockForm, type V3 } from '~/lib/uncharted/rock-form';
 import type { BaseLook, BayLook } from '~/lib/uncharted/rock-site';
-import { Parts, sides, tank, windows, type XYZ } from '../outposts/parts';
+import { Parts, sides, tank, type XYZ } from '../outposts/parts';
 import { beats, liveLamps, type Beat } from './live-lamps';
 import { nameBars } from './name-board';
+import { annex, plants } from './plant-works';
+import { amber, brick, cold, copper, dark, door, floor, hull, kit, lamp, leaf, mint, pale, panes, pipe, post, red, slate, steel, warm, white, yellow, type Kit } from './works-kit';
 
 // What a gallery puts on the ground over it, in metres: the works of every bay,
 // each about the middle of its own floor with the front to -Y and Z up. All that
 // stands still is baked into two draws, one for what is painted and one for what
 // is lit, and baked again only when something opens, stops or grows. The lamps
 // blink, glow and spit in their own shader.
-
-const steel = 0x8d9dae, slate = 0x33424f, hull = 0x5d6f80, dark = 0x141d27, yellow = 0xe0a02c, pale = 0xd5dee6, white = 0xe8eef3, warm = 0xffd39a, lamp = 0xfff0cf, amber = 0xffa53a,
-  cold = 0x9fe8ff, red = 0xff5140, mint = 0x7df0c2, copper = 0xb8683c, brick = 0xa8583c, leaf = [0x4f9a62, 0x79c081, 0x387a4c];
 
 // ── What is baked ──────────────────────────────────────────────────────
 
@@ -68,37 +67,6 @@ export class Yard {
 }
 
 // ── The works ──────────────────────────────────────────────────────────
-
-/** One set of works: what stands, its lamps by the way they burn, and what turns. */
-interface Kit {
-  p: Parts;
-  beacon: Parts;
-  ember: Parts;
-  spark: Parts;
-  sun: Parts;
-  turns?: { parts: Parts; at: XYZ; axis: 'x' | 'y'; speed: number };
-}
-const kit = (): Kit => ({ p: new Parts(), beacon: new Parts(), ember: new Parts(), spark: new Parts(), sun: new Parts() });
-/** Everything stands on a floor with a skirt that goes into the rock. */
-function floor(p: Parts, tone = slate) {
-  p.disc(0, 0, -4.6, 12.6, 9.8, 0x2a333c);
-  p.disc(0, 0, 0.36, 12.1, 0.3, tone);
-  p.ring(0, 0, 0.42, 12.2, 0.16, yellow);
-  for (let i = 0; i < 8; i++) p.radial(0, 0, 0.62, 12.1, (TAU * (i + 0.5)) / 8, 0.5, 0.9, 0.34, lamp, true);
-}
-/** A lamp on a pole. */
-function post(p: Parts, x: number, y: number, h: number, z = 0.4) {
-  p.beam([x, y, z], [x, y, z + h], 0.14, steel);
-  p.box(x, y, z + h + 0.1, 0.9, 0.9, 0.26, slate);
-  p.box(x, y, z + h - 0.1, 0.7, 0.7, 0.16, lamp, 0, true);
-}
-function door(p: Parts, x: number, y: number, w: number, h: number, tone = lamp) {
-  p.box(x, y, 0.5 + h / 2, w + 0.8, 0.5, h + 0.5, slate);
-  p.box(x, y - 0.28, 0.5 + h / 2, w, 0.1, h, tone, 0, true);
-}
-const pipe = (p: Parts, path: XYZ[], r: number, tone: number) => path.slice(1).forEach((b, i) => p.beam(path[i], b, r, tone, false, true));
-/** A wall of lit panes with a few dark ones: somebody is asleep. */
-const panes = [warm, 0xe3a566, 0xffe3bd, 0x3a2a17, 0xf0b87a, warm, 0x4a3a28, 0xd99a5c];
 
 /** Where the mirrors of a sun field stand, and the tower they all look at. */
 export const RECEIVER: XYZ = [0, 7.6, 15.6];
@@ -362,6 +330,7 @@ const shapes: Record<string, (k: Kit) => void> = {
       p.disc(x, y, 2.7, 0.7, 0.5, slate);
     }
   },
+  ...plants,
 };
 /** Works nobody here has a drawing of: a plain house with a door, windows and a mast. */
 function plain({ p, beacon }: Kit) {
@@ -426,7 +395,7 @@ function works(id: string) {
   let found = made.get(id);
   if (!found) {
     const k = kit();
-    (id === '+scaffold' ? scaffold : id === '+stakes' ? stakes : shapes[id] ?? plain)(k);
+    (id === '+scaffold' ? scaffold : id === '+stakes' ? stakes : id.startsWith('+annex') ? (to: Kit) => annex(to, Number(id.at(-1))) : shapes[id] ?? plain)(k);
     found = {
       kit: k,
       parts: [[k.p.build(id), 'steady'], ...(['beacon', 'ember', 'spark', 'sun'] as const).map((beat): [Group, Beat] => [k[beat].build(id + ' ' + beat), beat])],
@@ -437,7 +406,7 @@ function works(id: string) {
   return found;
 }
 /** The works of a bay as they stand in the yard, for a picture or a test. */
-export const worksOf = (id: string) => works(shapes[id] ? id : '+plain');
+export const worksOf = (id: string) => works(shapes[id] || id.startsWith('+') ? id : '+plain');
 /** The kinds of bay that have a drawing of their own here. The slip has its own file. */
 export const drawn = Object.keys(shapes);
 
@@ -547,6 +516,8 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
       }
       const runs = bay.state === 'runs', id = shapes[bay.id] ? bay.id : '+plain', { kit: k, turns } = works(id);
       put(id, { level: runs ? 1 : 0.035 });
+      if (bay.size) put('+annex' + bay.size, { level: runs ? 1 : 0.035 });
+      if (bay.grows) put('+scaffold');
       line(lines, plot, runs);
       if (turns && k.turns) {
         const mesh = new Mesh((turns.children[0] as Mesh).geometry, skin), holder = new Group();
@@ -655,4 +626,4 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
 export type Base = ReturnType<typeof makeBase>;
 /** What goes up, goes up in so many steps. */
 const steps = (share: number) => Math.floor(share * 8) / 8;
-const keyOf = (look: BaseLook) => look.bays.map((b: BayLook) => [b.id, b.plot, b.state, b.state === 'cut' ? steps(b.share) : ''].join()).join(';') + '|' + (look.town ? look.name : '');
+const keyOf = (look: BaseLook) => look.bays.map((b: BayLook) => [b.id, b.plot, b.state, b.state === 'cut' ? steps(b.share) : '', b.size, b.grows].join()).join(';') + '|' + (look.town ? look.name : '');

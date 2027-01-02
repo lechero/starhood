@@ -46,6 +46,23 @@ describe('the works of a base', () => {
     expect(corners(base.root)).toBeLessThan(75_000);
     base.dispose();
   });
+  it('are light enough with a plant of every new kind, each enlarged twice', () => {
+    const { base } = make();
+    base.set(look(['glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'].map((id, plot) => ({ ...bay(id, plot), size: 2 }))));
+    expect(corners(base.root)).toBeLessThan(92_000);
+    base.dispose();
+  });
+  it('show that a bay is larger, and that it is being made so', () => {
+    const { base } = make(), seen = ([{}, { size: 1 }, { size: 2 }, { size: 2, grows: true }] as Partial<BayLook>[]).map((more) => {
+      expect(base.set(look([{ ...bay('glassworks', 3), ...more }]))).toBe(true);
+      return corners(base.root);
+    });
+    expect([...new Set(seen)].sort((a, b) => a - b)).toEqual(seen);
+    base.dispose();
+    const box = new Box3();
+    for (const [part] of worksOf('+annex2').parts) box.expandByObject(part);
+    for (const side of [box.min.x, box.min.y, -box.max.x, -box.max.y]) expect(side).toBeGreaterThan(-13.2);
+  });
   it('are dark when they stand still, and baked again only when something changed', () => {
     const { base } = make();
     expect(base.set(look([bay('smelter', 3)]))).toBe(true);
