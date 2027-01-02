@@ -2,7 +2,7 @@ import * as T from 'three';
 import { farDetails, farFreight } from './uncharted-far-pieces.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-// Nine pieces of freight, each on a pallet, in the light, the ink and the three
+// Eight pieces of freight, each on a pallet, in the light, the ink and the three
 // tones of the painted ones. `uncharted-freight.ts` opens this page and keeps
 // what it draws. A new good is one more entry in `pieces`, or in
 // `uncharted-far-pieces.js` for what comes from beyond the belt.
@@ -33,30 +33,6 @@ const pressed = (points, deep) => { const s = new T.Shape(points.map(([x, y]) =>
 export const streak = (p, w, h, lean, at, turn, color = '#ffffff') => p.add(pressed([[0, 0], [w, 0], [w + lean, h], [lean, h]], 0.004), color, at, turn, { flat: true, glow: true });
 
 export const pieces = {
-  helium3() {
-    // A round flask in a cage: cold inside, and a great deal of wall for very little gas.
-    const p = piece(); p.pallet();
-    const violet = '#c48bff', middle = 1.3;
-    p.ball(0.78, white, [0, middle, 0]);
-    for (const [turn, r] of [[[Math.PI / 2, 0, 0], 0.795], [[0, 0, 0], 0.795]]) p.add(new T.TorusGeometry(r, 0.045, 10, 56), steel, [0, middle, 0], turn);
-    // The window in its belly, lit by what is in it.
-    p.tube(0.34, 0.16, navy, [0, middle, 0.72], [Math.PI / 2, 0, 0]);
-    p.tube(0.25, 0.04, violet, [0, middle, 0.82], [Math.PI / 2, 0, 0], { lit: 0.7 });
-    streak(p, 0.07, 0.26, 0.14, [-0.13, middle - 0.13, 0.845], [0, 0, 0], '#f4e6ff');
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI; p.rivet([Math.cos(a) * 0.295, middle + Math.sin(a) * 0.295, 0.81], 'z', gold, 0.028); }
-    for (const x of [-0.98, 0.98]) for (const z of [-0.68, 0.68]) {
-      p.box(0.14, 1.92, 0.14, navy, [x, 1.32, z]);
-      p.box(0.2, 0.18, 0.2, gold, [x, 2.3, z]);
-      p.box(0.2, 0.2, 0.2, orange, [x, 0.48, z]);
-    }
-    for (const z of [-0.68, 0.68]) p.box(1.96, 0.12, 0.12, navy, [0, 2.24, z]);
-    for (const x of [-0.98, 0.98]) { p.box(0.12, 0.12, 1.36, navy, [x, 2.24, 0]); p.tube(0.07, 0.34, steel, [x * 0.86, middle, 0], [0, 0, Math.PI / 2]); }
-    // The neck with its two valves.
-    p.tube(0.2, 0.3, steel, [0, 2.16, 0]);
-    p.tube(0.3, 0.08, violet, [0, 2.34, 0], undefined, { lit: 0.5 });
-    p.add(new T.TorusGeometry(0.17, 0.035, 8, 28), orange, [0, 2.5, 0], [Math.PI / 2, 0, 0]); p.tube(0.035, 0.16, steel, [0, 2.44, 0]);
-    return p.g;
-  },
   glass() {
     const p = piece(); p.pallet();
     // Three panes in a rack, the nearest lower, so that one looks through to the next.

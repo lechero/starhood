@@ -1,3 +1,4 @@
+import { gangAsks } from './comet-watch';
 import { baseName, lacking } from './bays';
 import { alerts, buyVi, charterHold, CHARTER, rankOf, register, startLine, transfer, VI, viForSale } from './company';
 import { suggestLines } from './company-plans';
@@ -31,6 +32,8 @@ export function companyStep(game: Game): CompanyStep | undefined {
   if (!c) return told && !charterHold(game) && game.purse >= CHARTER + KEEP
     ? { page: 'company', move: 'register', label: 'Enter a company', text: 'The registrar is a door away, Captain. For ' + cr(CHARTER) + ' we become a company, with an account of our own. All it needs is a name.' }
     : undefined;
+  const gang = gangAsks(game);
+  if (gang) return { page: 'company', about: game.comets!.chase!.comet, label: 'Answer them', text: gang };
   // The tugs and the lines pay the company now. What the ship and her rocks need is drawn from it, and a rich company can spare more.
   const thin = Math.min(4_000, Math.max(AWAY, c.account / 10));
   if (game.call && game.purse - game.owed < thin && c.account >= AWAY)

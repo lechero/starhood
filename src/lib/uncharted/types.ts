@@ -1,3 +1,4 @@
+import type { CometId, SkyPart } from '../flight/comets';
 import type { Company, Gallery, RingBook, StarBook } from './company-types';
 import type { Reservation } from './convoys';
 import type { Trial } from './labs';
@@ -271,9 +272,41 @@ export interface BeltLog {
   /** Charts she sold: who bought, when, and for how much. */
   sold: Record<string, { to: OwnerId | 'register'; day: number; cr: number }>;
   /** Fuel tenders that go out to a reach, and the moment each is there. */
-  tenders: Record<string, { owner: OwnerId; from: number }>;
+  tenders: Record<string, { owner: OwnerId; from: number; ours?: boolean; crates?: number }>;
   /** The place in the belt she cast off from, while she is under way. */
   from?: string;
+}
+/** What the company does about comets: who listens, and who is out after one. */
+export interface CometLog {
+  /** Listening posts, and the moment each is in its place. */
+  posts: { part: SkyPart; from: number }[];
+  chase?: Chase;
+  /** How many were stopped, and how many of the crews came home with less. */
+  stopped: number;
+}
+export const engineWays = ['steam', 'torch'] as const;
+export const routeWays = ['straight', 'sun'] as const;
+export const mishapIds = ['crack', 'spin', 'offer', 'pay', 'jet'] as const;
+export type MishapId = (typeof mishapIds)[number];
+/** A gang that is out after a comet. */
+export interface Chase {
+  comet: CometId;
+  /** `out`: on its way there. `met`: it stands on the ice and asks what now. `haul`: the comet is being stopped. */
+  step: 'out' | 'met' | 'haul';
+  since: number;
+  /** When this step ends. For `met` it is how long the gang waits for an answer. */
+  due: number;
+  /** Somebody else was there first. */
+  owner?: OwnerId;
+  engine?: (typeof engineWays)[number];
+  route?: (typeof routeWays)[number];
+  place?: string;
+  /** The part of it that is boiled away by the end. */
+  lost?: number;
+  /** When each thing that goes wrong does so, and how long the gang waits for a word. */
+  ahead?: { id: MishapId; at: number }[];
+  ask?: { id: MishapId; until: number };
+  spent: number;
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
@@ -693,6 +726,7 @@ export interface Game {
   /** What her own crew has found round the worlds of the belt. */
   prospects?: Prospects;
   belt?: BeltLog;
+  comets?: CometLog;
   /** The engine room: what is worn, what is in hand and what has been built. Left out: nobody has wanted anything of it yet. */
   engineering?: Engineering;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */

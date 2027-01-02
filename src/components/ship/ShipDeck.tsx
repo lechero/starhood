@@ -469,6 +469,11 @@ export function ShipDeck(props: {
     const state = played();
     return state === undefined ? undefined : profile().game?.lanes?.(state);
   });
+  // What falls through the system, for the same chart.
+  const chartComets = createMemo(() => {
+    const state = played();
+    return state === undefined ? undefined : profile().game?.comets?.(state);
+  });
   const ringStage = createMemo(() => {
     const state = played();
     return state === undefined ? undefined : profile().game?.ring?.(state);
@@ -3879,12 +3884,12 @@ export function ShipDeck(props: {
         interior: interiorFrame,
         fits: scene.industry.locker.fits,
         // The belt's fields and her craft working them, for the solar chart.
-        prospects: practice ? undefined : prospectPicture(
+        prospects: practice ? undefined : { ...prospectPicture(
           current.industry,
           current.voyage.epoch,
           current.voyage.elapsed,
           current.voyage.position,
-        ),
+        ), comets: chartComets() },
         security: !practice,
         flags: chartFlags(),
         figures: profile().figures,

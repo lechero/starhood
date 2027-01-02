@@ -7,6 +7,7 @@ import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
+import { cometHold, cometDue, settleComets } from './comet-watch';
 import { companyDue, settleCompany } from './company-clock';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { doseAt } from './deep-space';
@@ -174,12 +175,16 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
  */
 export function farHold(game: Game, ask: CourseAsk): string | undefined {
   if (townOn(ask.to) || ask.to === ask.from) return;
-  const stop = stopAt(game, ask.to);
-  const name = worldName(ask.to);
   const days = ask.seconds / DAY;
+  // What counts is what lies there when she comes in: a tender may be on its way, and a comet on its way out.
+  const then = { ...game, at: game.at + (ask.wait ?? 0) + ask.seconds };
+  const gone = cometHold(game, ask.to, (dateOf(then) ?? USUAL_JD));
+  if (gone) return gone;
+  const stop = stopAt(then, ask.to);
+  const name = worldName(ask.to);
   const limit = storesReach(game);
   // Out on the long belt the way on is as good as the way back, and nobody sells stores.
-  if (darkAt(game, ask.to)) return refugeHold(game, { to: ask.to, days, wait: (ask.wait ?? 0) / DAY, fuelKg: ask.fuelKg }, massOf(game), limit);
+  if (darkAt(then, ask.to)) return refugeHold(game, { to: ask.to, days, wait: (ask.wait ?? 0) / DAY, fuelKg: ask.fuelKg }, massOf(game), limit);
   // From a place with no fuel she may always go to one that has it. They fill a ship for what is in her purse.
   if (stop && darkAt(game, ask.from)) return;
   if (!stop && days * 2 > limit)
@@ -380,6 +385,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     tugDue(game, facts.elapsed) ||
     companyDue(game, facts.elapsed) ||
+    cometDue(game, facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station) ||
     facts.leaves !== game.leaves;
@@ -422,6 +428,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleLook(settleDrones(settleErrands(settleDigs(next))));
   // The company first: it reckons its own bunkers, ship by ship and day by day.
   next = settleCompany(next);
+  next = settleComets(next, game.at);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);

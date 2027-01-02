@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import {
-  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, assay, assayed, assayFee, buyClaim, claimBudget,
+  ASSAY_HOURS, LISTING_DAYS, MAX_DEEDS, deedsNear, assay, assayed, assayFee, buyClaim, claimBudget,
   knownRange, listing, look, priceOf, sellBackHold, sellBackValue, siteOf, type Site,
 } from '~/lib/uncharted/claims';
 import { whereOf, type HandedBack } from '~/lib/uncharted/deed-paper';
@@ -157,7 +157,7 @@ export function ClaimsOffice(props: OfficeProps) {
         }</Show>
       </Show>
       <Show when={view() === 'deeds'}>
-        <Show when={game().deeds.length}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
+        <Show when={deedsNear(game())}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
         <Show when={game().deeds.length > 1}>
           <label class="uc-deed-select">Site
             <select value={selected()?.site} onChange={event => choose(event.currentTarget.value)}>

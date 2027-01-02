@@ -82,7 +82,7 @@ import { BeltBoard } from './BeltBoard';
 import { BasesPage } from './BasesPage';
 import { offerRead, PowersPage } from './PowersPage';
 import { CompanyPage } from './CompanyPage';
-import { openAt } from './company-open';
+import { isFalling, openAbout, openAt, openStep } from './company-open';
 import { callersAt, callsAt } from '~/lib/uncharted/company-callers';
 import { allCallers, rivalCallers } from '~/lib/uncharted/rival-callers';
 import { stationNamed } from '~/lib/uncharted/visitors';
@@ -344,7 +344,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
-        if (ask.company) return openAt(ui(), ask.company.page, ask.company.about);
+        if (ask.company) return openStep(ui(), game(), ask.company);
         // The drones are sent from the desk, and heard there.
         if (ask.move === 'sound') return void ui().setProspect(ask.pick);
         if (!ask.move && dronesOut(g)?.rock === ask.pick && listen()) return;
@@ -410,7 +410,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
     // On her own account the next job comes first. The wishes in the log wait for a day with nothing else to do.
     const own = (g.story?.chapter ?? 0) >= 8, company = companyStep(g);
-    if (company) return { label: boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openAt(ui(), company.page, company.about) };
+    if (company) return { label: company.label === 'Answer them' ? company.label : boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openStep(ui(), game(), company) };
     const offer = own && offerTip(g, offerRead());
     if (offer) return { label: boardFaces[offer.page].name, title: offer.label, hint: offer.text, run: () => openAt(ui(), offer.page, offer.about) };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
@@ -1029,6 +1029,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       // A ship of ours on her line: her page is the one about the lines.
       if (id.startsWith('line/rival/')) return openAt(ui(), 'powers', id.split('/').slice(1, 3).join('/'));
       if (id.startsWith('line/')) return openAt(ui(), 'lines', id.slice('line/'.length));
+      // A comet lies in no region. The Belt view shows it, and what can be done about it.
+      if (isFalling(game(), id)) return openAbout(ui(), game(), id);
       ui().setBoard('belt');
       flush();
       ui().setAim(id.replace(/^region\//, ''));

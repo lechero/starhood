@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { PLOT, plots, plotsFor, terraced, groundAt, type Plot } from './base-ground';
 import { bayIds } from './company-types';
 import { galleryFor } from './bays';
-import { PAD, rockForm, roomScale, type V3 } from './rock-form';
+import { PAD, rockForm, roomScale, VAST, type V3 } from './rock-form';
+import { cometIds } from '../flight/comets';
+import { farClusterIds } from './far-clusters';
 import { regionIds, rockOf, rocksIn } from './rocks';
 
-const rocks = [3, 7].flatMap((seed) => regionIds.slice(0, 4).flatMap((region) => rocksIn({ seed }, region))).map((id) => rockOf(id)!).filter((rock) => rock.solid);
+const rocks = [3, 7].flatMap((seed) => [...regionIds.slice(0, 4), ...farClusterIds, ...cometIds].flatMap((region) => rocksIn({ seed }, region))).map((id) => rockOf(id)!).filter((rock) => rock.solid);
 const apart = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const over = (p: V3, plot: Plot) => p.reduce((sum, v, i) => sum + (v - plot.at[i]) * plot.up[i], 0);
 
@@ -33,10 +35,11 @@ describe('the ground of a base', () => {
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4, side: V3 = [plot.up[1] * plot.front[2] - plot.up[2] * plot.front[1], plot.up[2] * plot.front[0] - plot.up[0] * plot.front[2], plot.up[0] * plot.front[1] - plot.up[1] * plot.front[0]];
           const p = plot.at.map((v, k) => v + 0.7 * plot.r * (Math.cos(a) * side[k] + Math.sin(a) * plot.front[k])) as V3;
-          expect(Math.abs(over(groundAt(ground, p), plot)), name + ' ' + i).toBeLessThan(1.5);
+          expect(Math.abs(over(groundAt(ground, p), plot)), name + ' ' + i).toBeLessThan(rock.metres < VAST ? 1.5 : 2);
         }
       expect(ground.at(0, 0, 1)).toEqual(form.at(0, 0, 1));
-      expect(ground.at(0.02, -0.02, 1)).toEqual(form.at(0.02, -0.02, 1));
+      const by = 2 / form.half[0];
+      expect(ground.at(by, -by, 1)).toEqual(form.at(by, -by, 1));
       expect(ground.stones.length).toBeLessThanOrEqual(form.stones.length);
       expect(on[0].r).toBeCloseTo(PLOT * roomScale(rock.metres));
     }
@@ -46,10 +49,10 @@ describe('the ground of a base', () => {
 describe('the place of a bay', () => {
   const cut = (ids: readonly string[]) => ids.map((id, i) => ({ id, ready: i + 1 }));
   it('is its own, and stays where it is when more are cut', () => {
-    for (const of of [3, 5, 8])
+    for (const of of [3, 5, 8, 12, 16])
       for (let first = 0; first < bayIds.length; first++) {
-        // Eight different ones, as no rock has two slips.
-        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 5) % bayIds.length]);
+        // Different ones, as no rock has two slips.
+        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 5) % bayIds.length] === 'slip' && i > bayIds.length ? 'sun' : bayIds[(first + i * 5) % bayIds.length]);
         let before: (number | undefined)[] = [];
         for (let n = 1; n <= of; n++) {
           const now = plotsFor(cut(ids.slice(0, n)), of);

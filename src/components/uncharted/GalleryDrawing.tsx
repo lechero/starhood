@@ -3,7 +3,7 @@ import { bays, levelOf } from '~/lib/uncharted/bays';
 import { baseView, bayState, bayWord, cutShare, growing } from '~/lib/uncharted/company-views';
 import { bayMarks, crown, CUTAWAY, groundAt, hallOf, landings, placed } from '~/lib/uncharted/gallery-look';
 import { oreInk, pits, rockInks, smooth } from '~/lib/uncharted/rock-look';
-import { classes, type Rock } from '~/lib/uncharted/rocks';
+import { classes, sizeWords, type Rock } from '~/lib/uncharted/rocks';
 import { cutting, hasRoom, rooms } from '~/lib/uncharted/rooms';
 import type { Deed, Game, RoomId } from '~/lib/uncharted/types';
 
@@ -72,7 +72,7 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
         <path d="M-34 3V-9h15V3M22 3v-8h13v8" />
         <Show when={rig() === 'stands'}><circle cx="0" cy="-35" r="2.6" /></Show>
       </g>
-      <text class="uc-cut-size" x="9" y="18">{classes[props.rock.cls].name} · {props.rock.metres} m</text>
+      <text class="uc-cut-size" x="9" y="18">{classes[props.rock.cls].name} · {sizeWords(props.rock.metres)}</text>
       <text class="uc-cut-size" x={w - 9} y="18" style={{ 'text-anchor': 'end' }}>{view().taken + ' of ' + view().of + ' bays'}</text>
     </svg>
   );

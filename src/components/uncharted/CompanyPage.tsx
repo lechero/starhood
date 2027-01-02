@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { alerts, basesOf, COMPANY_TOWN, transfer, type Alert } from '~/lib/uncharted/company';
-import { easySums, isSoft, pageAbout, pressing, ringAboard, signed, signOf, standing, weekBars, type WeekBar } from '~/lib/uncharted/company-views';
+import { easySums, isSoft, pressing, ringAboard, signed, signOf, standing, weekBars, type WeekBar } from '~/lib/uncharted/company-views';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { dateAt } from '~/lib/uncharted/readings';
@@ -9,7 +9,7 @@ import { giveRing, ringBook, ringRows, stageNow, stages } from '~/lib/uncharted/
 import { many } from '~/lib/uncharted/ship-desks';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, type Did, type Game } from '~/lib/uncharted/types';
-import { openAbout } from './company-open';
+import { leads, openAbout } from './company-open';
 import { CharterCard, ViCard } from './CompanyOffers';
 import { CounterOrder } from './CounterTools';
 import { Icon, type IconName } from './icons';
@@ -21,7 +21,7 @@ import { StarDesk } from './StarDesk';
 import type { PageProps } from './ShipPages';
 import './company.css';
 
-const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases', power: 'powers', star: 'glass' };
+const callIcons: Record<Alert['kind'], IconName> = { money: 'purse', ship: 'lines', base: 'bases', power: 'powers', comet: 'comet', star: 'glass' };
 
 /** The company itself: how she stands, what waits for an answer, her account, the Ring and the news. */
 export function CompanyPage(props: PageProps) {
@@ -223,7 +223,7 @@ function News(props: { game: Game; open: (about: string) => void }) {
         <For each={all() ? list() : list().slice(0, FIRST)} fallback={<li><small>Nothing yet.</small></li>}>{(item) =>
           <li>
             <small>{dateAt(props.game, item.at)}</small>
-            <Show when={item.about && pageAbout(props.game, item.about) !== 'company'} fallback={<p>{item.text}</p>}>
+            <Show when={item.about && leads(props.game, item.about)} fallback={<p>{item.text}</p>}>
               <button onClick={() => props.open(item.about!)}><span>{item.text}</span><Glyph name="right" size={14} /></button>
             </Show>
           </li>

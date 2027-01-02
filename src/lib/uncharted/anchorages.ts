@@ -317,6 +317,11 @@ type Berthed = Pick<Game, 'inPort' | 'world' | 'belt' | 'at' | 'oldShips'>;
 export function tenderAt(game: Pick<Game, 'belt' | 'at'>, world: string | undefined): WayStation | undefined {
   const reach = beltReach(world), tender = reach && game.belt?.tenders[reach.id];
   if (!reach || !tender || tender.from > game.at) return;
+  if (tender.ours) return {
+    id: reach.id, name: reach.name, point: reach, role: 'Our depot',
+    word: 'A tank, a hut and nobody in it. We sent it out ourselves, so the price is what the next tank will cost.',
+    fuelPerTonne: 90, provisionsPerHeadDay: 3, yard: 0, ports: everywhere, next: ['ceres', 'ahead-60', 'astern-60'],
+  };
   return {
     id: reach.id, name: reach.name, point: reach, role: 'Fuel tender',
     word: 'One tender, two people and a pack of cards. They came out on the strength of our chart.',

@@ -17,9 +17,11 @@ import { TRIALS_MOST } from './labs';
 import { wayStations } from './anchorages';
 import { craftKinds, isShuttle } from './ship';
 import { MAX_PLAN } from './shuttle-roster';
+import { cometIds, skyParts } from '../flight/comets';
+import { mooringPlaces } from './rocks';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { engineIds, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
+import { engineIds, engineWays, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, mishapIds, routeWays, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -290,8 +292,18 @@ export const gameSchema = v.object({
     found: v.pipe(v.array(id), v.maxLength(80)),
     tips: v.pipe(v.array(id), v.maxLength(80)),
     sold: v.record(id, v.object({ to: v.picklist([...ownerIds, 'register']), day: n, cr: count })),
-    tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n })),
+    tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n, ours: v.optional(v.boolean()), crates: v.optional(count) })),
     from: v.optional(id),
+  })),
+  comets: v.optional(v.object({
+    posts: v.pipe(v.array(v.object({ part: v.picklist(skyParts), from: n })), v.maxLength(8)),
+    chase: v.optional(v.object({
+      comet: v.picklist(cometIds), step: v.picklist(['out', 'met', 'haul']), since: n, due: n, owner: v.optional(v.picklist(ownerIds)),
+      engine: v.optional(v.picklist(engineWays)), route: v.optional(v.picklist(routeWays)), place: v.optional(v.picklist(mooringPlaces)), lost: v.optional(v.pipe(n, v.minValue(0), v.maxValue(1))),
+      ahead: v.optional(v.pipe(v.array(v.object({ id: v.picklist(mishapIds), at: n })), v.maxLength(5))),
+      ask: v.optional(v.object({ id: v.picklist(mishapIds), until: n })), spent: count,
+    })),
+    stopped: count,
   })),
   engineering: v.optional(v.object({
     wear: partial(systemIds, v.pipe(count, v.maxValue(100))),

@@ -59,7 +59,7 @@ function tidy(km: number) {
 const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Sol' | 'Edge' | 'Cloud' | 'Stars';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Far' | 'Sol' | 'Edge' | 'Cloud' | 'Stars';
 export type SmartFit = {
   name: SmartView;
   position: number;

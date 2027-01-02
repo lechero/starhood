@@ -144,7 +144,7 @@ A freighter, a tender or a liner of the company has four places aboard, and each
 
 ## Bays
 
-A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has room for three, one under 350 m for five, and a bigger one for eight. A bay is ordered by radio. Its parts come with the next ship, or out of the captain's hold, and then it is cut, one bay at a time.
+A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has room for three, one under 350 m for five, and a bigger one for eight. Past Neptune and on a comet there are rocks of kilometres, and those hold 12 bays, 16 from 5 km and 20 from 15 km. A bay is ordered by radio. Its parts come with the next ship, or out of the captain's hold, and then it is cut, one bay at a time.
 
 | Bay | Parts | Cut in | Power | People | A day |
 | --- | --- | --- | --- | --- | --- |
@@ -290,6 +290,14 @@ By worth: the purse, the account, the ships, the bases and what is in store.
 | A house | 80,000 cr | 6 | 9 |
 | A concern | 250,000 cr | 9 | 12 |
 | Mogul | 1,000,000 cr | 24 | 24 |
+
+## Depots, posts and comets
+
+A company can do three things far from home. It can send a **depot** to a place past Neptune, **listening posts** to hear comets early, and a **gang** to stop a comet and bring it to the belt. All three are paid from the account, and the gang's wages are in its books every week. They are on the **Scouting** tab of the **Belt** board. [Past Neptune](UNCHARTED.md#past-neptune) and [Comets](UNCHARTED.md#comets) say how they work.
+
+When the gang wants a word it is the first of the company's calls, and it opens the comet. A comet that lies still is a claim like any other. It can have a base, and ships can call there.
+
+`node --import tsx scripts/uncharted-company.ts --only=comets` plays a concern that stops one, puts three bays in it and sends one Mule there, against the same concern without it. The gang, the torch and the base are paid back two to six years after the gang sets out. Eight years after it, a comet that falls with the planets has brought 0.9 to 1.9 million credits with a torch, and 0.3 to 1.2 million with kettles. One that falls against them brings 0.4 million with a torch and nothing with kettles. That is a good share of what 24 ships earn in that time, and there is a new one only every fourteen months or so.
 
 ## Story
 

@@ -475,7 +475,7 @@ export function purchasePods(game: Game, seller: string, goods: GoodsId, pods: n
   }, 'operations', cost);
 }
 
-export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium'];
+export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'nitrogen', 'tholin', 'comet-ice'];
 export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
   if (pods < 1) return no('Say how many pods.');
   const gain = quoteSell(game, town, goods, pods);
@@ -516,3 +516,5 @@ export const listPrice = (town: TownId, goods: GoodsId) => prices[town][goods]?.
 /** What a pod in a store of ours counts for: the price at the port that stands for the belt, or the lowest anybody gives for what only a plant makes. */
 export const storePrice = (goods: GoodsId) =>
   listPrice('occator', goods) ?? (plantGoods.includes(goods) || farGoods.includes(goods) ? Math.min(...nearTownIds.flatMap((town) => listPrice(town, goods) ?? [])) : 100);
+/** What a pod is worth to somebody by Ceres. What Occator has no use for goes on to a port that has, and who takes it there keeps a third. */
+export const beltPrice = (goods: GoodsId) => listPrice('occator', goods) ?? storePrice(goods) * 0.68;

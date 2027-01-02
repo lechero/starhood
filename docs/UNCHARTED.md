@@ -1236,7 +1236,7 @@ The registrar’s cabinet holds sixteen sites. Four worlds of the belt also have
 | Water | Hydrogen in the ground | Hydrated ore, ice or salts, or a little frost |
 | Metal | A bright patch on the radar | Iron-nickel or something better, or one loose boulder |
 | Heavy ground | A scout sank a little as she passed | Platinum group, pallasite or iron-nickel, or packed gravel |
-| Layers | Bands in the infrared | Basalt or carbon tar, or glass from an old impact |
+| Layers | Bands in the infrared | Basalt, carbon tar or tholins, or glass from an old impact |
 
 - **Read the bars.** Three bars are a strong sign and one is faint. Six in ten strong signs have ore under them, and a faint one seldom does.
 - **Deep veins.** Some veins lie so deep that no sign stands over them. Once three signs on a rock have been tried, in one go or in several, the drones hear those as well.
@@ -1254,6 +1254,9 @@ A filed rock is a claim like any other. You can dig it, sell it back, and it cou
 | Vesta chip | A piece knocked off Vesta. Basalt, now and then metal. |
 | Dark | Black and red, from the cold outside. Tar, salts and, once in a while, heavy ice. |
 | Mantle | From deep inside a world that broke. Green crystal, and metal by the seam. |
+| Red | Starlight turned the ice to red tar. Tholins on top, nitrogen ice under it, and heavy ice now and then. |
+| Frost | Water and nitrogen ice, white as a plate. It is very hard to find anything dirty in it. |
+| Comet | Ice and dust from the Oort cloud, or what the Sun has left of it. |
 
 Dark and mantle rock is found on [the long belt](#the-long-belt) only.
 
@@ -1268,7 +1271,7 @@ Ceres takes four years and seven months to go round the Sun, and the belt goes a
 
 Most of what is out there is on no chart. Dark rock in the plane of the planets is hard to see, because everything else in that plane is in front of it or behind it. Somebody has to fly there and look.
 
-**The Belt view.** Press **Belt** on the zoom rail while you are in the belt, or open it from the **Belt** board. The rail then gets two more stops: **Arm** for one way round from Ceres, and **Reach** for a single place with its rocks round the buoys. Drag to turn the view, and use the wheel, two fingers or the rail to come closer. Any other stop on the rail, or going on past either end, takes you back to the ship. The round key under the rail looks straight down on the belt. Under **View**, **Paths** shows the orbits and the ways round, and **Names** the places. The clock, the full view and the settings work as they do everywhere else. The keys 1, 2 and 3 pick a stop, the comma and the full stop go from place to place, and **Escape** closes the view.
+**The Belt view.** Press **Belt** on the zoom rail while you are in the belt, or open it from the **Belt** board. The rail then gets two more stops: **Arm** for one way round from Ceres, and **Reach** for a single place with its rocks round the buoys. Drag to turn the view, and use the wheel, two fingers or the rail to come closer. Any other stop on the rail, or going on past either end, takes you back to the ship. The round key under the rail looks straight down on the belt. Under **View**, **Paths** shows the orbits and the ways round, and **Names** the places. The clock, the full view and the settings work as they do everywhere else. Once there is something for you past Neptune the rail has a fourth stop, **Far**. The keys 1 to 4 pick a stop, the comma and the full stop go from place to place, and **Escape** closes the view.
 
 **The dial** in the card, and on the **Scouting** tab of the **Belt** board, is the belt seen from above, with Ceres at the bottom. Tap a place to go to it. A green ring sells fuel and a grey one does not. The band between them fills as a stretch is charted, and the number is what you found there.
 
@@ -1305,6 +1308,62 @@ Most of what is out there is on no chart. Dark rock in the plane of the planets 
 
 **What is real here.** The gaps in the cloud are in the real belt too. A rock there would go round in step with Jupiter, four, three or two times for each of his, or five for two, so that the same pull comes again and again until it is thrown out. The families, the spread of the orbits, and the Hildas and Trojans outside it follow the real ones too, and everything moves by Kepler’s laws. The mass does not. The whole real belt weighs about 3% of our Moon and its larger rocks are all known. This game assumes there is more, and that nobody has found it. Ceres is also far too light to hold anything 60 degrees ahead of her. The camps do that with their own engines.
 
+### Past Neptune
+
+There is a second belt past Neptune, twenty times as wide as the first and made of ice. Its rocks are 1 to 40 km across, so the largest of them is more than forty times as long as anything in the belt. A base on one has room for 12, 16 or 20 bays. No rock of the first belt holds nitrogen ice or tholins, and heavy ice is less rare here than it is at home.
+
+It comes onto the **Scouting** tab, the dial and the Belt view when your company is a house, or when you have been past Jupiter yourself. On the dial the places out there are the small diamonds round the outside.
+
+| Place | From the Sun | Known for |
+| --- | --- | --- |
+| Slow Step | 39 AU | nitrogen ice, tholins, heavy ice |
+| The Undisturbed | 44 AU | tholins, heavy ice |
+| Snowbank | 43 AU | nitrogen ice, water ice, platinum group |
+| The Ledge | 48 AU | tholins, heavy ice |
+
+Everything works as it does on the long belt. You moor at the buoys, look, survey, prospect and file, and a rig or a base goes down the same way. It is only much further.
+
+- **The way there** from Ceres takes 930 to 1,350 days, one way, with the engines a ship comes with. A Torch makes it in 620 to 900, and a Bonfire with helium-3 in 420 to 620. The card says how long it is on the day, and what it burns. Any ship may go that has the fuel and the stores for it.
+- **From a far port** two of the four are much nearer, and the far ports sell fuel. With the engines a ship comes with, Slow Step is 240 to 460 days from Tombaugh Halt, and The Undisturbed 365 to 430 from Cipango Dock. Snowbank and The Ledge are two years or more from everywhere.
+- **Food in the hold.** The galley's stores last a few months. After that the crew opens crates of food from the hold, and a crate keeps one person for 60 days.
+- **A depot of your own.** None of the four places has fuel for sale. A company can send a tank, a hut and 60 crates of food ahead: by freighter, which is cheap and takes three years or so, or by clipper, which costs twice as much and takes less than half as long. Once it stands there you can fuel at it and load the crates, and the ship will cast off for that place.
+- **Looking** takes longer. It is so cold that a rock hardly glows, and the infrared sees less of it.
+
+### Comets
+
+The Oort cloud begins about 2,000 AU out. A ship of today would be on her way there for longer than anybody lives, so nobody goes. Some of it comes here instead. About once in fourteen months a comet falls in from there, and everybody sees it on the chart, with its two tails, some 16 months before it is nearest to the Sun. The first company to put its name on it has it, and within a year of that day somebody always does.
+
+You can fly to one yourself, lie beside it, prospect it and file it. The deed is good until the comet is out of sight again, and then it is gone. A company can do better, and **stop** one. Comets are on the **Scouting** tab, in the Belt view, on the dial and on the chart of the system. Tap one for its card.
+
+1. **Listen.** A listening post goes out to one of four parts of the sky, and is in its place after 150 days. It hears a comet from there three years before it is here, and two posts hear it seven years before. Nobody else knows of it until it is on every chart, and that is a long start.
+2. **Send a gang.** Eleven people and a tug leave Ceres. It costs 85,000 cr, and 260 cr a day after that. If somebody's flag is there when they arrive, you can buy them out or call the gang home.
+3. **Say how.** The gang stands on the ice and waits 45 days for a word. You pick what pushes, which way it goes, and where it is to lie. **Kettles** boil the ice and cost nothing more, but most of the comet goes out of the back. A **torch** burns heavy ice, costs 140,000 cr and leaves far more of it. What is left decides how long the seam lasts, and how much the deep ground gives after that, for as long as you dig there. Going **by way of the Sun** brakes it where it is fastest. That saves ice and takes longer. It can lie near Ceres or at one of the four camps. Or they cut what the tug can carry and let the rest go.
+4. **Answer them.** Once or twice on the way in something happens, and the gang wants to know what to do. The card says what each answer means, and what they do if they hear nothing.
+5. **Mine it.** When it lies still it is a rock of yours like any other, kilometres of first ice, and a rig or a base can go down.
+
+News of all this is in the company's news and among its calls. Pip says so too, and his key opens the card.
+
+What is left of each one once it is stopped, the best way:
+
+| Comet | Nearest to the Sun, day | How near | Falls | Left with kettles | Left with a torch |
+| --- | --- | --- | --- | --- | --- |
+| Comet Adeyemi | 560 | 2.1 AU | with the planets | 44% | 77% |
+| Comet Achterberg | 985 | 0.9 AU | across the planets | 17% | 58% |
+| Comet Farrugia | 1,390 | 2.6 AU | with the planets | 36% | 73% |
+| Comet Petrosyan | 1,855 | 1.6 AU | against the planets | 8% | 46% |
+| Comet Oduya | 2,265 | 3.1 AU | with the planets | 54% | 82% |
+| Comet Halvorsen | 2,700 | 0.5 AU | at a slant | 27% | 67% |
+| Comet Ibarra | 3,130 | 2.4 AU | at a slant | 18% | 59% |
+| Comet Tanaka–Ruiz | 3,560 | 1.9 AU | with the planets | 36% | 73% |
+| Comet Drummond | 4,010 | 2.8 AU | across the planets | 12% | 52% |
+| Comet Ngata | 4,430 | 1.2 AU | against the planets | 7% | 44% |
+| Comet Vermeulen | 4,885 | 2.9 AU | with the planets | 48% | 79% |
+| Comet Solberg | 5,310 | 2.2 AU | at a slant | 20% | 60% |
+
+Those that fall with the planets are the easy ones. One that comes the other way has to be stopped twice over, and with kettles so little of it is left that it hardly ever pays.
+
+**What is real here.** Three comets on the chart are real: Encke and Churyumov–Gerasimenko, which come round every few years, and Bernardinelli–Bernstein, which is about 120 km across and is nearest to the Sun in January 2031. They move on their measured orbits, and so do Halley, Sedna, Eris, Haumea and Makemake in the Belt view. Nobody can stop those three: two have little ice left and one is far too large. The twelve in the table are made up, but they fall as real ones do, in the time that Barker's equation gives. Real comets do have two tails, a straight one of gas and a bent one of dust, and both point away from the Sun and not back along the way. The districts of the Kuiper belt are real as well: the rocks in step with Neptune, the ones nothing has touched, the white pieces of Haumea and the edge at 48 AU. So are the red colour, the pairs of lumps and the sizes. What is made up is how rich they are, and the engines. No kettle or torch like that has been built.
+
 ### Plants and resources
 
 The **Resources** page of the **Belt** board lists everything the belt is dug for, who pays most for it, and what it can become. A hold carries the same number of pods whatever is in them, so it can pay to refine first. The plants work at the berth, for a fee on every pod that goes in.
@@ -1331,6 +1390,9 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Cobalt | Blue-grey metal that batteries and turbine blades cannot do without. | Metal and mantle rock | Terminator Foundry, 660 cr |
 | Pallasite | Green olivine crystal set in bright metal, from the edge of a dead world’s core. | Mantle rock. The best is opposite Ceres | Highport, 2,050 cr |
 | Heavy ice | Ice with heavy hydrogen in it, from before the Sun. Reactors run on it. | Dark rock past 150 degrees, and on the far side | Highport, 5,400 cr |
+| Nitrogen ice | Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare. | Frost rock past Neptune | Phobos Yard, 2,200 cr |
+| Tholins | Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster. | Red rock past Neptune, and old comets | Pallas Freehold, 1,100 cr |
+| First ice | Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink. | Comets, if one can be stopped | Highport, 7,200 cr |
 
 The best price is before the day’s mood and the broker’s share.
 
@@ -1522,6 +1584,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Surveys, cores and filing | `prospecting.ts` |
 | What lies in a rock | `rock-veins.ts` has the signs and the veins, all from the rock’s id, so nothing of it is saved. `soundings.ts` says how much of it the drones have heard |
 | The long belt | `src/lib/flight/belt-reaches.ts` for where the reaches are, `clusters.ts` for what is hidden in them, one row a cluster |
+| Past Neptune | `src/lib/flight/far-reaches.ts` for where the places are, `far-clusters.ts` for their clusters, `far-ground.ts` for depots and for what the views show, `larder.ts` for food in the hold |
+| Comets | `src/lib/flight/comets.ts` has the orbits, `comet-path.ts` how they fall and what it takes to stop one, `comet-rocks.ts` what they are, `comet-watch.ts` the posts, the gang and everything that happens. `Comets.tsx` is the cards, `src/engine/uncharted/comet-tail.ts` the head and the tails |
 | Looking, contacts and the way back | `belt-scout.ts` for the rules, `belt-plan.ts` for the crossing on the card, `scout-advice.ts` for what Pip says |
 | Charts, companies, tips and the ore desk of a camp | `belt-trade.ts` |
 | Plants and the list of resources | `belt-works.ts`, and `Resources.tsx` shows them |
