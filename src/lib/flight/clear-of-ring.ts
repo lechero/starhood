@@ -18,7 +18,7 @@ export const RING_ASIDE = { inward: 3450, north: 2900 };
 
 /** What no ship may fly through. */
 export const ringWorks: Record<
-  'band' | 'tower' | 'harbor' | 'lift' | 'east' | 'west',
+  'band' | 'tower' | 'harbor' | 'roads' | 'lift' | 'east' | 'west',
   readonly [low: Vec3, high: Vec3]
 > = {
   band: [
@@ -34,6 +34,11 @@ export const ringWorks: Record<
   harbor: [
     [1250, -660, -1510],
     [4650, -150, 0],
+  ],
+  // The Roads under it, where the second flight lies.
+  roads: [
+    [1060, -215, -1455],
+    [3730, 175, -145],
   ],
   // The elevator, from the wheel on top of it all the way down.
   lift: [
