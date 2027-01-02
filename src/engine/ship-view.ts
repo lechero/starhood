@@ -186,7 +186,7 @@ import { callSigns } from './aurora/squadrons';
 import { metresPerUnit as auroraMetresPerUnit } from './aurora/shell';
 import type { DriveLook, PlayerHull, PlayerHullSpec } from './player-hull';
 import { createSky } from './sky';
-import { beyondMix, type Beyond, type BeyondPose } from './beyond';
+import { beyondMix, INK_GONE, type Beyond, type BeyondPose } from './beyond';
 import { kneeAt } from '../lib/uncharted/star-scale';
 import type { RealSky } from './real-sky';
 import { makeGlowTexture, picturesIn } from './textures';
@@ -3906,7 +3906,9 @@ export function shipView(
         const { sun } = star;
         const about = (locked ? solar ?? local : chartFrame)?.axis;
         const at = solar?.sun ?? lowSun;
-        const seen = openSky * Math.max(SKY_SUN, (SUN_RADIUS_KM * focal) / origin.length());
+        // Under the real sky it shrinks on the way out, as it does for anybody who flies there.
+        const au = origin.length() / AU_KM, least = other?.sky ? 1.7 + 3.3 / Math.max(0.6, au) ** 0.75 : SKY_SUN;
+        const seen = openSky * Math.max(least, (SUN_RADIUS_KM * focal) / origin.length());
         sun.visible = chartSun + seen > 0;
         from.copy(origin).negate().normalize();
         if (at && about && chartSun) {
@@ -4075,7 +4077,7 @@ export function shipView(
       if (chartInk < 1) inkSeen = String(chartInk);
       if (gone) {
         // The ink goes first. The globes wait until the far picture has its own in their places.
-        inkSeen = String(Math.max(0, 1 - gone * 1.7));
+        inkSeen = String(Math.max(0, 1 - gone / INK_GONE));
         const left = 1 - ramp(gone, 0.55, 1);
         ship.scale.multiplyScalar(Math.max(0.001, 1 - gone));
         for (const world of bodies.values()) world.pole.scale.multiplyScalar(Math.max(0.001, left));

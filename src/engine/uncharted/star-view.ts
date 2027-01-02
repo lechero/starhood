@@ -8,7 +8,7 @@ import { nearStars, type NearStar } from '~/lib/uncharted/star-data';
 import { spinAxis } from '~/lib/astro/frames';
 import { AU_KM, LY_AU } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
-import type { Beyond, BeyondPose } from '../beyond';
+import { INK_GONE, type Beyond, type BeyondPose } from '../beyond';
 import { handheld } from '../turns';
 import { starFaces } from './star-faces';
 
@@ -48,13 +48,16 @@ export interface FarPicture {
   target?: string;
   /** The part of the screen that nothing covers, in pixels from each side. */
   clear: { top: number; right: number; bottom: number; left: number };
+  /** How far the picture steps aside for an open card, in pixels. */
+  aside: readonly [number, number];
 }
 
 const fold = `
   uniform mat3 turn; uniform vec3 home; uniform vec2 scale,centre; uniform float knee,span,lens;
   vec3 fold(vec3 p){ float r=length(p); return r<=knee?p:p*(knee*(1.+log(r/knee))/r); }
   vec4 seen(vec3 p){ vec3 q=turn*(fold(p)/span)-home; float w=max(.05,1.-lens*q.z); return vec4(q.xy*scale+centre*w,0.,w); }`;
-const finish = '#include <colorspace_fragment>';
+// three only reads an include that has a line to itself.
+const finish = '\n#include <colorspace_fragment>\n';
 
 export interface StarStage extends Beyond {
   /** Names to lay out, by the id of their mark. */
@@ -75,7 +78,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   const gauss = () => (random() + random() + random() + random() - 2) * 1.0;
   const shared = {
     turn: { value: new Matrix3() }, home: { value: new Vector3() }, scale: { value: new Vector2() }, centre: { value: new Vector2() },
-    knee: { value: 1 }, span: { value: 1 }, lens: { value: 0 }, px: { value: 1 }, time: { value: 0 }, mix_: { value: 0 },
+    knee: { value: 1 }, span: { value: 1 }, lens: { value: 0 }, px: { value: 1 }, time: { value: 0 }, mix_: { value: 0 }, reach: { value: 1 },
   };
   const own: { dispose(): void }[] = [];
   function material(vertexShader: string, fragmentShader: string, uniforms: Record<string, { value: unknown }> = {}, solid = false) {
@@ -130,10 +133,10 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   }
   const dusty = grains.length / 3;
   for (let i = 0; i < 8200 * many; i++) {
-    const inner = random() < 0.42, r = inner ? 2000 * 14 ** (random() ** 0.8) : 20_000 + 84_000 * random() ** 0.72;
+    const inner = random() < 0.3, r = inner ? 2400 * 12 ** random() : 24_000 + 80_000 * random() ** 0.62;
     const z = inner ? gauss() * 0.42 : random() * 2 - 1, a = random() * TAU, flat = Math.sqrt(1 - Math.min(1, z * z));
     grains.push(r * flat * Math.cos(a), r * flat * Math.sin(a), r * z);
-    grit.push(inner ? 3 : 4, 0.8 + random() ** 5 * 1.7, random());
+    grit.push(inner ? 3 : 4, 0.8 + random() ** 5 * 1.9, random());
   }
   const dustInk = { value: [0, 0, 0, 0, 0] }, dustTone = { value: ['#c9bda2', '#a9c0d8', '#d09c86', '#9fd6e8', '#b7c9ff'].map((c) => new Color(c)) };
   const dust = add(new Points(shape({ position: [new Float32Array(grains), 3], grit: [new Float32Array(grit), 3] }), material(`
@@ -158,7 +161,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     void main(){
       float rim=pow(1.-abs(normalize(n).z),power), front=.55+.45*dot(normalize(p),nose);
       float stir=.86+.14*sin(p.x*.09+p.y*.13+time*.5)*sin(p.z*.11-time*.37);
-      gl_FragColor=vec4(tone,(rim*.62+.012)*bubbleInk*(.35+.65*front)*stir); ${finish}
+      gl_FragColor=vec4(tone,(rim*.44+.012)*bubbleInk*(.35+.65*front)*stir); ${finish}
     }`, { size: { value: size }, tone: { value: new Color(tone) }, power: { value: power }, bubbleInk, nose: { value: new Vector3(...bubbleNose) } })), 3);
   bubble(1, '#7fa2ff', 3.1);
   bubble(0.74, '#ffb27a', 4.6).material.uniforms.bubbleInk = { value: 0 };
@@ -265,9 +268,9 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   const starGeometry = shape({ position: [starAt, 3], ink: [starInk, 4], shift: [starShift, 3] });
   const starMix = { value: 0 };
   const lights = add(new Points(starGeometry, material(`
-    attribute vec4 ink; attribute vec3 shift; uniform float px,starMix,mix_,time; uniform vec2 view_; varying vec4 c; varying float own_;
+    attribute vec4 ink; attribute vec3 shift; uniform float px,starMix,mix_,time,reach; uniform vec2 view_; varying vec4 c; varying float own_;
     void main(){
-      vec4 p=seen(position); float a=shift.z<.5?mix_:shift.z<1.5?starMix:mix_; own_=step(1.5,shift.z);
+      vec4 p=seen(position); float a=shift.z<.5?mix_:shift.z<1.5?starMix*smoothstep(2.5,1.5,length(position)/reach):mix_; own_=step(1.5,shift.z);
       float near=clamp(1./p.w,.6,1.9);
       c=vec4(ink.rgb,a*(own_>.5?1.:mix(.55,1.,clamp(near-.4,0.,1.))));
       p.xy+=shift.xy*2./view_*p.w; gl_PointSize=px*ink.w*(own_>.5?2.4:5.6)*mix(1.,near,step(.5,shift.z)); gl_Position=a<.01||ink.w<=0.?vec4(2.,2.,2.,1.):p;
@@ -278,15 +281,16 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
       gl_FragColor=vec4(mix(c.rgb,vec3(1.),core*.72),c.a*min(1.,core+halo+ray)); ${finish}
     }`, { starMix, view_: { value: new Vector2(1, 1) } })), 9);
   // A stalk from each star down to the plane of the planets says how far above or below it stands.
-  const stalks = new Float32Array(nearStars.length * 4 * 3), stalkInk = new Float32Array(nearStars.length * 4);
+  const stalks = new Float32Array(nearStars.length * 4 * 3), stalkInk = new Float32Array(nearStars.length * 4), stalkFar = new Float32Array(nearStars.length * 4);
   nearStars.forEach((star, i) => {
     const [x, y, z] = star.at, foot = LY_AU * 0.16;
     stalks.set([x, y, z, x, y, 0, x - foot, y, 0, x + foot, y, 0], i * 12);
     stalkInk.set([0.06, 0.34, 0.34, 0.34], i * 4);
+    stalkFar.fill(star.ly * LY_AU, i * 4, i * 4 + 4);
   });
-  const stalkGeometry = shape({ position: [stalks, 3], ink: [stalkInk, 1] });
+  const stalkGeometry = shape({ position: [stalks, 3], ink: [stalkInk, 1], far: [stalkFar, 1] });
   add(new LineSegments(stalkGeometry, material(
-    'attribute float ink; uniform float starMix; varying float a; void main(){ a=ink*starMix; gl_Position=seen(position); }',
+    'attribute float ink; attribute float far; uniform float starMix,reach; varying float a; void main(){ a=ink*starMix*smoothstep(1.5,1.05,far/reach); gl_Position=a<.005?vec4(2.,2.,2.,1.):seen(position); }',
     `varying float a; void main(){ gl_FragColor=vec4(.48,.66,.95,a); ${finish} }`, { starMix })), 6);
   // The line from the Sun to the star that the work is about, with the light of a word running along it.
   const WAY = 64, wayAt = new Float32Array(WAY * 2 * 3), wayInk = { value: 0 };
@@ -301,7 +305,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   const standing: FarMark[] = [
     { id: 'sun', at: [0, 0, 0], from: 700, to: Infinity, rank: 60, gap: 10 },
     ...nearStars.map((star): FarMark => ({
-      id: star.id, at: star.at, from: 1.2 * LY_AU, to: Infinity, gap: 9,
+      id: star.id, at: star.at, from: Math.max(1.2, star.ly * 0.52) * LY_AU, to: Infinity, gap: 9,
       rank: (star.planets.length ? 24 : 10) + (star.note ? 9 : 0) + clamp((16 - (star.mag ?? 18)) / 14) * 9 + clamp((12 - star.ly) / 8) * 7,
     })),
     ...farProbes.map((p): FarMark => ({ id: p.id, at: [0, 0, 0], from: 62, to: 1400, rank: p.id === 'voyager-1' ? 55 : p.heard ? 40 : 26, gap: 7 })),
@@ -318,7 +322,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   const spots = new Map<string, { x: number; y: number; on: boolean }>();
 
   let clock = 0, showing = false, told = 0, toldAt = 0, px = 1;
-  const q = new Vector3(), home = new Vector3(), faces = starFaces();
+  const q = new Vector3(), home = new Vector3(), faces = starFaces(), aside: [number, number] = [0, 0];
   /** Where a place is on the canvas, and how much nearer than the middle. */
   let place: (at: Vec3) => { x: number; y: number; w: number } = () => ({ x: 0, y: 0, w: 1 });
 
@@ -328,6 +332,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     shared.turn.value.set(c, s, 0, -s * t, c * t, k, s * k, -c * k, t);
     shared.knee.value = knee;
     shared.span.value = span;
+    shared.reach.value = reach;
     // Flat like the chart at first, and with a lens once there is depth to see.
     shared.lens.value = 0.34 * open(reach, 180, 60_000);
     shared.scale.value.set((2 * radius) / width, (2 * radius) / height);
@@ -355,7 +360,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
   function letter(pose: BeyondPose, picture: FarPicture) {
     const { reach, width, height } = pose, { clear } = picture;
     const boxes: [number, number, number, number][] = [], angle = pose.angle;
-    const plain = ease(clamp((pose.mix - 0.45) / 0.55));
+    const plain = ease(clamp((pose.mix - INK_GONE) / (1 - INK_GONE)));
     // The far ring is named at its lower right, and the inner ones along the same bearing.
     const scale = rulerAt(reach);
     for (let i = 0; i < RINGS; i++) {
@@ -366,13 +371,14 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
       if (!ring || ring.share > 0.985) { el.hidden = true; continue; }
       const turn = angle - 0.62, at = place([Math.cos(turn) * ring.au, Math.sin(turn) * ring.au, 0]);
       const free = at.x > clear.left + 24 && at.x < width - clear.right - 50 && at.y > clear.top + 10 && at.y < height - clear.bottom - 10;
-      el.hidden = !free;
-      if (!free) continue;
-      if (el.textContent !== ring.say) { el.textContent = ring.say; sizes.delete(el); }
+      if (el.textContent !== ring.say) { el.hidden = false; el.textContent = ring.say; sizes.delete(el); }
+      const [w, h] = measure(el), box: [number, number, number, number] = [at.x - w / 2 - 4, at.y - h / 2 - 1, at.x + w / 2 + 4, at.y + h / 2 + 1];
+      const clash = boxes.some(([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b);
+      el.hidden = !free || clash;
+      if (!free || clash) continue;
       el.style.opacity = String(0.75 * plain);
       el.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) translate(-50%,-50%)`;
-      const [w, h] = measure(el);
-      boxes.push([at.x - w / 2 - 4, at.y - h / 2 - 1, at.x + w / 2 + 4, at.y + h / 2 + 1]);
+      boxes.push(box);
     }
     const all: FarMark[] = [...picture.own, ...standing];
     const weight = (m: FarMark) => m.rank + (spots.get(m.id)?.on ? 7 : 0) + (m.id === picture.picked ? 200 : 0) + (m.id === picture.target ? 120 : 0);
@@ -381,7 +387,7 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
       const el = marks.get(mark.id);
       if (!el) continue;
       let at: { x: number; y: number; w: number } | undefined;
-      if (reach >= mark.from && reach <= mark.to || (mark.id === picture.picked && reach > 40)) {
+      if (pose.mix > INK_GONE && reach >= mark.from && reach <= mark.to || (mark.id === picture.picked && reach > 40)) {
         const spot = region[mark.id], turn = spot && angle - spot[1];
         at = place(spot ? [Math.cos(turn!) * spot[0], Math.sin(turn!) * spot[0], 0] : mark.at);
         if (at.x < 4 || at.x > width - 4 || at.y < 4 || at.y > height - 4) at = undefined;
@@ -401,11 +407,11 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
       const el = marks.get(mark.id)!, [wide, tall] = measure(el), gap = mark.gap / Math.min(1.6, Math.max(0.7, w));
       let spot: [number, number] | undefined, side = '';
       const picked = mark.id === picture.picked;
-      if (count < most || picked) for (const name of mark.gap ? ['r', 'l', 'b', 't'] : ['m']) {
-        const left = name === 'r' ? x + gap : name === 'l' ? x - gap - wide : x - wide / 2;
+      if (count < most || picked) for (const name of mark.gap ? picked ? ['r', 'l', 'b', 't', '!'] : ['r', 'l', 'b', 't'] : ['m']) {
+        const left = name === 'r' || name === '!' ? x + gap : name === 'l' ? x - gap - wide : x - wide / 2;
         const top = name === 'b' ? y + gap : name === 't' ? y - gap - tall : y - tall / 2;
         if (left < clear.left + 4 || left + wide > width - clear.right - 4 || top < clear.top + 2 || top + tall > height - clear.bottom - 2) continue;
-        if (!picked && boxes.some(([a, b, c, d]) => left < c && left + wide > a && top < d && top + tall > b) &&
+        if (name !== '!' && boxes.some(([a, b, c, d]) => left < c && left + wide > a && top < d && top + tall > b) &&
           // Its own point does not count.
           boxes.some(([a, b, c, d]) => left < c && left + wide > a && top < d && top + tall > b && !(a === x - 5 && b === y - 5))) continue;
         spot = [left, top];
@@ -422,8 +428,13 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     }
   }
 
-  function draw(pose: BeyondPose): boolean {
-    const { reach, renderer, mix } = pose, picture = read();
+  function draw(chart: BeyondPose): boolean {
+    const picture = read(), step = chart.still || !showing ? 1 : 1 - Math.exp(-chart.dt * 7);
+    // The chart stays where it is. Only once the far picture is alone may it step aside.
+    const free = open(chart.reach, 84, 130);
+    for (const i of [0, 1] as const) aside[i] += (picture.aside[i] - aside[i]) * step;
+    const pose = { ...chart, x: chart.x + aside[0] * free, y: chart.y + aside[1] * free };
+    const { reach, renderer, mix } = pose;
     showing = true;
     if (!pose.still) clock += pose.dt;
     px = renderer.getPixelRatio();
@@ -437,8 +448,8 @@ export function starView(read: () => FarPicture, tell: (reach: number | undefine
     dustInk.value[0] = 0.5 * into * (1 - open(reach, 90, 500));
     dustInk.value[1] = 0.62 * into * (1 - open(reach, 500, 5000));
     dustInk.value[2] = 0.5 * into * (1 - open(reach, 700, 7000));
-    dustInk.value[3] = 0.62 * open(reach, 500, 9000) * (1 - 0.66 * open(reach, LY_AU * 1.5, 9 * LY_AU));
-    dustInk.value[4] = 0.56 * open(reach, 2500, 40_000) * (1 - 0.62 * open(reach, LY_AU * 1.5, 9 * LY_AU));
+    dustInk.value[3] = 0.62 * open(reach, 500, 9000) * (1 - 0.72 * open(reach, 30_000, 2 * LY_AU)) * (1 - 0.6 * open(reach, LY_AU * 2, 9 * LY_AU));
+    dustInk.value[4] = 0.8 * open(reach, 2500, 40_000) * (1 - 0.62 * open(reach, LY_AU * 1.5, 9 * LY_AU));
     dust.visible = true;
     // Only the grains that can be seen are sent: the near ones stand first in the list, and the cloud after them.
     const first = dustInk.value[1] + dustInk.value[2] + dustInk.value[0] > 0.01 ? 0 : dusty, last = dustInk.value[3] + dustInk.value[4] > 0.01 ? grains.length / 3 : dusty;

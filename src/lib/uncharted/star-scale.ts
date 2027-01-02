@@ -14,7 +14,7 @@ export const DAY_AU = LY_AU / 365.25;
 
 /** The stops past Sol, and how far each one sees. */
 export const starStops = [
-  { name: 'Edge', au: 150, title: 'The far planets, the Kuiper belt and where the wind of the Sun ends' },
+  { name: 'Edge', au: 190, title: 'The far planets, the Kuiper belt and where the wind of the Sun ends' },
   { name: 'Cloud', au: 115_000, title: 'The Oort cloud, where the long comets come from' },
   { name: 'Stars', au: 16 * LY_AU, title: 'Every star within sixteen light-years' },
 ] as const;
@@ -63,7 +63,7 @@ export function rulerAt(reach: number, gap = 0.17): { au: number; say: string; s
   const knee = kneeAt(reach), out: { au: number; say: string; share: number }[] = [];
   for (let i = marks.length - 1; i >= 0; i--) {
     const share = shareOf(marks[i].au, reach, knee);
-    if (share > 1 || share < 0.12) continue;
+    if (share > 1 || share < 0.2) continue;
     if (!out.length || out[0].share - share >= gap) out.unshift({ ...marks[i], share });
   }
   return out;

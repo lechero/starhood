@@ -29,7 +29,10 @@ const waves = `
 
 /** A sun of its own colour, that boils slowly. */
 function glowing(color: string, radius: number, calm: number, lit = 1) {
-  const group = new Group(), tone = new Color(color), uniforms = { tone: { value: tone }, time: { value: 0 }, calm: { value: calm }, lit: { value: lit } };
+  const group = new Group(), tone = new Color(color), mean = (tone.r + tone.g + tone.b) / 3;
+  // Its real colour is pale. Here it is a little stronger, as on the picture behind the card.
+  tone.setRGB(...([tone.r, tone.g, tone.b].map((c) => Math.max(0, Math.min(1, mean + (c - mean) * 1.6))) as [number, number, number]));
+  const uniforms = { tone: { value: tone }, time: { value: 0 }, calm: { value: calm }, lit: { value: lit } };
   const ball = new Mesh(new SphereGeometry(radius, 64, 40), new ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec3 n,p,eye; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; p=normalize(position); eye=-v.xyz; gl_Position=projectionMatrix*v; }',
@@ -71,7 +74,7 @@ function starFace(id: string): Face {
     root.add(sun.group, earth);
     list.push(sun);
   } else {
-    const calm = star.ember ? 0.1 : star.dark ? 0.75 : 1, body = glowing(star.dark ? '#c0573a' : star.color, 0.78, calm, star.dark ? 0.72 : 1);
+    const calm = star.ember || (star.tempK ?? 0) > 7000 ? 0.1 : star.dark ? 0.75 : 1, body = glowing(star.dark ? '#c0573a' : star.color, 0.78, calm, star.dark ? 0.72 : 1);
     list.push(body);
     root.add(body.group);
     // Beside it something we know, to the same scale: the Sun, Jupiter for one that never lit, and Earth for one burnt out.
@@ -87,6 +90,7 @@ function starFace(id: string): Face {
     root, eye: 5.1,
     turn(_, clock, camera) {
       camera.position.set(0, 0, 5.1);
+      camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);
       for (const { group, uniforms } of list) { uniforms.time.value = clock; group.children[1].rotation.set(0.25, clock * 0.02, 0); }
     },

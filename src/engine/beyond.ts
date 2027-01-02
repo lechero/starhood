@@ -50,6 +50,8 @@ export interface Beyond {
 /** Where the far picture begins to come in, and where it is alone, in AU. */
 export const BEYOND_FROM = 34;
 export const BEYOND_ALONE = 82;
+/** By this share of the way the ink of the chart is gone. Only then does the far picture write its own names. */
+export const INK_GONE = 0.44;
 export function beyondMix(au: number) {
   const x = Math.max(0, Math.min(1, Math.log(au / BEYOND_FROM) / Math.log(BEYOND_ALONE / BEYOND_FROM)));
   return x * x * (3 - 2 * x);

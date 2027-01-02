@@ -32,29 +32,32 @@ const painter = `
   void main(){
     float l=(at.x-.5)*360., b=(at.y-.5)*180.;
     vec3 way=vec3(cos(b/D)*cos(l/D),cos(b/D)*sin(l/D),sin(b/D));
-    float warp=(cloud(way*3.1)-.5)*7., heart=hill(l,58.);
-    float y=b+warp*.5+1.1*sin(l/D*2.+.6);
+    float a=cloud(way*4.3), fine=cloud(way*17.+a*1.5), dot_=cloud(way*58.+3.);
+    float warp=(a-.5)*4.6, heart=hill(l,52.);
+    float y=b+warp*.45+1.1*sin(l/D*2.+.6);
     // The disc, and where the arms are seen end on.
-    float wide=3.4+5.2*heart;
-    float disc=.62*exp(-abs(y)/wide)+.5*hill(y,wide*.62);
-    float along=.26+.9*heart+.3*hill(round180(l-285.),16.)+.26*hill(round180(l-78.),13.)+.2*hill(round180(l-28.),9.)+.16*hill(round180(l-330.),10.)+.08*hill(round180(l-125.),18.);
-    float knots=.45+1.15*pow(cloud(way*7.3+4.),1.5);
+    float wide=2.5+4.6*heart;
+    float disc=.5*exp(-abs(y)/(wide*1.35))+.62*hill(y,wide*.72);
+    float along=.24+.86*heart+.3*hill(round180(l-285.),16.)+.26*hill(round180(l-78.),13.)+.2*hill(round180(l-28.),9.)+.16*hill(round180(l-330.),10.)+.08*hill(round180(l-125.),18.);
+    // Star clouds, and the grain of more stars than anybody can count.
+    float knots=(.5+1.1*pow(fine,1.4))*(.62+.76*dot_);
     float light=disc*along*knots;
-    float bulge=.95*exp(-pow(pow(abs(l)/13.,2.)+pow((b+1.6)/8.5,2.),.72));
-    vec3 cool=vec3(.62,.76,1.), warm=vec3(1.,.83,.6);
-    vec3 c=light*mix(cool,warm,clamp(heart*1.05,0.,1.))+bulge*vec3(1.,.76,.5);
-    // The dust lies in front of it: thin, torn, and thick towards the heart.
-    float rift=b-1.2-3.4*hill(round180(l-38.),30.)+warp*.55;
-    float lane=exp(-rift*rift/(2.*pow(1.5+2.2*heart,2.)));
-    float torn=smoothstep(.36,.66,cloud(way*5.2+31.))*.75+smoothstep(.42,.7,cloud(way*15.+8.))*.5;
-    float tau=lane*torn*(1.1+3.2*hill(l-18.,62.)+.9*hill(round180(l-300.),40.));
-    tau+=1.5*patch_(vec2(l,b),303.,-.5,2.6,2.3)+1.1*patch_(vec2(l,b),353.,17.,5.,3.)*torn+.8*patch_(vec2(l,b),172.,-15.,9.,5.)*torn;
-    c*=exp(-tau*vec3(.85,1.12,1.45));
+    float bulge=.86*exp(-pow(pow(abs(l)/12.,2.)+pow((b+1.6)/7.5,2.),.72))*(.7+.6*dot_);
+    vec3 cool=vec3(.66,.8,1.), warm=vec3(1.,.88,.72);
+    vec3 c=light*mix(cool,warm,clamp(heart*1.1,0.,1.))+bulge*vec3(1.,.83,.62);
+    // The dust lies in front of it: thin, torn into threads, and thick towards the heart.
+    float rift=b-.9-2.7*hill(round180(l-38.),30.)+warp*.5;
+    float lane=exp(-rift*rift/(2.*pow(1.1+1.7*heart,2.)));
+    float thread=1.-abs(2.*cloud(way*9.+a*2.6+31.)-1.), wisp=1.-abs(2.*cloud(way*27.+fine*2.+8.)-1.);
+    float torn=smoothstep(.62,.95,thread)*.8+smoothstep(.66,.96,wisp)*.5;
+    float tau=lane*torn*(1.+3.1*hill(l-18.,62.)+.9*hill(round180(l-300.),40.));
+    tau+=1.5*patch_(vec2(l,b),303.,-.5,2.6,2.3)+1.*patch_(vec2(l,b),353.,17.,5.,3.)*torn+.7*patch_(vec2(l,b),172.,-15.,9.,5.)*torn;
+    c*=exp(-tau*vec3(.9,1.06,1.24));
     // Clouds of glowing gas, and our two neighbours.
     vec2 lb=vec2(l,b);
     c+=vec3(1.,.38,.42)*(.42*patch_(lb,287.6,-.7,1.5,1.)+.2*patch_(lb,85.,-.8,1.5,1.3)+.26*patch_(lb,6.1,-1.3,.9,.7)+.26*patch_(lb,209.,-19.4,.8,.8)+.13*patch_(lb,206.4,-2.,1.3,1.2)+.13*patch_(lb,160.,-12.,1.6,.8)+.12*patch_(lb,353.,.8,1.4,1.));
     float mottle=.5+1.*cloud(way*19.);
-    c+=vec3(.78,.86,1.)*(.55*patch_(lb,280.5,-32.9,3.6,2.7)+.32*patch_(lb,302.8,-44.3,1.7,2.3))*mottle;
+    c+=vec3(.78,.86,1.)*((.4*patch_(lb,280.5,-32.9,1.1,2.1)+.3*patch_(lb,280.,-33.,2.9,2.3)*torn)+.26*patch_(lb,302.8,-44.3,.8,1.3))*mottle;
     c+=vec3(1.,.92,.8)*.3*patch_(lb,121.2,-21.6,1.1,.5);
     gl_FragColor=vec4(sqrt(clamp(c*.62,0.,1.)),1.);
   }`;
@@ -85,7 +88,7 @@ export function createRealSky(pixelRatio: number) {
         float turn=abs(g.x)+abs(g.y)<1e-5?0.:atan(g.y,g.x);
         // The seam lies behind us, away from the heart. Ask for the top level there, or a line shows.
         vec3 c=texture2DLodEXT(map,vec2(turn/6.2831853+.5,asin(clamp(g.z,-1.,1.))/3.14159265+.5),0.).rgb;
-        c=c*c*.34;
+        c=c*c*.27;
         float dust=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         c=(c+vec3(.0021,.0027,.0052))*lit;
         gl_FragColor=vec4(c,1.);
@@ -148,7 +151,7 @@ export function createRealSky(pixelRatio: number) {
   sown.setAttribute('position', new BufferAttribute(at, 3));
   sown.setAttribute('ink', new BufferAttribute(ink, 4));
   const stars = new Points(sown, new ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
     uniforms: { px: { value: pixelRatio }, lit: { value: 1 } },
     vertexShader: `
       attribute vec4 ink; uniform float px,lit; varying vec4 c; varying float big;
@@ -158,7 +161,8 @@ export function createRealSky(pixelRatio: number) {
         float size=1.25+4.6*power+6.*big;
         c=vec4(ink.rgb,lit*min(1.,.16+1.25*pow(2.512,-(ink.w-2.4)*.62)));
         gl_PointSize=px*size;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        // At the very back, so that whatever stands in front of a star hides it.
+        gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;
       }`,
     fragmentShader: `
       varying vec4 c; varying float big;
@@ -189,8 +193,8 @@ export function createRealSky(pixelRatio: number) {
   sticks.setAttribute('position', new BufferAttribute(new Float32Array(ends), 3));
   const drawn = { value: 0 };
   const lines = new LineSegments(sticks, new ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending, uniforms: { drawn },
-    vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { drawn },
+    vertexShader: 'void main(){ gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww; }',
     fragmentShader: `uniform float drawn; void main(){ gl_FragColor=vec4(.42,.62,.95,.5*drawn);
       #include <colorspace_fragment>
     }`,
@@ -220,12 +224,12 @@ export function createRealSky(pixelRatio: number) {
   plates.setAttribute('corner', new BufferAttribute(corner, 4));
   const print = new CanvasTexture(page), window_ = new Vector2(1, 1);
   const names = new Mesh(plates, new ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
     uniforms: { drawn, print: { value: print }, size: { value: window_ }, half_: { value: new Vector2(128, step / 4) } },
     vertexShader: `
       attribute vec4 corner; uniform vec2 size,half_; varying vec2 uv_;
       void main(){ uv_=corner.zw; vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_Position=vec4(p.xy+corner.xy*half_*2./size*p.w,p.zw); }`,
+        gl_Position=vec4(p.xy+corner.xy*half_*2./size*p.w,p.ww); }`,
     fragmentShader: `uniform sampler2D print; uniform float drawn; varying vec2 uv_;
       void main(){ gl_FragColor=vec4(.56,.72,1.,texture2D(print,uv_).a*.62*drawn);
         #include <colorspace_fragment>
@@ -241,7 +245,8 @@ export function createRealSky(pixelRatio: number) {
   return {
     group,
     setOpacity(value: number) {
-      dome.material.uniforms.lit.value = 0.1 + 0.9 * value;
+      // Behind a chart the band steps back further than the stars do: there is writing on top of it.
+      dome.material.uniforms.lit.value = 0.12 + 0.88 * value ** 3;
       stars.material.uniforms.lit.value = value;
     },
     /** Draw the figures while the sky is being turned by hand, and let them go a moment later. True while they change. */

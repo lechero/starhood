@@ -97,6 +97,6 @@ export function hue(star: Pick<NearStar, 'tempK' | 'dark' | 'ember'>): string {
   return t < 3900 ? 'Red dwarf' : t < 5300 ? 'Orange' : t < 6000 ? 'Yellow' : t < 7500 ? 'Yellow-white' : 'Blue-white';
 }
 /** Mild enough, as a bare rock, for water to stand with some air over it. Nobody has seen any. */
-export const mild = (p: Pick<NearPlanet, 'tempK'>) => p.tempK >= 195 && p.tempK <= 300;
+export const mild = (p: Pick<NearPlanet, 'tempK'>) => p.tempK >= 175 && p.tempK <= 280;
 /** Small enough to have ground to stand on, as far as its weight says. */
 export const ground = (p: Pick<NearPlanet, 'earths'>) => p.earths < 6;
