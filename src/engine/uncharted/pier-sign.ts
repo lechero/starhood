@@ -160,7 +160,7 @@ export function pierSign(paint: Material) {
         return;
       }
       const ink = Number.parseInt(host.ink.slice(1), 16);
-      if (!made) root.add(...[(made = make(ink)).frame, made.face]);
+      if (!made) { made = make(ink); root.add(made.frame, made.face); }
       made.frame.visible = made.face.visible = true;
       // It starts with its face to us. Two turns are a whole one, so nothing leaps when the seconds begin again.
       uniforms.clock.value = still ? SHOWS * 1.3 : (seconds % (SHOWS * 200)) + SHOWS * 1.3;

@@ -1,5 +1,5 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers,powers]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `bases`: what a base adds once it has plants,
@@ -8,17 +8,24 @@
 // enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
 // captain who puts every credit back into the company, the day each rank comes
 // and the day each stage of the Ring is closed. `refits`: the captain with the
-// ships, who has them refitted once there are no papers for more. Every step goes through the rule functions the
+// ships, who has them refitted once there are no papers for more. `powers`: the
+// captain with the ships again, beside one who has the favour of a power from
+// the first day, one who has that of all of them, and one who signs for every
+// supply there is and gives it a ship; `--first=n` begins at another save. Every step goes through the rule functions the
 // pages call.
 import { bays, galleryFor, growBay, growHold, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
-import { alerts, buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
+import { alerts, buyVi, changeStops, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
 import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
 import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { ownerIds, type OwnerId } from '../src/lib/uncharted/owners';
+import { contractPays, sign, signHold } from '../src/lib/uncharted/powers-contracts';
+import { powersOf, withPowers } from '../src/lib/uncharted/powers-standing';
+import { rivalsOf } from '../src/lib/uncharted/rivals';
 import { orderRefit, refitOffer } from '../src/lib/uncharted/refit-orders';
 import { slotIds, withStep } from '../src/lib/uncharted/refits';
 import { storePrice } from '../src/lib/uncharted/goods';
@@ -254,5 +261,51 @@ for (const bot of ['ships', 'refits', 'plants', 'makers'] as const) {
       for (const l of now.company!.lines) { const k = l.stops.map((p) => p.at.split('/')[0]).join('–'); at.set(k, (at.get(k) ?? 0) + 1); }
       console.log('  ' + got.join(', ') + '\n      at the end ' + worth(now).toLocaleString('en') + ' cr, ' + now.oldShips!.length + ' ships: ' + [...at].map(([k, n]) => n + ' ' + k).join(', ') + (builds ? '; bays ' + now.deeds.map((x) => x.gallery?.bays.filter((b) => b.ready).length ?? 0).join('+') : ''));
     }
+  }
+}
+if (!only || only.includes('powers')) {
+  const first = Number(flag('first') ?? 1);
+  console.log('\nThe captain with the ships, and what the powers make of it: worth after 1,000 and after 2,500 days, and the day of the last rank.');
+  const PORTS = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
+  type How = 'alone' | 'all' | 'signs' | OwnerId;
+  /** What each of them has come to. */
+  const played = (seed: number, how: How) => {
+    let now = begin(seed, 'iron-nickel', 9_500, 5_000).game, early = 0, mogul = 0;
+    const lent = new Map<string, string>(), ends = new Map<string, number>(), pays = new Map<string, number>();
+    const liked = how === 'all' ? ownerIds : how === 'alone' || how === 'signs' ? [] : [how];
+    for (let d = 0; d <= 2_500; d += 10) {
+      now = run(now, 10);
+      if (liked.length) now = withPowers(now, { regard: { ...powersOf(now).regard, ...Object.fromEntries(liked.map((id) => [id, 70])) } });
+      if (now.company!.account > MULE * 1.5 && now.oldShips!.length < rankOf(now).papers) { now = mule(now, d); now = { ...now, company: { ...now.company!, account: now.company!.account - MULE } }; }
+      if (how === 'signs') {
+        // A ship whose contract is over goes back to the best line there is.
+        for (const [id, ship] of lent) if (!powersOf(now).signed.some((c) => c.id === id)) { lent.delete(id); const plan = suggestLines(now, ship, 1, 24)[0]; if (plan) now = ok(changeStops(now, ship, plan.stops)); }
+        for (const offer of powersOf(now).offers) {
+          // Of two that are against each other the second is gone with the first.
+          if (offer.kind !== 'supply' || !powersOf(now).offers.includes(offer) || signHold(now, offer)) continue;
+          const signed = ok(sign(now, offer.id)), free = signed.company!.lines.filter((l) => ![...lent.values()].includes(l.ship));
+          const plans = free.slice(0, 4).flatMap((l) => PORTS.filter((port) => port !== offer.town).map((port) => {
+            const stops: Stop[] = [{ at: port, loads: [offer.goods!, 'trade'] }, { at: offer.town!, loads: ['trade'] }];
+            return { ship: l.ship, stops, day: forecast(signed, l.ship, stops).perDay - forecast(signed, l.ship, l.stops).perDay };
+          })).sort((a, b) => b.day - a.day);
+          if (!plans[0]) continue;
+          const next = changeStops(signed, plans[0].ship, plans[0].stops);
+          if ('no' in next) continue;
+          now = next.game;
+          lent.set(offer.id, plans[0].ship);
+          pays.set(offer.id, contractPays(offer));
+        }
+        for (const e of powersOf(now).ended) if (!e.by) ends.set(e.id, e.how === 'done' ? pays.get(e.id) ?? 0 : 0);
+      }
+      for (const s of now.oldShips!) if (canFly(s) && !lineHold(now, s.id)) { const plan = suggestLines(now, s.id, 1, 24)[0]; if (plan) now = ok(startLine(now, s.id, plan.stops)); }
+      if (d === 1_000) early = worth(now);
+      if (!mogul && rankOf(now).n === ranks.length - 1) mogul = d;
+    }
+    return { early, late: worth(now), mogul, kept: [...ends.values()].filter((cr) => cr > 0).length, lost: [...ends.values()].filter((cr) => cr <= 0).length, paid: [...ends.values()].reduce((n, cr) => n + cr, 0), others: rivalsOf(now).map((r) => r.id + ' ' + (r.gone ? r.gone.how : r.ships.length)).join(', ') };
+  };
+  const k = (cr: number) => (Math.round(cr / 1_000).toLocaleString('en') + 'k').padStart(7);
+  for (let i = first; i < first + Math.min(SEEDS, 3); i++) for (const how of (flag('how')?.split(',') ?? ['alone', 'occator', 'earth-accord', 'jovian', 'all', 'signs']) as How[]) {
+    const r = played(i, how);
+    console.log('  save ' + i + ', ' + (({ alone: 'nobody in particular', all: 'a partner of them all', signs: 'signs for supplies' } as Record<string, string>)[how] ?? 'a partner of ' + how).padEnd(26) + k(r.early) + k(r.late) + '   ' + (r.mogul ? 'day ' + r.mogul : 'not yet') + (how === 'signs' ? '; ' + r.kept + ' contracts kept, ' + r.lost + ' not, ' + Math.round(r.paid).toLocaleString('en') + ' cr' : '') + '; others: ' + r.others);
   }
 }
