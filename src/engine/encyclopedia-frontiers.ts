@@ -7,6 +7,7 @@ import { rounds } from './aurora/ordnance-flight';
 import { canonFleet, inferredLength } from './canon-fleet';
 import { jungFighter, seiiki } from './canon-craft';
 import { capitals, craft, fleetRuns, isCanon, isCraft, isHostile, plies, squadrons, type Capital } from './capital-table';
+import { craftPlans, isCraftId } from './craft/plans';
 import { entry, hex, sized, type Entry } from './encyclopedia-entry';
 import { frontiersPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
@@ -20,6 +21,7 @@ const world = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ??
 const official = (title: string, url: string): Source => ({ title, url, tier: 'official' });
 function lengthOf(c: Capital): Tier {
   if (isCanon(c.hull)) return inferredLength(c.hull) ? 'worked' : 'measured';
+  if (isCraftId(c.hull)) return craftPlans[c.hull].basis;
   return 'ours';
 }
 function sheetOf(c: Capital): Source[] {
@@ -35,8 +37,7 @@ function sheetOf(c: Capital): Source[] {
       official('Cover of Rescue, Part 2 Episode 2', seiiki.source),
       { title: 'The author on her floor area', url: seiiki.statement, tier: 'author' },
     ];
-  if (c.hull === 'eagle' || c.hull === 'corinari' || c.hull === 'takaran')
-    return [official('Concept art on the author’s site', sheets.concept)];
+  if (isCraftId(c.hull)) return craftPlans[c.hull].sources.map(({ title, url }) => official(title, url));
   return [];
 }
 

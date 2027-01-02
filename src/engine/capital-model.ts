@@ -19,8 +19,8 @@ import {
 } from './capitals';
 import { makePetrel } from './aurora/petrel';
 import { petrelMetres } from './aurora/airframes';
-import { eagleGeometry } from './aurora/eagles';
-import { interceptorGeometry } from './aurora/interceptors';
+import { craftGeometry } from './craft/hulls';
+import { craftPlans, isCraftId, ofCraft } from './craft/plans';
 import { karuzara } from './karuzara';
 import { canonFleet, type CanonHull } from './canon-fleet';
 import type { Changes } from '../lib/fitting/locker';
@@ -51,15 +51,13 @@ export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
 export function aircraft(hull: Craft) {
   const geometry =
-    hull === 'eagle'
-      ? eagleGeometry()
-      : hull === 'jung'
-        ? jungFighterGeometry()
-        : hull === 'seiiki'
-          ? seiikiGeometry()
-          : isJungCraft(hull)
-            ? jungGeometry(hull)
-            : interceptorGeometry(hull);
+    hull === 'jung'
+      ? jungFighterGeometry()
+      : hull === 'seiiki'
+        ? seiikiGeometry()
+        : isJungCraft(hull)
+          ? jungGeometry(hull)
+          : craftGeometry(hull);
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
@@ -387,10 +385,7 @@ const views: Record<Hull, Views> = {
     Bays: [-96, 0, 34, -2.3, 0.86, 300],
     Scale: [0, -1100, 0, 0, 0.06, 11800],
   },
-  eagle: fighterViews(true),
-  corinari: fighterViews(),
-  takaran: fighterViews(),
-  falcon: fighterViews(true),
+  ...ofCraft(({ wide, views }) => ({ ...fighterViews(wide), ...views })),
   jung: fighterViews(true),
   // Her glazing is on the nose and her drives are in the stern.
   seiiki: { ...fighterViews(true), Battery: [128, 0, 30, 0.5, 1.0, 300], Bays: [-150, 0, 6, -2.5, 1.16, 520] },
@@ -433,15 +428,13 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
       if (hull === 'battleship') return [116, -24, 8, 0.66, 1.1, 170];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
-      if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];
       if (hull === 'defender') return [22, -32, 36, 0.66, 1.16, 84];
       if (hull === 'intrepid') return [30, -40, 40, 0.66, 1.14, 88];
       if (hull === 'cruiser') return [-20, -71, 34, 0.66, 1.14, 84];
-      if (hull === 'falcon') return [124, -84, 6, 0.73, 1.17, 209];
-      return [101, -44, 8, 0.78, 1.15, 214];
+      return (isCraftId(hull) && craftPlans[hull].views?.muzzle) || [101, -44, 8, 0.78, 1.15, 214];
     }
     if (hull === 'ton-emora') return [0, 0, -18, 0.17, 0.55, 1350];
-    return [isFighter(hull) ? 124 : 84, 0, 1, -0.23, 0.86, hull === 'falcon' || hull === 'eagle' ? 925 : 844];
+    return [isFighter(hull) ? 124 : 84, 0, 1, -0.23, 0.86, isCraftId(hull) && craftPlans[hull].wide ? 925 : 844];
   }
   return views[hull][detail] ?? views[hull].Hull;
 }

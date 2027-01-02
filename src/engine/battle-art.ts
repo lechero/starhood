@@ -1,5 +1,6 @@
 import { stations } from './aurora/profile';
 import { canonFleet } from './canon-fleet';
+import { ofCraft } from './craft/plans';
 import { isJungShip, jungFleet } from './jung-fleet';
 import type { BattleKind, BattleModel } from './vessel-battle';
 import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
@@ -12,10 +13,7 @@ type Drawing = Plate[];
 export type Mark = BattleModel | 'unknown';
 const marks = new Map<Mark, Drawing>();
 const wings = {
-  eagle: [50, 0, 27, 7, 11, 9, -17, 44, -30, 43, -26, 17, -47, 22, -40, 6, -45, 0],
-  corinari: [50, 0, 15, 8, 24, 37, 32, 40, 25, 45, -1, 41, -21, 15, -47, 21, -41, 5, -46, 0],
-  takaran: [50, 0, 14, 8, -39, 38, -31, 14, -48, 9, -39, 0],
-  falcon: [49, 0, 20, 10, 39, 17, 42, 22, 7, 27, -16, 36, -44, 35, -35, 18, -48, 10, -41, 0],
+  ...ofCraft((plan) => plan.outline),
   jung: [50, 0, 36, 5, 23, 5, 10, 20, 8, 8, -7, 12, -30, 42, -37, 42, -27, 17, -49, 14, -43, 0],
   'jung-bomber': [50, 0, 29, 13, -27, 43, -43, 36, -34, 20, -48, 17, -38, 0],
   'jung-drone': [50, 0, 0, 12, -8, 42, -24, 36, -22, 9, -46, 8, -47, 0],
@@ -38,8 +36,8 @@ function makeDrawing(model: Mark): Drawing {
   const add = (paint: Paint, ...points: number[]) => parts.push({ paint, points });
   const panel = (paint: Paint, x: number, y: number, w: number, h: number) =>
     add(paint, x, y, x + w, y, x + w, y + h, x, y + h);
-  const mirror = (points: number[]) => points.map((n, i) => (i % 2 ? -n : n));
-  const body = (half: number[]) => {
+  const mirror = (points: readonly number[]) => points.map((n, i) => (i % 2 ? -n : n));
+  const body = (half: readonly number[]) => {
     const other = mirror(half);
     const all = [...half];
     for (let i = other.length - 2; i >= 0; i -= 2) all.push(other[i], other[i + 1]);

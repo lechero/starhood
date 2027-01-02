@@ -12,14 +12,13 @@ import { approachDistance, assignedDock, canReserve, dockingOptions } from '~/en
 import { approachSeconds, berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { EntryLink } from '~/components/ui/EntryLink';
 import { designFor, designs, facilitiesFor, facilityKey, supportRadius } from '~/engine/facilities';
-import type { Wing } from '~/lib/flight/aurora/grid';
+import { wingTypes, type Wing } from '~/lib/flight/aurora/grid';
 import {
   driveCount,
   type FieldTest,
   fleetFor,
   craft,
   isCraft,
-  isFighter,
   isHostile,
   type OrbitalContact,
   type Detail,
@@ -168,11 +167,11 @@ export function StationInspector(props: {
     const id = capital()?.hull;
     return id && isCraft(id) ? id : undefined;
   };
-  // A hostile type is shown for recognition only, and the yacht is no
-  // fighter. Neither has a wing to fit.
+  // Aurora's bays take three types, and the Falcon has a hangar of her own.
+  // Every other craft is shown and has no wing to fit.
   const flown = () => {
     const id = aircraft();
-    return id && isFighter(id) && !isHostile(id) ? id : undefined;
+    return id === 'falcon' ? id : wingTypes.find((wing) => wing === id);
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {

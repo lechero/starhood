@@ -6,6 +6,8 @@ import type { Ship } from '../../lib/fitting/locker';
 import { classes, type Class } from '../../lib/flight/registry';
 import { auroraMetres } from '../canon-fleet';
 import { capitals, craft, type Hull } from '../capital-table';
+import { craftPlans, isCraftId, ofCraft } from '../craft/plans';
+import type { CraftPlan } from '../craft/types';
 import { bastionGuns, canonGuns, citadelGuns, fighterGuns, frigateBows, platformRails } from '../gun-points';
 
 // The mounts of every ship Starhood already has. Her own guns stay part of
@@ -84,6 +86,28 @@ const pylons = (at: Vec3, up: Vec3 = DOWN): MountRow => ({
   up,
   mirror: at[1] !== 0,
 });
+
+// A craft's guns, her pylons and her weapons bays. The bays are written in
+// the units of her own builder, and a frame in 400 to her length.
+function craftRows({ gun, guns, pylon, bays, mesh }: CraftPlan): MountRow[] {
+  const unit = 400 / mesh;
+  return [
+    ...own('gun', gun.name, gun.part, guns),
+    pylons(pylon),
+    ...bays.map(
+      ({ id, name, size, at, out, module }): MountRow => ({
+        id,
+        name,
+        size,
+        mount: 'bay',
+        at: at.map((v) => v * unit) as Vec3,
+        up: out,
+        facing: out,
+        ...(module ? { part: module } : {}),
+      }),
+    ),
+  ];
+}
 
 const both = (points: Vec3[]): Vec3[] =>
   points.flatMap(([x, y, z]): Vec3[] => [
@@ -329,10 +353,7 @@ const rows: Record<Exclude<Hull, 'karuzara'>, MountRow[]> = {
     ring('keel', 'Keel ring', 'S', [150, 0, -27.2], DOWN),
   ]),
   'jung-tug': jung('S', [], [ring('deck', 'Deck ring', 'S', [-20, 0, 70.8])]),
-  eagle: [...own('gun', 'Railgun', 'rail-xs', fighterGuns.eagle), pylons([-70, 133, -0.7])],
-  corinari: [...own('gun', 'Strike cannon', 'rail-xs', fighterGuns.corinari), pylons([50, 0, -26.2])],
-  takaran: [...own('gun', 'Pursuit cannon', 'plasma-xs', fighterGuns.takaran), pylons([-30, 48, -25.3])],
-  falcon: [...own('gun', 'Field-spine gun', 'pulse-xs', fighterGuns.falcon), pylons([-50, 90.3, -29.1])],
+  ...ofCraft(craftRows),
   jung: [...own('gun', 'Nose cannon', 'rail-xs', fighterGuns.jung), pylons([-70, 115.2, -13.3])],
   seiiki: [pylons([20, 0, -28])],
   'jung-bomber': [...own('gun', 'Wing cannon', 'rail-xs', both([[101.6, 54.4, -5.6]])), pylons([-20, 71.6, -12.8])],
@@ -354,4 +375,8 @@ export function frameFor(id: string): Ship | undefined {
   return known.get(id);
 }
 /** Every ship with a frame, by id. */
-export const framed: readonly string[] = ['aurora', ...Object.keys(rows), ...classes];
+export const framed: readonly string[] = [
+  'aurora',
+  ...Object.keys(rows).filter((id) => !isCraftId(id) || craftPlans[id].ready),
+  ...classes,
+];

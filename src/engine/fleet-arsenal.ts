@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
+import { ofCraft } from './craft/plans';
 import { isArmed, type ArmedHull } from './fleet-armed';
 import { isJung, jungWeapons, type JungArmed } from './jung-fleet';
 import { salvoDuration } from './exhibit';
@@ -61,50 +62,7 @@ const rails = Object.fromEntries(
 ) as Record<JungArmed, Profile>;
 export const arsenal: Record<ArmedHull, Profile> = {
   ...rails,
-  eagle: {
-    name: 'Twin railguns',
-    bolt: 'rail',
-    color: 0xffbe55,
-    cycle: 1,
-    volleys: 5,
-    gap: 0.19,
-    speed: 556,
-    range: 255,
-    size: 1.04,
-  },
-  corinari: {
-    name: 'Strike pod cannons',
-    bolt: 'rail',
-    color: 0xff8046,
-    cycle: 1.33,
-    volleys: 4,
-    gap: 0.26,
-    speed: 480,
-    range: 285,
-    size: 1.24,
-  },
-  takaran: {
-    name: 'Pursuit cannons',
-    bolt: 'plasma',
-    color: 0x39ffdf,
-    cycle: 0.82,
-    volleys: 6,
-    gap: 0.13,
-    speed: 459,
-    range: 277,
-    size: 1.02,
-  },
-  falcon: {
-    name: 'Four field-spine guns',
-    bolt: 'pulse',
-    color: 0xb89aff,
-    cycle: 1.33,
-    volleys: 4,
-    gap: 0.13,
-    speed: 537,
-    range: 280,
-    size: 1.02,
-  },
+  ...ofCraft((plan) => plan.weapon),
   jung: {
     name: 'Nose rail cannon',
     bolt: 'rail',
