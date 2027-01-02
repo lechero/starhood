@@ -246,5 +246,5 @@ export const burns: Partial<Record<EngineId, DriveLook>> = {
   lantern: { at: [-15, 15], sheath: [0.4, 0.56, 0.74], core: [0.95, 1, 1], mouth: 6.5, flare: 0.07, reach: 2.1, lamp: 0xcfe6ff, size: 0.9 },
   hotfoot: { at: [-15, 15], sheath: [1, 0.34, 0.05], core: [1, 0.86, 0.5], mouth: 9, flare: 0.2, reach: 0.62, lamp: 0xff8a2c, size: 1.25 },
   hush: { at: [-15, 15], sheath: [0.03, 0.12, 0.3], core: [0.12, 0.3, 0.5], mouth: 5.4, flare: 0.16, reach: 0.8, lamp: 0x1f4c7c, size: 0.55 },
-  torch: { at: [0], sheath: [0.62, 0.74, 0.95], core: [1, 1, 1], mouth: 12, flare: 0.06, reach: 6, lamp: 0xffffff, size: 2.1 },
+  torch: { at: [0], sheath: [0.62, 0.74, 0.95], core: [1, 1, 1], mouth: 12, flare: 0.06, reach: 6, lamp: 0xa9c4ff, size: 1.5 },
 };

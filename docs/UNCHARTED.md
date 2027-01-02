@@ -441,7 +441,7 @@ Before anything is paid, every engine and every line says what it means for **he
 
 **See it on her** puts the part on Windfall in the card, with the new work lit in gold. Drag to turn her, and press **As she is now** to compare. Looking is free.
 
-**Pip** says at the top of both pages what to take next here, and why: an engine for what has happened to you (raiders three times, passengers in eight cabins, a trip that takes six tenths of the tanks), a line for the trips it takes to earn its price back. It is always something this yard fits and you can pay for, with 1,600 cr left over. **Show me** opens the card. When an engine is open, whoever stands at Engineering says what it is to keep it running.
+**Pip** says at the top of both pages what to take next here, and why: an engine for what has happened to you (raiders three times, passengers in eight cabins, a trip that takes six tenths of the tanks), a line for the trips it takes to earn its price back. It is always something this yard fits and you can pay for, with 1,600 cr left over. Pip does not talk down an engine you have bought. **Show me** opens the card. When an engine is open, whoever stands at Engineering says what it is to keep it running.
 
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 

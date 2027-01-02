@@ -48,6 +48,9 @@ describe('what is said about the engines', () => {
     // With slip-built tanks there is fuel to spare, and the days count.
     expect(engineCounsel(game({ ...rich, upgrades: { tanks: 3 } }), 'highport').pick).toBe('hotfoot');
     expect(engineCounsel(wearing('torch', rich), 'highport').pick).toBeUndefined();
+    // What was bought is not talked down afterwards.
+    for (const id of ['lantern', 'hotfoot', 'hush'] as const)
+      expect(engineCounsel(wearing(id, { ...rich, upgrades: { cabins: 3 }, tally: { ...game().tally, meetings: 5 } }), 'highport')).toEqual({ text: expect.stringContaining(engines[id].name) });
   });
 
   it('picks the line that earns its price back soonest, and says in how many trips', () => {

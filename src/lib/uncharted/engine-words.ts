@@ -103,18 +103,19 @@ export function engineCounsel(game: Game, town: TownId): Counsel<EngineId> {
   };
   if (fitted === 'torch') return { text: 'We have the best there is, Captain. All it asks for is heavy ice.' };
   if (may('torch')) return { pick: 'torch', text: 'We can pay for the Torch, Captain. ' + engineOutlook(game, town, 'torch').line + ' Every raider on the lane will see it, and then see it leave.' };
+  // Nobody hears a week after the slip that it should have been the other one.
+  if (fitted !== 'twins') return { text: 'I’d keep the ' + engineIn(game).name + ', Captain. It does what we bought it for.' };
   const met = game.tally.meetings;
-  if (met >= SEEN && fitted !== 'hush' && may('hush'))
+  if (met >= SEEN && may('hush'))
     return { pick: 'hush', text: 'Raiders have found us ' + met + ' times, Captain, and each time they read our plume. The Hush gives them nothing to read.' };
-  if (sheet(game).cabins >= CABINS && fitted !== 'hotfoot' && may('hotfoot'))
+  if (sheet(game).cabins >= CABINS && may('hotfoot'))
     return { pick: 'hotfoot', text: 'Passengers pay for the trip and eat by the day. With the Hotfoot it is ' + engineOutlook(game, town, 'hotfoot').line };
   // A tank that one crossing all but empties is what the Lantern is for. With fuel to spare, days are worth more.
   const { fuelKg } = tripOf(game, town, nextTrip(game, town)), tankKg = sheet(game).tankKg;
-  if (fitted === 'twins' && fuelKg > THIRSTY * tankKg && may('lantern'))
+  if (fuelKg > THIRSTY * tankKg && may('lantern'))
     return { pick: 'lantern', text: 'Our next trip burns ' + tonnes(fuelKg) + ' t, and the tanks hold ' + tonnes(tankKg) + '. I’d take the Lantern. ' + engineOutlook(game, town, 'lantern').line };
-  if (fitted === 'twins' && may('hotfoot'))
+  if (may('hotfoot'))
     return { pick: 'hotfoot', text: 'We have fuel to spare and never a day, Captain. I’d take the Hotfoot. ' + engineOutlook(game, town, 'hotfoot').line };
-  if (fitted !== 'twins') return { text: 'I’d keep the ' + engineIn(game).name + ', Captain. It does what we bought it for.' };
   const cheapest = Math.min(...engineList.filter((e) => e.price).map((e) => e.price));
   return { text: game.purse - game.owed < cheapest + KEEP ? 'None of these is for us yet, Captain. The pair she has will do, and looking is free.' : 'The pair she has will do for now, Captain.' };
 }

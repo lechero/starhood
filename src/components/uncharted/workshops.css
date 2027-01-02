@@ -105,7 +105,7 @@
   flex:none;min-height:44px;padding:6px 12px;border-radius:9px;border:1px solid var(--rim);background:#1b1e25c9;color:#e6e3dc;font:600 13px/1.2 var(--font-sans);
 }
 .uc-yard-model figcaption button[aria-pressed=true] {background:#dfdcd4;color:#16181d}
-.uc-refit .uc-fit-limit b {color:#ffdc89}
+.uc-refit .uc-fit-limit b {flex:none;color:#ffdc89;white-space:nowrap}
 .uc-refit .uc-fit-limit {min-height:44px;color:#cbc8c3;border-top:1px solid var(--rim);padding-top:6px}
 @container (max-width:629px) {
   .uc-office-grid.uc-refits {grid-template-columns:minmax(0,1fr)}
