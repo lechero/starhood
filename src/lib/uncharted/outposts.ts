@@ -4,7 +4,7 @@ import { freePods, goodsNames, listPrice, stow, wantsHere } from './goods';
 import { loadHours } from './jobs';
 import { book, note, pay } from './money';
 import { abroad } from './raider-crews';
-import { homeIds, nearName, regions, rockOf, shareOf } from './rocks';
+import { deepShare, homeIds, nearName, regions, rockOf } from './rocks';
 import { cutting, hasRoom, QUARTERS_RATE, rooms, SPOIL, VAULT } from './rooms';
 import { towns, townOn } from './towns';
 import { cr, daysOf, did, no, roll, dayOf, DAY, HOUR, type Deed, type Did, type Game, type Jump, type Outpost, type OutpostWork, type RoomId } from './types';
@@ -66,7 +66,7 @@ export const paceOf = (deed: Deed) => (deed.outpost ? rateOf(deed.outpost) + (ha
 export const isDeep = (game: Pick<Game, 'seed'>, deed: Deed) => hasRoom(deed, 'shaft') && leftIn(game, deed) <= 0;
 /** Pods a week from deep ore. */
 export const deepPace = (deed: Deed) =>
-  (deed.outpost ? (rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0)) * DEEP_RATE : 0) * shareOf(siteOf(deed.site)?.ore);
+  (deed.outpost ? (rateOf(deed.outpost) / OUTPOST_RATE + (hasRoom(deed, 'quarters') ? 1 : 0)) * DEEP_RATE : 0) * deepShare(deed.site, siteOf(deed.site)?.ore);
 /** Pods a week as the ground gives them today. */
 export const weekly = (game: Game, deed: Deed) => (isDeep(game, deed) ? deepPace(deed) : leftIn(game, deed) > 0 ? paceOf(deed) * 7 : 0);
 /** The pace in words: by the day, or by the week once it is deep ore. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reachIds } from '../flight/belt-reaches';
-import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, gapAt, gaps, isBeltPlace, seenKm, standAt, standFor, surveyed, swarmAt } from './belt-chart';
+import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, farSwarm, gapAt, gaps, isBeltPlace, levelsFor, seenKm, standAt, standFor, surveyed, swarmAt } from './belt-chart';
 import { clustersAt } from './belt-scout';
 import { newGame } from './game';
 import { longitude, placeAu } from './legs';
@@ -87,4 +87,30 @@ it('counts each step of the picture in kilometres, the way the zoom rail does', 
     for (const c of marks) expect(Math.hypot(...c.off) * 149_597_870.7, c.id).toBeLessThan(seenKm(close));
     for (const stand of [close, arm, belt]) expect(standFor(seenKm(stand)) / stand).toBeCloseTo(1, 9);
   }
+});
+
+describe('the picture past Neptune', () => {
+  const neptune = (longitude('neptune', BELT_EPOCH) * Math.PI) / 180, far = farSwarm(12_000, neptune);
+  it('keeps the ones in step with Neptune well away from it when they come in', () => {
+    let near = 0;
+    for (let n = 0; n < far.count; n++) {
+      if (far.shape[n * 4] > 39.9) continue;
+      const [x, y] = swarmAt(far, n, BELT_EPOCH);
+      if (Math.hypot(x, y) > 32.5) continue;
+      near++;
+      expect(turn(((Math.atan2(y, x) - neptune) * 180) / Math.PI), String(n)).toBeGreaterThan(30);
+    }
+    expect(near).toBeGreaterThan(40);
+  });
+  it('ends at 48 AU for all but the ones that were thrown out', () => {
+    let quiet = 0, past = 0;
+    for (let n = 0; n < far.count; n++) { const a = far.shape[n * 4]; if (a > 42.4 && a < 47.4) quiet++; if (a > 48 && a < 53) past++; }
+    expect(past).toBeLessThan(quiet / 8);
+  });
+  it('is a stop of its own only for somebody who has business there', () => {
+    expect(levelsFor('ahead', false)).toEqual(['reach', 'arm', 'belt']);
+    expect(levelsFor('ahead', true)).toEqual(['reach', 'arm', 'belt', 'far']);
+    expect(levelsFor('kuiper', true)).toEqual(['reach', 'arm', 'far']);
+    expect(levelsFor('comet', false)).toEqual(['arm', 'belt']);
+  });
 });

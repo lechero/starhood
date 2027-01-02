@@ -5,7 +5,7 @@ import type { Game } from './types';
 // works make of them. Plain tables: old-ships.ts has the rules, and
 // src/engine/old-hulls.ts draws them.
 
-export const hullIds = ['mule', 'pelican', 'starling', 'ox', 'cathedral', 'whippet', 'parasol', 'centipede', 'abacus', 'windjammer'] as const;
+export const hullIds = ['mule', 'pelican', 'starling', 'ox', 'cathedral', 'whippet', 'parasol', 'centipede', 'abacus', 'windjammer', 'albatross', 'scarab', 'samovar', 'dormouse'] as const;
 export type HullId = (typeof hullIds)[number];
 export const useIds = ['freighter', 'tanker', 'liner', 'greenhouse', 'laboratory', 'drydock', 'habitat'] as const;
 export type UseId = (typeof useIds)[number];
@@ -22,6 +22,19 @@ export interface Trim {
   fuel: number;
   /** The time she takes at a stop, where a Mule takes one. */
   turn: number;
+}
+/** What a class of the far lanes does on a long way, and no other does. Days are those of a Mule. The rules are in far-lanes.ts. */
+export interface Deep {
+  /** After so many days she has way on and shuts her engine off: so much faster from then on, no fuel, and this share of her crew awake. */
+  coast?: { after: number; pace: number; wage: number };
+  /** She ropes a piece of a rock of ours: pods for each day of the way to the next stop, how many at most, and what is left of her speed when the net is full. */
+  net?: { aDay: number; most: number; drag: number };
+  /** She makes propellant of the ice aboard while she flies: pods of ice a day, and what comes out of one. She burns some of it herself. */
+  still?: { aDay: number; gives: number };
+  /** Her passengers sleep, on a way of so many days or more. How long they wait for a berth, their share of a ticket, and the berths she has for people who stay awake. */
+  sleep?: { from: number; patience: number; fare: number; awake: number };
+  /** The same in a sentence, for a card. */
+  word: string;
 }
 export interface HullClass {
   name: string;
@@ -42,6 +55,8 @@ export interface HullClass {
   bulk?: boolean;
   /** What she is good for, in a line. */
   suits?: string;
+  /** What she does on a long way. */
+  deep?: Deep;
   /** What the dealer says. One of them is true. */
   lore: string[];
 }
@@ -194,6 +209,71 @@ export const hullClasses: Record<HullId, HullClass> = {
       'The sails do a tenth of the work and are in all of the photographs.',
       'She has a brass band. It was cheaper than a horn.',
       'Nobody needs a ship like this. That is what she is for.',
+    ],
+  },
+  // Four for the far lanes, where a trip is counted in seasons.
+  albatross: {
+    name: 'Albatross',
+    was: 'long hauler',
+    metres: 300,
+    size: 3.6,
+    price: 32_000,
+    uses: ['freighter'],
+    trim: { pods: 420, pace: 0.8, wage: 52, fuel: 3.4, turn: 2 },
+    suits: 'Freight to where the Sun is a star.',
+    deep: { coast: { after: 30, pace: 1.9, wage: 0.3 }, word: 'After 30 days she has way on. Then her engine is off, most of the crew is asleep, and she is nearly twice as fast.' },
+    lore: [
+      'She has not had her engine on since March. Listen. Lovely, isn’t it?',
+      'The crew signed on for two trips. That was eleven years ago. It was two trips.',
+      'Slow to start, like my uncle. And then you could not stop my uncle either.',
+    ],
+  },
+  scarab: {
+    name: 'Scarab',
+    was: 'comet tug',
+    metres: 140,
+    size: 2.4,
+    price: 17_500,
+    uses: ['freighter'],
+    trim: { pods: 60, pace: 1.25, wage: 26, fuel: 2.6, turn: 1.5 },
+    suits: 'A piece of our own rock, and the way home.',
+    deep: { net: { aDay: 5, most: 800, drag: 0.55 }, word: 'At a rock of ours she ropes a piece of it: 5 pods for each day of the way, up to 800. With a full net she flies at half her speed.' },
+    lore: [
+      'She never carried anything in her life. She pushes, and the thing goes.',
+      'The dent in front is from a comet. You should see the comet.',
+      'Small ship, big opinions. Look at what she drags home.',
+    ],
+  },
+  samovar: {
+    name: 'Samovar',
+    was: 'ice breaker',
+    metres: 200,
+    size: 2.7,
+    price: 17_500,
+    uses: ['tanker'],
+    trim: { pods: 420, pace: 1, wage: 18, fuel: 2, turn: 1 },
+    suits: 'Ice at one end, propellant at the other.',
+    deep: { still: { aDay: 5, gives: 0.95 }, word: 'She makes propellant of the ice aboard, 5 pods a day, and flies on some of it. The longer the way, the more is done.' },
+    lore: [
+      'Ice goes in at the front. Mind your fingers, and your coat.',
+      'There has been tea on since she was launched. Nobody has dared to stop it.',
+      'She hums. When she stops humming, leave. She never stopped. I checked every morning.',
+    ],
+  },
+  dormouse: {
+    name: 'Dormouse',
+    was: 'sleeper liner',
+    metres: 230,
+    size: 3,
+    price: 26_000,
+    uses: ['liner'],
+    trim: { pods: 180, pace: 1, wage: 24, fuel: 2.2, turn: 3 },
+    suits: 'People with a long way to go and a book they have read.',
+    deep: { sleep: { from: 40, patience: 300, fare: 0.8, awake: 16 }, word: 'On a way of 40 days or more her passengers sleep, pay four fifths of a ticket, and wait up to 300 days for a berth. Awake she has room for 16.' },
+    lore: [
+      'A hundred and eighty beds, and not one complaint about the food.',
+      'They found a man in berth ninety who had missed his stop by six years. He was very good about it.',
+      'The nurse reads to them at night. She says they like the sea stories.',
     ],
   },
 };

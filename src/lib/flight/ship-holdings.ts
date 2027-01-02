@@ -36,6 +36,11 @@ const book: Record<Design, { worth: number; takings: number; ore: number; needs:
     mothballs: { worth: 9000, takings: 140, ore: 15, needs: ['metal', 'ice'], goods: 'Salvaged fittings' },
     hullworks: { worth: 36000, takings: 600, ore: 30, needs: ['metal', 'basalt'], goods: 'Hull frames' },
     buoy: { worth: 900, takings: 10, ore: 5, needs: ['metal', 'pgm'], goods: 'Spare lamps' },
+    icehall: { worth: 30000, takings: 480, ore: 20, needs: ['ice', 'metal'], goods: 'Hydrogen flasks' },
+    ferryhead: { worth: 32000, takings: 520, ore: 20, needs: ['metal', 'basalt'], goods: 'Hydrogen flasks' },
+    pumpmast: { worth: 34000, takings: 540, ore: 20, needs: ['metal', 'ice'], goods: 'Hydrogen flasks' },
+    longdock: { worth: 44000, takings: 720, ore: 20, needs: ['metal', 'pgm'], goods: 'Hull frames' },
+    lamphouse: { worth: 4000, takings: 40, ore: 5, needs: ['metal', 'ice'], goods: 'Spare lamps' },
   };
 // Traffic is thickest round Earth. Far stations are cheap and pay a little
 // better for what they cost, if she will make the trip.

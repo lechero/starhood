@@ -1,11 +1,13 @@
 import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
 import { siteOf } from './claims';
-import { papersFor } from './company';
+import { papersFor, rankOf } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
+import { netMost } from './far-lanes';
 import { carries } from './lines';
 import { isLiner } from './passengers';
+import { firstPick } from './powers-standing';
 import { riskFor, slots, trimOf } from './refits';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, DAY, daysOf, did, no, roll, type Did, type Game, type TownId } from './types';
@@ -67,6 +69,24 @@ const namesBehind = [
   'Wet Paint',
   'Quiet Word',
 ];
+/** Ships that were named by people who would not see home for a year. */
+const namesDeep = [
+  'See You in Spring',
+  'Long Lunch',
+  'Nothing to Report',
+  'Aunt Philippa',
+  'Third Winter',
+  'Warm Socks',
+  'Are We There',
+  'Late Post',
+  'Cold Soup',
+  'The Other Side',
+  'Good Book',
+  'No Rush',
+];
+
+/** What a partner of Selene is shown first. */
+const namesKept = ['First Pick', 'Showroom', 'New Keys', 'Good Word', 'Kept Back', 'Plastic Seats'];
 
 export interface ShipOffer {
   id: string;
@@ -103,6 +123,9 @@ export function shipsFor(game: Game, stop: WayStation): ShipOffer[] {
   return [
     ...row(dealer.ships, dealer.hulls, names, ''),
     ...(game.company && dealer.also ? row(dealer.also.ships, dealer.also.hulls, namesBehind, 'x') : []),
+    ...(game.company && dealer.deep && rankOf(game).n >= dealer.deep.rank ? row(dealer.deep.ships, dealer.deep.hulls, namesDeep, 'd') : []),
+    // A partner of Selene is shown the one that was kept back. She has hardly been flown.
+    ...(firstPick(game) ? row(1, dealer.hulls, namesKept, 's').map((offer) => ({ ...offer, sound: 96, lore: 'Kept back for you. She has hardly been flown, and the seats are still in plastic.', price: Math.round(hullClasses[offer.hull].price * 1.05 / 10) * 10 })) : []),
   ].filter((offer) => !game.taken.includes(offer.id));
 }
 
@@ -169,6 +192,7 @@ export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit' | 'use'>) {
   const berths = ship.use ? isLiner(ship) : !able.some((use) => use === 'freighter' || use === 'tanker');
   return [
     { name: 'Carries', text: carries(ship) + (berths ? ' berths' : ' pods') },
+    ...(netMost(ship) ? [{ name: 'In her net', text: netMost(ship) + ' pods' }] : []),
     { name: 'Speed', text: times(trim.pace) },
     { name: 'Crew a day', text: cr(Math.round(trim.wage)) },
     { name: 'Fuel', text: times(trim.fuel) },

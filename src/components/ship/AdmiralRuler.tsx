@@ -17,6 +17,8 @@ import { Says } from './deck-words';
 import { DeckIcon } from './deck-icons';
 import { viewFace, type ViewKey, type ViewTools } from './view-tools';
 import { Glyph } from '~/components/ui/icons';
+import { AU_KM } from '~/lib/astro/constants';
+import { trueToScale } from '~/lib/uncharted/star-scale';
 import './admiral-ruler.css';
 
 const views = {
@@ -29,7 +31,11 @@ const views = {
   Reach: { icon: 'focus', zone: 'solar', title: 'The rocks beside the buoys' },
   Arm: { icon: 'route', zone: 'solar', title: 'One way round from Ceres' },
   Belt: { icon: 'orbit', zone: 'solar', title: 'The long belt, both ways round from Ceres' },
+  Far: { icon: 'stars', zone: 'solar', title: 'Out past Neptune, and what falls from there' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
+  Edge: { icon: 'orbit', zone: 'solar', title: 'The far planets, and where the wind of the Sun ends' },
+  Cloud: { icon: 'orbit', zone: 'solar', title: 'Where the long comets come from' },
+  Stars: { icon: 'stars', zone: 'solar', title: 'The nearest stars, true to scale' },
 } as const;
 /** The icon the rail draws beside a view, for a key that has no room for its name. */
 export const viewIcon = (view: keyof typeof views) => views[view].icon;
@@ -125,7 +131,8 @@ export function AdmiralRuler(props: {
     return !props.route && level() === scale().levels[index()] ? String(index()) : '';
   };
   const range = () => props.battleRadius ? admiralRange(props.battleRadius, props.units) : level().range;
-  const scaleNote = () => props.visit ? 'Drawn to scale' : level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
+  const past = () => ['Edge', 'Cloud', 'Stars'].includes(level().name);
+  const scaleNote = () => props.visit || past() && trueToScale(scale().place.km / AU_KM) ? 'Drawn to scale' : past() ? 'Closes up towards the edge' : level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
   const unitsKey = () => (
@@ -176,7 +183,7 @@ export function AdmiralRuler(props: {
           <label class="ad-reading" title={props.camera ? 'Choose a zoom level · ' + scaleNote() : 'Choose a zoom level'}>
             <b>
               {name()}
-              {props.vertical && level().zone === 'solar' && !props.route && !props.visit ? ' · log' : ''}
+              {props.vertical && level().zone === 'solar' && !props.route && !props.visit && !past() ? ' · log' : ''}
             </b>
             <em>{range()}</em>
             <Glyph name="down" size={13} />

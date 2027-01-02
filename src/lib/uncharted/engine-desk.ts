@@ -6,6 +6,7 @@ import { engineer, jobName, list, rounds, serviceHold, serviceQuote, workHold, w
 import { engineIn, lit } from './engines';
 import { livesWith, voiceOf, type Voice } from './engine-words';
 import { ownPods } from './goods';
+import { feedName } from './torch';
 import { humCard, type HumCard } from './hum';
 import { portStop } from './port-clock';
 import { DAY, HOUR, systemIds, type Game, type HumPart, type SystemId, type WorkId } from './types';
@@ -54,17 +55,18 @@ export function driveWords(game: Game) {
   const engine = engineIn(game), { wear } = engine;
   return {
     name: engine.name + ', ' + low(engine.kind),
-    does: engine.id === 'torch' ? 'One chamber, on a cage across the two couplings that held the pair.' : systems.drive.does,
+    does: engine.one ? 'One chamber, on a cage across the two couplings that held the pair.' : systems.drive.does,
     wears: systems.drive.wears + (wear < 1 ? ', at half the rate of the pair she was built with' : wear > 1 ? ', ' + (wear === 2 ? 'twice' : Math.round((wear - 1) * 100) + '%') + (wear === 2 ? ' as fast as' : ' faster than') + ' the pair she was built with' : ''),
   };
 }
-/** What the torch has to burn. Nothing: it is not on her mounts. */
+/** What the torch or the bonfire has to burn. Nothing: neither is on her mounts. */
 export function torchWord(game: Game) {
-  const { ice } = engineIn(game), pods = ownPods(game, 'deuterium');
-  if (!ice) return;
-  const some = pods === 1 ? '1 pod' : pods + ' pods', lasts = 'A pod lasts for ' + ice.kg / 1000 + ' t of fuel.';
-  if (game.engines?.plain) return 'It runs plain: slower, on more fuel, and harder to see. ' + (pods ? some + ' of heavy ice stay in the hold.' : 'There is no heavy ice aboard.');
-  return lit(game) ? 'It burns heavy ice. ' + (pods ? some + ' aboard. ' : 'The last pod is in the burner. ') + lasts : 'There is no heavy ice aboard, so it runs plain. Occator sells it. ' + lasts;
+  const { feed } = engineIn(game), name = feedName(game);
+  if (!feed) return;
+  const pods = ownPods(game, feed.goods), some = pods === 1 ? '1 pod' : pods + ' pods', lasts = 'A pod lasts for ' + feed.kg / 1000 + ' t of fuel.';
+  if (game.engines?.plain) return 'It runs plain: slower, on more fuel, and harder to see. ' + (pods ? some + ' of ' + name + ' stay in the hold.' : 'There is no ' + name + ' aboard.');
+  if (lit(game)) return 'It burns ' + name + '. ' + (pods ? some + ' aboard. ' : 'The last pod is in the burner. ') + lasts;
+  return 'There is no ' + name + ' aboard, so it runs plain. ' + feed.from + ' ' + lasts;
 }
 /** The list: what can be built first, then what asks for more, then what is built. */
 export const readList = (game: Game) => {

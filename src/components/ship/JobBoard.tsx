@@ -72,6 +72,11 @@ const dispatches = {
   mothballs: 'inventory of the laid-up fleet',
   hullworks: 'cutting plans',
   buoy: 'clock corrections',
+  icehall: 'dose records',
+  ferryhead: 'tide tables',
+  pumpmast: 'tank readings',
+  longdock: 'keel plans',
+  lamphouse: 'the log of the lamp',
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;

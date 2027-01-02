@@ -73,6 +73,7 @@ export const deckWords = {
   'port-desk': 'a desk over a counter',
   raid: 'a raider alongside or astern',
   'raid-watch': 'the watch on one astern',
+  'far-card': 'the card of something past the last planet',
 } as const;
 export type DeckWord = keyof typeof deckWords;
 

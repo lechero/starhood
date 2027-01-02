@@ -47,13 +47,13 @@ export function cradleFor(game: Pick<Game, 'shuttle' | 'crew' | 'craft'>, pods: 
   return (pods ? undefined : fit.find((i) => game.craft[i].kind === 'lark')) ?? fit[0] ?? -1;
 }
 
-export function pilotSkill(game: Pick<Game, 'crew' | 'short'>, id?: string) {
+export function pilotSkill(game: Pick<Game, 'crew' | 'short' | 'dose'>, id?: string) {
   const skill = game.crew.find((m) => m.id === id && m.station === 'pilot')?.skill ?? 0;
-  return Math.max(0, skill - (game.short && !game.crew.some((m) => m.station === 'steward') ? 1 : 0));
+  return Math.max(0, skill - (game.dose || (game.short && !game.crew.some((m) => m.station === 'steward')) ? 1 : 0));
 }
 
 /** How long a boat takes for a run of so many hours. A Lark is quicker than a Wren, and a good pilot than the watch. */
-export function shuttleSeconds(game: Pick<Game, 'crew' | 'short' | 'craft'>, cradle: number, pilot?: string, hours = 1) {
+export function shuttleSeconds(game: Pick<Game, 'crew' | 'short' | 'dose' | 'craft'>, cradle: number, pilot?: string, hours = 1) {
   const kind = game.craft[cradle]?.kind;
   return Math.round(((kind === 'lark' ? shuttles.lark : wren).runHours * hours * HOUR) / (1 + 0.1 * pilotSkill(game, pilot)));
 }

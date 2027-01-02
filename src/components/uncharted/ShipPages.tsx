@@ -402,6 +402,7 @@ export function CrewPage(props: PageProps) {
         ['clock', 'Owed', cr(game().owed), Math.round(game().owed) > game().purse],
       ]} />
       <Show when={game().short}><p class="uc-ready" data-held>Short rations: every skill counts one lower until the next port.</p></Show>
+      <Show when={game().dose}><p class="uc-ready" data-held>A dose from Jupiter: every skill counts one lower until a port away from it. A storm shelter keeps it out.</p></Show>
       <For each={game().crew}>
         {(mate) => (
           <article class="uc-shipmate uc-own-mate" data-part={mate.id}>

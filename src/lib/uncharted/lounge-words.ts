@@ -131,6 +131,10 @@ const colours: Record<Flag, readonly [string, ...string[]]> = {
   occator: ['Occator Water. Ice out, everything else in. Nobody is ever sorry to see us.', 'The Water Company. We’re the reason your tank is full.'],
   ironvale: ['Ironvale Security. We charge by the day, and we count the nights.', 'Ironvale. If you never saw us out there, we did it right.'],
   ishtar: ['The Ishtar Co-operative. We voted on my route. I lost, and here I am.', 'The co-op. Everybody owns a share of her, and everybody has an opinion.'],
+  jovian: ['The League. We come from Jupiter, and we are still warming up.', 'Jovian League. My vest is lead. It is the fashion at home.'],
+  'titan-assembly': ['The Titan Assembly. At home I can fly with two paddles and my own arms. Here I need a ship.', 'Titan. It rains, we vote, we go home.'],
+  longline: ['Longline. I left when my niece was born. She has a captain’s ticket now.', 'Longline Deep Space. Ask me something that takes a long time to answer.'],
+  'far-wardens': ['The Far Wardens. Somebody has to change the lamps.', 'I keep a light, out where you would not think to look. I came for bulbs.'],
   freehold: ['The Freehold. We take ships apart. This one was too good, so I kept her.', 'Freehold. Nobody asks what she was called before.'],
 };
 

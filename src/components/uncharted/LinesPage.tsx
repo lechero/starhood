@@ -5,9 +5,10 @@ import { lineOf } from '~/lib/uncharted/company-books';
 import type { Plan } from '~/lib/uncharted/company-plans';
 import type { Line, Stop } from '~/lib/uncharted/company-types';
 import { bestPlans, firstLoop, fleetOf, liesAt, loadsWords, loopOf, loopsToTry, shipState, signed, signOf, standing, stopNames } from '~/lib/uncharted/company-views';
-import { aboard, cargoWords, carries, ESCORT, shipOf } from '~/lib/uncharted/lines';
+import { aboard, cargoWords, carries, inNet, ESCORT, shipOf } from '~/lib/uncharted/lines';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
+import { escortShare } from '~/lib/uncharted/powers-standing';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
 import { bringUp, Sure } from './CompanyKeys';
@@ -119,7 +120,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
       <Show when={!table()} fallback={<LineEditor game={game} ship={props.ship} from={table()!} run={props.run} done={() => edit(undefined)} />}>
         <LineLoop stops={loop().stops} at={loop().at} state={loop().state} label={props.ship.name + '. ' + loop().text + '. Her stops: ' + stopNames(game(), props.line.stops).join(', ') + '.'} />
         <dl class="uc-co-facts">
-          <div data-wide><dt>Aboard, {isLiner(props.ship) ? (props.line.guests?.n ?? 0) + ' of ' + carries(props.ship) + ' berths' : aboard(props.line) + ' of ' + carries(props.ship) + ' pods'}</dt><dd>{cargoWords(props.line)}</dd></div>
+          <div data-wide><dt>Aboard, {isLiner(props.ship) ? (props.line.guests?.n ?? 0) + ' of ' + carries(props.ship) + ' berths' : aboard(props.line) - inNet(props.ship, props.line) + ' of ' + carries(props.ship) + ' pods' + (inNet(props.ship, props.line) ? ', and her net' : '')}</dt><dd>{cargoWords(props.line)}</dd></div>
           <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={signOf(last().cr)}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
           <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
@@ -136,7 +137,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
           </button>
           <button class="uc-counter-action" onClick={() => edit(props.line.stops)}><Icon name="lines" size={17} />Change the stops</button>
           <button class="uc-counter-action" aria-pressed={props.line.escort ? 'true' : 'false'} onClick={() => { const ship = id(), on = !props.line.escort; props.run((game) => escortLine(game, ship, on)); }}>
-            <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : cr(ESCORT) + ' a day, and nobody raids her'}</small></span>
+            <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : (escortShare(game()) ? cr(Math.round(ESCORT * escortShare(game()))) + ' a day' : 'Ironvale asks nothing for it') + ', and nobody raids her'}</small></span>
           </button>
           <Sure label="Take her off the line" icon="docking" ask={aboard(props.line) ? 'Her cargo goes for half.' : props.line.guests ? 'Her passengers will not pay.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
         </div>

@@ -1,6 +1,7 @@
 import { TAU } from '../lib/astro/constants';
 import type { UseId } from '../lib/uncharted/old-hulls';
 import type { Fit } from '../lib/uncharted/refits';
+import type { Gear, Motion } from './hull-gear';
 import type { P, StationKit } from './station-kit';
 
 // What every old ship is drawn with: paints, bells, lamps, a garden under glass
@@ -75,8 +76,18 @@ export function hullTools(k: StationKit, shape: Shape, look: HullLook) {
   const steps = (n: number) => Math.max(6, Math.round(n * fine));
   // In a long row nobody counts the battens, so a girder is one bar there.
   const sketched = k.detail < 0.6;
+  // The small things are for a ship that is looked at by herself.
+  const near = !sketched && !sheeted && fine > 0.85;
   const girder = (a: P, b: P, size: number, tone: number, bays: number) =>
     sketched ? k.tube(a, b, size * 0.34, tone, { sides: 4 }) : k.truss(a, b, size, tone, { bays });
+
+  const gears: Gear[] = [];
+  /** Something that moves, or glows while she is hot. It is drawn at rest. */
+  const gear = (motion: Motion, draw: () => void) => {
+    const from = k.count;
+    draw();
+    gears.push({ ...motion, from, to: k.count });
+  };
 
   const barrel = (at: P, radius: number, span: number, tone: number, o: { head?: number; lit?: boolean } = {}) =>
     k.capsule(at, 'y', radius, span, tone, {
@@ -102,10 +113,18 @@ export function hullTools(k: StationKit, shape: Shape, look: HullLook) {
   const lit = (x: number, y: number, z: number, w: number, d: number, h: number, tone = warm) =>
     k.box(x, y, z, w, d, h, sheeted ? dark : tone, 0, sheeted ? 0 : old ? 0.55 : 1.4);
   const bell = (x: number, y: number, z: number, n: number) => {
+    // The wall inside is dark at the lip, blue farther in, and white where the fire stands.
+    const inside = sheeted ? [[n * 0.93, n * 1.8, cloth, 0], [0, n * 1.9]]
+      : use ? [[n * 0.93, n * 1.8, iron, 0.1], [n * 0.8, n * 1.3, 0x3f8fb8, 0.45], [n * 0.62, n * 0.9, flame, 0.9], [n * 0.34, n * 0.55, white, 1.9], [0, n * 0.45]]
+      : [[n * 0.93, n * 1.8, soot, 0], [n * 0.55, n * 0.8], [0, n * 0.4]];
     k.lathe([x, y, z], [0, -1, 0], [
       [n * 0.5, -n * 0.5, trim, 0], [n * 0.5, 0], [n * 0.36, n * 0.25, old ? rust : steel, 0], [n * 0.66, n * 0.8], [n, n * 1.8],
-      [n * 0.93, n * 1.8, sheeted ? cloth : use ? flame : soot, use ? 0.75 : 0], ...(sheeted ? [[0, n * 1.9]] : [[n * 0.55, n * 0.8], [0, n * 0.4]]),
     ], steel, { steps: steps(18) });
+    gear({ how: 'heat' }, () => k.lathe([x, y, z], [0, -1, 0], [[n, n * 1.8, steel, 0], ...inside], steel, { steps: steps(18) }));
+    // Hoops that hold the cooling pipes, and a lip that has seen some heat.
+    if (near)
+      for (const [reach, far, wide, tone] of [[0.6, 0.66, 0.05, old ? iron : alloy], [0.82, 1.2, 0.05, old ? iron : alloy], [1.01, 1.74, 0.06, old ? rust : bare]])
+        k.lathe([x, y, z], [0, -1, 0], [[n * reach, n * (far - wide)], [n * (reach + 0.07), n * far], [n * (reach + 0.05), n * (far + wide)]], tone, { steps: steps(16) });
   };
   /** Where the engines were, a platform has a dock for whoever calls. */
   const dock = (y: number, n: number) => {
@@ -120,6 +139,12 @@ export function hullTools(k: StationKit, shape: Shape, look: HullLook) {
   const mast = (x: number, y: number, z: number, tall: number, thick: number) => {
     k.tube([x, y, z], [x, y, z + tall], thick, trim, { sides: 4, r2: thick * 0.4 });
     lamp(x, y, z + tall, thick * 1.7, red);
+    // The bar of her radar goes round halfway up.
+    if (near)
+      gear({ how: 'spin', at: [x, y, z], axle: [0, 0, 1], pace: 1.5, phase: r(x + y) }, () => {
+        k.box(x, y, z + tall * 0.56, tall * 0.5, thick * 2.2, thick * 2.6, old ? bare : white);
+        k.box(x, y, z + tall * 0.56 - thick * 1.9, thick * 3, thick * 3, thick * 1.4, iron);
+      });
   };
   const wing = (x: number, y: number, z: number, w: number, d: number) => {
     k.box(x, y, z, w, d, w * 0.02 + 0.3, cells[Math.abs(Math.round(y)) % 2]);
@@ -163,6 +188,6 @@ export function hullTools(k: StationKit, shape: Shape, look: HullLook) {
     k.pod(...at, w, d, h, cloth, { round: 0.5 });
     for (const s of [-0.3, 0, 0.3]) k.box(at[0], at[1] + d * s, at[2], w * 1.02, d * 0.02 + 0.4, h * 1.02, iron);
   };
-  return { use, old, flies, sheeted, sketched, wear, coat, plain, trim, r, steps, girder, barrel, patches, lamp, lit, bell, dock, mast, wing, garden, science, sheet };
+  return { use, old, flies, sheeted, sketched, near, wear, coat, plain, trim, r, steps, girder, barrel, patches, lamp, lit, bell, dock, mast, wing, garden, science, sheet, gear, gears };
 }
 export type HullTools = ReturnType<typeof hullTools>;

@@ -13,12 +13,13 @@ export function podDeck(station: StationScene | undefined, door: Door) {
   return station?.floors.find(floor => floor.rooms.includes(door))?.number;
 }
 
-/** Keep a shared representative on one tile. The owner's flag and the
- * yard's slip distinguish offices run by the same person. */
+/** Keep a shared representative on one tile, the first of their doors. The
+ * owner's flag and the yard's slip distinguish offices run by the same
+ * person, and at Tombaugh Halt two people keep four doors. */
 export function podHost(town: Town, station: StationScene | undefined, door: Door) {
   if (isStationDoor(door)) return;
   const keeper = town.keepers[door];
-  if (!keeper || (door === 'yard' && keeper === town.keepers.harbour)) return;
+  if (!keeper || town.places.find(place => town.keepers[place] === keeper) !== door) return;
   const actor = station && conversation(station, door);
   if (!actor || actor.standing) return { portrait: actor?.portrait ?? figureOf(keeper).file, standing: true };
   return { portrait: smallOf(actor.portrait), standing: false };

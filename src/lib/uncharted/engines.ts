@@ -1,3 +1,4 @@
+import { stepsOf, worked } from './engine-marks';
 import { engineIds, type EngineId, type EngineShed, type Game, type GoodsId } from './types';
 
 // What stands on Windfall's drive mounts. Each engine is better at one thing
@@ -5,6 +6,7 @@ import { engineIds, type EngineId, type EngineShed, type Game, type GoodsId } fr
 // `pace` go into the mass the planner flies her on, `g` into her rating,
 // `heat` into what a raider sees, `wear` into the rounds. The pair she was
 // built with is 1 in everything, so a ship that never changed flies as before.
+// A yard can work the one that hangs there up a step: see `engine-marks.ts`.
 
 /** What an engine does while it burns. */
 export interface Burner {
@@ -45,8 +47,10 @@ export interface Engine extends Burner {
   word: string;
   /** What changes on the hull. */
   seen: string;
-  /** Burns heavy ice: kilograms of fuel to a pod, and how it runs without. */
-  ice?: { kg: number; plain: Burner };
+  /** One great bell across both mounts, in place of a bell on each. */
+  one?: boolean;
+  /** What it is fed beside the fuel every harbour sells: kilograms of fuel to a pod of it, and how it runs without. */
+  feed?: { goods: GoodsId; kg: number; plain: Burner; /** Where it comes from, in a sentence. */ from: string };
 }
 
 export const engines: Record<EngineId, Engine> = {
@@ -77,26 +81,41 @@ export const engines: Record<EngineId, Engine> = {
   torch: {
     id: 'torch', name: 'Torch', kind: 'Heavy ice', gives: 1.75, pace: 1.5, g: 0.5, heat: 2.2, wear: 1.5, mass: 1_400, price: 68_000, hours: 120, yard: 3,
     needs: { rank: 2, goods: { deuterium: 1 } },
-    ice: { kg: 16_000, plain: { gives: 0.95, pace: 1, heat: 1.2 } },
-    good: 'The quickest there is, on less fuel', bad: 'Eats heavy ice, and the whole lane sees it',
+    one: true, feed: { goods: 'deuterium', kg: 16_000, plain: { gives: 0.95, pace: 1, heat: 1.2 }, from: 'It is cut from dark rock in the far belt.' },
+    good: 'Half as quick again, on less fuel', bad: 'Eats heavy ice, and the whole lane sees it',
     word: 'There are nine of these. Feed it heavy ice and hold on to something. Without, it is an expensive stove.',
     seen: 'one great bell on a cage across both mounts, and a white plume twice her length',
+  },
+  // For the worlds beyond the belt. Helium-3 comes from there, so the first trip out is flown plain.
+  bonfire: {
+    id: 'bonfire', name: 'Bonfire', kind: 'Helium-3', gives: 2.8, pace: 2.2, g: 0.5, heat: 3.2, wear: 1.8, mass: 2_600, price: 240_000, hours: 240, yard: 3,
+    needs: { rank: 3, goods: { alloy: 20, sections: 8 } },
+    one: true, feed: { goods: 'helium3', kg: 10_000, plain: { gives: 1.4, pace: 1.15, heat: 1.4 }, from: 'Saturn and Uranus have it.' },
+    good: 'More than twice as quick, on less fuel', bad: 'Eats helium-3, is heavy, and is seen from the next world',
+    word: 'It was drawn to be lit once, at the far end of something. Then somebody asked what it would do to a freighter.',
+    seen: 'a short bell inside four open rings, wider than her stern, and a violet plume',
   },
 };
 export const engineList = engineIds.map((id) => engines[id]);
 
 type WithEngines = Pick<Game, 'engines'>;
 export const shedOf = (game: WithEngines): EngineShed => game.engines ?? { fitted: 'twins', owned: ['twins'] };
-export const engineIn = (game: WithEngines): Engine => engines[shedOf(game).fitted];
+/** Every engine at every step it has been worked up, made once: what is on her mounts is asked all the time. */
+const ladder = Object.fromEntries(engineList.map((e) => [e.id, Array.from({ length: stepsOf(e.id) + 1 }, (_, n) => worked(e, n))])) as Record<EngineId, Engine[]>;
+/** How many steps an engine of hers has been worked up. */
+export const markOf = (game: WithEngines, id: EngineId = shedOf(game).fitted) => Math.min(shedOf(game).marks?.[id] ?? 0, stepsOf(id));
+export const engineAt = (id: EngineId, steps: number) => ladder[id][steps] ?? engines[id];
+/** What stands on her mounts, as far as it has been worked up. */
+export const engineIn = (game: WithEngines): Engine => engineAt(shedOf(game).fitted, markOf(game));
 export const ownsEngine = (game: WithEngines, id: EngineId) => shedOf(game).owned.includes(id);
 
-/** Whether the torch has heavy ice to burn, and may. Any other engine is always lit. */
+/** Whether an engine that is fed has something to burn, and may. Any other is always lit. */
 export function lit(game: WithEngines & { hold?: Game['hold'] }) {
-  const { ice } = engineIn(game), shed = shedOf(game);
-  return !ice || (!shed.plain && (!!shed.burnt || !!game.hold?.some((lot) => lot.goods === 'deuterium' && !lot.job)));
+  const { feed } = engineIn(game), shed = shedOf(game);
+  return !feed || (!shed.plain && (!!shed.burnt || !!game.hold?.some((lot) => lot.goods === feed.goods && !lot.job)));
 }
 /** What her engine does as it stands: fed, or plain. */
 export const burnerOf = (game: WithEngines & { hold?: Game['hold'] }): Burner => {
   const engine = engineIn(game);
-  return lit(game) ? engine : engine.ice!.plain;
+  return lit(game) ? engine : engine.feed!.plain;
 };

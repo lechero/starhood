@@ -1,4 +1,5 @@
 // Run with node --import tsx scripts/windfall-views.ts <output directory> [name=engine/line:tier,line:tier ...] [view ...].
+// An engine with a number behind it, as lantern+2, has been worked up as many steps.
 // Draws Windfall as she looks with an engine and with what a yard has fitted,
 // without a renderer: one picture for each look from each side. 'all:3' stands
 // for every line at that tier.
@@ -52,13 +53,14 @@ function whole(look: WindfallLook, burning: boolean) {
 await mkdir(out, { recursive: true });
 for (const word of looks.length ? looks : engineIds.map((id) => id + '=' + id)) {
   const [name, spec] = word.split('='),
-    [engine, list = ''] = spec.split('/'),
+    [hung, list = ''] = spec.split('/'),
+    [engine, mark = '0'] = hung.split('+'),
     upgrades: Record<string, number> = {};
   for (const pair of list.split(',').filter(Boolean)) {
     const [line, tier] = pair.split(':');
     for (const id of line === 'all' ? dressLines : [line]) upgrades[id] = Math.min(Number(tier), lateLines.includes(id as 'tanks') ? 4 : 3);
   }
-  const shape = whole({ pods: 0, cradles: ['empty', 'empty'], engine: engine as EngineId, upgrades }, true);
+  const shape = whole({ pods: 0, cradles: ['empty', 'empty'], engine: engine as EngineId, mark: Number(mark), upgrades }, true);
   for (const view of wanted.length ? wanted : ['quarter', 'stern', 'port', 'top'])
     await writeFile(join(out, name + '-' + view + '.png'), draw(shape, views[view], [], 10, 4));
 }

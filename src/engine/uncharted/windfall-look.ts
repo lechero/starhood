@@ -24,6 +24,8 @@ export interface WindfallLook {
   upgrades?: Readonly<Partial<Record<LineId, Tier>>>;
   /** The engine on her mounts. Left out: the pair she was built with. */
   engine?: EngineId;
+  /** How many steps a yard has worked it up. Left out: as it was bought. */
+  mark?: number;
   /** Hull points left as a share of what her frame has: 1 is whole. Left out: whole. */
   hull?: number;
   /** A shield is fitted. */
@@ -56,7 +58,7 @@ export type DressLine = (typeof dressLines)[number];
 /** The tier of every line that shows, none left out. */
 export type Dress = Record<DressLine, Tier>;
 /** The lines with a fourth tier, of which there is one. */
-export const lateLines: readonly DressLine[] = ['tanks', 'frame', 'cabins'];
+export const lateLines: readonly DressLine[] = ['tanks', 'provisions', 'frame', 'cabins', 'cooling', 'sickbay'];
 export function dressOf(look: Pick<WindfallLook, 'upgrades'>): Dress {
   const tier = (line: DressLine): Tier => Math.max(0, Math.min(lateLines.includes(line) ? 4 : 3, Math.floor(look.upgrades?.[line] ?? 0))) as Tier;
   return Object.fromEntries(dressLines.map((line) => [line, tier(line)])) as Dress;
@@ -82,7 +84,7 @@ export function lookKey(look: WindfallLook) {
     look.escorts?.hulls?.map(({ name, hull, paint }) => name + '=' + hull + paint).join(','),
     look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
-    look.engine ?? 'twins',
+    (look.engine ?? 'twins') + (look.mark ?? 0),
     hurtOf(look.hull),
     look.shield ? 'shield' : '',
     look.crawler === undefined ? '' : 'crawler' + look.crawler,

@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { buy, freePods, goodsNames, ownPods, prices, sell } from '~/lib/uncharted/goods';
+import { keepFood } from '~/lib/uncharted/larder';
 import { swingBehind, swingSign } from '~/lib/uncharted/market';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { buyLoad, fetches, type Load } from '~/lib/uncharted/straight-run';
@@ -89,6 +90,8 @@ function Lot(props: {
   const name = () => goodsNames[props.goods];
   const goesOn = createMemo(() => swingBehind(props.game, props.town, props.goods));
   const action = () => props.selling ? 'Sell' : 'Buy';
+  /** At a far port: the food nobody should sell. */
+  const keep = createMemo(() => props.selling && props.goods === 'food' ? keepFood(props.game, props.town) : 0);
   const elsewhere = createMemo(() => props.selling ? [] : fetches(props.game, props.town, props.goods));
   const quantity = () => quote().pods + (quote().pods === 1 ? ' pod' : ' pods');
   const label = () => [
@@ -104,6 +107,7 @@ function Lot(props: {
         <strong>{name()}</strong>
         <small>{prices[props.town][props.goods]![1]}</small>
         <Show when={goesOn()}>{(one) => <small class="uc-lot-news" data-sign={one().by < 1 === props.selling ? 'out' : 'in'}><b>{swingSign(one().by)}</b> {one().name}, until {dateAt(props.game, one().until)}</small>}</Show>
+        <Show when={keep()}>{n => <small class="uc-lot-news" data-sign="out">Keep <b>{n()}</b> for the way back</small>}</Show>
       </div>
       <div class="uc-lot-stock">
         <Show when={quote().owned}>{n => <span><Icon name="pod" size={16} /> {n()} yours</span>}</Show>

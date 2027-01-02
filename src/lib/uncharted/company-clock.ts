@@ -6,7 +6,9 @@ import type { Line } from './company-types';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
+import { powersWeek, tookRoot } from './powers-clock';
 import { draftOf, draftWorth } from './slip';
+import { starDay, starStop } from './star-work';
 import { DAY, type Game } from './types';
 
 // Time for the company. Bases are reckoned by whole days of the clock and
@@ -19,8 +21,10 @@ const nextIn = (game: Game) => game.company!.lines.reduce<Line | undefined>((a, 
  * a bay or a hull that is done, and otherwise the books of the week. Once her ships know their way nobody waits for each of them. */
 export function companyStop(game: Game): { until: number; label: string } | undefined {
   const c = game.company;
-  if (!c || !(c.lines.some((l) => !l.laid) || game.deeds.some((d) => d.gallery?.bays.length))) return;
+  const star = starStop(game, game.at);
+  if (!c || !(star || c.lines.some((l) => !l.laid) || game.deeds.some((d) => d.gallery?.bays.length))) return;
   const stops = [{ until: (Math.floor(c.day / 7) + 1) * 7 * DAY, label: 'The week’s books' }];
+  if (star) stops.push(star);
   const first = nextIn({ ...game, company: { ...c, lines: c.lines.filter((l) => !l.loops) } });
   if (first) stops.push({ until: first.due, label: shipOf(game, first.ship)?.name + ' calls at ' + placeName(game, first.to) });
   for (const deed of game.deeds) {
@@ -45,7 +49,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
     const name = baseName(deed);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' Six people move in.' : ''), t, deed.site);
     deed.gallery!.bays.forEach((bay, i) => { if ((bay.level ?? 0) > (old.gallery!.bays[i]?.level ?? 0)) next = tell(next, 'The ' + bays[bay.id].name.toLowerCase() + ' at ' + name + ' is ' + (bay.level === 2 ? 'three times' : 'twice') + ' the size it was cut.', t, deed.site); });
-    if (isTown(deed, t) && !isTown(old, t - DAY)) next = tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site);
+    if (isTown(deed, t) && !isTown(old, t - DAY)) next = tookRoot(deed.site, name, tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site), t);
     if (deed.gallery!.short && !old.gallery.short) next = tell(next, name + ' runs short, and works at a slower pace.', t, deed.site);
     const hull = deed.gallery!.hull;
     if (hull && hull.ready <= t) {
@@ -55,7 +59,8 @@ function daily(game: Game, t: number, dry: boolean): Game {
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
-  return next.company!.day % 7 === 0 ? payIn(next, t) : next;
+  next = starDay(next, t);
+  return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;
 }
 /** Run the company up to the game's clock. */
 export function settleCompany(game: Game, end = game.at, dry = false): Game {

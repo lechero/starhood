@@ -6,7 +6,8 @@ import { burnOf, leg } from './legs';
 import { have, type HullId } from './old-hulls';
 import { towns, townOn } from './towns';
 import type { Game, GoodsId, TownId } from './types';
-import { sheet } from './upgrades';
+import { nearTownIds } from './far-ports';
+import { storesReach } from './larder';
 
 // The way stations at the balance points. There is no town, no exchange and no
 // job board, and mooring is free. All of them sell what a ship on her way
@@ -26,6 +27,8 @@ export interface Dealer {
   asks: number;
   /** What is brought out from the back for a captain with a company: ships a month, and the classes among them. */
   also?: { ships: number; hulls: readonly HullId[] };
+  /** What lies farther back: ships of the far lanes, for a company of this rank. */
+  deep?: { ships: number; hulls: readonly HullId[]; rank: number };
 }
 
 export interface Anchorage {
@@ -53,7 +56,7 @@ export interface Anchorage {
 }
 
 // A camp on Jupiter's orbit sees the inner worlds come and go: which port is near changes by the year.
-const everywhere = Object.keys(towns) as TownId[];
+const everywhere = [...nearTownIds];
 
 const table: Record<string, Anchorage> = {
   'earth-moon-l1': {
@@ -153,6 +156,7 @@ const table: Record<string, Anchorage> = {
       hulls: ['cathedral', 'ox', 'pelican', 'starling', 'mule', 'ox', 'cathedral'],
       asks: 0.8,
       also: { ships: 2, hulls: ['centipede', 'parasol', 'whippet', 'centipede'] },
+      deep: { ships: 1, hulls: ['dormouse', 'scarab', 'samovar', 'albatross'], rank: 2 },
     },
   },
   'sun-earth-l5': {
@@ -205,6 +209,14 @@ const table: Record<string, Anchorage> = {
     repair: 11,
     yard: 0,
     ports: everywhere,
+    dealer: {
+      name: 'Widow Achterberg',
+      word: 'Far-lane ships, Captain. They come in slowly, and I am in no hurry either. Sit down.',
+      ships: 1,
+      hulls: ['ox', 'cathedral', 'pelican'],
+      asks: 0.8,
+      deep: { ships: 2, hulls: ['albatross', 'scarab'], rank: 1 },
+    },
   },
   'sun-jupiter-l5': {
     role: 'Raft town',
@@ -214,6 +226,14 @@ const table: Record<string, Anchorage> = {
     repair: 11,
     yard: 0,
     ports: everywhere,
+    dealer: {
+      name: 'The Night Shift',
+      word: 'Whoever sleeps past their stop leaves us the ship. That is the rule here. We made it.',
+      ships: 1,
+      hulls: ['pelican', 'mule', 'starling'],
+      asks: 0.8,
+      deep: { ships: 2, hulls: ['dormouse', 'samovar'], rank: 1 },
+    },
   },
   // The camps of the long belt, a sixth and a third of the way round from Ceres.
   'ahead-60': {
@@ -297,6 +317,11 @@ type Berthed = Pick<Game, 'inPort' | 'world' | 'belt' | 'at' | 'oldShips'>;
 export function tenderAt(game: Pick<Game, 'belt' | 'at'>, world: string | undefined): WayStation | undefined {
   const reach = beltReach(world), tender = reach && game.belt?.tenders[reach.id];
   if (!reach || !tender || tender.from > game.at) return;
+  if (tender.ours) return {
+    id: reach.id, name: reach.name, point: reach, role: 'Our depot',
+    word: 'A tank, a hut and nobody in it. We sent it out ourselves, so the price is what the next tank will cost.',
+    fuelPerTonne: 90, provisionsPerHeadDay: 3, yard: 0, ports: everywhere, next: ['ceres', 'ahead-60', 'astern-60'],
+  };
   return {
     id: reach.id, name: reach.name, point: reach, role: 'Fuel tender',
     word: 'One tender, two people and a pack of cards. They came out on the strength of our chart.',
@@ -327,7 +352,7 @@ export interface WayOn {
  * farther than her stores last, it is the quickest: short rations are better than a camp for life. */
 export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: number): WayOn | undefined {
   let best: WayOn | undefined;
-  const { provisionsDays } = sheet(game);
+  const reach = storesReach(game);
   const ends = [
     ...stop.ports.map((town) => ({ to: towns[town].world, name: towns[town].name, town })),
     ...(stop.next ?? []).map((to) => ({ to, name: spotName(to) })),
@@ -337,8 +362,8 @@ export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: numbe
       const { days, deltaV } = leg(stop.id, end.to, jd, drive, mass.pace);
       const fuelKg = Math.ceil(burnOf(deltaV, mass, mass.tankKg, drive) * 1.1);
       if (!days || fuelKg > mass.tankKg) continue;
-      const late = days > provisionsDays;
-      const better = !best || (best.days > provisionsDays ? !late || days < best.days : !late && fuelKg < best.fuelKg);
+      const late = days > reach;
+      const better = !best || (best.days > reach ? !late || days < best.days : !late && fuelKg < best.fuelKg);
       if (better) best = { ...end, days, drive, fuelKg };
     }
   return best;

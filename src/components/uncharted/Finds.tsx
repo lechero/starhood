@@ -5,7 +5,7 @@ import { knownRange } from '~/lib/uncharted/claims';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { short } from '~/lib/uncharted/money';
 import { file, fileFee, fileHold, findsAt } from '~/lib/uncharted/prospecting';
-import { classes } from '~/lib/uncharted/rocks';
+import { classes, sizeWords } from '~/lib/uncharted/rocks';
 import { cr } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import { RockFace } from './RockDrawing';
@@ -37,7 +37,7 @@ export function Finds(props: { deck: DeckFrame; ui: Ui; pick?: string; onFiled: 
               </div>
               <div class="uc-job-name">
                 <strong>{rock().name}</strong>
-                <span>{find().region.name} · {rock().metres} m</span>
+                <span>{find().region.name} · {sizeWords(rock().metres)}</span>
               </div>
               <Show when={find().cored && rock().site} fallback={<p class="uc-counter-note">The office wants to see a core first.</p>}>{(site) =>
                 <div class="uc-site-yield">

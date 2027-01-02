@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { captainOf } from './captains';
 import { dismiss, hires } from './crew';
+import { nearTownIds } from './far-ports';
 import { cameAboard, castOffHold, tick, wentAshore } from './game';
 import { greeting, standing } from './reputation';
 import { readGame } from './save';
@@ -8,7 +9,7 @@ import { tradePods, tradeQuote } from './shipboard';
 import { launchShuttle, runHold, shuttleHold, shuttleOffers } from './shuttle';
 import { roster, runsOf, shoreBoat } from './shuttle-roster';
 import { balance, facts, lying, ok, refusal } from './test-kit';
-import { DAY, HOUR, townIds, type Game, type TownId } from './types';
+import { DAY, HOUR, type Game, type TownId } from './types';
 import { buyCraft, craftSale, sellCraft } from './yard';
 
 function fleet(town: TownId, pilots = 2): Game {
@@ -23,7 +24,7 @@ function fleet(town: TownId, pilots = 2): Game {
 const send = (game: Game, now = game.at) => ok(launchShuttle(game, shuttleOffers(game)[0].id, now));
 const restore = (g: Game) => readGame(JSON.parse(JSON.stringify(g)))!;
 
-it.each(townIds)('assigns independent pilots, costs and manifests to three Wrens at %s', (town) => {
+it.each(nearTownIds)('assigns independent pilots, costs and manifests to three Wrens at %s', (town) => {
   const start = fleet(town);
   const offers = shuttleOffers(start);
   expect(offers.map((r) => r.kind)).toEqual(['Fare', 'Freight', 'Fare']);

@@ -99,13 +99,13 @@ export const startingCrew = (): Mate[] =>
 export const mateAt = (game: Pick<Game, 'crew'>, station: Station) =>
   game.crew.filter((m) => m.station === station).sort((a, b) => b.skill - a.skill)[0];
 /** Who is aboard, and what a yard has fitted that helps them. */
-type Hands = Pick<Game, 'crew' | 'short'> & Partial<Pick<Game, 'upgrades'>>;
+type Hands = Pick<Game, 'crew' | 'short'> & Partial<Pick<Game, 'upgrades' | 'dose'>>;
 const fitted = (game: Hands, line: LineId) => valueOf({ upgrades: game.upgrades ?? {} }, line);
-/** The skill at a desk, 0 when nobody stands the watch. Short rations cost a point, unless a steward or a sick bay sees to it. */
+/** The skill at a desk, 0 when nobody stands the watch. Short rations cost a point, unless a steward or a sick bay sees to it. A dose costs the same point, and nobody can cook it away. */
 export function skill(game: Hands, station: Station) {
   const mate = mateAt(game, station);
   if (!mate) return 0;
-  const eased = game.short && !mateAt(game, 'steward') && !game.upgrades?.sickbay ? 1 : 0;
+  const eased = game.dose || (game.short && !mateAt(game, 'steward') && !game.upgrades?.sickbay) ? 1 : 0;
   return Math.max(0, mate.skill - eased);
 }
 export const has = (game: Pick<Game, 'crew'>, id: string) => game.crew.some((m) => m.id === id);

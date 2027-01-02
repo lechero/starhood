@@ -1,3 +1,4 @@
+import { nearTownIds } from './far-ports';
 import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { holdsTrue } from './bar';
@@ -20,7 +21,7 @@ function finish(game: Game) {
 }
 
 describe('local fleets', () => {
-  it.each(townIds)('has company, repairs and a local trade at %s', (town) => {
+  it.each(nearTownIds)('has company, repairs and a local trade at %s', (town) => {
     const here = callers.filter((c) => homePort(c) === town);
     expect(here.length).toBeGreaterThanOrEqual(2);
     expect(duty(localTender(here[0])).workshop?.ceiling).toBe(1);
@@ -225,7 +226,7 @@ describe('orders across the docking collar', () => {
         expect(report.text).toContain(cr(bid) + ' a pod for ' + goodsNames[other].toLowerCase());
       }
     }
-    expect(seen).toEqual(new Set(townIds));
+    expect(seen).toEqual(new Set(nearTownIds));
   });
 
   for (const captain of callers) {

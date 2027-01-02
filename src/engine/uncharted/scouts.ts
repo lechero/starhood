@@ -35,7 +35,9 @@ function toward(i: number, a: number, out: Vector3) {
  * sinks gently and never skims a lump.
  */
 export function scoutRounds(form: Pick<RockForm, 'at'>) {
-  const p = new Vector3(), STEPS = 120, NEAR = 9;
+  // Round one of some kilometres they take longer.
+  const round = ROUND * Math.max(1, Math.hypot(...form.at(1, 0, 0)) / 500) ** 0.6;
+  const p = new Vector3(), STEPS = 360, NEAR = 27;
   const about = Array.from({ length: 2 * NEAR + 1 }, (_, i) => i - NEAR);
   const heights = rounds.map((_, i) => {
     const ground = Array.from({ length: STEPS }, (_, k) => {
@@ -50,7 +52,7 @@ export function scoutRounds(form: Pick<RockForm, 'at'>) {
     return mean.map((h, k) => Math.max(high[k] * 0.9, Math.min(h, (ground[k] * 2.4 - 9) / 1.04)));
   });
   return (i: number, seconds: number, out = new Vector3()) => {
-    const turn = rounds[i][2] / TAU + seconds / ROUND, k = (turn - Math.floor(turn)) * STEPS, from = Math.floor(k) % STEPS;
+    const turn = rounds[i][2] / TAU + seconds / round, k = (turn - Math.floor(turn)) * STEPS, from = Math.floor(k) % STEPS;
     const ground = heights[i][from] + (heights[i][(from + 1) % STEPS] - heights[i][from]) * (k - Math.floor(k));
     return toward(i, turn * TAU, out).multiplyScalar(ground * 1.04 + 9);
   };
@@ -120,7 +122,7 @@ export const scanShader = {
   head: `varying vec3 vScan; uniform vec3 scoutAt[${SCOUTS}], scoutWay[${SCOUTS}]; uniform float scouting, sweep;`,
   light: `
     if(scouting>0.){
-      float wide=max(.3,length(vViewPosition)*.0019), iso=smoothstep(.8,.97,abs(fract(length(vScan)*.2)-.5)*2.), seen=0.;
+      float wide=max(.3,length(vViewPosition)*.0019), iso=smoothstep(.8,.97,abs(fract(length(vScan)/max(5.,sweep*.14-7.6))-.5)*2.), seen=0.;
       for(int i=0;i<${SCOUTS};i++){
         float d=dot(scoutAt[i]-vScan,scoutWay[i]);
         float under=smoothstep(.5,.78,dot(normalize(vScan),normalize(scoutAt[i])));

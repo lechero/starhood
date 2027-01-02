@@ -1,5 +1,7 @@
 import type { Body } from '../astro/types';
 import { livingSol } from '../world/system';
+import { comets, type CometId } from './comets';
+import { farReaches, type FarId } from './far-reaches';
 
 // The long way round the asteroid belt. Ceres goes round the Sun in 4.6 years,
 // and eleven places go round with her on the same ellipse, turned ahead of her
@@ -11,15 +13,21 @@ import { livingSol } from '../world/system';
 // Ceres is so faint that the others stay in place nearly as well. What keeps
 // them all is a buoy with an engine.
 
-export type Arm = 'ahead' | 'astern' | 'opposite';
+//
+// Two more kinds of buoyed place work the same way and have files of their own:
+// the far reaches past Neptune (`far-reaches.ts`) and the comets (`comets.ts`).
+// `beltReach` knows all of them. `beltReaches` is the ring of Ceres and no more.
+
+export type Arm = 'ahead' | 'astern' | 'opposite' | 'kuiper' | 'comet';
 export const reachIds = [
   'ahead-30', 'ahead-60', 'ahead-90', 'ahead-120', 'ahead-150',
   'astern-30', 'astern-60', 'astern-90', 'astern-120', 'astern-150', 'far-side',
 ] as const;
-export type ReachId = (typeof reachIds)[number];
+/** A place with buoys: one of the eleven round the belt, one past Neptune, or a comet. */
+export type ReachId = (typeof reachIds)[number] | FarId | CometId;
 
 interface Row {
-  id: ReachId;
+  id: (typeof reachIds)[number];
   name: string;
   /** What its numbered stations are called. */
   family: string;
@@ -122,12 +130,15 @@ export const beltReaches = rows.map((row) => {
     body: reachBody(row),
   };
 });
-export type BeltReach = (typeof beltReaches)[number];
-const byId = new Map<string, BeltReach>(beltReaches.map((reach) => [reach.id, reach]));
+export type BeltReach = (typeof beltReaches)[number] | (typeof farReaches)[number] | (typeof comets)[number];
+const byId = new Map<string, BeltReach>([...beltReaches, ...farReaches, ...comets].map((reach) => [reach.id, reach]));
+/** The eleven that go round with Ceres, and no others. */
+export const inRing = (reach: BeltReach | undefined) => !!reach && reach.arm !== 'kuiper' && reach.arm !== 'comet';
 export const beltReach = (id: string | undefined) => (id === undefined ? undefined : byId.get(id));
 
 /** Whether a reach is within two steps of a place in the belt, so that somebody who lies there would think of it. */
 export function alongBelt(from: string | undefined, to: string): boolean {
-  const here = from === 'ceres' ? 0 : beltReach(from)?.turn, there = to === 'ceres' ? 0 : beltReach(to)?.turn;
+  const turn = (id: string | undefined) => (id === 'ceres' ? 0 : inRing(beltReach(id)) ? beltReach(id)!.turn : undefined);
+  const here = turn(from), there = turn(to);
   return here !== undefined && there !== undefined && Math.abs(((there - here + 540) % 360) - 180) <= 60;
 }

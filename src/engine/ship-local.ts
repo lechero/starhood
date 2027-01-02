@@ -108,6 +108,8 @@ export function pinLapsed(
   return !flying && s.reference !== madeAt && s.reference !== pin;
 }
 
+/** From the ship to the edge of her chart: Pluto and Neptune on either side of the Sun. */
+const FAR_MAX = 80 * AU_KM;
 export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
   const ring = s.orbitFor(id);
   const outer = facilitiesFor(id).some((p) => (p.slot ?? 0) >= 8);
@@ -119,7 +121,9 @@ export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
       : balance
       ? 1.9e6
       : Math.max(ring.radius * 4, ...ring.moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
-  return { stations, system, limit: Math.max(NAV_MAX, fit * 1.25, 4 * system) };
+  // Where there are ports out to Pluto, the chart goes out to Pluto.
+  const limit = s.bodies.some((p) => p.body.id === 'pluto') ? FAR_MAX : NAV_MAX;
+  return { stations, system, limit: Math.max(limit, fit * 1.25, 4 * system) };
 }
 
 // She is at a world inside the station fit of its chart, which holds the whole

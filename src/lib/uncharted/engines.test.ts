@@ -157,7 +157,7 @@ describe('the Torch and its heavy ice', () => {
     }
     expect(massOf(setPlain(told, false)).pace).toBe(engines.torch.pace);
     expect(torchHold({ ...told, inPort: false })).toMatch(/laid/);
-    expect(torchHold(wearing('twins'))).toMatch(/Only the torch/);
+    expect(torchHold(wearing('twins'))).toMatch(/every harbour sells/);
   });
   it('makes the next course pay for what the last pod could not', () => {
     const game = feedTorch(wearing('torch', { hold: [{ ...ice, pods: 1 }] }), 17_000);

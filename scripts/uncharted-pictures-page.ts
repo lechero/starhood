@@ -2,8 +2,9 @@
 import { WebGLRenderer } from 'three';
 import { portScene } from '../src/engine/uncharted/port-scene';
 import { roomScene } from '../src/engine/uncharted/rooms';
+import { isFarTown } from '../src/lib/uncharted/far-ports';
 import { placeName, towns } from '../src/lib/uncharted/towns';
-import { townIds, type PlaceId, type TownId } from '../src/lib/uncharted/types';
+import { townIds, type NearTownId, type PlaceId, type TownId } from '../src/lib/uncharted/types';
 
 // A tab that nobody looks at gets no animation frames and slow timers. A worker keeps its own time.
 const clock = new Worker(
@@ -110,7 +111,7 @@ export async function take(asked: URLSearchParams) {
     }
 
     // The rooms of each port: one stage each, built, drawn and put away.
-    for (const id of ports)
+    for (const id of ports.filter((id) => !isFarTown(id)))
       for (const place of towns[id].places) {
         const name = `${id}-${place}`;
         if (!wanted(name) && !wanted('rooms')) continue;
@@ -118,7 +119,7 @@ export async function take(asked: URLSearchParams) {
         const { wide, high } = kinds.rooms;
         renderer.setSize(wide * FINE, high * FINE, false);
         try {
-          const stage = roomScene(id, place, wake);
+          const stage = roomScene(id as NearTownId, place, wake);
           await settled(() => stage.render(renderer));
           await keep('rooms', name);
           if (stage.triangles > 60_000) await tell(`${name}: ${Math.round(stage.triangles)} triangles`);

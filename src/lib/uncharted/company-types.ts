@@ -31,6 +31,8 @@ export interface Cargo {
   for?: string;
   /** The port it was bought at, which does not get it back. */
   from?: string;
+  /** It hangs in the net of a tug, and not in her hold. */
+  net?: boolean;
 }
 /** Who is aboard a liner, and what each of them pays at the end of the trip. */
 export interface Guests { n: number; fare: number }
@@ -47,8 +49,8 @@ export interface Line {
   left: number;
   cargo: Cargo[];
   guests?: Guests;
-  /** What this trip costs. Her crew and the fuel are paid when she comes in. */
-  bill?: { wages: number; fuel: number };
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. */
+  bill?: { wages: number; fuel: number; ice?: number };
   since: number;
   /** Times round the loop, what this one has brought in so far, and when it began. */
   loops: number;
@@ -99,7 +101,7 @@ export interface Gallery {
 
 // ── The company ────────────────────────────────────────────────────────
 
-export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
+export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'contracts', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
 export type Sum = (typeof sums)[number];
 export interface Week extends Partial<Record<Sum, number>> {
   n: number;
@@ -130,4 +132,36 @@ export interface RingBook {
   stage: number;
   given: Stock;
   pods: number;
+}
+
+// ── The stars ──────────────────────────────────────────────────────────
+
+/** Where a mirror of the Far Glass can hang. */
+export const mirrorSites = ['home', 'belt', 'deep'] as const;
+export type MirrorSite = (typeof mirrorSites)[number];
+export const probeKinds = ['needle', 'kite'] as const;
+export type ProbeKind = (typeof probeKinds)[number];
+export const airs = ['none', 'thick', 'air'] as const;
+export const waters = ['dry', 'ice', 'sea'] as const;
+/** What we found out about a star. */
+export interface StarFile {
+  /** The planet we looked at closely, by its place in the list of `planetsAt`. */
+  planet?: number;
+  air?: (typeof airs)[number];
+  water?: (typeof waters)[number];
+  /** Told to everybody, or kept. And what it is called since. */
+  told?: 'all' | 'own';
+  name?: string;
+}
+/** What is being built at Highport, one thing at a time. */
+export type StarJob = { given: Stock } & ({ kind: 'mirror'; at: MirrorSite } | { kind: 'probe'; probe: ProbeKind; star: string } | { kind: 'keel'; name: string });
+export interface StarBook {
+  /** The mirrors, and when each is in its place. */
+  mirrors: { at: MirrorSite; ready: number }[];
+  job?: StarJob;
+  /** Where the glass is pointed, and until when. With a planet it looks at that one alone. */
+  look?: { star: string; planet?: number; since: number; until: number };
+  known: Record<string, StarFile>;
+  probe?: { kind: ProbeKind; star: string; since: number };
+  keel?: { name: string; since: number };
 }
