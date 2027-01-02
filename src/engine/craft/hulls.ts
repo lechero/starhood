@@ -14,7 +14,7 @@ import type { HullOptions } from './types';
 
 // The builder of every craft in plans.ts. +X is forward, +Y port and +Z up.
 const builders: Record<CraftId, (options: HullOptions) => BufferGeometry> = {
-  eagle: ({ detail }) => eagleGeometry(false, detail),
+  eagle: ({ detail, openBays }) => eagleGeometry(false, detail, openBays),
   'super-eagle': superEagleGeometry,
   corinari: ({ detail, openBays }) => corinariGeometry(detail, openBays),
   takaran: ({ detail, openBays }) => takaranGeometry(detail, openBays),
