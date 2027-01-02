@@ -1135,6 +1135,8 @@ Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the
 
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
+A base of the company stands there too, bay by bay, with the ships that call at it. [COMPANY.md](COMPANY.md#see-it) has the rest.
+
 ## Raiders
 
 Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
@@ -1286,6 +1288,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
+| The company in the main view | `company-look.ts` tells it, `company-craft.ts`, `base-works.ts` and `port-hands.ts` in `src/engine/uncharted` draw it. More in [COMPANY.md](COMPANY.md#how-it-is-built) |
 | The scenes of the first voyages | `shots.ts` for where the eye stands, second by second, and `src/engine/ship-shot.ts` for how a shot is played. `Moments.tsx` says when, `moments.ts` what a pay slip shows and how far Pip leads |
 | What the keepers and the crew say | `words.ts` |
 | Crossing days and fuel for the boards | `legs.ts` |
