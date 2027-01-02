@@ -19,7 +19,8 @@ export const craftPlans = {
   takaran,
   falcon,
   'super-falcon': superFalcon,
-  dragon,
+  // `dragon` is taken: the encyclopedia has a dropship of that id.
+  'strike-dragon': dragon,
   'super-dragon': superDragon,
   reaper,
   cobra,
