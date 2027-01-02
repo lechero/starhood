@@ -59,7 +59,7 @@ export const superEagle: CraftPlan = {
     size: 1.1,
   },
   gun: { name: 'Railgun', part: 'rail-xs' },
-  pylon: [-60, 78, -10],
+  pylon: [-58, 84, 2.5],
   bays: [belly(1), belly(-1), cheek(1), cheek(-1)],
   outline: [
     50, 0, 39, 5, 30, 7, 29, 11, 11, 15, -16, 39, -18, 39, -25, 26, -38, 11, -46, 19, -50, 20, -50, 11, -47, 8, -47, 0,

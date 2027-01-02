@@ -52,7 +52,7 @@ She ends at 1,064 and not at 1,000, because the first count of her length stoppe
 - Her length. 17 m is the figure the game already had, and Aurora’s deck is laid out for it.
 - Her paint and lamps.
 - The guns. The step in the chine looks like a place for one, and the sheet does not say so.
-- Her belly, which neither view shows: the weapons bay, the gear, and the exits of the lift fan.
+- Her belly, which neither view shows: the weapons bay, the gear, a pylon under each inner wing, and the exits of the lift fan.
 - The cockpit inside.
 - How the outer panel moves. The sheet shows it out and in, and we turn it about the front end of the slot.
 

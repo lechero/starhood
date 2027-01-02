@@ -33,7 +33,7 @@ export const eagle: CraftPlan = {
     size: 1.04,
   },
   gun: { name: 'Railgun', part: 'rail-xs' },
-  pylon: [-66, 62, -12],
+  pylon: [-55, 72, -3.4],
   bays: [
     {
       id: 'belly',
