@@ -6,6 +6,7 @@ import { callersOff } from '~/lib/uncharted/company-callers';
 import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
+import { hasDrill } from '~/lib/uncharted/drill';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
 import { openAt } from './company-open';
@@ -66,6 +67,8 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   const leave = () => props.ui.visit(undefined);
   /** A rock nobody has filed has more to tell. */
   const open = createMemo(() => deskRocks(game()).some((find) => find.id === props.id));
+  /** And one with a drill on it has a crew to talk to. */
+  const drills = createMemo(() => hasDrill(game(), game().deeds.find((deed) => deed.site === props.id)));
   const see = (key: SiteShot) => { setAsked({ shot: key, beside: work() }); };
   // A room that opens is looked at until there is other work, or the captain looks elsewhere: its lights come on.
   let lit: number | undefined;
@@ -183,10 +186,13 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
             props.ui.setBoard('belt');
           }}>Belt</button>
         </header>
-        <Show when={shots().length > 1 || after() || open()}>
+        <Show when={shots().length > 1 || after() || open() || drills()}>
           <div class="uc-visit-row">
             <Show when={open()}>
               <button class="uc-visit-desk" onClick={() => props.ui.setProspect(props.id)}><Icon name="lander" size={18} />Prospect</button>
+            </Show>
+            <Show when={drills()}>
+              <button class="uc-visit-desk" onClick={() => props.ui.setDrill(props.id)}><Icon name="drill" size={18} />Drill</button>
             </Show>
             <Show when={after()}>{(site) =>
               <button class="uc-visit-next" title={'To ' + siteOf(site())!.name + ' · N'} aria-label={'Next rock: ' + siteOf(site())!.name} onClick={() => props.ui.visit(site())}>

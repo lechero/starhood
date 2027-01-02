@@ -101,8 +101,10 @@ import { PortWork } from './Earnings';
 import { ShuttleRuns, aheadName, useOutlook } from './ShuttleRuns';
 import { Moments } from './Moments';
 import { ProspectDesk } from './ProspectDesk';
+import { DrillDesk } from './DrillDesk';
 import { EngineeringDesk, HumPage } from './EngineeringDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
+import { drillCalls, hasDrill } from '~/lib/uncharted/drill';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { BeltView } from './BeltView';
 import { StarView } from './StarView';
@@ -1205,7 +1207,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
   // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
   const storyPage = createMemo(() => {
-    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch()) return;
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.drill() || aft() || props.ui.watching() || props.ui.dispatch()) return;
     const page = unread(game());
     // Nor does one stand in front of the way out, or of the way in.
     if (page && !quiet(game(), props.deck.status().phase)) return;
@@ -1213,7 +1215,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   });
   // The engineer comes forward with a part of the tale when it is new, and after a page of the story, never on top of it.
   const humPage = createMemo(() => {
-    if (storyPage() || unread(game()) || bridge() || game().meeting || hunted(game()) || game().signal || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch() || props.ui.ashore() || props.deck.preview()) return;
+    if (storyPage() || unread(game()) || bridge() || game().meeting || hunted(game()) || game().signal || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.drill() || aft() || props.ui.watching() || props.ui.dispatch() || props.ui.ashore() || props.deck.preview()) return;
     const card = humNews(game());
     return card && quiet(game(), props.deck.status().phase) ? card : undefined;
   });
@@ -1284,6 +1286,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && deskRocks(game()).some((find) => find.id === id) ? id : undefined;
   });
   createEffect(() => !!props.ui.prospect() && !prospected(), (gone) => { if (gone) props.ui.setProspect(undefined); });
+  /** The claim on the drill desk. Its crew hears us wherever we are. */
+  const drilled = createMemo(() => {
+    const id = props.ui.drill();
+    return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && hasDrill(game(), game().deeds.find((deed) => deed.site === id)) ? id : undefined;
+  });
+  createEffect(() => !!props.ui.drill() && !drilled(), (gone) => { if (gone) props.ui.setDrill(undefined); });
   const outlook = useOutlook(props);
   /** Work is found at a port or beside another ship, and can be booked on the way to one. */
   const work = createMemo(() => !!town() || !!runsOf(game()).length || !!game().plan?.length || !!alongside(props.deck, false) || !!outlook.ahead() || props.ui.board() === 'earn');
@@ -1297,7 +1305,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** What waits for an answer on each page of the company. */
   const calls = createMemo((): Partial<Record<PageId, number>> => {
     const list = pressing(companyCalls(game())), of = (kind: string) => list.filter((call) => call.kind === kind).length;
-    return { company: list.length, lines: of('ship'), bases: of('base'), powers: of('power') };
+    return { company: list.length, lines: of('ship'), bases: of('base'), powers: of('power'), belt: drillCalls(game()).filter((call) => call.kind === 'stuck').length || undefined };
   });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
@@ -1335,6 +1343,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           props.ui.setAim(rock);
         }} />
       }</Show>
+      <Show when={drilled()}>{(id) => <DrillDesk deck={props.deck} ui={props.ui} id={id()} />}</Show>
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={aft()}><EngineeringDesk deck={props.deck} ui={props.ui} /></Show>

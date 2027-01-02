@@ -343,14 +343,14 @@ export type DrillDesk = NonNullable<ReturnType<typeof drillDesk>>;
 /** What Pip makes of it. */
 export function drillAdvice(game: Game, desk: DrillDesk): string {
   const { drill, deed, site, pace, next, kind, column } = desk, days = pace && pace.rate > 0 ? Math.max(0, desk.store - desk.pods) / pace.rate : Infinity;
-  if (drill.stuck) return 'They have been at it since ' + spoken(Math.max(HOUR, game.at - drill.stuck.since)) + ' ago. Left alone, it turns again in ' + spoken(Math.max(HOUR, drill.stuck.until - game.at)) + '.';
+  if (drill.stuck) return 'They have been at it for ' + spoken(Math.max(HOUR, game.at - drill.stuck.since)) + '. Left alone, it turns again in ' + spoken(Math.max(HOUR, drill.stuck.until - game.at)) + '.';
   if (desk.ends) return 'The string is out of the hole. It turns again in ' + spoken(desk.ends - game.at) + '.';
   if (desk.call?.kind === 'pocket' && !desk.call.ways[0].hold) return 'There is more down there than the paper says, Captain. It costs a head to find out how much.';
   if (desk.full) return drill.head === 'hot' && kind === 'ice' ? 'The store is full, and that hot head stands in ice. Bring some up, or it freezes in by tomorrow.' : 'The store is full, so nobody is digging at all.' + (drill.order === 'gentle' ? '' : ' If this happens often, go gently: the same ground gives a fifth more.');
   if (!pace) return desk.dry ? 'This ground is dug out.' + (site && drill.rig === 'coil' ? '' : ' There is ' + low(column.under.ore) + ' under the bed, and it takes a coil rig to get at it.') : 'Nothing turns down there.';
   if (drill.order === 'hard' && !calm(drill, kind)) return kind === 'band' ? 'We push a plain string through a hard band, Captain. A diamond head would not mind. I would rather we slowed down.' : 'The walls are not good here, and we are in a hurry. Casing keeps them up.';
   if (drill.order === 'hard' && next && !calm(drill, next.kind)) return layerWords[next.kind].name + ' comes at ' + Math.round(next.from) + ' m. ' + (next.kind === 'band' ? 'Slow down before it, or put a diamond on.' : 'Slow down before it, or case the hole.');
-  if (!desk.dry && days < 7 && drill.order !== 'gentle' && !deed.gallery && !deed.outpost!.tug) return 'The store is full in ' + daysOf(Math.max(1, Math.round(days))) + '. If nobody is here to empty it, gently costs us nothing and leaves more in the ground.';
+  if (!desk.dry && days < 7 && drill.order !== 'gentle' && !deed.gallery && !deed.outpost!.tug) return 'The store is full in ' + daysOf(Math.max(1, Math.round(days))) + '. If nobody is here to empty it, go gently: that costs us nothing, and leaves more in the ground.';
   if (desk.dry && drill.rig !== 'coil') return 'The seam is gone, and what is left is thin. Under the bed lies ' + low(column.under.ore) + '. That takes a coil rig.';
   if (next) return layerWords[next.kind].name + ' comes at ' + Math.round(next.from) + ' m. ' + layerWords[next.kind].does;
   return 'It turns, and nothing down there has an opinion about it.';

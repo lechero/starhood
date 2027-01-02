@@ -3,7 +3,7 @@ import { flows, needs } from './bays';
 import { boreOre, tendDrill } from './drill-bay';
 import { leftIn, siteOf, sites, trueReserve } from './claims';
 import {
-  answerDrill, callsLine, caseHole, CASING, drillAdvice, drillCall, drillCalls, drillDesk, drillNews, fitHead, HEAD_CASE, orderAll, orderRig, passPocket, pocketsKnown, RACK, RIG_PRICE,
+  answerDrill, callsLine, CASING, drillAdvice, drillCall, drillCalls, drillDesk, drillNews, fitHead, HEAD_CASE, orderAll, orderRig, passPocket, pocketsKnown, RACK, RIG_PRICE,
   setOrder, stockHeads, turnHold, turnTo,
 } from './drill';
 import { columnOf, depthAt, knownDepth } from './drill-ground';

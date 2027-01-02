@@ -208,7 +208,7 @@ export function alerts(game: Game): Alert[] {
     if (short?.length) list.push({ id: 'short/' + deed.site, about: deed.site, kind: 'base', text: name + ' is short of ' + short.map((w) => shortWords[w]).join(' and ') + '.' });
     if (!served.has(deed.site) && needs(game, deed).length) list.push({ id: 'unserved/' + deed.site, about: deed.site, kind: 'base', text: 'No ship of ours calls at ' + name + (wait && kitPods(lacking(deed)) ? ', and the ' + bays[wait.id].name.toLowerCase() + ' waits for parts.' : ', and it runs on what is in store.') });
   }
-  for (const call of drillCalls(game)) if (call.kind === 'stuck') list.push({ id: 'drill/' + call.site, about: call.site, kind: 'base', text: callsLine([call])! });
+  for (const call of drillCalls(game)) if (call.kind === 'stuck') list.push({ id: 'drill/' + call.site, about: 'drill/' + call.site, kind: 'base', text: callsLine([call])! });
   const makers = (goods: GoodsId, but: Deed) => game.deeds.filter((d) => d !== but && d.gallery && (inStore(d.gallery, goods) >= 20 || flows(game, d).some((f) => f.goods === goods && f.in > f.out)));
   /** Who has what a base waits for, when no ship brings it. */
   const has = (goods: GoodsId, ours: Deed[]) => {

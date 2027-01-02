@@ -75,6 +75,8 @@ export function createUi() {
   const [day, setDay] = createSignal<BaseDay & { brought: boolean }>();
   // A rock on the prospecting desk, over everything else.
   const [prospect, setProspect] = createSignal<string>();
+  // And a claim on the drill desk, in the same place.
+  const [drill, setDrill] = createSignal<string>();
   // The place on the long belt that the Belt view is about, while it is open.
   const [belt, setBelt] = createSignal<string>();
   // Whether it opens close to the rocks, as it does when she comes in.
@@ -309,6 +311,8 @@ export function createUi() {
     setDay,
     prospect,
     setProspect,
+    drill,
+    setDrill,
     belt,
     beltClose,
     showBelt,

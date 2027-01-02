@@ -99,6 +99,8 @@ const drawn = {
   glass: 'M12 2.800l4 2.300v4.600l-4 2.300-4-2.300V5.100zM8 9.700v0l-4 2.300v4.600l4 2.300 4-2.300V12zM16 9.700l4 2.300v4.600l-4 2.300-4-2.300V12z',
   // A head and two tails.
   comet: 'M16.500 11.500a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM15.800 9.300 21 3.500M12.800 7.500 15.500 3M16.500 12l4.500-2M5.500 19.500v.01',
+  /** A head on its string, and the ground it goes into. */
+  drill: 'M9 3h6v4.500H9V3Zm1.500 4.500h3V11h-3V7.500ZM8.500 11h7L14 15h-4l-1.500-4Zm1.500 4 2 6 2-6M3.500 17.500H8m8 0h4.500',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;
