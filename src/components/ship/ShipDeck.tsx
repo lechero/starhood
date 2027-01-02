@@ -4947,7 +4947,7 @@ export function ShipDeck(props: {
     if (
       liveDeck() ||
       session.ship.phase !== 'parked' ||
-      (session.berth && enclosed(assignedDock(session.berth, session.docks, s().merchantFleet)))
+      (session.berth && enclosed(session.dockAt(session.berth)))
     )
       setFlights(securedFlights);
     if (props.unified) {

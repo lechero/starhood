@@ -47,6 +47,7 @@ it('saves the local dock and a separate arrival berth without changing the cours
   expect(session.reserveDock(orbitalPort('vesta', 6), 'arm-b')).toBe(true);
   expect(session.reserveDock(orbitalPort('vesta', 5), 'arm-b')).toBe(false);
   expect(session.nav.course).toBe(course);
+  expect([session.dockAt(yard), session.dockAt(drydock)]).toEqual(['slip-1', 'cradle']);
   first.write(session, 1000);
   const next = store()
     .open(() => {}, 2000)
