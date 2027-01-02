@@ -26,6 +26,7 @@ import type { RingItem } from './PodArt';
 import { RingMenu, type RingSide, type RingView } from './RingMenu';
 import { steady } from './ring-seats';
 import { span, tonnes } from '~/lib/uncharted/readings';
+import { storesReach } from '../../lib/uncharted/larder';
 import './course-picker.css';
 
 /** The two figures that matter of a span of time. */
@@ -73,7 +74,7 @@ export function CoursePicker(props: CoursePickerProps) {
   const game = () => props.deck.played() as Game;
   const status = () => props.deck.status();
   const aboard = createMemo(() => status().liveFuel);
-  const stores = createMemo(() => sheet(game()).provisionsDays);
+  const stores = createMemo(() => storesReach(game()));
   const tank = createMemo(() => sheet(game()).tankKg);
   const mass = createMemo(() => massOf(game()));
   const day = createMemo(() => Math.floor(status().voyage.epoch + status().now / DAY));

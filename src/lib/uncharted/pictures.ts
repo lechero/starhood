@@ -36,6 +36,11 @@ const arrivals: Record<TownId, string> = {
   rheasilvia: `${her} at the arm of a ring station with ore haulers about it, over the cratered southern basin of Vesta`,
   'psyche-deep': `${her} at the arm of a small hall of cargo racks seen from below, with the brown metal world of Psyche overhead`,
   'pallas-freehold': `${her} at the arm of an old relay dish with odd hulls tied up around it, over grey Pallas`,
+  callisto: `${her} at the arm of a station under a thick roof of ice, over the ringed crater of Callisto, with Jupiter and two of its moons beyond`,
+  titan: `${her} at the arm of a harbour with a ferry slip and round tanks, above the orange haze of Titan, with Saturn and its rings behind`,
+  titania: `${her} at the arm of a long mast with tanks at both ends, over the canyons of Titania, with pale Uranus on its side and its thin rings upright`,
+  triton: `${her} at the arm of a long open dock with a long ship in it, over the pink ice of Triton and its dark geysers, with blue Neptune beyond`,
+  pluto: `${her} at the arm of a small lamp house on a mast, over the pale heart of Pluto, with Charon beyond and the Sun no more than a bright star`,
 };
 
 const rooms: Record<PlaceId, string> = {

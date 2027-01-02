@@ -1,5 +1,6 @@
 import { has, heads, wagesPerDay } from './crew';
 import { built, LOOP_SHARE } from './engine-room';
+import { storesHold } from './larder';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
@@ -159,7 +160,7 @@ export function departureBill(game: Game, to: TownId, fuelKg: number) {
     to, trip, kg, days: stores.days, rows: all.filter((row) => row.cost > 0), total: berth + wages + cost,
     short: Math.max(0, berth + wages + cost - game.purse),
     /** The stores she can carry do not last the way. */
-    far: trip.days > sheet(game).provisionsDays,
+    far: !!storesHold(game, trip.days, from),
     /** She can go as she is. A few hours of wages or a meal less than planned are no reason to come back here. */
     ready: !berth && wages < wagesPerDay(game) && fuelKg >= trip.fuelKg && !(long && kg > SPARE_KG) && daysAboard(game) >= trip.minimum,
   };

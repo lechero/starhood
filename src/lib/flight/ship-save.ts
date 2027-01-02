@@ -5,7 +5,7 @@ import { livingSol } from '../world/system';
 import { voyageSol } from './lagrange';
 import { validWaypoint } from '../vessel/order-save';
 import { ESCORT_TANK, escortReserve, type Waypoint } from '../vessel/waypoint';
-import { flightSystem, shipSite, beltSite } from './ship-belt';
+import { flightSystem, voyageSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
 import { jobsSchema, type Jobs } from './ship-jobs';
@@ -28,7 +28,7 @@ import { storySchema, type Story } from '../story/story';
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
-const site = v.picklist(voyageSol.bodies.filter(shipSite).map((body) => body.id));
+const site = v.picklist(voyageSol.bodies.filter(voyageSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(TRANSFER_DRIVES), longCoast: v.boolean() };
 /** More than any tank a ship of ours carries. A save is read before anybody knows whose tank it was. */
 const TANK_MOST = 40_000;

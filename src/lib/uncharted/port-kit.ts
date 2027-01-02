@@ -124,6 +124,11 @@ export const dressOf: Record<TownId, Dress> = {
   occator: 'frontier',
   ishtar: 'frontier',
   'pallas-freehold': 'frontier',
+  callisto: 'core',
+  titan: 'frontier',
+  titania: 'works',
+  triton: 'works',
+  pluto: 'frontier',
 };
 
 /** The posts a dress needs: every place that a port wearing it has. */

@@ -15,10 +15,14 @@ export const HOUR = 3_600;
 /** The four ports of the first release: where the story plays, and where crew are hired. */
 export const firstTownIds = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
 /** Every port she can call at. The ids are those of the world's own list (`src/lib/world/ports.ts`). */
-export const townIds = [...firstTownIds, 'ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const;
+export const townIds = [...firstTownIds, 'ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold', 'callisto', 'titan', 'titania', 'triton', 'pluto'] as const;
 /** The five that came after: none has a shipyard. */
 export const furtherTownIds = ['ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const satisfies readonly (typeof townIds)[number][];
 export type TownId = (typeof townIds)[number];
+/** The five beyond the belt, from Jupiter out. They are this game's alone: the world's own list does not have them. */
+export const farTownIds = ['callisto', 'titan', 'titania', 'triton', 'pluto'] as const satisfies readonly TownId[];
+export type FarTownId = (typeof farTownIds)[number];
+export type NearTownId = Exclude<TownId, FarTownId>;
 
 export const goodsIds = [
   'machinery',
@@ -49,6 +53,11 @@ export const goodsIds = [
   'medicine',
   'sections',
   'drones',
+  // What only the worlds beyond the belt have.
+  'helium3',
+  'nitrogen',
+  'tholin',
+  'comet-ice',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 

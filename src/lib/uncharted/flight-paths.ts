@@ -14,6 +14,8 @@ import { townOn } from './towns';
 import { cr, DAY, type Game } from './types';
 import { sheet } from './upgrades';
 import { tonnes, spoken } from './readings';
+import { storesReach } from './larder';
+import { isFarTown } from './far-ports';
 
 // The ways Pip finds to fly one trip. An estimate runs through hundreds of
 // departure days, lengths and engine settings in a moment: where both worlds
@@ -64,7 +66,7 @@ function estimator({ game, course, epoch, due }: Question) {
   const rates = ratesAt(game, origin);
   const wages = wagesPerDay(game), people = heads(game);
   const usual = crossing(origin, target, jd, 1, mass?.pace).days * DAY;
-  const limit = (sheet(game).provisionsDays / (townOn(target) ? 1 : 2)) * DAY;
+  const limit = (isFarTown(townOn(origin)?.id ?? '') ? Infinity : storesReach(game) / (townOn(target) ? 1 : 2)) * DAY;
   const fuel = (seconds: number, drive: number, delay: number) => {
     const deltaV = paced(origin, target, jd + delay / DAY, seconds, drive);
     return deltaV === undefined ? Infinity : propellant(startFuel, deltaV * WELLS, mass, drive);

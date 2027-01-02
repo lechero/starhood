@@ -1,5 +1,5 @@
 import { sol } from '../../data/sol';
-import type { Body } from '../astro/types';
+import type { Body, StarSystem } from '../astro/types';
 import { livingSol } from '../world/system';
 import { launchable } from './controls';
 import { farWorld, isFar } from './far-worlds';
@@ -36,6 +36,8 @@ export function berthAt(world: string, key: string | undefined) {
 export const shipSite = (body: Body) => launchable(body) || !!beltSite(body.id) || isLagrange(body);
 /** The same, with the far ports that one game sails to. */
 export const voyageSite = (body: Body) => shipSite(body) || isFar(body);
+/** The worlds a ship can circle in a system: the far ports are only in the one that flies there. */
+export const sitesIn = (system: StarSystem) => (system === voyageSol ? voyageSite : shipSite);
 
 // Replay older planet-to-planet orders with their original gravity model.
 export function flightSystem(order: { origin: string; target: string }) {

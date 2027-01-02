@@ -10,6 +10,7 @@ import { dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { DAY, cr, daysOf, did, goodsIds, no, type Did, type Game, type GoodsId, type TownId } from './types';
 import { sheet } from './upgrades';
 import { dateAt } from './readings';
+import { storesHold } from './larder';
 
 // Straight there, or by way of Mars. Two questions are answered here for the
 // Exchange, Navigation and Pip: whether the worlds stand well for a crossing
@@ -165,7 +166,7 @@ interface Hop {
 /** One crossing with a hold of our own cargo, from a berth whose bill is still open. */
 function hop(game: Game, from: TownId, to: TownId, fuelKg: number): Hop {
   const days = typicalDays(from, to, game), burn = typicalBurn(from, to, game) * magpie.tankKg;
-  const { tankKg, provisionsDays } = sheet(game);
+  const { tankKg } = sheet(game);
   const port = towns[from], people = heads(game), rate = wagesPerDay(game);
   const costs = {
     fuel: fuelCost(from, burn), wages: Math.round(rate * (days + ASHORE)),
@@ -175,7 +176,7 @@ function hop(game: Game, from: TownId, to: TownId, fuelKg: number): Hop {
   const food = storesQuote({ ...game, purse: Infinity }, port.provisionsPerHeadDay, Math.ceil(days) + 1);
   const bill = portDues(game) + fuelCost(from, Math.max(0, burn - fuelKg)) + food.cost;
   const arrives: Game = { ...game, at: game.at + days * DAY };
-  const hold = days > provisionsDays ? 'stores' : burn > tankKg ? 'tank' : bill > game.purse ? 'purse' : undefined;
+  const hold = storesHold(game, days, from) ? 'stores' : burn > tankKg ? 'tank' : bill > game.purse ? 'purse' : undefined;
   const load = hold ? [] : cargoFor(game, from, to, game.purse - bill - RESERVE, Math.min(freePods(game), jobSpace(game).pods), arrives);
   const spent = load.reduce((n, row) => n + row.cost, 0);
   const full = load.reduce((pods, row) => stow(pods, row.goods, row.pods, row.cost), game.hold);

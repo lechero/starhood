@@ -4,7 +4,8 @@ import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { engineAim, thrustAt, terminalTime } from '../lib/flight/terminal';
 import { driveAt } from '../lib/flight/simulation';
-import { shipSite } from '../lib/flight/ship-belt';
+import { isFar } from '../lib/flight/far-worlds';
+import { shipSite, voyageSite } from '../lib/flight/ship-belt';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
@@ -15,12 +16,12 @@ import type { DeckStatus } from './ship-ports';
 import type { ShipStatus } from './ship-session';
 
 export const speedBodies = livingSol.bodies.filter((b) => b.id === 'sun' || shipSite(b));
-const frames = voyageSol.bodies.filter((b) => b.id === 'sun' || shipSite(b));
-/** What a flight can be measured against: every world, and a balance point
+const frames = voyageSol.bodies.filter((b) => b.id === 'sun' || voyageSite(b));
+/** What a flight can be measured against: every world, and a balance point or a far port
  * if she lies at it or sails from it or to it. */
 export function speedBodiesOf(s: Pick<ShipStatus, 'reference'> & { course?: Pick<Course, 'origin' | 'target'> | null }) {
   const near = [s.reference, s.course?.origin, s.course?.target];
-  const points = frames.filter((b) => isLagrange(b) && near.includes(b.id));
+  const points = frames.filter((b) => (isLagrange(b) || isFar(b)) && near.includes(b.id));
   return points.length ? [...speedBodies, ...points] : speedBodies;
 }
 export function speedBodyName(id: string, inSentence = false) {

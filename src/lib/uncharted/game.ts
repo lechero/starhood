@@ -16,6 +16,8 @@ import { seePrices, usedPods } from './goods';
 import { fleetNews } from './fleet-news';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee, mouths } from './harbour';
+import { backWords, larderDays, openLarder, storesHold, storesReach } from './larder';
+import { isFarTown } from './far-ports';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
@@ -161,9 +163,8 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
   if (ask.wait && !moored && Math.round(game.owed + wagesPerDay(game) * ask.wait / DAY) > game.purse)
     return 'The crew’s wages will exceed your balance before departure. Choose an earlier window.';
   const days = ask.seconds / DAY;
-  const limit = sheet(game).provisionsDays;
-  if (days > limit && !(moored && (townOn(ask.to) || (darkAt(game, ask.from) && stopAt(game, ask.to))))) return daysOf(Math.ceil(days)) + '. She carries provisions for ' + limit + '.';
-  return iceHold(game, ask.fuelKg) ?? farHold(game, ask);
+  const far = moored && (townOn(ask.to) || (darkAt(game, ask.from) && stopAt(game, ask.to))) ? undefined : storesHold(game, days, townOn(ask.from)?.id ?? ask.from);
+  return far ?? iceHold(game, ask.fuelKg) ?? farHold(game, ask);
 }
 /**
  * A world with no port sells nothing, so she must carry the way back: stores
@@ -175,7 +176,7 @@ export function farHold(game: Game, ask: CourseAsk): string | undefined {
   const stop = stopAt(game, ask.to);
   const name = worldName(ask.to);
   const days = ask.seconds / DAY;
-  const limit = sheet(game).provisionsDays;
+  const limit = storesReach(game);
   // Out on the long belt the way on is as good as the way back, and nobody sells stores.
   if (darkAt(game, ask.to)) return refugeHold(game, { to: ask.to, days, wait: (ask.wait ?? 0) / DAY, fuelKg: ask.fuelKg }, massOf(game), limit);
   // From a place with no fuel she may always go to one that has it. They fill a ship for what is in her purse.
@@ -198,13 +199,15 @@ export function farHold(game: Game, ask: CourseAsk): string | undefined {
 /** What the captain should know before a course is flown, though it may be. */
 export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
   const days = ask.seconds / DAY;
-  const aboard = game.provisions / heads(game);
+  const aboard = game.provisions / heads(game) + larderDays(game);
   if (days > aboard + 0.25)
     return 'You are short ' + daysOf(Math.ceil(days - aboard)) + ' of provisions for ' + (townOn(ask.to)?.name ?? worldName(ask.to)) +
       '. On short rations every skill counts one lower.';
   const waiting = game.jobs.filter((j) => !j.loaded && j.from === game.call?.town);
   if (waiting.length) return waiting[0].title + ' is taken and not loaded. It is still on the quay.';
   const from = townOn(ask.from)?.id, to = townOn(ask.to)?.id;
+  const back = from && to && !isFarTown(from) && backWords(game, to, days);
+  if (back) return back;
   // Said on the way out. Whoever turns for home knows what is out there.
   if (from && to && towns[to].au > towns[from].au) return trailWords(game, from, to);
 }
@@ -392,7 +395,9 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     next = { ...next, owed: next.owed + (wagesPerDay(next) * dt) / DAY };
     const alone = !!game.inPort && darkAt(game, game.world);
     if (!game.inPort || alone) {
-      const provisions = Math.max(0, next.provisions - (mouths(next) * dt) / DAY);
+      const eaten = (mouths(next) * dt) / DAY;
+      next = openLarder(next, eaten);
+      const provisions = Math.max(0, next.provisions - eaten);
       const short = next.short || (provisions <= 0 && (!inPort || alone));
       if (short && !next.short) next = note(next, say.log('shortRations'));
       next = { ...next, provisions, short };

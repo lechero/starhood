@@ -1,6 +1,6 @@
 import type { Class } from '../../../lib/flight/registry';
 import type { FactionId } from '../../../lib/world/factions';
-import type { TownId } from '../../../lib/uncharted/types';
+import type { NearTownId, TownId } from '../../../lib/uncharted/types';
 
 // How a port dresses its rooms: the world in the window, the owner's emblem,
 // the colour of the walls and of the light, and one thing of its own. The six
@@ -50,7 +50,8 @@ export interface Look {
   own: Own;
 }
 
-export const looks: Record<TownId, Look> = {
+/** These rooms are studies: the game shows painted grounds. The ports beyond the belt never had one. */
+export const looks: Record<NearTownId, Look> = {
   highport: {
     world: 'earth',
     face: [3, 12],

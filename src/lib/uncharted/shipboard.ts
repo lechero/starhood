@@ -13,6 +13,7 @@ import { townOn, towns, typicalBurn, typicalDays } from './towns';
 import { daysOf, cr, DAY, dayOf, did, no, pick, roll, townIds, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
 import { sheet } from './upgrades';
 import { hullQuote, mendHull } from './yard';
+import { talkedOf } from './far-ports';
 
 export const duty = (captain: Captain) => duties[unitOf(captain.ship)] ?? duties[captain.bridge];
 export const homePort = (captain: Captain): TownId => townOn(captain.ship.id)!.id;
@@ -269,7 +270,7 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
   } else {
     // Use the same one-pod bid as the station counter, including the crew's
     // bargaining skill and the effect of cargo already sold there.
-    const routes = (available.length ? available : stock).flatMap(({ goods, price }) => townIds.flatMap((town) => {
+    const routes = (available.length ? available : stock).flatMap(({ goods, price }) => talkedOf(game).flatMap((town) => {
       const bid = quoteSell(game, town, goods, 1);
       return bid === undefined ? [] : [{ town, goods, bid, price }];
     }));

@@ -24,6 +24,11 @@ const seals: Record<OwnerId, string> = {
   ironvale: 'm4 6 8-3 8 3v6q0 5-8 9-8-4-8-9ZM8 10l4 5 4-5m-4-3v8',
   ishtar: 'M12 21V10M4 5q0 10 8 10 0-10-8-10Zm16 0q0 10-8 10 0-10 8-10ZM7 21h10',
   freehold: 'm4 7 13 13 3-3L7 4H4ZM4 17 17 4h3v3L7 20Z',
+  // Four moons and their planet, a boat under a ringed sky, a very long line, a lamp.
+  jovian: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 7h.01M21 7h.01M3 17h.01M21 17h.01M2 12h3m14 0h3',
+  'titan-assembly': 'M4 15h16l-3 5H7ZM12 15V8l5 5M3 7q9-7 18 0',
+  longline: 'M2 12h20M5 8l-3 4 3 4M19 8l3 4-3 4M9 9v6m3-7v8m3-7v6',
+  'far-wardens': 'M9 20h6M10 20v-3h4v3M8 17h8l1-8a5 5 0 0 0-10 0ZM12 2v1M4 6l1.5 1M20 6l-1.5 1',
 };
 
 export function Seal(props: { owner: StationOwner }) {

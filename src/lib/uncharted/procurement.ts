@@ -3,6 +3,7 @@ import { commonWants, deliverToPort, goodsNames, ownPods, quoteBuy, quoteSell, s
 import { ownerAt, type OwnerId, type StationOwner } from './owners';
 import { towns, typicalDays } from './towns';
 import { cr, DAY, did, no, roll, townIds, type Did, type Game, type GoodsId, type TownId } from './types';
+import { talkedOf } from './far-ports';
 
 export const PRIORITY_TRUST = 3;
 const WEEK = 7 * DAY;
@@ -77,7 +78,7 @@ export function procurement(game: Game, town: TownId, owner: StationOwner) {
  * to the main berth. The buyer's weekly order stays open to other captains. */
 export function tradeLeads(game: Game, town: TownId) {
   if (game.call?.town !== town) return [];
-  return townIds.flatMap(to => {
+  return talkedOf(game).flatMap(to => {
     if (to === town) return [];
     const berth = returnPort(towns[to].world);
     const owner = ownerAt(to, berth);

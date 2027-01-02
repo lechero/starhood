@@ -16,6 +16,7 @@ import { nearName } from './rocks';
 import { hasRoom } from './rooms';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type TownId } from './types';
+import { nearTownIds } from './far-ports';
 
 // A line: an old ship of ours that goes round the same few stops, for as long
 // as nobody tells her otherwise. How long she is under way is how far apart
@@ -24,9 +25,9 @@ import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type
 
 /** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
 export const HAUL = hullClasses.mule.trim!.pods;
-export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium'];
+export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', 'helium3', 'nitrogen', 'comet-ice'];
 /** What an ore train takes: whatever can lie in an open barge. */
-export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite'];
+export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', 'tholin'];
 export const STOPS_MOST = 4;
 /** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;
@@ -108,7 +109,7 @@ export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Ga
   return forBase && sellsParts(town) ? partPrices[goods] : undefined;
 }
 /** The ports that have something a base wants, the cheapest first. */
-export const sourcesOf = (goods: GoodsId) => townIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
+export const sourcesOf = (goods: GoodsId) => nearTownIds.flatMap((town) => { const each = laneBuy(town, goods, true); return each ? [{ town, each: Math.round(each) }] : []; }).sort((a, b) => a.each - b.each);
 
 // ── A stop ─────────────────────────────────────────────────────────────
 

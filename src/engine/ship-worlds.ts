@@ -26,7 +26,7 @@ import type { Body } from '../lib/astro/types';
 import type { Vec3 } from '../lib/astro/kepler';
 import { isLagrange } from '../lib/flight/lagrange';
 import { balanceMarker } from './balance-marker';
-import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture } from './textures';
+import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture, makeThinRings } from './textures';
 
 // A flat chart has no vanishing point, and its orbits are drawn to one scale
 // wherever they lie. A sphere under a lens is not: off to the side it is
@@ -63,7 +63,13 @@ const hazes: Record<string, [number, number]> = {
   saturn: [0xffda8c, 0.028],
   uranus: [0x80e6ed, 0.04],
   neptune: [0x6daaff, 0.045],
+  // Smog three hundred km deep, and the thin blue that New Horizons saw against the Sun.
+  titan: [0xffa94a, 0.085],
+  triton: [0xbfd4ff, 0.012],
+  pluto: [0x8fb8ff, 0.03],
 };
+// Without air to soften it, the line between day and night is sharp.
+const airless = new Set(['mercury', 'callisto', 'titania', 'triton', 'charon']);
 
 /** The globe of a world, or the buoy that stands for a place with none. */
 export const planet = (body: Body, wake: () => void): Globe => (isLagrange(body) ? balanceMarker(body) : globe(body, wake));
@@ -84,7 +90,9 @@ function globe(body: Body, wake: () => void) {
   const ringMap = body.rings
     ? body.id === 'saturn'
       ? new TextureLoader().load('/worlds/saturn-ring.png', wake)
-      : makeRingTexture(body.color)
+      : body.id === 'uranus'
+        ? makeThinRings([0, 0.042, 0.078, 0.31, 0.413, 0.57, 0.62, 0.695, 1])
+        : makeRingTexture(body.color)
     : null;
   if (ringMap) ringMap.colorSpace = SRGBColorSpace;
   const inner = body.rings ? body.rings.innerKm / body.radiusKm : 0;
@@ -100,7 +108,7 @@ function globe(body: Body, wake: () => void) {
       rings: { value: ringMap },
       inner: { value: inner },
       outer: { value: outer },
-      rugged: { value: body.kind === 'dwarf-planet' || body.id === 'mercury' },
+      rugged: { value: body.kind === 'dwarf-planet' || airless.has(body.id) },
       clouds: { value: clouds },
       earth: { value: earth },
       moon: { value: moon },

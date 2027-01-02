@@ -37,6 +37,8 @@ export const isFar = (body: Pick<Body, 'id'>) => byId.has(body.id);
 export const withFarWorlds = (bodies: Body[]): Body[] =>
   bodies.map((body) => {
     const row = rows.find((r) => r.id === body.id);
+    // Uranus lies on its side. Its rings, from the sixth to the epsilon, show which way.
+    if (body.id === 'uranus') return { ...body, rings: { innerKm: 41_837, outerKm: 51_149 } };
     return row ? { ...body, ...row.body } : body;
   });
 /** Two places in the family of one planet: a moon and what it circles, or nothing. */
