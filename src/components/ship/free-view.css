@@ -123,6 +123,22 @@
   .sd-free .sd-free-clock time {display:block;}
   .sd-free-return kbd {display:none;}
 }
+/* Where four words have no room, only the tool in hand says its name. */
+@media (max-width:480px) {
+  .sd-free-tools button:not([aria-pressed=true]) > span {display:none;}
+}
+@media (max-width:620px) {
+  .sd-free-tools[data-take] button > span {display:none;}
+}
+/* A battle has one key more. */
+@media (max-width:410px) {
+  .sd[data-battle] .sd-free-tools {gap:0; padding:3px;}
+  .sd[data-battle] .sd-free-tools button {min-width:36px; gap:4px; padding-inline:5px;}
+  .sd[data-battle] .sd-free-tools button:nth-last-child(3) {margin-left:2px;}
+}
+@media (max-width:340px) {
+  .sd[data-battle] .sd-free-tools button > span {display:none;}
+}
 @media (max-width:370px) {
   .sd-free-tools {gap:0; padding:3px;}
   .sd-free-tools button {min-width:36px; gap:4px; padding-inline:5px;}

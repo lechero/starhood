@@ -7,7 +7,7 @@ import { hours24, portTime, setHours24 } from '~/lib/uncharted/readings';
 
 afterEach(() => { setHours24(false); flush(); });
 
-it('starts with a full menu of five and every layer on the chart', () => {
+it('starts with a full menu and every layer on the chart', () => {
   expect(readPrefs(null)).toEqual(defaults);
   expect(defaults.menu).toHaveLength(MENU_SIZE);
   expect(defaults.off).toEqual([]);
@@ -26,6 +26,15 @@ it('falls back to the standard where something kept makes no sense', () => {
   // An unknown tool is left out, and only a layer can be put away.
   expect(readPrefs(JSON.stringify({ menu: ['warp', 'names', 'names'], off: ['names', 'look', 'warp'] }))).toMatchObject({ menu: ['names'], off: ['names'] });
   expect(readPrefs(JSON.stringify({ menu: viewKeys })).menu).toHaveLength(MENU_SIZE);
+});
+
+it('gives Free look to whoever never changed the first menu, and leaves every other menu alone', () => {
+  const first = ['look', 'angle', 'paths', 'names', 'grid'];
+  expect(readPrefs(JSON.stringify({ menu: first, pip: false }))).toEqual({ ...defaults, pip: false });
+  const own = ['grid', 'look', 'angle', 'paths', 'names'];
+  expect(readPrefs(JSON.stringify({ menu: own })).menu).toEqual(own);
+  // Taking Free look out again leaves the first menu, and that is a choice.
+  expect(readPrefs(JSON.stringify({ menu: first, edition: 2 })).menu).toEqual(first);
 });
 
 it('puts a star on a tool and takes it off, and keeps the menu as large as its arc', () => {

@@ -84,6 +84,8 @@ See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway
 
 In the main ship view on `/admiral`, choose **View → Free view**. On `/ship` and `/vessel`, **Free view** is beside Recenter. Look for the cube icon on a small screen. Click or tap a fitting to center it. Drag to orbit, hold Shift while dragging or choose **Pan** to move sideways. Scroll or pinch to zoom. Arrow keys and plus or minus also work. The closest views use optical zoom to keep the camera outside the hull.
 
+Choose **Look** to stay where the camera is and turn it any way. Scrolling then closes the lens instead of moving closer, and a drag turns it more finely the closer it is. **Look** under **View** on `/uncharted` turns from one place towards another. This one is **Free look** there. `ship-free-view.ts` has the camera, and `sky-names.ts` picks the names of the worlds that fit into the sky.
+
 **Reset free view** brings the ship back to center. **Main view** or Escape returns to the previous flight camera and scale. The simulation keeps running.
 
 In **Battle** on `/admiral` and `/vessel`, **Free view** follows the current ship or fighter. Admiral can enter from any battle scale, including the solar chart. Use the roster, the arrows beside the name or a label in the scene to follow a friendly or hostile hull. The radar button hides labels while keeping hits visible. The battle clock still controls pause and speed. If a watched contact is lost, the camera returns to Aurora or the first surviving hull.

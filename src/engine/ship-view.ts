@@ -151,6 +151,7 @@ import { plotRuler } from './plot-ruler';
 import { chartHull } from './chart-viewport';
 import { OrbitInput, modelNear } from './camera';
 import { shipFreeView } from './ship-free-view';
+import { drawSkyNames, type SkyPlace } from './sky-names';
 import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { drawFlightVectors } from './ship-vectors';
@@ -300,6 +301,7 @@ export function shipView(
   let freeCanvas: HTMLCanvasElement | undefined;
   let freeHits: MapHit[] = [];
   let freeLabels = true;
+  let skyInked = false;
   input.zoomFrequency = 14;
   input.minPolar = 0;
   // All four spatial scales share one free orbit. Only the units of zoom change.
@@ -1492,6 +1494,7 @@ export function shipView(
         reset: controls.reset,
         pan: controls.pan,
         zoom: controls.zoom,
+        look: controls.look,
         fly: controls.fly,
         chase: controls.chase,
         dispose() {
@@ -3095,6 +3098,7 @@ export function shipView(
         spectator?.id,
         dt,
       );
+      const gazing = freeView?.mode === 'look';
       const room = ring ? ROOM + (1 - ROOM) * blend : 1;
       sky.group.position.copy(camera.position);
       sky.group.scale.setScalar(0.9 * room + 0.1);
@@ -3456,6 +3460,25 @@ export function shipView(
         const overlay = scopeContext(freeCanvas, pixelRatio);
         const projection = sceneProjector(camera, canvas, freeCanvas, combat.root);
         freeHits = drawSpectator(overlay, battle.game, spectator, projection, freeLabels);
+      } else if (freeCanvas && (gazing || skyInked)) {
+        const overlay = scopeContext(freeCanvas, pixelRatio);
+        skyInked = gazing && freeLabels;
+        if (skyInked) {
+          const places: SkyPlace[] = s.bodies
+            .filter(({ body }) => body.kind !== 'lagrange')
+            .map(({ body, position }) => ({ key: body.id, name: body.name, color: body.color, position, radiusKm: body.radiusKm }));
+          places.unshift({ key: SUN, name: 'Sun', color: '#ffe6ad', position: [0, 0, 0], radiusKm: SUN_RADIUS_KM, least: SKY_SUN });
+          if (s.destination) places.push({ key: 'bound', name: s.destination.port.name, color: '#ffdb91', position: s.destination.position, radiusKm: 0 });
+          const { clientWidth: w, clientHeight: h } = freeCanvas;
+          const sharp = (h * camera.projectionMatrix.elements[5]) / 2;
+          drawSkyNames(overlay, places, {
+            eye: s.state.position, focal: sharp, w, h, range: (km) => admiralRange(km, layers.units),
+            aim(way) {
+              const { x, y, z } = from.fromArray(way).transformDirection(camera.matrixWorldInverse);
+              return z < -1e-3 ? { x: w / 2 - (x * sharp) / z, y: h / 2 + (y * sharp) / z } : undefined;
+            },
+          });
+        }
       }
       if (ctx && local?.grid && !operations && !motion.moving && blockView && localTools?.detail && battle && orders) {
         inkSeen = '1';
@@ -3939,7 +3962,8 @@ export function shipView(
         const seat = seats.get(body.id);
         let world = bodies.get(body.id);
         const marker = chartFrame?.planets.find((p) => p.body.id === body.id);
-        const distant = radius < 0.0006;
+        // Through the closed lens of a free look a far world is more than a point.
+        const distant = radius * (gazing ? camera.zoom : 1) < 0.0006;
         if (!marker && distant && !seat?.shown && (blend === 0 || delta.length() > dial.reach * 1.1)) {
           world?.hide();
           continue;

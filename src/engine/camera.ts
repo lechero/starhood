@@ -7,6 +7,9 @@ export const modelNear = (distance: number) => distance * 0.025;
 export type ZoomRuler = { level: (distance: number) => number; distance: (level: number) => number };
 const logarithmic: ZoomRuler = { level: Math.log, distance: Math.exp };
 
+/** How far a drag carries a camera round what it orbits. */
+export const ORBIT_TURN: Readonly<{ x: number; y: number }> = { x: 0.0055, y: -0.0055 };
+
 /**
  * Pointer, wheel, touch and keyboard input for an orbiting camera.
  *
@@ -40,6 +43,8 @@ export class OrbitInput {
   rotationGeneration = 0;
   /** Multiplies wheel and pinch zoom. The engine raises it across empty stretches of space. */
   zoomSpeed = 1;
+  /** Radians that one pixel of a drag turns the view, across and down. A camera that turns on the spot sets its own. */
+  turnRate = ORBIT_TURN;
 
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private dragging = false;
@@ -179,8 +184,8 @@ export class OrbitInput {
 
   private rotate(dx: number, dy: number): void {
     this.rotationGeneration++;
-    this.targetAzimuth += dx * 0.0055;
-    this.targetPolar = Math.min(this.maxPolar, Math.max(this.minPolar, this.targetPolar - dy * 0.0055));
+    this.targetAzimuth += dx * this.turnRate.x;
+    this.targetPolar = Math.min(this.maxPolar, Math.max(this.minPolar, this.targetPolar + dy * this.turnRate.y));
     this.wake();
   }
 
