@@ -18,6 +18,7 @@ import { shipOrbit } from '../ship-transit';
 import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
 import type { Caller } from '~/lib/uncharted/company-callers';
+import type { HullId } from '~/lib/uncharted/old-hulls';
 import { mapHit, type MapHit } from '../ship-rendezvous';
 import { makeBase } from './base-works';
 import { companyCraft, type CompanyCraft } from './company-craft';
@@ -28,7 +29,7 @@ import { makeLanders } from './landers';
 import { clamp, ease, groundMesh } from './rock-ground';
 import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
 import { makeScouts } from './scouts';
-import { makeSlip, SLIP_REACH, type Slip } from './slip-works';
+import { LAUNCH, liftOff, makeSlip, SLIP_REACH, type Slip } from './slip-works';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -117,9 +118,18 @@ export interface RockPicture {
   now: number;
   /** While hours go by at once: how far through them it is, and how many. */
   skip?: { share: number; hours: number };
+  /** A great day at the base, filmed: a hull leaves the slip, or the lights of a town go on. The same object from the first frame to the last. */
+  day?: { kind: 'hull' | 'town'; name: string; hull?: HullId; over: () => void };
+  /** The camera goes by itself meanwhile, until the captain takes it. */
+  steers?: boolean;
   /** Screen pixels taken up over and under the picture, by what lies on it. */
   clear: { top: number; bottom: number };
 }
+/** Seconds of a town that puts its lights on. */
+const LIGHTS = 12;
+/** How bright the lamps of a base are as it becomes a town: out, a few tries, and on. */
+export const lightsOn = (seconds: number) => (seconds < 1.3 ? 0.03 : seconds < 2.8 ? (Math.sin(seconds * 31) * Math.sin(seconds * 13) > 0.1 ? 0.75 : 0.08) : 1);
+
 export function rockView(el: HTMLElement, read: () => RockPicture | undefined, wake: () => void) {
   const light = handheld();
   const scene = new Scene(),
@@ -133,7 +143,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   sun.shadow.mapSize.setScalar(light ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.16;
-  let odd = false;
+  let odd = false, filmed: RockPicture['day'], film = 0, lee = 0;
   const fill = new HemisphereLight(0x9fc4ff, 0x2a2f3a, 0.3),
     // What the world overhead throws back of the sun.
     shine = new DirectionalLight(0xbfd2ea, 0.34);
@@ -241,7 +251,14 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   const render: InteriorFrame = (renderer, dt, reduced) => {
     const rect = el.getBoundingClientRect(), picture = read();
     if (!rect.width || !rect.height || !picture) return false;
-    const { look, skip } = picture;
+    const { look, skip, day: great } = picture;
+    if (great !== filmed) {
+      filmed = great;
+      film = lee = 0;
+    } else if (filmed) {
+      film += Math.min(dt, 0.1);
+      if (film > (filmed.kind === 'hull' ? LAUNCH : LIGHTS)) filmed.over();
+    }
     if (site?.rock.id !== look.rock.id || site.based !== !!look.base) {
       const same = site?.rock.id === look.rock.id;
       site?.dispose();
@@ -317,14 +334,17 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     if (look.base && s.base) {
       s.base.set(look.base);
       s.base.turn(reduced ? 0 : clock, toSun, day, reduced);
-      const bay = look.base.bays.find((b) => b.id === 'slip' && b.state !== 'waits'), kind = look.base.hull?.kind ?? s.slip?.kind ?? 'ox';
+      s.base.lamps.material.color.setScalar(filmed?.kind === 'town' ? lightsOn(film) : 1);
+      const bay = look.base.bays.find((b) => b.id === 'slip' && b.state !== 'waits'), kind = look.base.hull?.kind ?? filmed?.hull ?? s.slip?.kind ?? 'ox';
       if (s.slip && (!bay || s.slip.kind !== kind)) {
         s.slip.dispose();
         s.slip = undefined;
       }
       if (bay) {
         if (!s.slip) s.root.add((s.slip = makeSlip(form, kind, s.base.skin, s.base.lamps.material)).root);
-        s.slip.set(bay.state === 'cut' ? bay.share : 1, bay.state === 'runs', look.base.hull);
+        // The day she flies she is on no list of the base any more.
+        const goes = filmed?.kind === 'hull' && !look.base.hull ? liftOff(film, s.slip.place.height) : undefined;
+        s.slip.set(bay.state === 'cut' ? bay.share : 1, bay.state === 'runs', goes ? { name: filmed!.name, share: 1 } : look.base.hull, goes?.up, goes?.burns);
       }
     }
     // ── Our ships: behind the rock, each at the second her line says ──
@@ -398,7 +418,24 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     s.landers.stand(look.drones?.spots, clock, SHIP, reduced, (look.drones?.share ?? 0) > 0.05);
 
     // ── The camera ──
-    const to = frame(s, picture.shot, !look.rig);
+    const to = frame(s, picture.shot, !look.rig), drives = !!filmed && !!picture.steers && (filmed.kind === 'hull' ? !!s.slip : !!s.base);
+    if (drives && filmed!.kind === 'hull' && s.slip) {
+      // Low before the hall, and up after her as she goes.
+      const { up } = liftOff(film, s.slip.place.height), along = ease(clamp(film / LAUNCH, 0, 1));
+      // From the side the sun is on.
+      lee ||= toSun.x < 0 ? -1 : 1;
+      to.at.z += s.slip.place.height * 0.13 + up * 0.8;
+      to.az = lee * (1 - 0.62 * along);
+      to.polar = 1.48 - 0.1 * along;
+      to.range *= 1.12 + 0.2 * along + Math.min(0.6, up / 900);
+    } else if (drives && filmed!.kind === 'town') {
+      // From the name on the slope out to all of it.
+      const along = ease(clamp(film / LIGHTS, 0, 1));
+      to.at.lerp(w.copy(s.base!.named), 1 - along);
+      to.az += -0.3 + 0.6 * along;
+      to.polar += 0.3 * (1 - along);
+      to.range *= 0.4 + 0.74 * along;
+    }
     // A rock one may look at from below. Where people stand, one stays over the ground.
     input.maxPolar = picture.shot === 'rock' || picture.shot === 'scouts' ? 2.5 : 1.56;
     input.maxDistance = Math.max(1.6, (s.rock.metres * 2.1) / to.range);
@@ -422,6 +459,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       input.zoomTo(1);
       shot = picture.shot;
     }
+    if (drives) input.setAngles(to.az, to.polar);
     // From far enough off it is the rock one looks at, and no longer the room.
     const back = picture.shot === 'rock' ? 0 : ease(clamp((input.distance - 1.3) / Math.max(0.5, input.maxDistance - 1.3), 0, 1));
     to.at.lerp(w.set(0, 0, form.half[2] * 0.12), back);
@@ -513,7 +551,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         if (v.z < 1) hits.push({ id: BASE_HIT, x: (v.x * rect.width) / 2, y: (-v.y * rect.height) / 2, w: r, h: slip ? r * 1.7 : r });
       }
 
-    const stays = !!(moving || settling || lighting || skip), surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
+    const stays = !!(moving || settling || lighting || skip || filmed), surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
     const px = renderer.getPixelRatio() * rect.height;
     for (const d of [s.dust, s.spray]) d.uniforms.px.value = px * 1.3;
     renderer.setViewport(rect.left - whole.left, whole.bottom - rect.bottom, rect.width, rect.height);

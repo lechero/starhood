@@ -11,7 +11,24 @@ export interface CompanyLook {
   /** The second it is, for who wants nothing to move: the scene has no clock then. */
   now: number;
 }
+/** One of ours that has just let go, for who wants to see her off. */
+export interface Leaver {
+  ship: Caller;
+  /** Her middle as she lay, in metres from the middle of Windfall: fore, port and up. */
+  at: readonly [number, number, number];
+  long: number;
+  gaze: 'low' | 'high' | 'lee' | 'under';
+  /** How far out she is, from 0 to 1, and the real seconds all of it takes. */
+  out: number;
+  seconds: number;
+}
 let look: CompanyLook | undefined;
+let leaves: ((one: Leaver) => void) | undefined;
+/** The scene tells it on every frame on which one of ours is on her way out. */
+export const leaverTold = () => leaves;
+export function whenOneLeaves(tell?: (one: Leaver) => void) {
+  leaves = tell;
+}
 export const companyLook = () => look;
 export function showCompany(next?: CompanyLook) {
   look = next;

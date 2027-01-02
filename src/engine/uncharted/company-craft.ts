@@ -21,7 +21,10 @@ interface Shape { geometry: BufferGeometry; bells: Bell[]; users: number; aft: n
 interface Craft { ship: Caller; key: string; shape: Shape; body: Mesh; boards?: BufferGeometry; sparks?: Mesh; place: Place; rest: Vector3; now: Vector3; burn: number; out: number; beat: number }
 const MOST = 20, MOST_FLAMES = 90;
 /** Bow along +y becomes bow along +x. */
-const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2), aftward = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
+/** A flame of one metre for `flameMaterial`, and the turn that puts it behind a hull. */
+export const flameCone = () => new CylinderGeometry(0, 1, 1, 14, 1, true).translate(0, 0.5, 0).rotateZ(Math.PI / 2) as BufferGeometry;
+export const aftward = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
 const ahoy = new Color('#7ff0c8');
 
 /** Makes the hulls ahead of the view, one at a time. */
@@ -109,7 +112,7 @@ export function companyCraft(paint: Material) {
   root.name = 'Ships of the company';
   const moves = passages(), craft = new Map<string, Craft>(), shapes = new Map<string, Shape>();
   const boards = allBoards(), fire = flameMaterial(), light = lampMaterial(), sparks = liveLamps(), tags = nameTags();
-  const cone = new CylinderGeometry(0, 1, 1, 14, 1, true).translate(0, 0.5, 0).rotateZ(Math.PI / 2) as BufferGeometry;
+  const cone = flameCone();
   const flames = new InstancedMesh(cone, fire, MOST_FLAMES);
   const fires = writer(flames.instanceMatrix);
   flames.frustumCulled = false;
@@ -203,6 +206,8 @@ export function companyCraft(paint: Material) {
     get gaze() { return chosen; },
     /** Real seconds since we came here. They stop while the clock does. */
     get seconds() { return seconds; },
+    /** Real seconds of a way out, as the clock runs now. */
+    get leaving() { return moves.seconds; },
     /** Whether a ship of ours has this arm. */
     has: (arm: Arm) => [...craft.values()].some((c) => c.place.arm === arm),
     /** Another place: everybody goes, and nobody is seen to leave. */

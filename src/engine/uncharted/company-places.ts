@@ -75,6 +75,9 @@ export function apart(a: Place, b: Place) {
 export const ARM_HOLDS = [130, 60, 36] as const;
 export const fitsArm = (long: number, beam: number, deep: number) => long <= ARM_HOLDS[0] && beam <= ARM_HOLDS[1] && deep <= ARM_HOLDS[2];
 
+/** Where the eye has room to see her off: at the third arm a mast stands before her. */
+export const seenOffAt = (place: Place) => place.arm !== 'arm-b';
+
 /** How far out a ship is when she is first seen, and last. */
 export const SIGHT = 9000;
 /** The share of her way in that she needs for the last metres to an arm. */
@@ -123,6 +126,8 @@ export function passages() {
   let last: number | undefined, rate = 0;
   return {
     on,
+    /** Real seconds from her berth out of sight, at the pace the clock has now. */
+    get seconds() { return rate > 0 ? Math.max(PLAIN, rate * FAST) / rate : PLAIN; },
     forget() {
       on.clear();
       gone.clear();

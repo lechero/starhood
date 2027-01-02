@@ -1,13 +1,15 @@
-import { BackSide, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, TorusGeometry, Vector3, type BufferGeometry, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import { BackSide, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, type ShaderMaterial, TorusGeometry, Vector3, type BufferGeometry, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import { groundAt } from '~/lib/uncharted/base-ground';
 import type { HullId } from '~/lib/uncharted/old-hulls';
 import { PAD, type RockForm, type V3 } from '~/lib/uncharted/rock-form';
 import { Parts, sides, type XYZ } from '../outposts/parts';
 import { Yard } from './base-works';
-import { companyHull } from './company-hull';
+import { aftward, flameCone } from './company-craft';
+import { bellsOf, companyHull } from './company-hull';
 import { girthOf, STEP, type Girth } from './hull-girth';
 import { beats } from './live-lamps';
 import { nameBars } from './name-board';
+import { flameMaterial } from './point-traffic';
 
 // The slip of a base, in metres: a hall open to the sky behind the rig, a mast
 // over it as tall as the ship, and the ship herself, standing on her stern. She
@@ -42,6 +44,15 @@ export function slipPlace(form: RockForm, girth: Girth) {
 export type SlipPlace = ReturnType<typeof slipPlace>;
 /** No slip reaches farther behind the rig, whatever stands on it: our ships fly behind that. */
 export const SLIP_REACH = PAD + 140;
+
+/** Seconds of a hull that leaves her slip: she waits, goes up on her thrusters, and lights her engine when that is clear of everybody. */
+export const LAUNCH = 13;
+export function liftOff(seconds: number, height: number) {
+  const t = Math.max(0, seconds - 1.6), clear = height * 0.8, first = Math.sqrt(clear / 2.6);
+  if (t < first) return { up: 2.6 * t * t, burns: 0 };
+  const on = t - first;
+  return { up: clear + 5.2 * first * on + 9 * on * on, burns: Math.min(1, on / 0.7) };
+}
 
 /** Nothing of her is there over `built`, and the last plates before it are put on one at a time. */
 function cutAt(built: { value: number }) {
@@ -135,7 +146,7 @@ export function makeSlip(form: RockForm, kind: HullId, skin: MeshStandardMateria
   let still: Mesh[] = [], key = '', framed = -1;
 
   /** What does not move: the floor with its struts, the hall, the mast and its arms, and the name over the door. */
-  function bake(open: number, lit: boolean, name: string) {
+  function bake(open: number, lit: boolean, name: string, leaves = false) {
     for (const mesh of still) mesh.removeFromParent(), mesh.geometry.dispose();
     const p = new Parts(), tips = new Parts(), flat = new Matrix4(), mid = (front + back) / 2, tall = height + 16;
     p.box(0, mid, floor - 0.7, 2 * wide, back - front, 1.6, slate);
@@ -184,14 +195,17 @@ export function makeSlip(form: RockForm, kind: HullId, skin: MeshStandardMateria
     for (const slice of girth.slices) {
       const z = foot + slice.at - girth.stern;
       if (Math.round((slice.at - girth.stern) / STEP) % 4 !== 3 || z > floor + top) continue;
-      for (const s of sides) p.beam([s * 3.4, back - 6, z], [s * 1.6, y + Math.max(1, slice.keel * 0.9), z], 0.5, yellow);
+      // The arms let go of her before she leaves.
+      for (const s of sides) p.beam([s * 3.4, back - 6, z], leaves ? [s * 4.4, back - 9.5, z + 3] : [s * 1.6, y + Math.max(1, slice.keel * 0.9), z], 0.5, yellow);
       p.box(0, back - 9, z - 0.9, 8, 4, 0.4, slate);
     }
     if (open >= 1) {
       p.beam([0, back - 3.5, floor + top], [0, back - 3.5, floor + top + 9], 0.3, steel);
-      p.beam([0, back + 5, floor + top + 1], [0, y - 6, floor + top + 1], 0.7, yellow);
-      p.beam([0, back - 3.5, floor + top + 8], [0, y - 5, floor + top + 1.4], 0.12, steel);
-      if (lit) for (const [px, py, pz] of [[0, back - 3.5, top + 9.5], [6, back, top + 0.6], [-6, back, top + 0.6], [0, y - 6, top + 1]]) tips.sphere(px, py, floor + pz, 0.9, 0.9, 0.9, red, true);
+      // The crane over her bow. It is out of the way when she goes up.
+      const reach = y - 6 - (back - 3.5), [tx, ty] = leaves ? [-reach, back - 3.5] : [0, y - 6];
+      p.beam([0, back + (leaves ? -3.5 : 5), floor + top + 1], [tx, ty, floor + top + 1], 0.7, yellow);
+      p.beam([0, back - 3.5, floor + top + 8], [tx * 0.95, ty + (leaves ? 0 : 1), floor + top + 1.4], 0.12, steel);
+      if (lit) for (const [px, py, pz] of [[0, back - 3.5, top + 9.5], [6, back, top + 0.6], [-6, back, top + 0.6], [tx, ty, top + 1]]) tips.sphere(px, py, floor + pz, 0.9, 0.9, 0.9, red, true);
     }
     // Her name over the door, from the day the keel is down.
     if (name && lit) {
@@ -206,23 +220,40 @@ export function makeSlip(form: RockForm, kind: HullId, skin: MeshStandardMateria
     still = yard.build('Slip', skin, lamps);
     root.add(...still);
   }
+  // ── Her first burn ──
+  let fire: InstancedMesh | undefined, bells: ReturnType<typeof bellsOf> = [];
+  function burn(strength: number) {
+    if (!strength && !fire) return;
+    if (!fire) {
+      bells = bellsOf(hull.geometry);
+      fire = new InstancedMesh(flameCone(), flameMaterial(), Math.max(1, bells.length));
+      fire.name = 'Flames of the new hull';
+      fire.frustumCulled = false;
+      body.add(fire);
+    }
+    fire.visible = strength > 0;
+    fire.count = bells.length;
+    bells.forEach(([x, y, z, r], i) => fire!.setMatrixAt(i, m.compose(v.set(x, y, z), aftward, size.set(Math.max(r * 9, height * 0.6) * strength, r * 0.9, r * 0.9))));
+    fire.instanceMatrix.needsUpdate = true;
+  }
   return {
     root, ship, place, kind,
     get solid(): Mesh[] { return [...still.slice(0, 1), body]; },
-    /** `open` is how much of the slip is cut, and `share` how much of her is built: nothing when none is on it. `gone` lifts her out of it, in metres. */
-    set(open: number, runs: boolean, on: { name: string; share: number } | undefined, gone = 0) {
-      const now = Math.floor(open * 8) / 8, next = [now, runs, on?.name].join();
+    /** `open` is how much of the slip is cut, and `share` how much of her is built: nothing when none is on it. `gone` lifts her out of it, in metres, and `burns` is how bright her engine is. */
+    set(open: number, runs: boolean, on: { name: string; share: number } | undefined, gone = -1, burns = 0) {
+      const now = Math.floor(open * 8) / 8, leaves = gone >= 0, next = [now, runs, on?.name, leaves].join();
       if (next !== key) {
         key = next;
-        bake(Math.max(0.12, now), runs && open >= 1, on?.name ?? '');
+        bake(Math.max(0.12, now), runs && open >= 1, on?.name ?? '', leaves);
       }
       ship.visible = !!on;
       const share = on?.share ?? 0, whole = share >= 1, z = (girth.bow - girth.stern) * share;
-      ship.position.z = foot + gone;
+      ship.position.z = foot + Math.max(0, gone);
+      burn(burns);
       // The first plates are on by the evening of the first day.
       built.value = whole ? 1e6 : girth.stern + 6 + z * 0.98;
       keel.visible = ribs.visible = !whole;
-      stage.visible = !!on && !gone;
+      stage.visible = !!on && !leaves;
       stage.position.z = foot + Math.min(height - 4, whole ? height * 0.5 : z + 3);
       if (whole || framed === Math.round(z)) return;
       framed = Math.round(z);
@@ -243,6 +274,9 @@ export function makeSlip(form: RockForm, kind: HullId, skin: MeshStandardMateria
       paint.dispose();
       depth.dispose();
       root.removeFromParent();
+      fire?.geometry.dispose();
+      (fire?.material as ShaderMaterial | undefined)?.dispose();
+      fire?.dispose();
       if (!--hull.users) hull.geometry.dispose(), hulls.delete(kind);
     },
   };

@@ -510,12 +510,14 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
     p.box(px, py, z + 4.6, 1, 1, 0.3, slate);
     if (lit) p.box(px, py, z + 4.36, 0.8, 0.8, 0.16, lamp, 0, true);
   }
+  const named = new Vector3(0, -40, form.top);
   /** The name of a town, in lights on the slope before it. */
   function sign(name: string) {
     const { bars, wide } = nameBars(name), p = new Parts();
     if (!bars.length) return p;
     const cell = Math.min(1.5, (1.25 * form.half[0]) / wide, 74 / wide) * Math.max(0.7, scale), high = 5 * cell;
     const at = walk(form, 0, on.length > 5 ? 50 : 15), foot = at[2] + 1.6, y = at[1] - 1;
+    named.set(0, y, foot + high / 2);
     for (const [x, up, w, h] of bars) p.box(x * cell, y - 0.5, foot + high / 2 + up * cell, w * cell * 0.94, 0.34, h * cell * 0.94, 0xffdf9c, 0, true);
     const half = (wide * cell) / 2 + cell;
     for (const z of [foot - 0.5, foot + high + 0.5]) p.beam([-half, y, z], [half, y, z], 0.2, steel);
@@ -594,6 +596,8 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
   }
   return {
     root,
+    /** Where the name of a town stands, once it is one. */
+    named: named as Readonly<Vector3>,
     /** What can be tapped. */
     get solid(): Mesh[] { return mirrors ? [meshes[0], mirrors] : meshes.slice(0, 1); },
     set(look: BaseLook) {

@@ -1,5 +1,5 @@
 import { Box3, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, ShaderMaterial, Texture, Vector3, type Object3D } from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { RING_ASIDE, ringWorks } from '../../lib/flight/clear-of-ring';
 import { lagrangePoints } from '../../lib/flight/lagrange';
 import { designFor, facilitiesFor, orbitalPort, stationWorlds, type Port } from '../../lib/flight/ship-stations';
@@ -19,7 +19,7 @@ import { makeBase } from './base-works';
 import { companyCraft } from './company-craft';
 import { bellsOf, companyHull, nameBoards } from './company-hull';
 import { showCompany } from './company-look';
-import { apart, FAST, fitsArm, gazeOf, passages, piers, PLAIN, roads, roadsOff, SIGHT, wayOut, type Gaze, type Place } from './company-places';
+import { apart, FAST, fitsArm, gazeOf, passages, piers, PLAIN, roads, roadsOff, seenOffAt, SIGHT, wayOut, type Gaze, type Place } from './company-places';
 import { girthOf } from './hull-girth';
 import { makeScouts } from './scouts';
 import { SLIP_REACH, slipPlace } from './slip-works';
@@ -29,6 +29,8 @@ import { follow } from './navy-routes';
 import { pointRounds } from './point-rounds';
 import { windfallHull } from './windfall';
 import { showPier } from './windfall-look';
+import { castOff } from '../../lib/uncharted/shots';
+import { poseIn } from '../ship-shot';
 
 const gazes = ['low', 'high', 'lee', 'under'] as const;
 /** Every place in the roads once: at the ports, at the balance points. */
@@ -508,5 +510,42 @@ describe('the colours of the company', () => {
       expect(boards.boundingBox!.max.x).toBeGreaterThan(5);
       expect(nameBoards('星', ours)).toBeUndefined();
     }
+  });
+});
+
+describe('the first of them is seen off', () => {
+  const ports = [...stations].filter(([kind]) => kind.endsWith('/port')), berths = pier.make(new ShaderMaterial());
+  const arms = (berths.root.children[0] as Mesh).geometry.getAttribute('position');
+  afterAll(() => berths.dispose());
+  it('from a place where nothing stands, and nothing stands between', () => {
+    const windfall = new Box3(new Vector3(-75, -34, -21), new Vector3(75, 34, 23)), eye = new Vector3(), to = new Vector3(), at = new Vector3();
+    const bad = new Map<string, string>();
+    for (const [kind, port] of ports) {
+      const all = field(), g = stationGeometry(port, false, true, 0.5, pier.setback), p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) all.add(point.fromBufferAttribute(p, i), 2, 'the station');
+      for (let i = 0; i < arms.count; i++) all.add(point.fromBufferAttribute(arms, i), 1, 'the pier');
+      g.dispose();
+      const she = dockPose(port, 'arm-a', windfallHull.halfBeam);
+      for (const gaze of gazes) for (const { hull, long, beam, deep } of sizes) for (const place of fitsArm(long, beam, deep) ? [...piers.filter(seenOffAt), roads.port[gaze][0]] : [roads.port[gaze][0]]) {
+        const stern = place.arm ? place.at[0] - long / 2 : place.at[0];
+        const mid: [number, number, number] = [stern + long / 2 - she.x, place.at[1] - (place.arm ? beam / 2 : 0) - she.y, place.at[2] - she.z];
+        for (const seconds of [150, 8]) {
+          const shot = castOff({ ship: { id: 'a', name: 'A', hull, sound: 100 }, at: mid, long, gaze, out: 0, seconds });
+          for (let t = 0; t <= shot.frames.at(-1)!.t - shot.out; t += 2) {
+            const pose = poseIn(shot, t), round = (pose.round * Math.PI) / 180, rise = (pose.rise * Math.PI) / 180;
+            to.set(...pose.at);
+            // A wide window: how far off the eye is for the span it is to show.
+            eye.set(Math.cos(round) * Math.cos(rise), Math.sin(round) * Math.cos(rise), Math.sin(rise)).multiplyScalar(pose.span * 1.15).add(to);
+            for (let k = 0; k <= 5; k++) {
+              at.copy(eye).lerp(to, (k / 5) * 0.7);
+              const box = new Box3().setFromCenterAndSize(at, new Vector3(6, 6, 6));
+              const hit = windfall.distanceToPoint(at) < 6 ? 'Windfall' : all.hits(box.translate(new Vector3(she.x, she.y, she.z)), 3)[0];
+              if (hit) bad.set([kind, gaze, hull, seconds, place.arm ?? 'roads'].join(' '), `${hit} at ${t} s, ${k}`);
+            }
+          }
+        }
+      }
+    }
+    expect([...bad].slice(0, 30), String(bad.size)).toEqual([]);
   });
 });
