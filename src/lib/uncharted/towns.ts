@@ -234,7 +234,7 @@ export const towns: Record<TownId, Town> = {
     berthFee: 30,
     provisionsPerHeadDay: 4,
     sells: ['ice', 'hydrate'],
-    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'nitrogen', 'tholin', 'comet-ice', 'titanium', 'silicon', 'oxygen'],
+    wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'optics', 'electronics', 'cells', 'filters', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'sheet', 'bits', 'medicine', 'drones', 'glass', 'plastics', 'alloy', 'helium3', 'nitrogen', 'tholin', 'comet-ice', 'titanium', 'silicon', 'oxygen', 'ilmenite'],
     au: 2.77,
     lanes: ['highport', 'shackleton', 'phobos-yard'],
     far: ['rheasilvia', 'psyche-deep', 'pallas-freehold'],

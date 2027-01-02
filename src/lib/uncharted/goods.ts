@@ -172,6 +172,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     'comet-ice': [4_600, 'they bottle it'],
     titanium: [530, 'the rig fitters'],
     silicon: [340, 'the cell plant'],
+    ilmenite: [120, 'air for the long hall'],
     oxygen: [120, 'the hall breathes'],
   },
   ishtar: {

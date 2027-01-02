@@ -803,7 +803,7 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
 | Titanium | pays 409 (hulls, and hips) | pays 432 (light hulls) | pays 456 (landers) | pays 504 (the rig fitters) |
 | Silicon | pays 276 (the chip works) | pays 285 (solar farms) | pays 304 (panels for the farms) | pays 323 (the cell plant) |
-| Ilmenite | · | pays 76 (the oxygen works) | · | · |
+| Ilmenite | · | pays 76 (the oxygen works) | · | pays 114 (air for the long hall) |
 | Oxygen | pays 100 (everybody breathes) | · | · | pays 114 (the hall breathes) |
 
 The five further ports:
@@ -1409,7 +1409,7 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Nitrogen ice | Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare. | Frost rock past Neptune | Phobos Yard, 2,200 cr |
 | Tholins | Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster. | Red rock past Neptune, and old comets | Pallas Freehold, 1,100 cr |
 | First ice | Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink. | Comets, if one can be stopped | Highport, 7,200 cr |
-| Ilmenite | Black sand of iron, titanium and oxygen. It sticks to a magnet and to everything else. | The dark plains of the Moon | Shackleton Port, 80 cr |
+| Ilmenite | Black sand of iron, titanium and oxygen. It sticks to a magnet and to everything else. | The dark plains of the Moon | Occator Exchange, 120 cr |
 
 The best price is before the day’s mood and the broker’s share.
 
