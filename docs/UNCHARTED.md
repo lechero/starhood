@@ -1226,6 +1226,20 @@ Work on a rock takes you there by itself. Take a core, raise a rig, cut a room o
 
 A base of the company stands there too, bay by bay, with the ships that call at it. [COMPANY.md](COMPANY.md#see-it) has the rest.
 
+## Past Sol
+
+The chart does not end at Neptune. Turn the wheel, pinch, or press a stop on the zoom rail, and it goes on without a break: the far planets, the Kuiper belt and the edge of the Sun's wind, then the Oort cloud, and at last every star within sixteen light-years. The way back is the same. **Edge** is on the rail from your first call at Ceres, **Cloud** and **Stars** once you have a company.
+
+The line over the picture is the scale. It says how far the edge is, in AU, then light-days, then light-years, and how long light takes to get there. Close to the Sun distances are true, and they close up towards the edge. Among the stars the whole picture is true to scale.
+
+Tap anything with a name for its card. Everything is where it is on the day of the game: Halley on its way back, the Voyagers, the Pioneers and New Horizons on their way out, and Windfall with the company's ships among the planets. The cards say how long a word of yours takes to get there, and what nobody knows. A stalk under a star reaches down to the plane of the planets, so you can see which ones stand above it and which below.
+
+The card of a star has one more line: **Going there**. It is worked out with the best engine you own, a full tank and an empty hold. Buy a better one and the number gets smaller. It does not get small.
+
+Turn the view by hand beside your ship and the figures of the sky show up behind her, and go again when you let go. They are the real ones. The Sun is smaller and dimmer the farther out you fly.
+
+A company that is large enough can do something about the stars. See [the Far Glass](COMPANY.md#the-far-glass).
+
 ## Raiders
 
 Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
@@ -1380,6 +1394,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
 | The company in the main view | `company-look.ts` tells it, `company-craft.ts`, `base-works.ts` and `port-hands.ts` in `src/engine/uncharted` draw it. More in [COMPANY.md](COMPANY.md#how-it-is-built) |
+| The chart past the last planet, the sky, the stars and their cards | See [Past Sol](STAR-VIEW.md#where-to-edit) |
 | The scenes of the first voyages | `shots.ts` for where the eye stands, second by second, and `src/engine/ship-shot.ts` for how a shot is played. `Moments.tsx` says when, `moments.ts` what a pay slip shows and how far Pip leads |
 | What the keepers and the crew say | `words.ts` |
 | Crossing days and fuel for the boards | `legs.ts` |

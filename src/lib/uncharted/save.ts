@@ -5,10 +5,11 @@ import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
-import { bayIds, loadKinds, sums, wants } from './company-types';
+import { airs, bayIds, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
 import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
 import { stages } from './ring-orders';
+import { nearStar } from './star-data';
 import { hullIds, useIds } from './old-hulls';
 import { slotIds } from './refits';
 import { TRIALS_MOST } from './labs';
@@ -119,6 +120,21 @@ const companySchema = v.object({
   weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),
   news: v.pipe(v.array(v.object({ at: n, text, about: v.optional(id) })), v.maxLength(40)),
 });
+const starId = v.pipe(v.string(), v.check((star) => !!nearStar(star)));
+const starName = v.pipe(v.string(), v.minLength(2), v.maxLength(24));
+/** What the company does about the stars. */
+const starsSchema = v.object({
+  mirrors: v.pipe(v.array(v.object({ at: v.picklist(mirrorSites), ready: n })), v.maxLength(4)),
+  job: v.optional(v.variant('kind', [
+    v.object({ kind: v.literal('mirror'), at: v.picklist(mirrorSites), given: partial(goodsIds, count) }),
+    v.object({ kind: v.literal('probe'), probe: v.picklist(probeKinds), star: starId, given: partial(goodsIds, count) }),
+    v.object({ kind: v.literal('keel'), name: starName, given: partial(goodsIds, count) }),
+  ])),
+  look: v.optional(v.object({ star: starId, planet: v.optional(v.pipe(count, v.integer(), v.maxValue(20))), since: n, until: n })),
+  known: v.record(starId, v.object({ planet: v.optional(v.pipe(count, v.integer(), v.maxValue(20))), air: v.optional(v.picklist(airs)), water: v.optional(v.picklist(waters)), told: v.optional(v.picklist(['all', 'own'])), name: v.optional(text) })),
+  probe: v.optional(v.object({ kind: v.picklist(probeKinds), star: starId, since: n })),
+  keel: v.optional(v.object({ name: starName, since: n })),
+});
 export const gameSchema = v.object({
   v: v.literal(1),
   seed: n,
@@ -170,6 +186,8 @@ export const gameSchema = v.object({
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
+  // A star that is no longer on our list costs the work on the stars, and never the whole game.
+  stars: v.optional(v.fallback(v.optional(starsSchema), undefined)),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
     served: v.pipe(v.array(id), v.maxLength(townIds.length * 3)),

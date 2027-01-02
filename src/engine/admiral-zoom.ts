@@ -59,7 +59,7 @@ function tidy(km: number) {
 const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Sol';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Sol' | 'Edge' | 'Cloud' | 'Stars';
 export type SmartFit = {
   name: SmartView;
   position: number;
@@ -108,8 +108,14 @@ export function fitLabels(fits: SmartFit[], height: number, maxLog: number) {
   });
 }
 
+/** The stops past Sol, and up to how many AU each one gives its name to the rail. */
+const farStops: readonly (readonly [SmartView, number])[] = [['Edge', 3000], ['Cloud', 290_000], ['Stars', Infinity]];
+const farStop = (km: number) => farStops.find(([, au]) => km <= au * AU_KM)![0];
+
 export function smartBand(scale: AdmiralScale, route: boolean): SmartView {
   if (route) return 'Route';
+  const far = farStops.find(([name]) => name === scale.current.name);
+  if (far) return far[0];
   const zone = scale.current.zone;
   if (zone === 'local') return 'Local';
   if (zone === 'solar') {
@@ -175,6 +181,8 @@ export function admiralZoom(
   adrift = hostDistance > orbit.stations,
   /** Where she leads no formation, the Fleet view opens on a plot of this range. */
   plotKm = 0,
+  /** For a chart that goes on past the light-years: how far. Its rail says where it is out there. */
+  farKm = 0,
 ) {
   // At interplanetary distances a plotted leg is a useful scale between
   // the station system and all of Sol. Leave moon hops on the local chart.
@@ -251,6 +259,7 @@ export function admiralZoom(
   }
   for (const range of lightRanges)
     if (range.km > SOLAR_MAX) charts.push([range.name, 'solar', range.km]);
+  if (farKm > charts.at(-1)![2]) charts.push(['The nearest stars', 'solar', farKm]);
   // The station ring of a small asteroid is closer than the theater edge.
   // Its chart is then the next thing worth seeing, so stop the flight scene short.
   for (const [name, span] of [
@@ -328,6 +337,8 @@ export function admiralZoom(
         ...reading,
         current: { name: 'Local', zone: 'local', range: admiralRange(Math.min(span, LOCAL_LIMIT_KM), units) },
       };
+    const far = farKm && zone === 'solar' && span > SOLAR_MAX * 1.02 ? farStop(span) : undefined;
+    if (far) return { ...reading, current: { name: far, zone, range: admiralRange(span, units) } };
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
     const beyond = zone === 'tactical' && span > spans[edge] + 1e-6;
@@ -400,6 +411,7 @@ export function admiralZoom(
     solarNear,
     legKm,
     plotKm,
+    farKm,
     plotRoom,
     solarStep,
     edge,

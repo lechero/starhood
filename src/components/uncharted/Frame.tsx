@@ -98,6 +98,9 @@ import { EngineeringDesk, HumPage } from './EngineeringDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { BeltView } from './BeltView';
+import { StarView } from './StarView';
+import { farStops } from '~/lib/uncharted/star-cards';
+import { AU_KM } from '~/lib/astro/constants';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
@@ -1096,7 +1099,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // In the belt, and on the way along it, the zoom rail has a stop for the whole of it.
   const inBelt = createMemo(() => alongBelt(game(), props.deck, now()));
   const beltStop: RailStop = { name: 'Belt', km: seenKm(standAt('belt', [])), title: 'The long belt, both ways round from Ceres', press: () => openBelt() };
-  createEffect(() => inBelt(), (on) => { props.deck.railStops(on ? [beltStop] : undefined); });
+  const starRail = createMemo(() => farStops(game(), inBelt()));
+  createEffect(() => [inBelt(), starRail()] as const, ([on, far]) => {
+    props.deck.railStops([...(on ? [beltStop] : []), ...far.map(({ name, title, au }): RailStop => ({ name, title, km: au * AU_KM, press: () => props.deck.lookOut(au * AU_KM) }))]);
+  });
   // A way station has no town: its services open by themselves where there is room, and close as she leaves.
   createEffect(
     () => mooredAt(game())?.id,
@@ -1300,6 +1306,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
       <BeltView deck={props.deck} ui={props.ui} />
+      <StarView deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
       <Show when={prospected()}>{(id) =>
         <ProspectDesk deck={props.deck} ui={props.ui} id={id()} office={!!town() && towns[town()!].places.includes('claims')} onFile={(rock) => {

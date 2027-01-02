@@ -21,6 +21,8 @@ export type ChartFocus = {
   fade?: ChartFade;
   /** How far the view has been slid off its middle by hand, in pixels. */
   pan?: Point;
+  /** Up to how far from the Sun the solar chart is true to scale, in km. One AU when unsaid. */
+  knee?: number;
 };
 
 // The part of a chart its stylesheet leaves clear, about the middle of the view.

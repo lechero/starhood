@@ -75,26 +75,27 @@ export function chartDepth(angle: number, polar = 0) {
 // In Admiral a light logarithmic scale outside Earth's orbit gives the
 // inner worlds room at Neptune's range. Apply the same transform to the
 // ship, bodies, flight, orbit paths and belt, before the camera tilt.
-export function solarRadius(km: number) {
-  return km <= AU_KM ? km : AU_KM * (1 + Math.log(km / AU_KM));
+export function solarRadius(km: number, knee = AU_KM) {
+  return km <= knee ? km : knee * (1 + Math.log(km / knee));
 }
 
-function overviewProjection(radius: number, reach: number, angle: number, polar: number) {
-  const plane = solarProjection(radius, solarRadius(reach), angle, polar);
+// Past the last planet the true part grows, for a chart that goes on there.
+function overviewProjection(radius: number, reach: number, angle: number, polar: number, knee = AU_KM) {
+  const plane = solarProjection(radius, solarRadius(reach, knee), angle, polar);
   return (v: Vec3) => {
     const p = plane(v);
     const km = Math.hypot(...v);
-    if (km <= AU_KM) return p;
-    const k = solarRadius(km) / km;
+    if (km <= knee) return p;
+    const k = solarRadius(km, knee) / km;
     return { x: p.x * k, y: p.y * k };
   };
 }
 
 // The same scale of distances, for a chart drawn in perspective.
-export function solarPlace(v: Vec3): Vec3 {
+export function solarPlace(v: Vec3, knee = AU_KM): Vec3 {
   const km = Math.hypot(...v);
-  if (km <= AU_KM) return v;
-  const k = solarRadius(km) / km;
+  if (km <= knee) return v;
+  const k = solarRadius(km, knee) / km;
   return [v[0] * k, v[1] * k, v[2] * k];
 }
 
@@ -181,7 +182,10 @@ export function solarFrame(
       }
     }
   }
-  const projection = overview ? overviewProjection : solarProjection;
+  const knee = follow?.knee ?? AU_KM;
+  const projection = overview
+    ? (size: number, range: number, turn: number, tip: number) => overviewProjection(size, range, turn, tip, knee)
+    : solarProjection;
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   // About another place than the ship there is no ship to leave room for.
   const share = look ? 1 - look.mix : 1;
@@ -218,10 +222,10 @@ export function solarFrame(
     return { x: centre.x + (p.x - centre.x) * scale, y: centre.y + (p.y - centre.y) * scale };
   };
   const flat = projection(radius, reach, angle, polar);
-  const span = overview ? solarRadius(reach) : reach;
+  const span = overview ? solarRadius(reach, knee) : reach;
   const plane = solarProjection(radius, span, angle, polar);
   const away = chartDepth(angle, polar);
-  const place = overview ? solarPlace : (v: Vec3) => v;
+  const place = overview ? (v: Vec3) => solarPlace(v, knee) : (v: Vec3) => v;
   // The lens stands in the scale of the chart, which draws the far worlds in.
   const lens = look && lookLens({
     plane,
@@ -323,6 +327,7 @@ export function solarFrame(
     edges,
     clear,
     overview,
+    knee,
     legKm,
     fix,
     ship,
@@ -343,8 +348,8 @@ let particles: Float32Array | undefined;
 
 // Unnamed dust is statistical. Only individual bodies have flight solutions.
 function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
-  const px = (frame.radius * AU_KM) / (frame.overview ? solarRadius(frame.reach) : frame.reach);
-  const scale = (au: number) => (frame.overview ? (px * solarRadius(au * AU_KM)) / AU_KM : px * au);
+  const px = (frame.radius * AU_KM) / (frame.overview ? solarRadius(frame.reach, frame.knee) : frame.reach);
+  const scale = (au: number) => (frame.overview ? (px * solarRadius(au * AU_KM, frame.knee)) / AU_KM : px * au);
   const { centre } = frame.view;
   const halfW = ctx.canvas.clientWidth / 2;
   const halfH = ctx.canvas.clientHeight / 2;

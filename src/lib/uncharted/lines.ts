@@ -13,6 +13,7 @@ import { digTo, riskOf } from './outposts';
 import { PATROLLED_AU } from './raiders';
 import { RING_TOWN, ringLeft, ringPays, supply } from './ring-orders';
 import { nearName } from './rocks';
+import { jobLeft, starTakes } from './star-work';
 import { hasRoom } from './rooms';
 import { dateOf, towns, USUAL_JD } from './towns';
 import { cr, daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type TownId } from './types';
@@ -124,7 +125,9 @@ function bestOn(game: Game, line: Pick<Line, 'stops'>, goods: GoodsId, but?: str
 /** The same for what we made ourselves: the Ring pays more, as long as it wants some. */
 function madeFor(game: Game, line: Pick<Line, 'stops'>, goods: GoodsId, but?: string, from?: { place: string; t: number; pace: number }) {
   const ring = but !== RING_TOWN && ringLeft(game, goods) > 0 && line.stops.some((s) => s.ring !== false && (s.at === RING_TOWN || (s.at === BEST && game.tally.visited.includes(RING_TOWN))));
-  return Math.max(bestOn(game, line, goods, but, from), ring ? ringPays[goods]! : 0);
+  // What the yard waits for at Highport, for something of our own, is not sold on the way there.
+  const stars = but !== RING_TOWN && jobLeft(game, goods) > 0 && line.stops.some((s) => s.ring !== false && s.at === RING_TOWN);
+  return Math.max(bestOn(game, line, goods, but, from), ring ? ringPays[goods]! : 0, stars ? 1e5 : 0);
 }
 const put1 = (cargo: Cargo[], add: Cargo): Cargo[] => {
   if (add.pods < 1) return cargo;
@@ -157,6 +160,8 @@ function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Ga
         if (ring.done) next = tell(next, ring.done.name + ' of the Ring is closed, with our metal.', t, id);
         pods -= ring.taken;
       }
+      const stars = starTakes(next, lot.goods, pods, t);
+      if (stars.taken) { next = made(stars.game, lot.goods, stars.taken); pods -= stars.taken; }
     }
     const here = marketPrice({ ...next, at: t }, town, lot.goods) ?? 0;
     if (pods > 0 && wantsHere(town, lot.goods) && (stop.at === BEST || (lot.cost ? bestOn : madeFor)(next, { stops: line.stops.filter((s) => s.at !== BEST) }, lot.goods, town, { place: town, t, pace }) <= here * 1.1)) {
@@ -300,7 +305,7 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
     for (const goods of what === 'ring' ? goodsIds : [what as GoodsId]) {
       const others = next.company!.lines.reduce((n, l) => n + (l.ship === id ? 0 : l.cargo.reduce((m, c) => m + (c.goods === goods && !c.cost && !c.for ? c.pods : 0), 0)), 0);
       const there = Math.floor(inStore(deed.gallery, goods) + 1e-6) + (goods === ore ? (deed.outpost?.pods ?? 0) : 0);
-      give(goods, Math.min(there - (parts[goods] ?? 0), what === 'ring' ? ringLeft(next, goods) - others - aboardOf(lineOf(next, id)!, goods) : Infinity));
+      give(goods, Math.min(there - (parts[goods] ?? 0), what === 'ring' ? ringLeft(next, goods) + jobLeft(next, goods) - others - aboardOf(lineOf(next, id)!, goods) : Infinity));
     }
     return swap(next, deed);
   }
