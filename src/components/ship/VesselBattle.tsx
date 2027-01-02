@@ -27,6 +27,7 @@ import {
   type Unit,
   type Wreck,
 } from '~/engine/vessel-battle';
+import type { AdmiralDeck } from '~/engine/admiral-deck';
 import { PracticeOrbit, practiceArmor } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { engagementId, type Intercept } from '~/lib/vessel/orders';
@@ -838,15 +839,23 @@ export function createBattleControls(
   }
   // A fighter order sends a squadron, or one flight of it when group is
   // false. Without a squadron named, the next one fit to fly goes.
-  function deploy(craft: Craft, group = true, squadron?: number) {
+  // A flight that is named goes alone, and early if her crews must stop for it.
+  function deploy(craft: Craft, group = true, squadron?: number, named?: { flight: number; early?: boolean }) {
     if (held(craft)) return;
     if (!game || (!game.operating && !enabled())) start(true);
     if (!game?.deck || game.result) return;
-    const next = game.deck.launch(craft, group, squadron);
+    const next = game.deck.launch(craft, group, squadron, named);
     if (next) {
       if (enabled()) setLaunch(next.id);
       if (game.commands) game.commands.warning = '';
     }
+    publish();
+    return next;
+  }
+  /** Any other order to the flight deck. */
+  function onDeck(act: (deck: AdmiralDeck, battle: VesselBattle) => void) {
+    if (!game?.deck) return;
+    act(game.deck, game);
     publish();
   }
   function recall(which: Craft | 'selected' | 'all' | 'focus' | { squadron: number } = 'all') {
@@ -1101,6 +1110,7 @@ export function createBattleControls(
     canResume: (order: Intercept) =>
       !order.returnLeg && (links.has(engagementId(order)) || unloaded.has(engagementId(order))),
     deploy,
+    onDeck,
     /** The bays have changed the wing. A fight that is on keeps what it opened with. */
     provision() {
       if (!game?.deck || game.fighting) return;

@@ -1812,6 +1812,7 @@ export class VesselBattle {
       if (tick > this.ticks) ticks = Math.min(ticks, tick - this.ticks);
     };
     for (const { at } of this.queue) until(Math.ceil(at / battleStep - 1e-6));
+    if (this.deck) until(Math.ceil(this.deck.due / battleStep - 1e-6));
     if (Number.isFinite(this.defense.next)) until(Math.ceil(this.defense.next / battleStep));
     for (const unit of units) {
       until(nextEdge(unit.course, this.ticks));

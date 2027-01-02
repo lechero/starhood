@@ -7,6 +7,7 @@ import { releaseTime } from './aurora/catapult';
 import { craftDrive, gravity, physicsStep as dt } from './aurora/flight-physics';
 import {
   ApronControl,
+  callSigns,
   laneStagger,
   organisation,
   tubeCycle,
@@ -14,9 +15,17 @@ import {
   type LaneState,
   type Seat,
 } from './aurora/squadrons';
+import { armoury, TurnRound, turnRound, type TurnJob } from './aurora/turn-round';
+import { brief } from './deck-orders';
+import { SORTIE_RANGE } from '../lib/flight/ranges';
 import type { Unit, VesselBattle } from './vessel-battle';
 
-type Slot = {
+/** One flight of a squadron, as the deck names it. */
+export type FlightId = { squadron: number; flight: number };
+export const flightName = ({ squadron, flight }: FlightId) => callSigns[squadron] + ' ' + (flight + 1);
+export type Slot = {
+  /** Her berth, counted over the whole deck. The turn-round knows her by it. */
+  index: number;
   rig: DeckCraft;
   unit?: Unit;
   returning: boolean;
@@ -25,6 +34,8 @@ type Slot = {
   seat?: Seat;
   /** When she reached the holding stack, for first come, first served. */
   held?: number;
+  /** She has been out in this fight, so her pilots have left the cockpit. */
+  flown?: boolean;
 };
 type Guidance = [Vec3, number];
 const approachSpeeds = {
@@ -35,7 +46,7 @@ const approachSpeeds = {
 export const pattern = 50_000;
 // The way home from a fight can be thousands of kilometres. She coasts it at
 // what the tank allows and is down to the joining speed at the pattern.
-function homeward(craft: Craft, distance: number, deltaV = Infinity) {
+export function homeward(craft: Craft, distance: number, deltaV = Infinity) {
   const { join, far } = approachSpeeds[craft];
   if (distance <= pattern) return join;
   return Math.max(join, Math.min(far, deltaV / 2.6, join + (distance - pattern) / 200));
@@ -47,9 +58,15 @@ function landingReserve(craft: Craft, distance = 0) {
   return 2 * (homeward(craft, distance) + gate + land) + (45 + Math.min(distance, pattern) / join) * 0.48 * gravity;
 }
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const fighterHp = 24;
+export const fighterHp = 24;
+// The crews of one bay take on a whole flight at once: two flights, one from
+// each bay's doors, and a third one waits. See TurnRound.
+const crews = organisation.flight;
 // Down and no longer the pattern's concern: on a lift, under tow or stowed.
 const landed = ['Lift down', 'Strike below', 'Secured'];
+// Older saves know nothing of the turn-round, the alert or a cleared deck.
+type Saved = ReturnType<AdmiralDeck['checkpoint']>;
+type DeckSave = Pick<Saved, 'combat' | 'slots'> & Partial<Saved>;
 export type SquadronStatus = WingState['squadrons'][number];
 
 // One physical berth per airframe: every stand of both fighter bays and the
@@ -72,18 +89,26 @@ export class AdmiralDeck {
   onLoss?: () => void;
   /** More than a flight is coming home: the lock doors are down until the last is below. */
   combat = false;
-  private tubes = new Map<string, number>();
+  /** Fighters that came home and are made ready below. */
+  readonly turn = new TurnRound(crews);
+  /** The flight that stands in the launch airlocks and goes by herself. */
+  alert?: FlightId & { since: number };
+  /** The deck is kept clear for landing since then. `met` says that somebody has come home to it. */
+  clearing?: { since: number; met: boolean };
+  /** When the Petrels are back on their stands after that. */
+  private towedBack = 0;
   private towing = new Set<Unit>();
   private idle?: { key: string; flight: Flight };
   constructor(private game: VesselBattle) {
     this.plan = wingPlan(game.wing);
     for (const seat of this.plan.seats) {
       const rig = new DeckCraft('eagles', seat.side, seat.lane === 1, game.wing, false, undefined, 0, seat);
-      this.slots.push({ rig: this.stow(rig), returning: false, hp: fighterHp, fuel: rig.deltaV, seat });
+      const index = this.slots.length;
+      this.slots.push({ index, rig: this.stow(rig), returning: false, hp: fighterHp, fuel: rig.deltaV, seat });
     }
     for (const side of [-1, 1]) {
       const rig = new DeckCraft('petrels', side, side > 0, game.wing, false);
-      this.slots.push({ rig: this.stow(rig), returning: false, hp: 32, fuel: rig.deltaV });
+      this.slots.push({ index: this.slots.length, rig: this.stow(rig), returning: false, hp: 32, fuel: rig.deltaV });
     }
     const reserves = game.orbit?.deckReserves;
     if (reserves) {
@@ -109,11 +134,15 @@ export class AdmiralDeck {
   checkpoint() {
     return {
       combat: this.combat,
-      tubes: [...this.tubes],
-      slots: this.slots.map(({ hp, fuel, unit, held, returning, rig }) => ({
+      turn: this.turn.checkpoint(this.game.now),
+      alert: this.alert,
+      clearing: this.clearing,
+      towedBack: this.towedBack,
+      slots: this.slots.map(({ hp, fuel, unit, held, returning, flown, rig }) => ({
         hp,
         fuel,
         held,
+        flown,
         returning,
         flight: unit && {
           id: unit.id,
@@ -127,13 +156,17 @@ export class AdmiralDeck {
     };
   }
 
-  resume(save: ReturnType<AdmiralDeck['checkpoint']>) {
+  resume(save: DeckSave) {
     if (save.slots.length !== this.slots.length) throw new Error('Wing changed');
     this.combat = save.combat;
-    this.tubes = new Map(save.tubes);
-    save.slots.forEach(({ hp, fuel, held, returning, flight }, i) => {
+    const aboard = ({ slot }: TurnJob) => !!this.slots[slot]?.seat && !save.slots[slot].flight && save.slots[slot].hp > 0;
+    this.turn.restore((save.turn ?? []).filter(aboard));
+    this.alert = save.alert && this.flight(save.alert).length ? { ...save.alert } : undefined;
+    this.clearing = save.clearing && { ...save.clearing };
+    this.towedBack = save.towedBack ?? 0;
+    save.slots.forEach(({ hp, fuel, held, returning, flown, flight }, i) => {
       const slot = this.slots[i];
-      Object.assign(slot, { hp, fuel, held, returning });
+      Object.assign(slot, { hp, fuel, held, returning, flown });
       const rig = slot.rig;
       rig.lost = !hp;
       if (!flight) return;
@@ -151,14 +184,18 @@ export class AdmiralDeck {
   }
 
   saveReserves() {
-    if (this.game.orbit) this.game.orbit.deckReserves = this.slots.map((slot) => slot.unit?.deltaV ?? slot.fuel);
+    if (this.game.orbit) this.game.orbit.deckReserves = this.slots.map((slot) => this.tank(slot));
+  }
+  /** Δv aboard a craft, wherever she is. */
+  tank(slot: Slot) {
+    return slot.unit?.deltaV ?? this.turn.fuel(slot.index, this.game.now) ?? slot.fuel;
   }
   // A new local frame at the berth does not repair or refuel the wing.
   restore(previous: AdmiralDeck) {
     for (const slot of this.slots) {
       const saved = previous.slots.find((s) => s.rig.name === slot.rig.name);
       if (!saved) continue;
-      slot.fuel = saved.unit?.deltaV ?? saved.fuel;
+      slot.fuel = previous.tank(saved);
       slot.hp = saved.hp;
       slot.rig.lost = !saved.hp;
     }
@@ -194,9 +231,19 @@ export class AdmiralDeck {
   get active() {
     return this.slots.filter((s) => s.unit);
   }
-  available(craft: Craft) {
-    const minFuel = landingReserve(craft) + (craft === 'eagles' ? 320 : 50);
-    return this.slots.filter((s) => s.rig.craft === craft && !s.unit && s.hp > 0 && s.fuel >= minFuel);
+  /** Craft that can be sent out now. With `early` also those whose crews would have to let go of them. */
+  available(craft: Craft, early = false) {
+    return this.slots.filter((slot) => slot.rig.craft === craft && this.fit(slot, early));
+  }
+  private fit(slot: Slot, early = false) {
+    if (slot.unit || slot.hp <= 0) return false;
+    if (!slot.seat && (this.clearing || this.game.now < this.towedBack)) return false;
+    if (this.turn.has(slot.index) && !(early && this.turn.stowed(slot.index, this.game.now))) return false;
+    return this.tank(slot) >= this.leastFuel(slot.rig.craft);
+  }
+  /** Less than this in the tank, and she could not even go round and land. */
+  leastFuel(craft: Craft) {
+    return landingReserve(craft) + (craft === 'eagles' ? 320 : 50);
   }
   /** Squadrons with at least one fighter fit to launch. */
   get readySquadrons() {
@@ -204,24 +251,43 @@ export class AdmiralDeck {
   }
   refuel() {
     if (this.game.operating) return;
+    for (const job of this.turn.finish()) this.handBack(job);
     for (const slot of this.slots) if (slot.hp) slot.fuel = craftDrive[slot.rig.craft].deltaV;
     this.count();
     this.saveReserves();
   }
+  /** The berths of one flight, leader first. */
+  flight({ squadron, flight }: FlightId) {
+    return this.slots.filter((slot) => slot.seat?.squadron === squadron && slot.seat.flight === flight);
+  }
   // A fighter order launches the next ready squadron, or its next flight:
   // one craft per tube, each tube firing again a cycle later. A shuttle
-  // order launches one Petrel, or both.
-  launch(craft: Craft, group: boolean, squadron?: number) {
+  // order launches one Petrel, or both. A flight that is named can be sent
+  // early, with what her crews have got into her by now.
+  launch(craft: Craft, group: boolean, squadron?: number, named?: { flight: number; early?: boolean }) {
     const game = this.game;
-    let slots = this.available(craft);
+    game.commit();
+    this.settle();
+    if (this.clearing) {
+      game.message = 'Launches held · The deck is clear for landing';
+      return;
+    }
+    let slots = this.available(craft, named?.early);
     if (craft === 'eagles') {
       const pick = squadron ?? slots[0]?.seat!.squadron;
       slots = slots.filter((s) => s.seat!.squadron === pick);
-      if (!group) slots = slots.filter((s) => s.seat!.flight === slots[0].seat!.flight);
+      if (named) slots = slots.filter((s) => s.seat!.flight === named.flight);
+      else if (!group) slots = slots.filter((s) => s.seat!.flight === slots[0].seat!.flight);
     } else if (!group) slots = slots.slice(0, 1);
+    const delays = this.schedule(slots);
     let first: Unit | undefined;
-    for (const slot of slots) {
+    slots.forEach((slot, i) => {
       const { side, second } = slot.rig;
+      const taken = this.turn.pull(slot.index, game.now);
+      if (taken) {
+        slot.fuel = taken.fuel;
+        slot.hp += taken.patched;
+      }
       const rig = new DeckCraft(
         craft,
         side,
@@ -229,7 +295,7 @@ export class AdmiralDeck {
         game.wing,
         true,
         undefined,
-        slot.seat ? this.queue(slot.seat) : group ? undefined : 0,
+        slot.seat ? delays[i] : group ? undefined : 0,
         slot.seat,
       );
       slot.rig = rig;
@@ -249,9 +315,10 @@ export class AdmiralDeck {
       unit.hp = slot.hp;
       unit.deltaV = rig.deltaV = slot.fuel;
       unit.ignition = rig.delay + (rig.fighter ? transfer + releaseTime : 0);
+      if (taken?.armed) armoury.load(unit);
       slot.unit = unit;
       first ??= unit;
-    }
+    });
     this.count();
     if (first) {
       const seat = slots[0].seat;
@@ -261,14 +328,166 @@ export class AdmiralDeck {
     }
     return first;
   }
-  // Seconds until this seat's tube can take her. The outer lane fires half
-  // a cycle after the inner, and each tube keeps its own queue.
-  private queue(seat: Seat) {
-    const key = seat.side + ':' + seat.lane;
-    const now = this.game.time;
-    const start = Math.max(now + seat.lane * laneStagger, this.tubes.get(key) ?? 0);
-    this.tubes.set(key, start + tubeCycle);
-    return start - now;
+  /** Seconds until each of these could be on her catapult, in this order. Nothing is booked by asking. */
+  schedule(slots: readonly Slot[]) {
+    const booked = new Map<string, number[]>();
+    return slots.map(({ seat, index }) => {
+      if (!seat) return 0;
+      const tube = seat.side + ':' + seat.lane;
+      let shots = booked.get(tube);
+      if (!shots) booked.set(tube, (shots = this.shots(seat)));
+      // The outer lane fires a little after the inner, and a tube needs its
+      // whole cycle before and after every shot.
+      let at = this.game.now + this.manning(this.slots[index]) + seat.lane * laneStagger;
+      for (const shot of shots) if (Math.abs(at - shot) < tubeCycle - 1e-6) at = shot + tubeCycle;
+      shots.push(at);
+      shots.sort((a, b) => a - b);
+      return at - this.game.now;
+    });
+  }
+  // When this seat's tube fires or has fired, as the craft on their way through it have it.
+  private shots(seat: Pick<Seat, 'side' | 'lane'>) {
+    return this.active
+      .filter(({ seat: other }) => other?.side === seat.side && other.lane === seat.lane)
+      .map(({ unit, rig }) => this.game.now - unit!.age + rig.delay)
+      .sort((a, b) => a - b);
+  }
+  /** Seconds until a tube can fire again after all who are on their way through it. */
+  tubeFree(tube: Pick<Seat, 'side' | 'lane'>) {
+    const last = this.shots(tube).at(-1);
+    return last === undefined ? 0 : Math.max(0, last + tubeCycle - this.game.now);
+  }
+  /** Seconds before she can roll to her tube: her pilots, and a flight on alert that stands in the way. */
+  manning(slot: Slot) {
+    if (!slot.seat) return 0;
+    if (this.onAlert(slot)) return Math.max(0, this.alertAt - this.game.now);
+    return (slot.flown ? turnRound.man : 0) + (this.standby ? turnRound.swap : 0);
+  }
+  onAlert({ seat }: Slot) {
+    return !!this.alert && seat?.squadron === this.alert.squadron && seat.flight === this.alert.flight;
+  }
+  /** The flight on alert is in the airlocks now. */
+  private get standby() {
+    return !!this.alert && this.game.now >= this.alertAt && this.flight(this.alert).some((slot) => this.fit(slot));
+  }
+  /** When the pilots of the flight on alert sit in their craft, and she stands in the airlocks. */
+  get alertAt() {
+    const { alert } = this;
+    if (!alert) return Infinity;
+    return alert.since + (this.flight(alert).some((slot) => slot.flown) ? turnRound.man : turnRound.swap);
+  }
+  /** Keep this flight ready to go by herself, or nobody. Her crews take her first from then on. */
+  standTo(named?: FlightId) {
+    this.game.commit();
+    const now = this.game.now;
+    const turn = (id: FlightId, first: boolean) => this.turn.hurry(this.flight(id).map((slot) => slot.index), first, now);
+    if (this.alert) turn(this.alert, false);
+    this.alert = named && { squadron: named.squadron, flight: named.flight, since: now };
+    if (named) turn(named, true);
+  }
+  // The flight on alert goes by herself as soon as her last fighter is ready
+  // and something that can be fought is coming at the carrier.
+  private scramble() {
+    const { game, alert } = this;
+    if (!alert || !game.fighting || this.clearing || game.now < Math.max(this.alertAt, this.looked + 0.5)) return;
+    this.looked = game.now;
+    const flight = this.flight(alert).filter((slot) => slot.hp > 0);
+    if (!flight.length || flight.some((slot) => slot.unit || this.turn.has(slot.index))) return;
+    const threat = game.targets.find((u) => u.hp > 0 && u.kind !== 'Slug' && this.closing(u));
+    if (!threat || !this.launch('eagles', false, alert.squadron, { flight: alert.flight })) return;
+    const name = flightName(alert);
+    const units = flight.flatMap((slot) => slot.unit ?? []);
+    brief(game, units, { kind: 'Patrol', target: game.flag.id, priority: 'Any' });
+    game.message = name + ' · Alert launch';
+    game.note('launch', units[0], name + ' · Alert launch against ' + threat.name);
+  }
+  private looked = -1;
+  private closing(u: Unit) {
+    const offset = subtract(u.position, this.game.flag.position);
+    const drift = subtract(u.velocity, this.game.flag.velocity);
+    return (
+      Math.hypot(...offset) <= 1000 * SORTIE_RANGE && offset[0] * drift[0] + offset[1] * drift[1] + offset[2] * drift[2] < 0
+    );
+  }
+
+  /** Keep the deck clear for landing: nobody goes out, and the Petrels make room on the apron. Or open it again. */
+  clear(on: boolean) {
+    const { game } = this;
+    game.commit();
+    const now = game.now;
+    if (on === !!this.clearing) return;
+    if (!on) {
+      // They come out again, or back from as far as they have got.
+      this.towedBack = now + Math.min(turnRound.clear, now - this.clearing!.since);
+      this.clearing = undefined;
+      game.message = 'Deck open · Launches resumed';
+      return;
+    }
+    this.clearing = { since: now - Math.max(0, this.towedBack - now), met: false };
+    this.towedBack = 0;
+    // Whoever has not rolled yet goes back to her stand.
+    const back = this.active.filter(({ seat, rig, unit }) => seat && rig.stage === 'Standby' && unit!.age < rig.delay);
+    for (const slot of back) {
+      const unit = slot.unit!;
+      game.units = game.units.filter((u) => u !== unit);
+      game.commands.tasks.delete(unit.id);
+      this.park(slot);
+      if (slot.fuel < craftDrive.eagles.deltaV) this.takeOn(slot);
+    }
+    game.commands.prune();
+    this.count();
+    game.message = 'Deck clear for landing · Launches held';
+  }
+  /** Seconds until the apron is free of Petrels, while it is being cleared. */
+  get clearIn() {
+    return this.clearing && Math.max(0, this.clearing.since + turnRound.clear - this.game.now);
+  }
+  /** The Petrel of this side is inside, or on her way through the side lock. */
+  below(side: number) {
+    const slot = this.slots.find((s) => !s.seat && s.rig.side === side)!;
+    if (slot.unit || !slot.hp) return false;
+    return this.inside || this.game.now < this.towedBack || this.apron.busy(side < 0 ? 0 : 2);
+  }
+  private get inside() {
+    return !!this.clearing && this.game.now >= this.clearing.since + turnRound.clear;
+  }
+  /** She is on her stand, with what she has left. */
+  private park(slot: Slot) {
+    const unit = slot.unit!;
+    slot.hp = unit.hp;
+    slot.fuel = unit.deltaV;
+    slot.unit = undefined;
+    slot.returning = false;
+    slot.held = undefined;
+  }
+  // A crew takes her on. The Petrels have no crews of their own in a fight.
+  private takeOn(slot: Slot, unit?: Unit) {
+    const { rig, index, hp, fuel } = slot;
+    this.turn.add(
+      {
+        slot: index,
+        bay: rig.side,
+        landed: this.game.now,
+        first: (this.alert && this.onAlert(slot)) || undefined,
+        from: fuel,
+        to: craftDrive.eagles.deltaV,
+        arms: unit ? armoury.seconds(unit) : 0,
+        holes: fighterHp - hp,
+      },
+      this.game.now,
+    );
+  }
+  private settle() {
+    for (const job of this.turn.settle(this.game.now)) this.handBack(job);
+  }
+  /** When something happens on deck next. The clock must not run past it in one stride. */
+  get due() {
+    const { now } = this.game;
+    const times = [this.turn.next, this.towedBack, (this.clearing?.since ?? 0) + turnRound.clear, this.alertAt];
+    return Math.min(...times.filter((time) => time > now + 1e-6));
+  }
+  private handBack({ slot, to }: TurnJob) {
+    Object.assign(this.slots[slot], { fuel: to, hp: fighterHp });
   }
   recall(units: Unit[]) {
     let count = 0;
@@ -281,7 +500,7 @@ export class AdmiralDeck {
       count++;
     }
     if (count && this.game.commands) this.game.commands.warning = '';
-    if (count) this.game.message = 'Returning to Aurora · ' + count;
+    if (count) this.game.message = 'Returning to ' + this.game.flag.name + ' · ' + count;
     return count > 0;
   }
   returning(unit: Unit) {
@@ -306,7 +525,7 @@ export class AdmiralDeck {
       if (this.freight[index]) return 'held';
       const slot = this.slots.find((s) => !s.rig.fighter && s.rig.side === (index ? 1 : -1))!;
       if (!slot.hp) return 'open';
-      if (!slot.unit) return 'standing';
+      if (!slot.unit) return this.inside ? 'open' : this.below(slot.rig.side) ? 'inbound' : 'standing';
       if (slot.returning) return 'inbound';
       return ['Standby', 'Lift off'].includes(slot.rig.stage) ? 'standing' : 'open';
     };
@@ -397,8 +616,27 @@ export class AdmiralDeck {
   // The lock doors go down when more than a flight is coming home and come
   // up when the last of them is below, or when the locks lose power.
   private doors() {
-    if (!this.power.locks || !this.active.some((s) => s.rig.fighter && s.returning)) this.combat = false;
-    else if (this.pattern > organisation.flight) this.combat = true;
+    const home = this.active.some((s) => s.rig.fighter && s.returning);
+    if (this.clearing) {
+      if (home) this.clearing.met = true;
+      else if (this.clearing.met) this.clear(false);
+    }
+    if (!this.power.locks || !home) this.combat = false;
+    else if (this.clearing || this.pattern > organisation.flight) this.combat = true;
+  }
+  /** Returning fighters in the order they will be taken: those with a lift or a spot, then the stack. */
+  get landing() {
+    const rank = (s: Slot) =>
+      landed.includes(s.rig.stage) ? 0 : s.rig.stage === 'Descent' ? 1 : this.bound(s.unit!) ? 2 : s.rig.stage === 'Holding' ? 3 : 4;
+    return this.active
+      .filter((s) => s.rig.fighter && s.returning && s.unit!.hp > 0)
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          Number(this.emergency(b)) - Number(this.emergency(a)) ||
+          (a.held ?? Infinity) - (b.held ?? Infinity) ||
+          Math.hypot(...a.rig.position) - Math.hypot(...b.rig.position),
+      );
   }
   // The fighter on a lift has started down, so the gate above it is free.
   private leftGate(side: number) {
@@ -577,15 +815,21 @@ export class AdmiralDeck {
       const u = slot.unit!;
       if (u.hp && slot.rig.stage !== 'Secured') continue;
       this.free(u);
-      slot.hp = u.hp;
-      slot.fuel = u.deltaV;
+      this.park(slot);
       slot.rig.lost = !u.hp;
-      if (slot.seat && !u.hp) this.onLoss?.();
-      slot.unit = undefined;
-      slot.returning = false;
-      slot.held = undefined;
+      if (!slot.seat) continue;
+      if (!u.hp) this.onLoss?.();
+      else if (this.game.fighting || this.game.patrolling || this.game.result) {
+        slot.flown = true;
+        this.takeOn(slot, u);
+      }
     }
+    this.settle();
+    // Once nobody is out and nobody fights, the clock stops. The crews have
+    // all the time they need.
+    if (this.turn.size && !this.game.operating) for (const job of this.turn.finish()) this.handBack(job);
     this.doors();
+    this.scramble();
     this.count();
   }
 
@@ -603,7 +847,9 @@ export class AdmiralDeck {
           ? 'Lost'
           : ready
             ? 'Ready'
-            : 'Refuel'
+            : slots.some((s) => this.turn.has(s.index))
+              ? 'Turn-round'
+              : 'Refuel'
         : returning === out.length
           ? 'Recovering'
           : out.some((s) => ['Standby', 'Transfer rail', 'Catapult', 'Clear bow'].includes(s.rig.stage))
@@ -638,6 +884,7 @@ export class AdmiralDeck {
       apronOpen: this.apronOpen(),
       combat: this.combat,
       pattern: this.pattern,
+      below: [this.below(-1), this.below(1)],
       spots: this.apron.spots.map((spot) => ({
         lane: spot.lane,
         row: spot.row,
@@ -656,7 +903,7 @@ export class AdmiralDeck {
       if (!fighters)
         return ready === slots.length ? securedFlights[craft] : { ...securedFlights[craft], shared: true, ready, lost };
       // Keep one object while nothing changes, so an idle deck stays quiet.
-      const key = [ready, lost.length, this.power.lifts, this.power.locks, this.combat, this.lanes].join();
+      const key = [ready, lost.length, this.power.lifts, this.power.locks, this.combat, this.lanes, this.below(-1), this.below(1)].join();
       if (this.idle?.key !== key)
         this.idle = { key, flight: { ...securedFlights[craft], shared: true, ready, lost, wing: this.wingState() } };
       return this.idle.flight;

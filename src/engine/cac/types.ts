@@ -3,6 +3,7 @@ import type { DistanceUnit } from '../../lib/astro/admiral-distance';
 import type { Mark } from '../battle-art';
 import type { TrackSource } from '../battle-tracks';
 import type { SquadronStatus } from '../admiral-deck';
+import type { AirDeck } from '../deck-board';
 import type { Priority } from '../fighter-command';
 import type { BattleKind } from '../vessel-battle';
 import type { PlotFrame, PlotView } from './view';
@@ -95,6 +96,8 @@ export interface AirPicture {
   flights: AirFlight[];
   groups: AirGroup[];
   squadrons: SquadronStatus[];
+  /** Her flight deck, craft by craft, with what each order costs in time. */
+  deck?: AirDeck;
   /** Metres at which her close weapons stop a round. */
   screen: number;
 }

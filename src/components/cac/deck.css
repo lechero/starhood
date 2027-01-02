@@ -1,8 +1,81 @@
-/* The flight deck along the bottom of the CAC view. */
-.cac>footer {padding:10px 14px;overflow-x:auto}
-.cac-deck {display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:8px;width:100%}
-.cac-squadron {display:flex;align-items:center;gap:5px;padding:7px 7px 7px 12px;background:#1a1f27;border-radius:12px}
-.cac-squadron span {flex:1;min-width:0}
-.cac-squadron :is(strong,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cac-squadron button {min-height:40px;padding:6px 9px}
+/* The flight deck along the bottom of the CAC view: the deck as a whole or one flight, then the four squadrons. */
+.cac>footer {padding:8px 14px 10px}
+.cac-deck {
+  --ready:#7df0cf;--out:#6cc9ff;--home:#c4a4ff;--busy:#ffc562;--lost:#8d99a6;
+  display:grid;grid-template-columns:minmax(300px,1.5fr) repeat(4,minmax(0,1fr));gap:8px;width:100%
+}
+.cac-tower,.cac-squadron {min-width:0;padding:8px 10px;background:#141a22;border-radius:12px}
+.cac-tower {min-height:106px;display:flex;flex-direction:column;justify-content:space-between;gap:7px}
+.cac-tower dl {display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:0;font:500 12px/1.35 var(--font-sans)}
+.cac-tower dt {color:var(--ink)}
+.cac-tower dd {margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cac-tower dd[data-held] {color:var(--busy)}
+.bc .cac-tower h3 {display:flex;align-items:center;gap:9px;margin:0;color:#f5f4f2;font:600 15px/1.2 var(--font-sans);letter-spacing:0;text-transform:none}
+.cac-tower h3 small {color:var(--ink)}
+.cac-tower h3 button {margin-left:auto;min-height:28px;padding:5px 7px;background:none}
+.cac-deeds {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.bc .cac-deeds button {display:block;min-height:46px;padding:5px 9px;text-align:left;background:#232a35}
+.bc .cac-deeds button:hover:not(:disabled) {background:#2f3846}
+.bc .cac-deeds button[aria-pressed=true] {background:#3a2f55}
+.bc .cac-deeds button[data-urgent] strong {color:var(--busy)}
+.cac-deeds :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis}
+.cac-deeds strong {font-size:13px;white-space:nowrap}
+.sd .cac-deeds small {color:var(--ink);font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
+
+.cac-squadron {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px 4px}
+.cac-squadron>button {min-height:30px;min-width:34px;padding:5px;background:#232a35}
 .cac-squadron[data-stage=Lost] {opacity:.5}
+.cac-flights {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.bc .cac-berths {
+  display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:48px;padding:5px 2px;
+  background:#1d2530;border-radius:9px;box-shadow:inset 0 0 0 1px transparent
+}
+.bc .cac-berths:hover:not(:disabled) {background:#28323f}
+.bc .cac-berths[data-alert] {box-shadow:inset 0 0 0 1px #c4a4ff99}
+.bc .cac-berths[aria-pressed=true] {background:#2f3b4b;box-shadow:inset 0 0 0 1.5px #dfe9ee}
+.cac-berths span {display:flex;justify-content:center;gap:3px}
+.sd .cac-berths small {font-size:11px;line-height:1.1;white-space:nowrap;color:#b8c7d1;font-variant-numeric:tabular-nums}
+.cac-berths small b {font-weight:600;color:#f5f4f2}
+/* One fighter: her colour says where she is, and she fills from the tail with what is in her tank. */
+.cac-berths i {position:relative;width:11px;height:13px;--jet:var(--ready)}
+.cac-berths i::before {
+  content:'';position:absolute;inset:0;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);
+  background:linear-gradient(to top,var(--jet) calc(100%*var(--fuel)),color-mix(in srgb,var(--jet) 32%,#1d2530) 0)
+}
+.cac-berths i:is([data-state=Out],[data-state=Launching]) {--jet:var(--out)}
+.cac-berths i[data-state=Launching]::before {translate:0 -2px}
+.cac-berths i:is([data-state=Homeward],[data-state=Landing]) {--jet:var(--home)}
+.cac-berths i:is([data-state=Homeward],[data-state=Landing])::before {clip-path:polygon(50% 100%,100% 0,50% 22%,0 0)}
+.cac-berths i:is([data-state=Turn-round],[data-state='Low fuel']) {--jet:var(--busy)}
+.cac-berths i[data-state=Lost]::before {
+  clip-path:polygon(15% 12%,50% 42%,85% 12%,95% 22%,62% 52%,95% 82%,85% 92%,50% 62%,15% 92%,5% 82%,38% 52%,5% 22%);background:var(--lost)
+}
+.cac-berths i[data-hurt]::after {content:'';position:absolute;right:-2px;top:-2px;width:5px;height:5px;border-radius:50%;background:#ff7b70}
+
+@media (min-width:901px) and (max-width:1180px) {
+  .cac-deck {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cac-tower {grid-column:1/-1;flex-direction:row;align-items:center}
+  .cac-deeds {flex:1}
+}
+
+/* A phone: the whole deck first, then a row for every squadron. cac.css opens the panel under the plot. */
+@media (max-width:900px) {
+  dialog.cac[open][data-tab=Deck]>footer {padding:8px;max-height:54dvh;overflow:auto;overscroll-behavior:contain}
+  .cac>footer .cac-deck {grid-template-columns:minmax(0,1fr);gap:5px}
+  .cac-tower {min-height:118px}
+  .cac>footer .cac-squadron {grid-template-columns:54px minmax(0,1fr) auto auto;gap:4px;padding:3px 3px 3px 10px}
+  .cac>footer .cac-flights {grid-area:auto}
+  .cac>footer .cac-squadron>button {min-width:42px;min-height:44px}
+  .bc .cac-berths {min-height:44px}
+  .bc .cac-tower h3 button {min-width:44px;min-height:36px}
+}
+/* On its side there is no height, so the deck stands beside the plot like the other panels. */
+@media (max-height:520px) and (max-width:900px) {
+  dialog.cac[open][data-tab=Deck] {grid-template-columns:min(430px,52vw) minmax(0,1fr)}
+  .cac[data-tab=Deck]>:is(header,.cac-tabs) {grid-column:1/-1}
+  .cac[data-tab=Deck]>header {grid-row:1}
+  .cac[data-tab=Deck]>.cac-stage {grid-area:2/2}
+  .cac[data-tab=Deck]>.cac-tabs {grid-row:3}
+  dialog.cac[open][data-tab=Deck]>footer {grid-area:2/1;max-height:none;min-height:0;padding:6px 0 6px 8px}
+  .cac-tower {min-height:0}
+}
