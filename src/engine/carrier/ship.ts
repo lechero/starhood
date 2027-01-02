@@ -2,8 +2,8 @@ import type { Measure } from './layout';
 
 // The Simurgh: a carrier for every small craft of our side. She is Starhood's
 // own design. No book and no drawing shows her, and the author wrote that a
-// massive carrier would be a waste for the Alliance for now. docs/craft/carrier.md
-// has his words, the sum behind her size and what each room is for.
+// massive carrier is a poor investment for the Alliance for now. docs/craft/carrier.md
+// says what the author wrote, the sum behind her size and what each room is for.
 //
 // Plain data, in meters. +X is the bow, +Y port and +Z up. The middle of the
 // ship is at x = 0. No 3D code is loaded from here.
