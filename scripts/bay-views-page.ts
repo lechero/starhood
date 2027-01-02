@@ -5,7 +5,7 @@ import { auroraMaterial } from '../src/engine/aurora/mesh';
 import { bayPose } from '../src/engine/craft/bays/poses';
 import { bayRig } from '../src/engine/craft/bays/rig';
 import { bedGeometry, bedPlan, withDoors } from '../src/engine/craft/bays/test-bed';
-import { BAY_SECONDS, FIRE } from '../src/engine/craft/bays/timeline';
+import { watches } from '../src/engine/craft/bays/timeline';
 import { craftGeometry } from '../src/engine/craft/hulls';
 import { craftPlans, isCraftId } from '../src/engine/craft/plans';
 import type { CraftPlan, WeaponBay } from '../src/engine/craft/types';
@@ -13,8 +13,8 @@ import { daylight } from '../src/engine/finish/daylight';
 import { finishMaterial } from '../src/engine/finish/finish';
 import { hollows } from '../src/engine/finish/hollows';
 import { shipOrbit } from '../src/engine/ship-transit';
-import { planet } from '../src/engine/ship-worlds';
 import { createSky } from '../src/engine/sky';
+import { roomCoat } from '../src/engine/station-view';
 import { makeGlowTexture } from '../src/engine/textures';
 
 const post = (query: string, body: BodyInit) => fetch('/?' + query, { method: 'POST', body });
@@ -60,7 +60,7 @@ export async function take({
     const scale = 400 / plan.mesh,
       paint = { metres: plan.metres, unit: 400 / plan.metres };
     const coat = plain ? undefined : finishMaterial(paint),
-      inside = plain ? undefined : finishMaterial({ ...paint, lamps: 0, open: 0, worn: 0.2, plated: 0.3, relief: 0.5 });
+      inside = plain ? undefined : finishMaterial({ ...paint, ...roomCoat });
     const body = new Mesh(geometry.scale(scale, scale, scale), coat ?? auroraMaterial());
     const rig = bayRig({ ...plan, bays }, scale, inside ?? auroraMaterial());
     body.add(rig.root);
@@ -72,7 +72,6 @@ export async function take({
     if (coat) coat.shade(hollows(body, coat));
     const light = coat && daylight(renderer, scene),
       nowhere = new Vector3();
-    void planet;
     let slowest = 0;
     for (const module of modules) {
       const size = partById(module)!.size,
@@ -82,7 +81,7 @@ export async function take({
       [sheet.width, sheet.height] = [wide * across, high * Math.ceil(moments.length / across)];
       const pen = sheet.getContext('2d')!;
       for (const [i, seconds] of moments.entries()) {
-        const fires = stand ? stand === 'out' : seconds >= FIRE - 0.2 && seconds < BAY_SECONDS - 0.6;
+        const fires = stand ? stand === 'out' : watches(seconds);
         const [x, y, z, azimuth, polar, distance] = bayPose(bay, scale, fires);
         const start = performance.now();
         rig.update({ bay: bay.id, module, seconds }, calm);

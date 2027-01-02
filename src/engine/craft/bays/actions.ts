@@ -486,7 +486,7 @@ export function actionOf(id: string, size: 'XS' | 'S', lanes: readonly number[] 
       );
       // It bites, and then the whole target goes.
       glow(mark.at, hit, 0.08, 0.6, 26, 0xffe9c4);
-      glow(mark.at, hit + 0.1, 0.3, 1.5, 56, fire, { power: 1.5, heart: 0.1 });
+      glow(mark.at, hit + 0.1, 0.3, 1.5, 50, fire, { power: 1.5, heart: 0.1 });
       glow(mark.at, hit + 0.16, 0.4, 1.9, 38, red, { power: 1.3, heart: 0.1 });
       glow(mark.at, hit + 0.06, 0.1, 1.15, 84, 0xcfe4ff, { kind: 'wave', power: 0.6 });
       glow(mark.at, hit + 0.28, 0.1, 1.3, 44, fire, { kind: 'wave', power: 0.4 });

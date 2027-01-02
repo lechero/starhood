@@ -6,10 +6,13 @@ import { dockingOptions } from '~/engine/docking';
 import { entryOf, type Entry } from '~/engine/encyclopedia';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
 import { loading, type Offer, type StageView } from '~/engine/exhibit';
-import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
+import { baysOf, inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
 import { canHide } from '~/engine/library';
 import { refittable, shipFor } from '~/engine/part-pages';
 import { berthNames } from '~/lib/flight/ship-docking';
+import { BayControls } from '~/components/ship/BayControls';
+import { createBayDesk } from '~/components/ship/bay-desk';
+import { partById } from '~/lib/fitting/components';
 import { Silhouette } from './EntryIcon';
 import { ShipOptions } from './ShipOptions';
 import { standing } from './pictures';
@@ -50,6 +53,10 @@ export function Stage(props: { entry: Entry }) {
   const look = createMemo(() => offer().looks.find((l) => l.id === inspection().look));
   const [trying, tryOn] = createSignal<{ ship?: string; part?: string }>();
   const capital = createMemo(() => ('capital' in props.entry.source ? props.entry.source.capital : undefined));
+  const bays = createBayDesk(
+    createMemo(() => baysOf(capital())),
+    () => wake(),
+  );
   const port = createMemo(() => ('port' in props.entry.source ? props.entry.source.port : undefined));
   const views = createMemo((): { detail: StageView; label: string }[] => {
     const ship = capital();
@@ -106,7 +113,8 @@ export function Stage(props: { entry: Entry }) {
       patch({ seconds });
       if (seconds === offer().seconds) play(false);
     }
-    if (moving || playing()) wake();
+    if (bays.playing()) bays.tick(dt);
+    if (moving || playing() || bays.playing()) wake();
   }
   function patch(values: Partial<Inspection>) {
     update((state) => ({ ...state, ...values }));
@@ -115,6 +123,8 @@ export function Stage(props: { entry: Entry }) {
   function setDetail(detail: StageView) {
     const autoplay = detail === 'Weapons' && !still();
     play(autoplay);
+    if (detail === 'Doors') bays.enter(still());
+    else bays.leave();
     patch({
       detail,
       spin: false,
@@ -151,7 +161,7 @@ export function Stage(props: { entry: Entry }) {
     import('~/engine/encyclopedia-view')
       .then(({ encyclopediaView }) => {
         if (dead) return;
-        view = encyclopediaView(canvas, inspection, (o) => setOffer(o), wake);
+        view = encyclopediaView(canvas, () => ({ ...inspection(), bay: bays.show() }), (o) => setOffer(o), wake);
         wake();
       })
       .catch((error: unknown) => {
@@ -171,6 +181,10 @@ export function Stage(props: { entry: Entry }) {
     start();
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Home' && event.target === canvas) reset();
+      if (event.code === 'Space' && event.target === canvas && inspection().detail === 'Doors') {
+        event.preventDefault();
+        if (!event.repeat) bays.fire();
+      }
     };
     window.addEventListener('keydown', keys);
     return () => {
@@ -193,6 +207,7 @@ export function Stage(props: { entry: Entry }) {
   const caption = createMemo(() => {
     const { detail } = inspection();
     if (detail === 'Weapons') return offer().weapon;
+    if (detail === 'Doors') return partById(bays.desk().module)?.text ?? '';
     if (detail === 'Docking') return offer().dock;
     if (detail === 'Hull') return look()?.text ?? '';
     if (detail !== 'Scale') return '';
@@ -351,7 +366,7 @@ export function Stage(props: { entry: Entry }) {
           </div>
           )}
         </Show>
-        <Show when={offer().looks.length > 1 && !['Weapons', 'Docking', 'Scale'].includes(inspection().detail)}>
+        <Show when={offer().looks.length > 1 && !['Weapons', 'Doors', 'Docking', 'Scale'].includes(inspection().detail)}>
           <div class="en-views en-looks" aria-label="Looks" role="group">
             <For each={offer().looks}>
               {(look, i) => (
@@ -401,6 +416,9 @@ export function Stage(props: { entry: Entry }) {
               Hardpoint
             </button>
           </div>
+        </Show>
+        <Show when={inspection().detail === 'Doors'}>
+          <BayControls state={bays} />
         </Show>
         <Show when={port() && inspection().detail === 'Scale'}>
           <label class="en-play">

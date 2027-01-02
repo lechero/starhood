@@ -62,6 +62,9 @@ export function bayAt(seconds: number): BayState {
   };
 }
 
+/** Whether the camera stands back to watch the shot, and does not look into the room. */
+export const watches = (seconds: number) => seconds > READY && seconds < DOORS_SHUT[1] - 0.1;
+
 /** The same minute for somebody who asked for less motion: a few stills, each held until the next one.
  * `moment` is the second that shows the module at work. */
 export function calmBay(seconds: number, moment: number) {

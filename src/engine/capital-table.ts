@@ -27,7 +27,8 @@ export const driveCount = 32;
 // Also used by the examples in Karuzara’s repair slips and flight line.
 export const modelMetres = { vigil: 720, wayfarer: 630, falcon: craftPlans.falcon.metres, karuzara: 60000 };
 export type FieldTest = 'idle' | 'linked' | 'isolated';
-export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
+/** 'Doors' looks into the weapons bays of a small craft. 'Bays' is older, and shows her drives. */
+export type Detail = (typeof details)[number] | 'Section' | 'Weapons' | 'Doors';
 export type Fighter = CraftId | 'jung' | JungCraft;
 // Every small craft shown in the hangar. The yacht carries no guns and fits
 // no wing, so she is not a fighter.

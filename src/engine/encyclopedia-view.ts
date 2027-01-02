@@ -1,6 +1,7 @@
 import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
+import type { BayShow } from './craft/bays/rig';
 import type { Berth } from '../lib/flight/ship-docking';
 import type { FieldTest } from './capitals';
 import { modelNear, OrbitInput } from './camera';
@@ -70,6 +71,8 @@ export type Inspection = {
   look: string;
   /** The ship beside her on the scale view. Empty is the usual one. */
   beside: string;
+  /** What the bay view shows, for a craft that has weapons bays. */
+  bay?: BayShow;
 };
 
 /** The Navy's models are in metres. It keeps its ships smooth and newly painted, and a black boat needs a shine to be seen. */
