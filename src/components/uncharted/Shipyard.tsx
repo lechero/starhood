@@ -8,13 +8,17 @@ import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
 import { equipment, fitEquipment, fitHold, instruments, km } from '~/lib/uncharted/equipment';
 import { HOUR, cr, engineIds, equipmentIds, type EngineId, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
-import { depts, figure, lines, offerOf, sheet, stepAt, type Line } from '~/lib/uncharted/upgrades';
-import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import { depts, figure, lines, offerOf, sheet, stepAt, tierOf, topOf, type Dept, type Line } from '~/lib/uncharted/upgrades';
+import { lineOutlook } from '~/lib/uncharted/forecast';
+import { dressLines, type DressLine } from '~/engine/uncharted/windfall-look';
+import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, needHold, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { DeckPlan } from './DeckPlan';
 import { EngineShelf } from './EngineShelf';
 import { PartsCounter } from './PartsCounter';
+import { RefitOutlook } from './RefitOutlook';
+import { YardModel } from './YardModel';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
 import { span } from '~/lib/uncharted/readings';
@@ -33,6 +37,8 @@ const symbols: Record<LineId, IconName> = {
   computer: 'route', cooling: 'radiators', sickbay: 'crew', arm: 'arm',
 };
 const departments = depts.map(name => ({ name, parts: Object.values(lines).filter(line => line.dept === name) }));
+/** Nothing outside shows a line that is worn on the inside. */
+const shows = (id: LineId): id is DressLine => (dressLines as readonly LineId[]).includes(id);
 
 interface YardProps { deck: DeckFrame; ui: Ui; town: TownId; pick?: string }
 
@@ -41,6 +47,13 @@ export function Shipyard(props: YardProps) {
   const [tab, setView] = createSignal<typeof tabs[number]['id']>();
   const view = () => tab() ?? (props.ui.openSystems() && yard().yard >= 2 ? 'systems' : 'repairs');
   const yard = () => towns[props.town];
+  // One department of the yard at a time, and one card with a picture open in it.
+  const sells = createMemo(() => departments.filter(d => yard().yard > 1 || d.name === 'Operations' || d.name === 'Engineering'));
+  const [desk, setDesk] = createSignal<Dept>();
+  const dept = createMemo(() => sells().find(d => d.name === desk()) ?? sells()[0]);
+  const fittedOf = (parts: Line[]) => parts.reduce((n, line) => n + tierOf(game(), line.id), 0) + ' / ' + parts.reduce((n, line) => n + topOf(line), 0);
+  const [seen, setSeen] = createSignal<string>();
+  const look = (id: string) => setSeen(seen() === id ? undefined : id);
   // Pip means a tab, or a refit by its name.
   createEffect(
     () => props.ui.aim(),
@@ -48,7 +61,10 @@ export function Shipyard(props: YardProps) {
       if (aim === 'craft' || aim === 'repairs') setView(aim);
       else if (aim?.startsWith('parts')) setView('parts');
       else if (aim === 'engines' || engineIds.some(id => id === aim)) setView('engines');
-      else if (aim && aim in lines) setView('upgrades');
+      else if (aim && aim in lines) {
+        setView('upgrades');
+        setDesk(lines[aim as LineId].dept);
+      }
     },
   );
   const quote = createMemo(() => repairQuote(game(), props.town));
@@ -95,20 +111,20 @@ export function Shipyard(props: YardProps) {
       </Show>
       <Show when={view() === 'engines'}>
         <p class="uc-counter-note">One engine at a time. The yards keep the others for us.</p>
-        <EngineShelf game={game()} town={props.town} pick={props.pick} onFit={hang} />
+        <EngineShelf game={game()} town={props.town} pick={props.pick} seen={seen()} onSee={look} onFit={hang} />
       </Show>
       <Show when={view() === 'upgrades'}>
         <Show when={yard().yard === 1} fallback={<p class="uc-counter-note">Tier {yard().yard} shipyard</p>}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>
-        <For each={departments.filter(d => yard().yard > 1 || d.name === 'Operations' || d.name === 'Engineering')}>
-          {dept => <>
-            <h3 class="uc-notes-title">{dept.name}</h3>
-            <div class="uc-office-grid uc-refits">
-              <For each={dept.parts}>{part =>
-                <Refit game={game()} town={props.town} part={part} pick={props.pick === part.id} onFit={() => fit(part.id)} />
-              }</For>
-            </div>
-          </>}
-        </For>
+        <div class="uc-depts" role="group" aria-label="Department">
+          <For each={sells()} keyed={d => d.name}>{d =>
+            <button aria-pressed={dept().name === d().name ? 'true' : 'false'} onClick={() => { setDesk(d().name); setSeen(undefined); }}>{d().name} <small>{fittedOf(d().parts)}</small></button>
+          }</For>
+        </div>
+        <div class="uc-office-grid uc-refits uc-lines">
+          <For each={dept().parts} keyed={part => part.id}>{part =>
+            <Refit game={game()} town={props.town} part={part()} pick={props.pick === part().id} seen={seen() === part().id} onSee={() => look(part().id)} onFit={() => fit(part().id)} />
+          }</For>
+        </div>
       </Show>
       <Show when={view() === 'systems'}>
         <h3 class="uc-notes-title">Current ranges · {game().name}</h3>
@@ -146,13 +162,16 @@ export function Shipyard(props: YardProps) {
   );
 }
 
-function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; onFit: () => void }) {
+function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; seen: boolean; onSee: () => void; onFit: () => void }) {
   const offer = createMemo(() => offerOf(props.game, props.town, props.part.id));
+  const hold = () => offer().hold ?? needHold(props.game, offer().late?.needs);
+  const look = createMemo(() => { const next = offer().next; return next && lineOutlook(props.game, props.town, props.part.id, next); });
+  const worn = () => offer().next === 4 ? props.part.late!.seen : props.part.seen[(offer().next ?? 1) - 1];
   const price = () => offer().price ?? 0;
   const missing = () => price() - props.game.purse;
   return (
-    <article class="uc-office-card uc-refit" data-pick={props.pick} aria-label={props.part.name}>
-      <header><Icon name={symbols[props.part.id]} size={23} /><strong>{props.part.name}</strong></header>
+    <article class="uc-office-card uc-refit" data-pick={props.pick} data-seen={props.seen} aria-label={props.part.name}>
+      <header><Icon name={symbols[props.part.id]} size={23} /><strong>{offer().late?.name ?? props.part.name}</strong></header>
       <div class="uc-tier-step">
         Tier {offer().tier}
         <For each={props.part.late ? [1, 2, 3, 4] : [1, 2, 3]}>{n => <i data-fitted={n <= offer().tier} data-next={n === offer().next} />}</For>
@@ -162,16 +181,28 @@ function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; on
           {offer().from} → {figure(props.part, offer().to!)}
         </Show>
       </div>
-      <p>{props.part.word}</p>
+      <Show when={props.seen && offer().next && shows(props.part.id) && { line: props.part.id, tier: offer().next! }}>{part =>
+        <YardModel game={props.game} part={part()} seen={worn()} />
+      }</Show>
+      <p>{offer().late?.word ?? props.part.word}</p>
+      <Show when={look()}>{look => <RefitOutlook look={look()} />}</Show>
       <Show when={offer().next && !offer().hold}>
         <small><Icon name="clock" size={16} /> {span(offer().hours! * HOUR)} · +{offer().addsKg} kg</small>
       </Show>
-      <Show when={offer().hold} fallback={
-        <button class="uc-counter-action" disabled={missing() > 0} onClick={() => props.onFit()}>
-          <span>Fit tier {offer().next} <b>{cr(price())}</b></span>
-          <Show when={missing() > 0}><small>{cr(missing())} short</small></Show>
-        </button>
-      }>{hold => <small class="uc-fit-limit">{hold()}</small>}</Show>
+      <Show when={hold()}>{hold => <small class="uc-fit-limit"><Show when={offer().late && !offer().hold}><b>{cr(price())}</b></Show> {hold()}</small>}</Show>
+      <Show when={offer().next && (shows(props.part.id) || !hold())}>
+        <div class="uc-refit-acts">
+          <Show when={shows(props.part.id)}>
+            <button class="uc-see" aria-pressed={props.seen ? 'true' : 'false'} onClick={() => props.onSee()}><Icon name="seen" size={17} /> {props.seen ? 'Put it away' : 'See it on her'}</button>
+          </Show>
+          <Show when={!hold()}>
+            <button class="uc-counter-action" disabled={missing() > 0} onClick={() => props.onFit()}>
+              <span>Fit tier {offer().next} <b>{cr(price())}</b></span>
+              <Show when={missing() > 0}><small>{cr(missing())} short</small></Show>
+            </button>
+          </Show>
+        </div>
+      </Show>
     </article>
   );
 }

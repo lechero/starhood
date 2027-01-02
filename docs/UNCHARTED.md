@@ -435,7 +435,11 @@ Open **Repairs** to see how much of the hull you can mend with the money in your
 
 The rail turret replaces the chin chain gun and can reach a raider before her guns reach you. Missile cells require tier 2 gun mounts. They come with one salvo. On the lane you decide when to fire. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
-**Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown. **Parts**, at Occator Exchange and Rheasilvia Works, sells what a rig and the rooms of a base are made of.
+**Upgrades** opens one department at a time, with the tiers fitted under its name. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown. **Parts**, at Occator Exchange and Rheasilvia Works, sells what a rig and the rooms of a base are made of.
+
+Before anything is paid, every engine and every line says what it means for **her next trip**: the world her cargo is bound for, or else Ceres, and Earth once she is there. Both ships fly the same crossing on today's date with a full hold, the one she is and the one she would be. “Ceres in 33 days in place of 45, for 1.7 t more” is an engine. Under it stand only the figures that change: the soonest she can be there flat out, how many such trips her tanks hold, what the trip costs to run, the hours her engines can be seen, what a full hold and full cabins pay, and the odds against the crew that works the lane today. The days are the navigator's own. The fuel is the harbour office's estimate, good to one part in ten.
+
+**See it on her** puts the part on Windfall in the card, with the new work lit in gold. Drag to turn her, and press **As she is now** to compare. Looking is free.
 
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 

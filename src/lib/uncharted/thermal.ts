@@ -82,13 +82,13 @@ export const HOT = .35;
 /** What the engines still give off at a moment of a flight. */
 export const engineHeat = (course: Course | undefined, plume: Plume, at: number) =>
   !course || at <= course.departure ? 0 : thermalProfile(course, plume, Math.min(at, course.arrival)).heat;
-/** Seconds one burn at so many g shows from far off, its cooling after it included. A figure for the yard, before there is a course. */
-export function glowOf(seconds: number, g: number, plume: Plume) {
+/** Seconds one burn at so many g shows from far off, its cooling after it included unless she docks at the end of it. A figure for the yard, before there is a course. */
+export function glowOf(seconds: number, g: number, plume: Plume, docks = false) {
   const load = thermalLoad('main', g, plume);
   if (load <= HOT || seconds <= 0) return 0;
   const first = -3600 * Math.log(1 - HOT / load);
   const end = load * (1 - Math.exp(-seconds / 3600));
-  return end <= HOT ? 0 : seconds - first + settling(true, plume.cooling) * Math.log(end / HOT);
+  return end <= HOT ? 0 : seconds - first + (docks ? 0 : settling(true, plume.cooling) * Math.log(end / HOT));
 }
 
 /** Clip hot intervals to the parts of the actual flight outside patrols.
