@@ -78,21 +78,21 @@ export const fitsLane = (m: Measure) => m.span + 2 * gaps.lane <= lane.width + 4
 
 /** Four twin guns that bear ahead and abeam: two on her shoulders and two under the keel. A modest battery. */
 export const battery: [x: number, y: number, z: number][] = [
-  [520, 84, 15],
-  [520, -84, 15],
-  [440, 70, -74],
-  [440, -70, -74],
+  [520, 84, 19.4],
+  [520, -84, 19.4],
+  [440, 70, -73.4],
+  [440, -70, -73.4],
 ];
 export const batteryReach = 30;
 export const batterySpacing = 4.6;
 /** Point defense: where each mount stands, and the way it looks. */
 export const guards: { at: [number, number, number]; up: [number, number, number] }[] = [-1, 1].flatMap((side) => [
-  { at: [890, side * 66, -14], up: [0, side, 0] as [number, number, number] },
+  { at: [890, side * 65, -14], up: [0, side, 0] as [number, number, number] },
   { at: [610, side * 121, -12], up: [0, side, 0] as [number, number, number] },
-  { at: [-250, side * 214, 70], up: [0, 0, 1] as [number, number, number] },
-  { at: [-620, side * 214, 62], up: [0, 0, 1] as [number, number, number] },
-  { at: [60, side * 52, -101], up: [0, 0, -1] as [number, number, number] },
-  { at: [-560, side * 52, -101], up: [0, 0, -1] as [number, number, number] },
+  { at: [-250, side * 214, 52.4], up: [0, 0, 1] as [number, number, number] },
+  { at: [-620, side * 214, 48], up: [0, 0, 1] as [number, number, number] },
+  { at: [60, side * 52, -91], up: [0, 0, -1] as [number, number, number] },
+  { at: [-560, side * 52, -86.4], up: [0, 0, -1] as [number, number, number] },
 ]);
 /** Her main drives: how far off the keel, how high and how wide. */
 export const drives: [y: number, z: number, radius: number][] = [
