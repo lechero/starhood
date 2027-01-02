@@ -1,6 +1,7 @@
 import type { Body, Orbit, StarSystem } from '../astro/types';
 import { livingSol } from '../world/system';
 import { beltReach, beltReaches, type BeltReach } from './belt-reaches';
+import { withFarWorlds } from './far-worlds';
 
 // The places where a world's pull and its primary's balance, so that what is
 // left there keeps its place beside them. Nothing is there but what people
@@ -234,11 +235,11 @@ export const lagrangePoint = (id: string | undefined): BuoyedPoint | undefined =
   id === undefined ? undefined : (byId.get(id) ?? beltReach(id));
 export const isLagrange = (body: Pick<Body, 'kind'>) => body.kind === 'lagrange';
 
-/** The living Sol with the balance points and the reaches of the belt in it. Only Uncharted flies here:
- * every other page keeps the system it has. */
+/** The living Sol with the balance points, the reaches of the belt and the far ports in it. Only Uncharted
+ * flies here: every other page keeps the system it has. */
 export const voyageSol: StarSystem = {
   ...livingSol,
-  bodies: [...livingSol.bodies, ...lagrangePoints.map((p) => p.body), ...beltReaches.map((r) => r.body)],
+  bodies: [...withFarWorlds(livingSol.bodies), ...lagrangePoints.map((p) => p.body), ...beltReaches.map((r) => r.body)],
 };
 
 /** The worlds a balance point belongs to: the one it keeps its place beside, and what both circle. */

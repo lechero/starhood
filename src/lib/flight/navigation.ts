@@ -20,6 +20,7 @@ import {
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 import { flightSystem } from './ship-belt';
 import { isLagrange, lagrangePoint, worldBetween } from './lagrange';
+import { isFar } from './far-worlds';
 import { BodyPaths } from './body-paths';
 import { throughRing } from './clear-of-ring';
 import {
@@ -304,12 +305,17 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
   return state;
 }
 
+/** A flight of more seconds than this is a long one: see `meets`. */
+const LONG_FLIGHT = 200 * SECONDS_PER_DAY;
+
 /** Whether both halves of a flight join in the middle of the coast.
  *
  * A steered burn holds its direction for whole steps. Their number changes
- * with its length, so its halves meet to a few metres and no closer. */
-function meets(a: Waypoint, b: Waypoint, steered: boolean, part = 1) {
-  const [gap, slip] = steered ? [0.02, 6e-7] : [0.001, part < 1 ? 2e-8 : 1e-7];
+ * with its length, so its halves meet to a few metres and no closer. The same
+ * goes for a long flight: a date is a number with sixteen digits, which is
+ * 40 microseconds or a metre of a planet's way, and a year of that adds up. */
+function meets(a: Waypoint, b: Waypoint, loose: boolean, part = 1) {
+  const [gap, slip] = loose ? [0.02, 6e-7] : [0.001, part < 1 ? 2e-8 : 1e-7];
   return norm(subtract(a.position, b.position)) <= gap * part && norm(subtract(a.velocity, b.velocity)) <= slip * part;
 }
 
@@ -405,7 +411,7 @@ function solve(
     const a = halfArc(gravity, start, times, outbound);
     const b = halfArc(gravity, end, times, inbound);
     if (!a || !b) return null;
-    if (meets(a, b, !!climbed, 0.5)) return { outbound, inbound, times };
+    if (meets(a, b, !!climbed || end.elapsed - start.elapsed > LONG_FLIGHT, 0.5)) return { outbound, inbound, times };
     const residual = correction(a, b);
     if (previous) {
       const diff = previous.map((x, j) => x - residual[j]);
@@ -725,7 +731,7 @@ function integrateCourse(
   // Saved burns must still join the same ballistic arc at the midpoint.
   const left = samples.at(-1)!,
     right = reverse.at(-1)!;
-  if (!meets(left, right, !!times.wells)) return null;
+  if (!meets(left, right, !!times.wells || arrival - start.elapsed > LONG_FLIGHT)) return null;
   reverse.pop();
   samples.push(...reverse.reverse());
   const originPath: Vec3[] = [];
@@ -870,7 +876,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const beltPort = destination?.kind === 'dwarf-planet' && destination.massKg && order.destinationSlot !== undefined;
   const claim =
     order.alongside && destination?.kind === 'dwarf-planet' && !destination.massKg && order.destinationSlot === 0;
-  if (!destination || (!launchable(destination) && !isLagrange(destination) && !beltPort && !claim) ||
+  // A far port is flown to on constant drive only: nobody else has the system it is in.
+  const farPort = destination && isFar(destination) && order.constantDrive;
+  if (!destination || (!launchable(destination) && !isLagrange(destination) && !farPort && !beltPort && !claim) ||
       (origin === target) !== !!order.localApproach || state.impact || (order.approach && !order.constantDrive))
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST) &&

@@ -2,6 +2,7 @@ import { sol } from '../../data/sol';
 import type { Body } from '../astro/types';
 import { livingSol } from '../world/system';
 import { launchable } from './controls';
+import { farWorld, isFar } from './far-worlds';
 import { isLagrange, lagrangePoint, voyageSol } from './lagrange';
 
 // Same berths as the Living Sol terminals. Deposits, rig rates (kg/h)
@@ -33,9 +34,12 @@ export function berthAt(world: string, key: string | undefined) {
   return fixed === undefined || fixed === Number(slot) ? Number(slot) : undefined;
 }
 export const shipSite = (body: Body) => launchable(body) || !!beltSite(body.id) || isLagrange(body);
+/** The same, with the far ports that one game sails to. */
+export const voyageSite = (body: Body) => shipSite(body) || isFar(body);
 
 // Replay older planet-to-planet orders with their original gravity model.
 export function flightSystem(order: { origin: string; target: string }) {
   if (lagrangePoint(order.origin) || lagrangePoint(order.target)) return voyageSol;
+  if (farWorld(order.origin) || farWorld(order.target)) return voyageSol;
   return beltSite(order.origin) || beltSite(order.target) ? livingSol : sol;
 }
