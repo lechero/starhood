@@ -2,6 +2,7 @@ import { bayList, type BayKind } from './bays';
 import { ranks } from './company';
 import { goodsNames } from './goods';
 import { hullClasses, hullIds } from './old-hulls';
+import { slotIds, slots, STEPS, type Step } from './refits';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
 import { cr, daysOf } from './types';
@@ -23,3 +24,7 @@ export const trimRows = () => hullIds.flatMap((id) => {
   const { name, trim, uses, suits } = hullClasses[id];
   return trim ? ['| ' + [name, trim.pods + (uses.includes('freighter') || uses.includes('tanker') ? ' pods' : ' berths'), '× ' + trim.pace, cr(trim.wage), '× ' + trim.fuel, '× ' + trim.turn, suits].join(' | ') + ' |'] : [];
 });
+/** What each step of a refit does to her, next to her class as it was. */
+const times = (n: number | undefined, word: string) => (n === undefined ? [] : [word + ' × ' + n]);
+const does = (s: Step) => [...times(s.pace, 'speed'), ...times(s.pods, 'pods'), ...times(s.turn, 'time at a stop'), ...times(s.fuel, 'fuel'), ...times(s.wage, 'wages'), ...times(s.risk, 'raiders'), ...times(s.clerk, 'the clerks’ share')].join(', ');
+export const refitRows = () => slotIds.flatMap((slot) => slots[slot].steps.map((s, i) => '| ' + [slots[slot].name + ' ' + (i + 1) + ' of ' + STEPS, s.name, does(s), cr(s.price), daysOf(s.days)].join(' | ') + ' |'));

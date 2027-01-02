@@ -1,10 +1,12 @@
 import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
+import { siteOf } from './claims';
 import { papersFor } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
-import { dateOf, USUAL_JD } from './towns';
-import { cr, DAY, daysOf, did, no, roll, type Did, type Game } from './types';
+import { riskFor, slots, trimOf } from './refits';
+import { dateOf, towns, USUAL_JD } from './towns';
+import { cr, DAY, daysOf, did, no, roll, type Did, type Game, type TownId } from './types';
 import { keepSay, leaving } from './way-station';
 import { left } from './readings';
 
@@ -158,16 +160,18 @@ export function plans(ship: Pick<OldShip, 'hull' | 'sound'>, stop: WayStation) {
   });
 }
 /** How a ship flies a line of ours, for a card. Nothing for a class that flies none. */
-export function trimFacts(ship: Pick<OldShip, 'hull'>) {
-  const { trim, uses: able } = hullClasses[ship.hull];
-  if (!trim) return [];
+export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit'>) {
+  const { trim: flies, uses: able } = hullClasses[ship.hull];
+  if (!flies) return [];
+  const trim = trimOf(ship), risk = riskFor(ship), times = (n: number) => '× ' + Math.round(100 * n) / 100;
   const berths = !able.some((use) => use === 'freighter' || use === 'tanker');
   return [
     { name: 'Carries', text: trim.pods + (berths ? ' berths' : ' pods') },
-    { name: 'Speed', text: '× ' + trim.pace },
-    { name: 'Crew a day', text: cr(trim.wage) },
-    { name: 'Fuel', text: '× ' + trim.fuel },
-    { name: 'At a stop', text: '× ' + trim.turn },
+    { name: 'Speed', text: times(trim.pace) },
+    { name: 'Crew a day', text: cr(Math.round(trim.wage)) },
+    { name: 'Fuel', text: times(trim.fuel) },
+    { name: 'At a stop', text: times(trim.turn) },
+    ...(risk < 1 ? [{ name: 'Raiders', text: risk ? 'one in ' + Math.round(1 / risk) : 'none' }] : []),
   ];
 }
 /** What she earns in a day. */
@@ -177,12 +181,16 @@ export const perDay = (ship: Pick<OldShip, 'hull' | 'use'>) =>
 export type Stage = 'tow' | 'waiting' | 'works' | 'working';
 export const stageOf = (game: Pick<Game, 'at'>, ship: OldShip): Stage =>
   working(game, ship) ? 'working' : ship.use ? 'works' : ship.due > game.at ? 'tow' : 'waiting';
+/** The yard of a refit by its own name: what it is called is the same for every captain. */
+const refitYard = (ship: OldShip) => { const at = ship.refit?.at ?? ''; return wayStation(at)?.name ?? towns[at as TownId]?.name ?? siteOf(at)?.name ?? 'our slip'; };
 /** Where she is and what she does, in a line. */
 export function shipWord(game: Pick<Game, 'at'>, ship: OldShip) {
   const works = wayStation(ship.works)!.name;
   const stage = stageOf(game, ship);
   if (stage === 'tow') return 'In tow to ' + works + ', ' + left(ship.due - game.at);
   if (stage === 'waiting') return 'Waits at ' + works + ' for your orders';
+  if (stage === 'works' && ship.refit?.until === ship.ready)
+    return 'In the yard at ' + refitYard(ship) + ' for ' + slots[ship.refit!.slot].steps[ship.refit!.level - 1].name.toLowerCase() + ', ' + left(ship.ready! - game.at);
   if (stage === 'works')
     return 'Being made into ' + madeInto(ship.use!) + ' at ' + works + ', ' + left(ship.ready! - game.at);
   return uses[ship.use!].name + ' · ' + cr(perDay(ship)) + ' a day';

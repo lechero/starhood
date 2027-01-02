@@ -1,5 +1,6 @@
 import { TAU } from '../lib/astro/constants';
 import type { UseId } from '../lib/uncharted/old-hulls';
+import type { Fit } from '../lib/uncharted/refits';
 import type { P, StationKit } from './station-kit';
 
 // What every old ship is drawn with: paints, bells, lamps, a garden under glass
@@ -39,6 +40,8 @@ const noise = (n: number) => {
 export interface HullLook {
   /** What she was made into. Without it she is as she was found. */
   use?: UseId;
+  /** What a ship of ours was refitted with. */
+  fit?: Fit;
   /** In percent. The less, the more of her is rust and patches. */
   sound?: number;
   seed?: number;

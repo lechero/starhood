@@ -125,12 +125,12 @@ function parasol(k: StationKit, t: HullTools) {
   if (sheeted) sheet([0, -8, 22], 40, 60, 22);
 }
 
+/** She is never quite straight. Nobody who pushes eight barges is. */
+export const bend = (y: number) => 7 * Math.sin(y / 46);
 /** Eight barges in a row, feelers in front, and a pusher that has the last word. */
 function centipede(k: StationKit, t: HullTools) {
   const { use, old, flies, coat, plain, trim, r, steps, lamp, lit, bell, dock, mast, sheet, sheeted, wear } = t;
   const barges = 8, long = 28, step = 33, first = -76;
-  // She is never quite straight. Nobody who pushes eight barges is.
-  const bend = (y: number) => 7 * Math.sin(y / 46);
   const ores = [0x8d7767, 0x6b4a3a, 0xa9b6bd, 0x4b4f55, 0xc7a468];
   for (let i = 0; i < barges; i++) {
     const y = first + i * step, x = bend(y);

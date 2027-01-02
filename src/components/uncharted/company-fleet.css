@@ -7,4 +7,50 @@
   dt {color:#b9bac0;font:550 11.5px/1.2 var(--font-sans)}
   dd {margin:3px 0 0;color:#f3f2ef;font:620 13px/1.2 var(--font-mono);white-space:nowrap}
 }
+.uc-co-trim s {color:#8f9198;font-weight:520;text-decoration:none;&::after {content:' → '}}
+
+/* Her refits: how she looks, four places aboard, and the step that is looked at. */
+.uc-co-refits {display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.uc-co-portrait {
+  position:relative;height:168px;margin:0;overflow:hidden;border-radius:13px;background:#08090c;box-shadow:inset 0 0 0 1px #d3d0c81c;
+  :is(img,canvas) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity var(--pace-open)}
+  canvas {opacity:0}
+  &[data-drawn] canvas {opacity:1}
+}
+.uc-co-slots {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+  button {
+    display:grid;justify-items:center;gap:5px;min-height:70px;padding:9px 4px 8px;border-radius:12px;background:#17191e;box-shadow:inset 0 0 0 1px #c6c3bb45;color:#d3d1cb;font:600 12.5px/1.2 var(--font-sans);
+    svg {color:#fecf81}
+  }
+  button[aria-pressed=true] {background:#4c3b22;color:#fecf81;box-shadow:inset 0 0 0 1px #e6bd72}
+  i {display:flex;gap:4px}
+  i b {width:13px;height:5px;border-radius:3px;background:#454851}
+  i [data-on] {background:#fecf81}
+  i [data-next] {background:#8f9198}
+}
+.uc-co-ordered {
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:#101216;box-shadow:inset 0 0 0 1px #d3d0c81c;
+  p {flex:1;margin:0;color:#dcd9d1;font:550 13px/1.35 var(--font-sans)}
+  button {flex:none}
+}
+.uc-co-step {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:11px 12px 12px;border-radius:13px;background:#101216;box-shadow:inset 0 0 0 1px #d3d0c826;
+  header {display:grid;gap:3px}
+  strong {color:#f3f2ef;font:660 15px/1.25 var(--font-sans)}
+  header small {color:#b9bac0;font:500 13px/1.35 var(--font-sans)}
+  .uc-go {
+    justify-content:flex-start;gap:10px;min-height:52px;padding:6px 14px;text-align:left;
+    span {flex:1;display:grid;gap:1px}
+    small {font:560 12px/1.25 var(--font-sans);opacity:.86}
+  }
+}
+.uc-co-gain {
+  margin:0;color:#dcd9d1;font:550 13px/1.4 var(--font-sans);
+  b {color:var(--in)}
+  &[data-loss] b {color:var(--out)}
+  small {display:block;color:#b4b6bb;font:500 12px/1.35 var(--font-sans)}
+}
+@media (max-height:480px) {.uc-co-portrait {height:132px}}
+@media (hover:hover) {.uc-co-slots button:hover {filter:brightness(1.16)}}
 }

@@ -9,6 +9,7 @@ import { hullClasses, working, type OldShip } from './old-hulls';
 import { goodsNames, listPrice, wantsHere } from './goods';
 import { earnings, outpostPrice } from './outposts';
 import { fleetPay, perDay } from './old-ships';
+import { keepOrder, refitOf, yardDays } from './refit-orders';
 import { goodsIn, hasRoom, kitPods, rooms, RIG } from './rooms';
 import { magpie } from './ship';
 import { towns } from './towns';
@@ -136,8 +137,8 @@ export function changeStops(game: Game, id: string, stops: Stop[]): Did {
   const line = lineOf(game, id), hold = line ? stopsHold(game, stops) : 'She flies no line.';
   if (hold) return no(hold);
   const at = stops.findIndex((s) => s.at === line!.to);
-  const next = opensStores(change(game, id, (l) => ({ ...l, stops, next: at, rest: undefined })), stops);
-  return did(line!.laid ? sail(next, id, line!.to, game.at, 0) : next, shipOf(game, id)!.name + ' has new orders.');
+  const next = keepOrder(opensStores(change(game, id, (l) => ({ ...l, stops, next: at, rest: undefined })), stops), id);
+  return did(line!.laid ? sail(next, id, line!.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, shipOf(game, id)!.name + ' has new orders.');
 }
 export function escortLine(game: Game, id: string, escort: boolean): Did {
   return lineOf(game, id) ? did(change(game, id, (l) => ({ ...l, escort: escort || undefined })), escort ? 'A cutter joins her at the next stop.' : 'The cutter goes home at the next stop.') : no('She flies no line.');
@@ -147,15 +148,17 @@ export function restLine(game: Game, id: string, rest: boolean): Did {
   const line = lineOf(game, id);
   if (!line) return no('She flies no line.');
   const next = change(game, id, (l) => ({ ...l, rest: rest || undefined }));
-  return did(!rest && line.laid ? sail(next, id, line.to, game.at, 0) : next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
+  return did(!rest && line.laid ? sail(next, id, line.to, game.at, yardDays(shipOf(game, id)!, game.at)) : next, rest ? 'She waits at ' + placeName(game, line.to) + ' when she gets there.' : 'She is under way again.');
 }
 /** Take her off her line. She is hired out from then on, and what she carried is sold for half. */
 export function endLine(game: Game, id: string): Did {
   const line = lineOf(game, id), ship = shipOf(game, id);
   if (!line || !ship) return no('She flies no line.');
   const back = Math.round(line.cargo.reduce((n, c) => n + c.pods * (listPrice('occator', c.goods) ?? 100), 0) / 2);
-  const next = enter(settleTrip({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, paid: game.at, berth: worldAt(line.to) } : s)) }, id, game.at), 'sold', back);
-  return did({ ...next, company: { ...next.company!, lines: next.company!.lines.filter((l) => l !== line && l.ship !== id) } },
+  // One that is in the yard comes out of it first.
+  const free = Math.max(game.at, refitOf(game, ship)?.until ?? 0);
+  const next = enter(settleTrip({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, ...(free > game.at ? { ready: free } : {}), paid: free, berth: worldAt(line.to) } : s)) }, id, game.at), 'sold', back);
+  return did(keepOrder({ ...next, company: { ...next.company!, lines: next.company!.lines.filter((l) => l !== line && l.ship !== id) } }, id),
     ship.name + ' is for hire again, at ' + cr(perDay(ship)) + ' a day.' + (aboard(line) ? ' Her cargo went for ' + cr(back) + '.' : ''));
 }
 

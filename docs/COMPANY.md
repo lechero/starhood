@@ -55,6 +55,31 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 
 A Centipede carries ore, metals, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
 
+## Refits
+
+A freighter, a tender or a liner of the company has four places aboard, and each takes three steps, one after the other. Every step gives something and takes something. Which of them pays depends on the line: a faster ship is worth her fuel on the way to Ceres, and not between the Earth and the Moon.
+
+| Place | What is fitted | What it does | Price, for a Mule | In the yard, a Mule |
+| --- | --- | --- | --- | --- |
+| Engine 1 of 3 | Polished bells | speed × 1.12, fuel × 1.15 | 1,400 cr | 5 days |
+| Engine 2 of 3 | A second-hand torch | speed × 1.25, fuel × 1.35 | 3,200 cr | 9 days |
+| Engine 3 of 3 | A stage off a cruiser | speed × 1.42, pods × 0.9, fuel × 1.6 | 6,500 cr | 14 days |
+| Hold 1 of 3 | Racks on her sides | speed × 0.97, pods × 1.15 | 1,200 cr | 5 days |
+| Hold 2 of 3 | A longer row | speed × 0.93, pods × 1.3 | 2,800 cr | 9 days |
+| Hold 3 of 3 | Racks on the racks | speed × 0.88, pods × 1.5 | 5,800 cr | 15 days |
+| Crew 1 of 3 | A loadmaster | pods × 1.06, time at a stop × 0.7, wages × 1.2 | 600 cr | 2 days |
+| Crew 2 of 3 | Two shifts | pods × 1.1, time at a stop × 0.45, wages × 1.45 | 1,500 cr | 4 days |
+| Crew 3 of 3 | A purser | pods × 1.1, time at a stop × 0.45, wages × 1.7, the clerks’ share × 0.6 | 2,600 cr | 5 days |
+| Guard 1 of 3 | Watch lights and decoys | pods × 0.99, raiders × 0.5 | 700 cr | 3 days |
+| Guard 2 of 3 | A pair of guns | pods × 0.98, wages × 1.1, raiders × 0.25 | 1,900 cr | 6 days |
+| Guard 3 of 3 | Guns all round | pods × 0.97, wages × 1.25, raiders × 0 | 3,800 cr | 9 days |
+
+- The figures are next to her class as it was, and a step takes the place of the one before it. Price and days grow with her size.
+- The price leaves the account with the order, which can be given by radio. A ship on a line has it done at the next stop with a yard, before she loads, and sails so many days later. An order nobody has begun is paid back whole. One that is for hire goes into the yard where she lies.
+- Highport and Phobos Yard do all three steps, Shackleton two, Occator one. A hull works does everything, and so does a slip of ours, for a quarter less.
+- The page reckons her line with the step and without it, from the same day. What is fitted can be seen on her.
+- What she earns for hire goes by her size, and no refit changes it. A dealer pays 55% of a refit back, as of everything she has cost.
+
 ## Bays
 
 A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has room for three, one under 350 m for five, and a bigger one for eight. A bay is ordered by radio. Its parts come with the next ship, or out of the captain's hold, and then it is cut, one bay at a time.
@@ -130,6 +155,9 @@ One plain object in the save, and functions from one game to the next, as everyw
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | Types | `src/lib/uncharted/company-types.ts` |
+| Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
+| How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |
+| The slip and the keel on it | `src/lib/uncharted/slip.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |

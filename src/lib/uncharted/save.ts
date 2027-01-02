@@ -10,6 +10,7 @@ import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
 import { stages } from './ring-orders';
 import { hullIds, useIds } from './old-hulls';
+import { slotIds } from './refits';
 import { TRIALS_MOST } from './labs';
 import { wayStations } from './anchorages';
 import { craftKinds, isShuttle } from './ship';
@@ -162,6 +163,8 @@ export const gameSchema = v.object({
   oldShips: v.optional(v.pipe(v.array(v.object({
     id, hull: v.picklist(hullIds), name: text, sound: percent, cost: count, works: point, due: n,
     use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n), berth: v.optional(id),
+    fit: v.optional(partial(slotIds, v.picklist([1, 2, 3]))),
+    refit: v.optional(v.object({ slot: v.picklist(slotIds), level: v.picklist([1, 2, 3]), cr: count, at: v.optional(id), until: v.optional(n) })),
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),

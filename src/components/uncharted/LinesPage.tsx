@@ -17,6 +17,7 @@ import { createPlanner } from './line-plans';
 import { LineLoop } from './LineLoop';
 import { usePlay } from './play';
 import { showPart } from './RingMenu';
+import { Refits } from './Refits';
 import type { PageProps } from './ShipPages';
 import { ShipTrim } from './ShipTrim';
 import './company.css';
@@ -122,6 +123,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
           <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
         <ShipTrim ship={props.ship} />
+        <Refits game={game} ship={props.ship} stops={props.line.stops} run={props.run} />
         <ol class="uc-co-stops" aria-label="Her stops">
           <For each={props.line.stops} keyed={false}>{(stop, i) =>
             <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + loadsWords(stop().loads) : 'Loads nothing'}</small></span></li>
@@ -171,6 +173,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
           </div>
         }</Show>
         <ShipTrim ship={props.ship} />
+        <Refits game={game} ship={props.ship} stops={plans()?.[0]?.stops} run={props.run} />
         <button class="uc-counter-action" data-quiet onClick={() => edit(plans()?.[0]?.stops ?? firstLoop(game()))}><Icon name="lines" size={17} />Another line</button>
       </Show>
     </Show>

@@ -1,10 +1,10 @@
 import { For, Show, createMemo } from 'solid-js';
-import type { HullId } from '~/lib/uncharted/old-hulls';
+import type { OldShip } from '~/lib/uncharted/old-hulls';
 import { trimFacts } from '~/lib/uncharted/old-ships';
 import './company-fleet.css';
 
 /** How a ship flies a line of ours, in five figures. Speed and fuel are those of a Mule, times so much. */
-export function ShipTrim(props: { ship: { hull: HullId } }) {
+export function ShipTrim(props: { ship: Pick<OldShip, 'hull' | 'fit'> }) {
   const facts = createMemo(() => trimFacts(props.ship));
   return (
     <Show when={facts().length}>

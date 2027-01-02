@@ -1,3 +1,4 @@
+import type { Fit, Refit } from './refits';
 import type { Game } from './types';
 
 // The old ships that change hands at the balance points, and what the hull
@@ -299,6 +300,9 @@ export interface OldShip {
   paid?: number;
   /** The world she lies at, once she has flown for the company or came off a slip of ours. */
   berth?: string;
+  /** What she was refitted with, and the order for what comes next. */
+  fit?: Fit;
+  refit?: Refit;
 }
 
 /** What she is made into, in a sentence: a freighter, an excursion liner. */
