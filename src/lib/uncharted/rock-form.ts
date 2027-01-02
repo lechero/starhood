@@ -37,6 +37,14 @@ const doors: Record<RoomId, [x: number, z: number]> = {
   shaft: [0, 0.93], dock: [-0.44, 0.42], watch: [0.44, 0.44], quarters: [-0.42, -0.06], vault: [0.4, -0.08],
 };
 
+/** From this size on a rock is a landscape. Its face is kilometres off, so the rig stands on the rim of a pit and the rooms open in its wall. */
+export const VAST = 950;
+/** That pit, in metres: how far from the rig its rim is, how deep it is, and how thick its wall. A rock of a kilometre has no room for a wide one. */
+const PIT = { rim: PAD + 66, deep: 94, wall: 29 };
+const pitR = (metres: number) => Math.max(120, Math.min(240, 0.1 * metres));
+/** The rooms in its wall: how far to the side, and how far under the rim. */
+const inWall: Partial<Record<RoomId, [x: number, down: number]>> = { dock: [-52, 24], watch: [52, 23], quarters: [-50, 66], vault: [50, 67] };
+
 export interface RockForm {
   /** Half its size, across, deep and high. */
   half: V3;
@@ -100,8 +108,9 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid' | 'p
   };
   // As wide as the survey says it is, whatever the lumps did.
   let wide = 0;
-  for (let i = 0; i < 600; i++) {
-    const z = 1 - (2 * i + 1) / 600,
+  const looks = rock.pair ? 4_000 : 600;
+  for (let i = 0; i < looks; i++) {
+    const z = 1 - (2 * i + 1) / looks,
       a = i * 2.399963;
     const d: V3 = [Math.cos(a) * Math.sqrt(1 - z * z), Math.sin(a) * Math.sqrt(1 - z * z), z];
     wide = Math.max(wide, Math.abs(d[0]) * bare(d));
@@ -120,13 +129,21 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid' | 'p
   }
   // Everything within the pad is brought to one level, and the ground beyond meets it on a slope.
   const levelled = (p: V3) => (p[2] <= 0 ? 0 : 1 - smooth(PAD, PAD + Math.max(20, 0.14 * rock.metres), Math.hypot(p[0], p[1])));
+  const vast = rock.metres >= VAST, pit = pitR(rock.metres), near = vast ? country(r, rock.metres) : undefined;
   const padded = (d: V3): V3 => {
-    const p = raw(d);
-    return [p[0], p[1], p[2] + (top - p[2]) * levelled(p)];
+    const p = raw(d), z = p[2] + (top - p[2]) * levelled(p);
+    return [p[0], p[1], near && p[2] > 0 ? z + near(p[0], p[1]) * smooth(0, 0.3 * half[2], p[2]) : z];
   };
   // The face round each door is flat and upright, as wide as what will stand in it.
   const front = 25 * roomScale(rock.metres);
   const fronts = roomDoors.map((room) => {
+    const wall = vast && inWall[room];
+    if (wall) {
+      // On the wall of the pit, looking across it.
+      const [x, down] = wall, mid = -(PIT.rim + pit), deep = pit - PIT.wall * sunk(down / PIT.deep);
+      const y = mid + Math.sqrt(deep * deep - x * x);
+      return { room, at: [x, y, top - down] as V3, out: unit([-x * 0.5, mid - y, 0]) };
+    }
     const [across, up] = doors[room];
     const p = padded([across, -Math.sqrt(1 - across * across - up * up), up]);
     // It looks out from the middle of the rock, and a little more towards us.
@@ -151,7 +168,15 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid' | 'p
     return { at, out };
   };
   const stones: RockForm['stones'] = [];
-  for (let i = 0; i < (rock.solid ? 70 : 170); i++) {
+  const loose = rock.solid ? 70 : 170;
+  for (let i = 0; i < loose + (vast ? 90 : 0); i++) {
+    if (i >= loose) {
+      // Round the works of a large one, of a size somebody could lean on.
+      const a = TAU * r('by', i), far = PAD + 12 + 520 * r('by', 'far', i) ** 1.7;
+      const p = at((far * Math.cos(a)) / half[0], (far * Math.sin(a)) / half[1], top / half[2]), size = 0.5 + 5 * r('by', 'size', i) ** 3;
+      if (!roomDoors.some((room) => Math.hypot(...sub(p, door(room).at)) < 34 + size)) stones.push({ at: p, r: size });
+      continue;
+    }
     const p = at(...pick('stone', i));
     // A few larger than a Wren, most of them not. None where people work.
     const size = (0.6 + 5 * r('stone', i) ** 4 * (rock.solid ? 1 : 2.4)) * (0.7 + rock.metres / 700);
@@ -160,6 +185,39 @@ export function rockForm(rock: Pick<Rock, 'id' | 'cls' | 'metres' | 'solid' | 'p
     stones.push({ at: p, r: size });
   }
   return { half, top, at, door, stones };
+}
+/** How far into the wall of the pit one is at a depth, as a share of both: `smooth` the other way round. */
+function sunk(share: number) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (smooth(0, 1, mid) < share) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+/** The country round the rig of a large rock, as what has to be added to the height of the ground: the pit before it, knolls, and small craters. */
+function country(r: (...part: (string | number)[]) => number, metres: number) {
+  const pit = pitR(metres), until = Math.max(0.2 * metres, 2.3 * (PIT.rim + 2 * pit)), wide = Math.min(1_100, 0.24 * metres);
+  const a = TAU * r('near', 'a'), b = TAU * r('near', 'b');
+  const small = Array.from({ length: 22 }, (_, i) => {
+    const way = TAU * r('near', 'way', i), far = 150 + wide * r('near', 'far', i) ** 1.4;
+    return { x: far * Math.cos(way), y: far * Math.sin(way), r: 16 + 0.13 * far * (0.4 + r('near', 'size', i)) };
+  });
+  return (x: number, y: number) => {
+    const flat = Math.hypot(x, y);
+    if (flat > until) return 0;
+    const fade = 1 - smooth(until * 0.5, until, flat), open = smooth(PAD + 2, PAD + 80, flat);
+    let h = open * (4.5 * Math.sin(x * 0.021 + a) * Math.cos(y * 0.017 + b) + 1.7 * Math.sin(x * 0.063 + b) * Math.cos(y * 0.055 + a) + 9 * open * Math.sin(x * 0.0061 + b) * Math.sin(y * 0.0073 + a));
+    for (const s of small) {
+      const q = Math.hypot(x - s.x, y - s.y) / s.r;
+      if (q < 1.7) h += s.r * ((q < 1 ? 0.3 * (q * q - 1) : 0) + 0.07 * Math.exp(-20 * (q - 1.05) ** 2));
+    }
+    const q = Math.hypot(x, y + PIT.rim + pit) / pit;
+    // Inside the pit there is only the pit, with a low hill in its middle.
+    if (q < 1.25) h = h * smooth(1, 1.25, q) - PIT.deep * smooth(0, 1, ((1 - q) * pit) / PIT.wall) + 15 * (1 - smooth(0, 0.3, q));
+    return h * fade;
+  };
 }
 const roomDoors: RoomId[] = ['dock', 'watch', 'quarters', 'vault'];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

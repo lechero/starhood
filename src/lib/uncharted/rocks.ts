@@ -267,6 +267,8 @@ export const surelySolid = (rock: Pick<Rock, 'spin'>) => rock.spin < SPIN_LIMIT;
 /** The rocks of a region in the order a survey comes upon them. The one worth the trip is among the first three. */
 export function rocksIn(game: Pick<Game, 'seed'>, region: RegionId): string[] {
   const key = beltKey(game);
+  // What lies at a mooring was brought there, and is in the register.
+  if (regions[region].comet === 'moored') return [];
   const rest = Array.from({ length: regions[region].rocks - 1 }, (_, i) => i + 2).sort((a, b) => roll(key, region, a, 'order') - roll(key, region, b, 'order'));
   rest.splice(Math.floor(roll(key, region, 'keeper') * 3), 0, 1);
   return rest.map((n) => rockId(key, region, n));

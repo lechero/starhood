@@ -12,7 +12,7 @@ export const rockInks: Record<RockClass, { rock: string; edge: string; inside: s
   V: { rock: '#6a4f4c', edge: '#d0a59b', inside: '#2d2120' },
   D: { rock: '#40302f', edge: '#a97a68', inside: '#1e1617' },
   A: { rock: '#67704a', edge: '#d3dc9c', inside: '#282c1c' },
-  R: { rock: '#7a2f28', edge: '#f0886c', inside: '#331416' },
+  R: { rock: '#5f2a24', edge: '#f0886c', inside: '#331416' },
   F: { rock: '#a9bccb', edge: '#f4fbff', inside: '#3b4c5c' },
   K: { rock: '#2b2a2e', edge: '#9fe8ff', inside: '#1c3a44' },
 };
