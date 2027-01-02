@@ -24,7 +24,7 @@ import {
 import { corinari as plan } from '../craft/plans/corinari';
 import { gunLength } from '../gun-points';
 import { black, HullBuilder, ice, navy, red, silver, slate, steel } from './mesh';
-import { block, body, coarse, foil, level, wing, type Rib } from './surfaces';
+import { block, body, coarse, foil, level, spin, wing, type Rib } from './surfaces';
 
 // The Halberd, the strike fighter that the Corinari wing flies. She is
 // Starhood's own design: an axe. The haft is a flat-nosed fuselage that
@@ -414,6 +414,23 @@ function airframe(openBays: boolean) {
       barrel(b, [3.37 - 0.5, py, 0.08 + dz], gunLength + 0.5, 0.088, { band: ember, n: 12 });
     block(b, 2.9, py, 0.08, 0.6, 0.5, 0.56, coal, { n: 16, round: 3 });
     block(b, 4.2, py, 0.08, 0.12, 0.26, 0.46, steel, { n: 8 });
+    // One brake holds both muzzles, so a shot leaves on the line of the pod.
+    block(b, 3.26 + gunLength, py, 0.08, 0.2, 0.28, 0.54, ember, { n: 16, round: 3.4 });
+    for (const dz of [0.13, -0.13])
+      spin(
+        b,
+        [3.37 + gunLength, py, 0.08 + dz],
+        [
+          [0.1, -0.03],
+          [0.1, 0.006],
+          [0.1, 0.006],
+          [0.07, 0.006],
+          [0.07, 0.006],
+          [0, 0.002],
+        ],
+        (k) => (k < 3 ? silver : ice),
+        { n: 12, glow: (k) => (k < 3 ? 0 : 1.9) },
+      );
     lamp(b, [-2.86, py, 0.08], 0.16, 0.16, 0.14, s > 0 ? red : 0x3dff9a, 2);
     lamp(b, [0.9, s * 4.43, 0.1], 0.9, 0.05, 0.08, ice, 1.3);
 
