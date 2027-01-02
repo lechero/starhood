@@ -7,6 +7,7 @@ import { groundUnder, rockForm, roomScale, VAST, type RockForm } from '~/lib/unc
 import { overWorks, plots, terraced } from '~/lib/uncharted/base-ground';
 import { rockInks } from '~/lib/uncharted/rock-look';
 import { docks, hasSlip, type SiteLook, type SiteShot } from '~/lib/uncharted/rock-site';
+import type { RigId } from '~/lib/uncharted/drill-types';
 import { groundOf } from '~/lib/uncharted/rock-veins';
 import { isRemote, regions, type Rock } from '~/lib/uncharted/rocks';
 import { roll, type RoomId } from '~/lib/uncharted/types';
@@ -28,7 +29,8 @@ import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
 import { makeLanders } from './landers';
 import { clamp, ease, groundMesh } from './rock-ground';
-import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
+import { makeDrillRig } from './drill-rigs';
+import { makeCut, makePods, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
 import { makeScouts } from './scouts';
 import { LAUNCH, liftOff, makeSlip, SLIP_REACH, type Slip } from './slip-works';
 import { makeWren } from './wren';
@@ -242,7 +244,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const loose = stones(form, rock, ground.material);
     const top = new Group();
     top.position.z = form.top;
-    const rig = makeRig(), pods = makePods(new Color(rockInks[rock.cls].edge).getHex()), cut = makeCut();
+    const rig = makeDrillRig(), pods = makePods(new Color(rockInks[rock.cls].edge).getHex()), cut = makeCut();
     // A Wren takes the light of the scene she stands in.
     const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, side: DoubleSide });
     const wren = makeWren(skin);
@@ -262,7 +264,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     // Our ships stand off behind it, in the light of this sun.
     const hull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12, side: DoubleSide }), lanes = lanesOff(form, based ? SLIP_REACH : 0);
     return {
-      rock, form, root, based, base, plots: on, hull, lanes, reach: based ? SLIP_REACH : 0, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, breath, beacon, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, based, base, plots: on, hull, lanes, top, kind: undefined as RigId | undefined, reach: based ? SLIP_REACH : 0, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, breath, beacon, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
@@ -377,14 +379,22 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     s.breath?.blow(toSun, reduced ? 0 : clock, near.comet === 'free' ? 1.5 : 0.8);
 
     // ── What stands there ──
+    const kind = look.drill?.rig, held = !!look.drill?.stuck;
+    if (s.kind !== kind) {
+      // Another drill was ordered, and the old one is taken away.
+      disposeModel(s.rig.root);
+      s.rig = makeDrillRig(s.kind = kind);
+      s.top.add(s.rig.root);
+    }
     const hang = form.top + s.rig.raise(look.rig);
-    const working = look.drilling && !look.cutting;
+    const working = look.drilling && !look.cutting, pace = working ? clamp(look.drill?.pace ?? 1, 0.4, 2) : 1;
     // A hold is filled in many trips. Two of them are enough to see in one skip, and who wants no movement sees her at work.
     const craft = look.craft, trips = craft && skip && craft.task === 'dig' && skip.hours > 2.5 * craft.hours;
     const trip = !craft ? 0 : reduced ? 0.5 : trips ? (clamp(skip.share, 0, 0.999) * 2) % 1 : craft.share;
     const busy = !!craft && trip > 0.14 && trip < 0.86;
-    if (working || look.cutting || busy) run += beat * (skip ? 15 : 3.4);
-    s.rig.run(working ? run : 0);
+    if (working || look.cutting || busy) run += beat * (skip ? 15 : 3.4) * pace;
+    // One that is stuck stays as it was when it stopped.
+    s.rig.run(working || held ? run : 0);
     // What the tug has on her back is no longer in the stack.
     const tug = look.tug, laden = tug?.does === 'loads' ? Math.floor(tug.pods * clamp(tug.share * 1.15, 0, 1)) : (tug?.pods ?? 0);
     s.pods.count = clamp(look.pods - (tug?.does === 'loads' ? laden : 0), 0, PODS);
@@ -487,7 +497,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       s.tug.flare.scale.setScalar(13 + 3 * Math.sin(clock * 23));
     }
     const bit = busy ? 1 : 0;
-    s.dust.uniforms.flow.value = reduced ? 0 : working ? 0.75 : bit;
+    s.dust.uniforms.flow.value = reduced ? 0 : working ? Math.min(1, 0.75 * pace) : bit;
     s.dust.points.position.set(!working && craft && look.rig ? 15 : 0, !working && craft && look.rig ? 15 : 0, 0.4);
     s.dust.points.visible = (working || !!bit) && !(bit && !working && docks(look));
     s.spray.uniforms.flow.value = cut && !reduced ? 1 : 0;
@@ -610,6 +620,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const dark = 1 - day;
     lamps[0].position.set(3, -13, form.top + 17);
     lamps[0].intensity = look.rig >= 1 ? 260 + 1100 * dark : raising ? 1300 * dark : craft ? 620 * dark : 0;
+    // A drill that stands still calls with its lamp.
+    lamps[0].color.setHex(held ? 0xff7a55 : 0xffeccc);
+    if (held && !reduced) lamps[0].intensity *= 0.55 + 0.45 * Math.sin(clock * 2.4);
     const beside: RoomId | undefined = cut?.id ?? look.open.find((id) => id === picture.shot) ?? look.open.at(-1);
     const post = picture.shot === 'drones' ? watched : undefined;
     if (post) {

@@ -16,7 +16,6 @@ const LENSES = 5, POCKETS = 3, FINE = 1024;
 /** Where a pocket lies on the front of the block. */
 export const POCKET_X = 21;
 /** How far to the side the cut has opened at some distance in front of the hole, and the other way about. */
-const open = (y: number) => HOLE + 11 * (Math.max(0, -y) / 12) ** 2.2;
 export const faceAt = (x: number) => (Math.abs(x) <= HOLE ? 0 : Math.max(BLOCK.front, -12 * ((Math.abs(x) - HOLE) / 11) ** (1 / 2.2)));
 
 const bump = (x: number, y: number) => {

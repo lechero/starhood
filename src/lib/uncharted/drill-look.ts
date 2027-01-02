@@ -1,11 +1,10 @@
-import { knownRange, rockUnder } from './claims';
+import { knownRange, rockUnder, siteOf } from './claims';
 import { drillCall, drillOf, hasDrill, rateWords, type DrillDesk } from './drill';
 import { depthAt, layerWords, underDepth } from './drill-ground';
 import { heads, orders, paceIn, rigOf, HEAD_LIFE } from './drill-run';
 import type { DrillOrder, HeadId, StuckId } from './drill-types';
 import { goodsNames } from './goods';
 import { rockInks } from './rock-look';
-import { siteOf } from './claims';
 import { daysOf, DAY, type Deed, type Game, type GoodsId } from './types';
 
 // The drill desk as it is written and drawn: what the picture needs to know at

@@ -5,6 +5,9 @@ import { baseName, bays, galleryFor, isTown, levelOf, opened, peopleIn } from '.
 import { siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
 import type { HullId } from './old-hulls';
+import { drillSeen } from './drill';
+import { rigOf, stuckWords } from './drill-run';
+import type { DrillOrder, RigId, StuckId } from './drill-types';
 import { findsAt, findWord } from './prospecting';
 import { nearName, regions, rockOf, sizeWords, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
@@ -23,6 +26,8 @@ export interface SiteLook {
   rig: number;
   /** The rig digs, or its drill is on a room. */
   drilling: boolean;
+  /** Which drill it is, how fast it goes beside the one of the kit, and what holds it up. */
+  drill?: { rig?: RigId; pace: number; order: DrillOrder; stuck?: StuckId; ends?: number };
   /** Pods that stand ready beside it, and how many there is room for. */
   pods: number;
   store: number;
@@ -121,11 +126,12 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
   const craft = game.craft.find((c) => c.away?.site === id && c.away.task !== 'survey');
   const stands = !!o && o.ready <= now;
   const tug = deed && tugAt(deed, now);
-  const out = dronesOut(game);
+  const out = dronesOut(game), drill = deed && stands ? drillSeen(game, deed, now) : undefined;
   return {
     rock,
     rig: !o ? 0 : Math.max(0.001, share(now, o.ready - RIG_HOURS * HOUR, o.ready)),
-    drilling: stands && (!!work || (!!deed && weekly(game, deed) > 0 && o!.pods < storeOf(deed))),
+    drilling: stands && (!!work || (o!.drill ? !drill!.ends && drill!.pace > 0 : !!deed && weekly(game, deed) > 0 && o!.pods < storeOf(deed))),
+    ...(drill ? { drill } : {}),
     pods: Math.floor(store?.pods ?? 0),
     store: deed && stands ? storeOf(deed) : 0,
     open: deed?.base?.rooms.slice(0, deed.base.cut).map((r) => r.id) ?? [],
@@ -153,6 +159,7 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   const craft = game.craft.find((c) => c.away?.site === look.rock.id && c.away.task !== 'survey');
   if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + left(deed!.outpost!.ready - now);
   if (look.cutting) return 'The drill is on the ' + rooms[look.cutting.id].name.toLowerCase() + ' · opens in ' + left(cutting(deed!)!.ready - now);
+  if (look.drill?.ends) return (look.drill.stuck ? stuckWords[look.drill.stuck] : 'The string is out of the hole') + ' · drills again in ' + left(look.drill.ends - now);
   if (craft?.away && look.craft) return craft.name + (look.craft.task === 'core' ? ' takes a core' : ' digs here') + ' · back in ' + left(craft.away.until - now);
   const bay = look.base?.bays.find((b) => b.state === 'cut');
   if (bay) return 'The ' + bayName(bay.id) + ' goes up · open in ' + left(deed!.gallery!.bays.find((b) => b.id === bay.id && !opened(b, now) && b.ready)!.ready! - now);
@@ -166,7 +173,7 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   }
   if (look.store) return deed!.state === 'empty' ? (look.rock.solid ? 'The seam is dug out · a shaft reaches deep ore' : 'Worked out')
     : !look.drilling ? 'The store is full · ' + look.pods + ' pods'
-    : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
+    : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : { gentle: 'The drill goes gently', steady: 'The drill is running', hard: 'The drill goes hard' }[look.drill?.order ?? 'steady']) + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
   if (look.drones) return 'The drones are listening · back in ' + left(dronesOut(game)!.until - now);
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
   return find ? findWord(game, find) : sizeWords(look.rock.metres) + ' across · one turn in ' + spinWords(look.rock.spin);
@@ -177,7 +184,7 @@ export function siteAlt(look: SiteLook) {
   const names = look.open.map((id) => rooms[id].name.toLowerCase());
   return look.rock.name + ', ' + sizeWords(look.rock.metres) + ' of rock ' + (regions[look.rock.region].sign || regions[look.rock.region].comet ? 'near ' : 'over ') + nearName(regions[look.rock.region].near) + '. ' +
     'Three scout drones go round it and sweep it with light. ' +
-    (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
+    (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A ' + (look.drill?.rig ? rigOf(look.drill).name.toLowerCase() : 'rig') + (look.drill?.ends ? ' stands on it, and it does not turn.' : ' stands on it.')) +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
     baseAlt(look.base) +
     (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +

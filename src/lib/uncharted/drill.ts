@@ -2,7 +2,7 @@ import { missing } from './rooms';
 import { sellsParts } from './bases';
 import { leftIn, siteOf, type Site } from './claims';
 import { columnOf, headDepth, kindAt, knownDepth, layerWords, nextLayer, type Column, type Pocket } from './drill-ground';
-import { calm, cutNow, freshDrill, HEADS_A_CASE, heads, left, orders, rigOf, rigs, sideOf, SIDE, stuckWords, type Works } from './drill-run';
+import { calm, cutNow, freshDrill, HEADS_A_CASE, heads, left, orders, paceIn, rigOf, rigs, sideOf, SIDE, stuckWords, type Works } from './drill-run';
 import { drillOrders, type Drill, type DrillOrder, type DrillPlace, type HeadId, type OddId, type RigId, type StuckId } from './drill-types';
 import { goodsNames, listPrice, unstow } from './goods';
 import { short, book, note, pay } from './money';
@@ -317,6 +317,13 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const aWeek = (rate: number) => (rate >= 1 ? tenth(rate) + ' pods a day' : rate * 7 >= 1 ? tenth(rate * 7) + ' pods a week' : 'a pod in ' + daysOf(Math.round(1 / rate)));
 /** The pace as the desk writes it. */
 export const rateWords = (rate: number | undefined) => (rate ? aWeek(rate) : 'stands still');
+/** The drill as it is seen from outside: which one, how fast it goes, and what holds it up. An outpost nobody gave a word to has the one of its kit. */
+export function drillSeen(game: Game, deed: Deed, now = game.at): { rig?: RigId; order: DrillOrder; pace: number; stuck?: StuckId; ends?: number } {
+  const drill = deed.outpost?.drill;
+  if (!drill) return { order: 'steady', pace: 1 };
+  const turning = cutNow(game, deed, worksOf(deed)), ends = drill.stuck?.until ?? drill.still, held = ends !== undefined && ends > now;
+  return { order: drill.order, pace: turning ? paceIn(drill, turning.kind) : 0, ...(drill.rig ? { rig: drill.rig } : {}), ...(held ? { ends, ...(drill.stuck ? { stuck: drill.stuck.id } : {}) } : {}) };
+}
 /** As it would dig with something changed, with room for all of it. */
 export function wouldDig(game: Game, deed: Deed, change: Partial<Drill>) {
   const then: Deed = { ...deed, outpost: { ...deed.outpost!, drill: { ...drillOf(deed), stuck: undefined, ...change }, side: {} } };
