@@ -167,6 +167,11 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 | Mass driver | 8 machinery, 24 metals, 6 electronics, 4 power cells | 20 days | −6 | −1 | · |
+| Deep bore | 6 machinery, 5 metals | 12 days | −5 | −3 | uses 0.03 drill heads |
+
+The **deep bore** goes where a shaft cannot, through the bed to the ore under it. That is another ore than the rock's own: cobalt or platinum metals under iron-nickel, metal under ice. A gallery takes one. It brings up 1.5 pods a day, less of a rare ore, and it lives on drill heads, which no port sells. Without them it scrapes along at two fifths of its pace. So it opens with parts anybody can buy, and it is worth its light once a **tool shop** of yours makes heads. In the same iron base with a tool shop it added about 370 cr a day where a deep drill added 170. In a small base without one, and so without heads, it added 74 (`--only=bases`, five saves, two Mules calling).
+
+A base also looks after the drill over it. Other ore from the rack goes up the shaft into the store, and a rack with hardly any good heads left takes a pod of them from there. What a captain can tell that drill is in [UNCHARTED.md](UNCHARTED.md#the-drill-desk).
 
 ### Goods of two steps
 
@@ -211,6 +216,7 @@ A bay that is open can be **enlarged** twice, in place of digging another. It th
 | Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
 | Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
 | Mass driver | 8 machinery, 18 metals, 4 electronics | 30 days | 4 electronics, 14 hard alloy, 6 hull sections | 50 days |
+| Deep bore | 7 machinery, 8 metals | 18 days | 9 hard alloy, 8 drill heads, 4 work drones | 30 days |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
@@ -364,6 +370,7 @@ A moon base costs 39 to 60 draw calls and 200,000 to 360,000 triangles a frame, 
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
+| The deep bore, and what a base does for the drill over it | `src/lib/uncharted/drill-bay.ts`, and `src/engine/uncharted/deep-bore-works.ts` for how it looks |
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |

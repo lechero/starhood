@@ -6,6 +6,7 @@ import { ownerIds } from './owners';
 import { powersSchema } from './powers-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
+import { drillSchema } from './drill-save';
 import { airs, bayIds, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
 import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
@@ -251,7 +252,8 @@ export const gameSchema = v.object({
       loose: v.optional(v.boolean()),
       // An outpost rides beside its deed. A save from before there were any has none.
       outpost: v.optional(v.object({ ready: n, pods: count, at: n, works: v.array(v.picklist(outpostWorks)), guardUntil: v.optional(n), seen: n,
-        tug: v.optional(v.object({ since: n, next: n, pods: count, cr: count, paid: v.optional(n), rest: v.optional(v.boolean()) })) })),
+        tug: v.optional(v.object({ since: n, next: n, pods: count, cr: count, paid: v.optional(n), rest: v.optional(v.boolean()) })),
+        drill: v.optional(drillSchema), side: v.optional(partial(goodsIds, count)) })),
       base: v.optional(v.object({
         rooms: v.pipe(v.array(v.object({ id: v.picklist(roomIds), since: n, ready: n })), v.maxLength(roomIds.length)),
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),

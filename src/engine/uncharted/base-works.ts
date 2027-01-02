@@ -9,6 +9,7 @@ import { Parts, sides, tank, type XYZ } from '../outposts/parts';
 import { beats, liveLamps, type Beat } from './live-lamps';
 import { moonPlants } from './moon-plants';
 import { nameBars } from './name-board';
+import { deepbore } from './deep-bore-works';
 import { annex, plants } from './plant-works';
 import { amber, brick, cold, copper, dark, door, floor, hull, kit, lamp, leaf, mint, pale, panes, pipe, post, red, slate, steel, warm, white, yellow, type Kit } from './works-kit';
 
@@ -333,6 +334,7 @@ const shapes: Record<string, (k: Kit) => void> = {
   },
   ...plants,
   ...moonPlants,
+  deepbore,
 };
 /** Works nobody here has a drawing of: a plain house with a door, windows and a mast. */
 function plain({ p, beacon }: Kit) {

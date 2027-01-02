@@ -1,0 +1,103 @@
+@scope (:root) {
+/* The drill desk: the ground cut open on the left, and what the crew is told on the right. It wears the dress of the prospecting desk. */
+.uc-drill .uc-desk-bar dl {display:flex;gap:1px;margin:0;border-radius:12px;overflow:hidden;background:var(--line)}
+.uc-drill .uc-desk-bar dl div {min-width:92px;padding:6px 13px 7px;background:#1b1d22}
+.uc-drill .uc-desk-bar dt {font:560 11.5px/1.2 var(--font-sans);color:var(--sub)}
+.uc-drill .uc-desk-bar dd {display:flex;align-items:baseline;gap:6px;margin:1px 0 0;font:660 15px/1.25 var(--font-sans);color:#fff;white-space:nowrap}
+.uc-drill .uc-desk-bar dd small {font-size:11.5px}
+
+/* ── Names beside the ground ── */
+.uc-layer,.uc-pocket,.uc-head-mark {position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;transition:opacity .25s}
+.uc-layer[data-hide=true] {opacity:0}
+.uc-layer span {position:absolute;left:7px;top:0;translate:0 -50%;width:max-content;padding-left:9px;border-left:2px solid #d5d2ca44}
+.uc-layer b {display:block;font:600 12px/1.2 var(--font-sans);color:#cfccc5}
+.uc-drill .uc-layer small {font-size:11px;color:#8f9297}
+.uc-layer[data-now] span {border-color:var(--amber)}
+.uc-layer[data-now] b {color:#ffd694}
+.uc-pocket span {
+  position:absolute;left:0;top:0;translate:-50% -50%;display:block;width:max-content;max-width:120px;padding:4px 9px 5px;border-radius:9px;text-align:center;
+  background:#111317c9;border:1px solid color-mix(in srgb,var(--ore) 55%,transparent);
+}
+.uc-pocket b {display:block;font:650 12px/1.2 var(--font-sans);color:var(--ore)}
+.uc-drill .uc-pocket small {font-size:11px}
+.uc-head-mark span {
+  position:absolute;right:0;top:0;translate:0 -50%;width:max-content;padding:4px 9px;border-radius:8px 2px 2px 8px;border-right:3px solid var(--amber);
+  color:#ffdca6;background:#15120ce6;font:660 13px/1.2 var(--font-sans);
+}
+.uc-head-mark[data-right=true] span {right:auto;left:0;border-right:none;border-left:3px solid var(--amber);border-radius:2px 8px 8px 2px}
+.uc-head-mark[data-stuck] span {color:#ffd0c8;border-color:#ff6a52;background:#1d0e0be6}
+.uc-drill .uc-desk-rocks button i {display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:#cfccc5;background:#31343b}
+.uc-drill .uc-desk-rocks button i[data-calls] {color:#2b1600;background:var(--amber)}
+
+/* ── What it asks ── */
+.uc-drill-ask {margin-top:14px;padding:13px;border-radius:14px;background:#33260f;border:1px solid #f5bc5777}
+.uc-drill-ask[data-kind=stuck] {background:#351712;border-color:#ff7a6077}
+.uc-drill-ask > b {display:block;font:670 15.5px/1.25 var(--font-sans);color:#fff}
+.uc-drill-ask > p {margin:4px 0 11px;font:520 13.5px/1.42 var(--font-sans);color:#efe9de;text-wrap:pretty}
+.uc-drill-ask > div {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.uc-drill-ask button {padding:10px 11px;border-radius:12px;text-align:left;color:#f7f6f4;background:#ffffff12;border:1px solid #ffffff2e;align-content:start;display:grid;gap:3px}
+.uc-drill-ask button b {font:660 14px/1.25 var(--font-sans);color:#ffe0ab}
+.uc-drill-ask button small {color:#d9d2c5}
+.uc-drill-ask button:disabled {opacity:.6}
+.uc-drill-ask > small {margin-top:9px;color:#d6c7ac}
+
+/* ── How hard, and with what ── */
+.uc-drill-pace {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px;border-radius:14px;background:#15171b;border:1px solid var(--line)}
+.uc-drill-pace button {min-height:54px;padding:6px 4px;border-radius:10px;color:#dedcd6;background:none;border:none;text-align:center}
+.uc-drill-pace b {display:block;font:650 14px/1.25 var(--font-sans)}
+.uc-drill-pace button[aria-checked=true] {color:#ffd694;background:#3e2e15;box-shadow:inset 0 0 0 1.5px #f5bc57}
+.uc-drill-note {margin:8px 2px 0;font:520 13px/1.4 var(--font-sans);color:var(--sub);text-wrap:pretty}
+.uc-drill-heads {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.uc-drill-heads button {position:relative;min-height:56px;padding:9px 11px;border-radius:12px;text-align:left;color:#f7f6f4;background:#1b1d22;border:1px solid #d3d0c81f;display:grid;align-content:center;gap:1px}
+.uc-drill-heads b {font:640 13.5px/1.25 var(--font-sans)}
+.uc-drill-heads button[aria-checked=true] {background:#35270f;border-color:#ffc06b99}
+.uc-drill-heads button[aria-checked=true] b {color:#ffd694}
+.uc-drill-heads button:disabled {opacity:.5}
+.uc-drill-heads progress {margin-top:5px}
+.uc-drill-supply {display:flex;align-items:center;gap:10px;margin-top:8px}
+.uc-drill-supply small {flex:1;min-width:0}
+.uc-drill-row {display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:13px;background:#1b1d22;border:1px solid #d3d0c81f;border-left:3px solid var(--ore,#d3d0c855)}
+.uc-drill-row[data-on] {background:#23272b;border-color:#d3d0c84d;border-left-color:var(--ore,#86e9c0)}
+.uc-drill-row > span {flex:1;min-width:0}
+.uc-drill-row b {display:block;font:640 14px/1.3 var(--font-sans);color:#fff}
+.uc-drill .uc-drill-why {margin-top:3px;color:#ffcfa6}
+.uc-drill-row em {flex:none;font:620 13px var(--font-sans);color:#86e9c0}
+.uc-drill-row button,.uc-drill-supply button {flex:none;min-height:42px;padding:0 13px;border-radius:11px;color:#f0eee9;background:#33363d;border:1px solid #92969c63;font:620 13px/1.2 var(--font-sans)}
+.uc-drill-row button:disabled {color:#8c8f95;background:#202328;border-color:#494c54}
+.uc-drill-news {list-style:none;margin:0;padding:0;display:grid;gap:7px;font:520 13.5px/1.4 var(--font-sans);color:#dedcd6}
+.uc-drill .uc-drill-news small {font-size:11.5px}
+/* The one line on the Belt board. */
+.uc-drill-line {margin-bottom:10px}
+.uc-drill-line small {font-size:13px;color:#f0eee9}
+@media (hover:hover) {
+  .sd .uc-drill-row button:enabled:hover,.sd .uc-drill-supply button:hover {background:#454850;color:#fff}
+  .sd .uc-drill-pace button:hover {background:#26282e;color:#f5f4f2}
+  .sd .uc-drill-pace button[aria-checked=true]:hover {background:#47351a;color:#ffd694}
+  .sd .uc-drill-heads button:enabled:hover {background:#282b33;color:#f7f6f4}
+  .sd .uc-drill-heads button[aria-checked=true]:hover {background:#40300f}
+  .sd .uc-drill-ask button:enabled:hover {background:#ffffff22;color:#f7f6f4}
+}
+@media (max-width:760px) {
+  .uc-drill .uc-pocket small {display:none}
+  .uc-drill footer {display:flex}
+  .uc-drill footer > * {flex:1 1 0;min-width:0}
+  .uc-drill .uc-desk-go {flex-grow:1.5;min-height:44px}
+  .uc-drill .uc-desk-bar dl {width:100%}
+  .uc-drill .uc-desk-bar dl div {flex:1 1 auto;min-width:0;padding:5px 10px 6px}
+  .uc-drill .uc-desk-bar dd {font-size:14px}
+  .uc-drill .uc-desk-bar dd small {display:none}
+}
+@media (max-height:520px) and (min-width:600px) {
+  .uc-drill .uc-pocket small {display:none}
+  .uc-drill footer {display:flex}
+  .uc-drill footer > * {flex:1 1 0;min-width:0}
+  .uc-drill .uc-desk-bar dl div {padding:3px 11px 4px;min-width:0}
+  .uc-drill .uc-desk-bar dd small {display:none}
+}
+@media (max-height:520px) and (max-width:599px) {
+  .uc-drill .uc-desk-bar dl {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .uc-layer,.uc-pocket,.uc-head-mark {transition:none}
+}
+}

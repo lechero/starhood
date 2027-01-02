@@ -72,4 +72,5 @@ export const bayMarks: Record<BayId, string> = {
   frameshop: 'M-13 7v-7a13 9 0 0 1 26 0v7M-8 7v-6a8 6 0 0 1 16 0v6M-13 0h5M8 0h5M-7-7l3 4M7-7 4-3M-15 7h30',
   droneshop: 'M-5-3h10v7h-10ZM-5-1h-5M5-1h5M-13-4h6M7-4h6M-10-4v3M10-4v3M-2 0h4M-4 4l-2 4M4 4l2 4',
   massdriver: 'M-15 7h30M-13 5 12-7M-9 7v-4M-3 7v-7M3 7v-10M9 7v-13M12-7l-5 0M12-7l-3 4',
+  deepbore: 'M-12-7h24M-6-7v4h12v-4M-2-3v7h4v-7M-3 4 0 9 3 4M-12 2h7M5 2h7M-10-2v-5m20 5v-5',
 };

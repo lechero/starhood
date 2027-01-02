@@ -21,6 +21,7 @@ import { berthFee, mouths } from './harbour';
 import { backWords, larderDays, openLarder, storesHold, storesReach } from './larder';
 import { isFarTown } from './far-ports';
 import { book, note, OPENING_PURSE } from './money';
+import { drillNews } from './drill';
 import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
 import { dronesHome, dronesOut, settleDrones } from './soundings';
@@ -430,7 +431,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleCompany(next);
   next = settleComets(next, game.at);
   // Outposts dig while she is away, and jumpers come for what they dug.
-  if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
+  if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = drillNews(settleOutposts(next));
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);

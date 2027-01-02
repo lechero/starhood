@@ -85,7 +85,7 @@ export function Moments(props: { deck: DeckFrame; ui: Ui; page: boolean }) {
   /** Nothing else is going on, and the captain looks at the ship. */
   const free = () => {
     const status = props.deck.status(), { ui, deck } = props;
-    return deck.onShip() && !ui.board() && !ui.ashore() && !ui.skip() && !ui.paid() && !ui.watching() && !ui.prospect() && !props.page &&
+    return deck.onShip() && !ui.board() && !ui.ashore() && !ui.skip() && !ui.paid() && !ui.watching() && !ui.prospect() && !ui.drill() && !props.page &&
       !game().meeting && !status.planning && !status.passage && !deck.preview() && !deck.sheet();
   };
   // A base has its day while time is skipped, as a rule. It is shown when that is over, within a day.
