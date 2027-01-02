@@ -1,7 +1,9 @@
 import {
   crossing,
+  press,
   priorities,
   pursue,
+  shareOut,
   spareOf,
   stationDistance,
   stationOrders,
@@ -9,6 +11,7 @@ import {
   type Guard,
   type Station,
 } from './fighter-command';
+import { homeCost } from './admiral-deck';
 import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
@@ -65,7 +68,9 @@ export type Instruction =
   // A place over a world. With `beside` it is one that coasts with the
   // flagship, as the Local grid counts it. A layout spaces the ships itself.
   | { kind: 'Move'; point: Vec3; deploy?: ReconKind; patrol?: boolean; beside?: boolean; layout?: GridFormation }
-  | { kind: 'Attack'; target: number; deploy?: ReconKind }
+  // With `among` the fighters share these hostiles out, and go on to the next
+  // one when theirs is down. The target is the one the order is named after.
+  | { kind: 'Attack'; target: number; among?: readonly number[]; deploy?: ReconKind }
   | { kind: 'Coast' | 'Auto' | 'Hold' | 'Break off' | 'Form up' };
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 // A place in free fall that close work is flown against. It coasts with the
@@ -76,7 +81,7 @@ export type Task =
   // Craft sent together from the catapults share a rally number, so that they
   // still arrive together after the last of them is out.
   | { kind: 'Move'; goal: Vec3; plan?: Plan; frame: Frame; rally?: number }
-  | { kind: 'Attack'; target: number; offset: Vec3; planned: number }
+  | { kind: 'Attack'; target: number; among?: number[]; offset: Vec3; planned: number }
   | { kind: 'Coast' | 'Hold' | 'Break off' | 'Form up' };
 type CloseMove = Extract<Task, { kind: 'Move' }> & { plan: Plan };
 /** What an order costs one ship, before it is given. */
@@ -99,6 +104,11 @@ interface Drawn extends OrderQuote {
 }
 
 const arrival = (plan: Plan) => plan.start + plan.duration;
+/** Whether two guard orders hold the same place. */
+const samePost = (a: { post?: Vec3 }, b: object) => {
+  const other = (b as { post?: Vec3 }).post;
+  return a.post === other || !!(a.post && other && Math.hypot(...subtract(a.post, other)) < 1000);
+};
 const isClose = (task?: Task): task is CloseMove => task?.kind === 'Move' && !!task.plan;
 const launching = (u: Unit) => u.deck?.launching ?? (u.lane !== undefined && u.age + 1e-8 < u.ignition);
 const rangeOf = (a: { position: Vec3 }, b: { position: Vec3 }) => Math.hypot(...subtract(a.position, b.position));
@@ -337,6 +347,7 @@ export class FleetOrders {
       if (!game.fighting || members.some((u) => u.kind !== 'Fighter')) return 'Select fighters in battle';
       if (!target || !canCommand(target) || members.includes(target)) return 'Choose another allied unit';
       if (!priorities.includes(order.priority)) return 'Choose a threat class';
+      if (order.post && !order.post.every(Number.isFinite)) return 'Choose a point on the map';
     }
     const fix = target && game.tracks.estimate(target);
     const point = order.kind === 'Move' ? order.point : fix?.position;
@@ -352,16 +363,31 @@ export class FleetOrders {
     const frame: Frame = { position: [...game.flag.position], velocity: [...game.flag.velocity] };
     // Flights sent one after another to the same hull share one ring.
     const others = [...this.tasks].flatMap(([id, t]) =>
-      'phase' in t && t.kind === order.kind && t.target === target?.id && !members.some((u) => u.id === id) ? [t.phase] : [],
+      'phase' in t &&
+      t.kind === order.kind &&
+      t.target === target?.id &&
+      samePost(t, order) &&
+      !members.some((u) => u.id === id)
+        ? [t.phase]
+        : [],
     );
     const phases = stationPhases(others, members.length);
+    const group = order.kind === 'Attack' && target ? this.sharers(order, target, members) : [];
+    const shares = group.length > 1 ? shareOut(members, group, this.after(members)) : undefined;
     const drawn = members.map((unit, i): Drawn => {
       const base = { unit, id: unit.id, name: unit.name };
       if (order.kind === 'Move') return this.drawMove({ ...base }, add(order.point, slots[i]), frame, order.beside);
       if (target && fix) {
-        if (order.kind === 'Attack') return this.drawAttack({ ...base }, target, fix, slots[i], i);
+        if (order.kind === 'Attack') {
+          const own = shares?.[i].unit ?? target;
+          const row = this.drawAttack({ ...base }, own, own === target ? fix : game.tracks.estimate(own), slots[i], i);
+          if (shares && row.task?.kind === 'Attack') row.task.among = group.map((h) => h.id);
+          return row;
+        }
         if (order.kind === 'Patrol' || order.kind === 'Defend') {
-          const off = rangeOf(unit, target) - stationDistance[order.kind];
+          const off = order.post
+            ? Math.hypot(...subtract(add(target.position, order.post), unit.position))
+            : rangeOf(unit, target) - stationDistance[order.kind];
           if (off > fleetProfiles.fighter.speed * longestLocal)
             return { ...base, reason: target.name + ' is too far for a fighter' };
           return { ...base, task: { ...order, phase: phases[i] } };
@@ -386,6 +412,24 @@ export class FleetOrders {
     });
     this.together(drawn, order, target);
     return drawn;
+  }
+  /** The hostiles of a group that fighters can share out, the named one first. */
+  private sharers({ among = [] }: Extract<Instruction, { kind: 'Attack' }>, target: Unit, members: Unit[]) {
+    const { game } = this;
+    if (!among.length || members.some((u) => u.kind !== 'Fighter')) return [];
+    return [target, ...new Set(among.filter((id) => id !== target.id).map((id) => game.get(id)))].flatMap((unit) => {
+      if (!unit?.hp || unit.friendly || !combatant(unit) || !game.tracks.known(unit)) return [];
+      const { position } = game.tracks.estimate(unit);
+      return rangeOf(members[0], { position }) < 1000 * SORTIE_RANGE ? [{ id: unit.id, unit, position }] : [];
+    });
+  }
+  /** How many others have orders to attack each contact. */
+  private after(except: Unit[]) {
+    const counts = new Map<number, number>();
+    for (const [id, task] of this.tasks)
+      if (task.kind === 'Attack' && !except.some((u) => u.id === id))
+        counts.set(task.target, (counts.get(task.target) ?? 0) + 1);
+    return counts;
   }
   // The gentle pace keeps to a set Δv, and both keep back what it takes to
   // leave this world.
@@ -588,20 +632,25 @@ export class FleetOrders {
     if (bad) return reject(this.excuse(bad));
     this.warning = '';
     const target = 'target' in order ? game.get(order.target) : undefined;
-    const attack = order.kind === 'Attack' ? target : undefined;
-    const held = attack && game.tracks.holds(attack);
     for (const { unit, task, course } of drawn) {
-      unit.target = held ? attack.id : 0;
+      const attack = task?.kind === 'Attack' ? game.get(task.target) : undefined;
+      unit.target = attack && game.tracks.holds(attack) ? attack.id : 0;
       unit.course = course;
       if (task) this.tasks.set(unit.id, task);
       else this.tasks.delete(unit.id);
       if (target && unit === game.flag) game.selectTarget(target.id);
     }
     if (drawn.some((d) => d.unit === game.flag)) this.formed = -1e9;
+    const first = drawn[0].task;
+    const more = first?.kind === 'Attack' && first.among ? first.among.length - 1 : 0;
     game.note(
       'order',
       drawn[0].unit,
-      (drawn.length === 1 ? drawn[0].name : drawn.length + ' units') + ' · ' + order.kind + (target ? ' ' + target.name : ''),
+      (drawn.length === 1 ? drawn[0].name : drawn.length + ' units') +
+        ' · ' +
+        order.kind +
+        (target ? ' ' + target.name : '') +
+        (more ? ' and ' + more + ' more' : ''),
     );
     return true;
   }
@@ -694,7 +743,8 @@ export class FleetOrders {
       if (u.kind === 'Ship') return [u.velocity, 0];
       const fix = game.tracks.estimate(enemy);
       u.target = fix.lost ? 0 : enemy.id;
-      return pursue(u, fix);
+      const { position, velocity } = game.flag;
+      return press(u, fix, u.deck && { position, velocity, cost: (off) => homeCost(u.deck!.craft, off, 0) });
     }
     if ('priority' in task) {
       const anchor = game.get(task.target);
@@ -799,11 +849,26 @@ export class FleetOrders {
     };
   }
 
+  /** Her hostile is down. She goes on to another one of the group. */
+  private next(unit: Unit, task: Extract<Task, { kind: 'Attack' }>) {
+    const { game } = this;
+    const left = (task.among ?? []).flatMap((id) => {
+      const other = game.get(id);
+      return other?.hp && game.tracks.known(other) ? [{ id, position: game.tracks.estimate(other).position }] : [];
+    });
+    if (!left.length) return false;
+    const [{ id }] = shareOut([unit], left, this.after([unit]));
+    this.tasks.set(unit.id, { ...task, target: id, among: left.map((h) => h.id) });
+    unit.target = game.tracks.holds(game.get(id)!) ? id : 0;
+    return true;
+  }
+
   prune() {
     for (const id of this.selected) if (!this.game.get(id)) this.selected.delete(id);
     for (const [id, task] of this.tasks) {
       const unit = this.game.get(id);
       if (!unit || ('target' in task && !this.game.get(task.target))) {
+        if (unit && task.kind === 'Attack' && this.next(unit, task)) continue;
         this.tasks.delete(id);
         if (unit) {
           unit.target = 0;

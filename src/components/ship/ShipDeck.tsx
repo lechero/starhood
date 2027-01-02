@@ -956,7 +956,8 @@ export function ShipDeck(props: {
       setSystemsOpen(undefined);
       setDamageOpen(false);
       letGo();
-      prepareOverview();
+      // Air control has every new contact on its own plot and stays open.
+      if (circular() !== 'Fighters') prepareOverview();
     },
   );
   function prepareOverview() {

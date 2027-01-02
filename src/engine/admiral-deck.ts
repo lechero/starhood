@@ -46,6 +46,9 @@ function landingReserve(craft: Craft, distance = 0) {
   const { join, gate, land } = approachSpeeds[craft];
   return 2 * (homeward(craft, distance) + gate + land) + (45 + Math.min(distance, pattern) / join) * 0.48 * gravity;
 }
+/** Δv at which a craft so far off turns for home by herself: the way back, the
+ * landing and the speed against the ship that she has to lose. */
+export const homeCost = (craft: Craft, distance: number, speed: number) => landingReserve(craft, distance) + speed;
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const fighterHp = 24;
 // Down and no longer the pattern's concern: on a lift, under tow or stowed.
@@ -517,10 +520,9 @@ export class AdmiralDeck {
     const speed = distance > pattern ? homeward(rig.craft, distance, unit.deltaV) : rig.fighter ? 210 : 90;
     return this.steer(unit, rig.station, speed, 'On station', undefined, step);
   }
-  /** Δv at which a craft turns for home by herself: the way back, the landing and the speed she has to lose. */
   bingo(unit: Unit) {
     const rig = unit.deck!;
-    return landingReserve(rig.craft, Math.hypot(...rig.position)) + Math.hypot(...rig.velocity);
+    return homeCost(rig.craft, Math.hypot(...rig.position), Math.hypot(...rig.velocity));
   }
   /** She is on her way, and nothing about the deck concerns her yet. */
   far(unit: Unit) {

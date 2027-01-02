@@ -3,7 +3,8 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { gravity } from './aurora/flight-physics';
 import { railState } from './aurora/catapult';
-import { arena, park, patrol, stationSpace } from './battle-trials';
+import { castOf, exerciseById } from './battle-scenarios';
+import { arena, park, patrol, practice, stationSpace } from './battle-trials';
 import { canCommand, escortOffset, plannedPosition, planMove, profile, type Task } from './fleet-orders';
 import { battleStep, rangeTo, ratedG, VesselBattle } from './vessel-battle';
 
@@ -282,4 +283,79 @@ describe('Orders in orbit', () => {
 it('flies the exercise about a real world as well', () => {
   const game = new VesselBattle('eagle', stationSpace());
   expect(game.space.reading.name).toBe('Earth');
+});
+
+describe('Orders for flights', () => {
+  function scramble() {
+    const exercise = exerciseById('scramble')!;
+    const { game } = practice(exercise.location);
+    game.scenario = castOf(exercise);
+    game.assemble();
+    game.engage(exercise.start, 3);
+    game.deck!.launch('eagles', false, 0);
+    const wing = game.deck!.squadron(0).filter((u) => u.deck);
+    const foes = game.hostiles.filter((u) => u.kind === 'Fighter');
+    game.commands.select(wing.map((u) => u.id));
+    return { exercise, game, wing, foes };
+  }
+  const targets = (game: VesselBattle, ids: number[]) =>
+    ids.map((id) => {
+      const task = game.commands.tasks.get(id);
+      return task?.kind === 'Attack' ? task.target : undefined;
+    });
+
+  it('shares the hostiles of a group out and goes on to the next one', () => {
+    const { game, wing, foes } = scramble();
+    const ids = wing.map((u) => u.id);
+    expect(wing).toHaveLength(4);
+    expect(foes.length).toBeGreaterThan(2);
+    const among = foes.map((u) => u.id);
+    expect(game.commands.issue({ kind: 'Attack', target: among[0], among })).toBe(true);
+    const first = targets(game, ids);
+    expect(new Set(first).size).toBe(2);
+    expect(first[0]).toBe(first[1]);
+    expect(first[2]).toBe(first[3]);
+    expect(game.log.at(-1)!.text).toContain('and ' + (foes.length - 1) + ' more');
+    // A raid that is taken up again goes on the same way.
+    const { game: later } = practice(exerciseById('scramble')!.location);
+    later.resume(JSON.parse(JSON.stringify(game.checkpoint())));
+    expect(targets(later, ids)).toEqual(first);
+    later.get(first[0]!)!.hp = 0;
+    later.advance(battleStep);
+    const next = targets(later, ids);
+    expect(next).not.toContain(first[0]);
+    expect(next.every((id) => among.includes(id!))).toBe(true);
+    for (const u of later.hostiles) if (u.kind === 'Fighter') u.hp = 0;
+    later.advance(battleStep);
+    expect(targets(later, ids)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('holds a post and does not run after a threat', () => {
+    const { game, foes } = scramble();
+    const [pilot] = game.units.filter((u) => u.friendly && u.kind === 'Fighter' && !u.deck);
+    game.commands.select([pilot.id]);
+    const post: Vec3 = [0, 60_000, 0];
+    park(game, pilot, post);
+    expect(game.commands.issue({ kind: 'Patrol', target: game.flag.id, priority: 'Any', post })).toBe(true);
+    expect(game.commands.issue({ kind: 'Patrol', target: game.flag.id, priority: 'Any', post: [NaN, 0, 0] })).toBe(
+      false,
+    );
+    const { game: later } = practice(exerciseById('scramble')!.location);
+    later.resume(JSON.parse(JSON.stringify(game.checkpoint())));
+    // One of theirs is in sight, and too far off for her guns.
+    const ship = later.hostiles.find((u) => u.kind === 'Ship')!;
+    const foe = later.get(foes[0].id)!;
+    later.units = later.units.filter((u) => u === later.flag || u.id === pilot.id || u === foe || u === ship);
+    ship.docked = 0;
+    for (const u of [foe, ship]) {
+      u.mind = undefined;
+      u.deltaV = 0;
+      park(later, u, [u === ship ? 3_000_000 : 900_000, 0, 0]);
+    }
+    for (let i = 0; i < 80; i++) later.advance(3);
+    expect(later.time - game.time).toBeGreaterThan(200);
+    const held = later.get(pilot.id)!;
+    expect(later.commands.tasks.get(pilot.id)).toMatchObject({ kind: 'Patrol', post });
+    expect(size(subtract(subtract(held.position, later.flag.position), post))).toBeLessThan(9000);
+  });
 });

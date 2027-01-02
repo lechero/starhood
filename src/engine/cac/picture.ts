@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { PD_RANGE } from '../../lib/flight/ranges';
 import { subtract } from '../../lib/flight/propagator';
+import { homeCost } from '../admiral-deck';
 import { craftDrive } from '../aurora/flight-physics';
 import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
@@ -13,6 +14,12 @@ const unitOf = (v: Vec3): Vec3 | undefined => {
   const n = length(v);
   return n > 1e-6 ? [v[0] / n, v[1] / n, v[2] / n] : undefined;
 };
+const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+// From the end of the catapult until the bow is clear and the pilot has her.
+const clearing = 2.5;
+/** Seconds from the order to launch until a flight is free of an idle deck, and for each flight that is before her. */
+const scramble = 8;
+const perFlight = 5;
 const craft = (u: Unit) => u.kind === 'Fighter' || u.kind === 'Shuttle' || u.kind === 'Scout' || u.kind === 'Sensor';
 
 /** The flight a craft of ours belongs to. Those off the deck keep the seats
@@ -67,10 +74,13 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
     lost: fix.lost,
     masked: game.space.occluded(flag.position, fix.position, game.origin),
     hull: isRound(u) || !told ? undefined : Math.ceil((100 * u.hp) / u.maxHp),
+    strength: isRound(u) || !told ? undefined : u.hp,
     target: (u.friendly || isRound(u)) && u.target ? u.target : undefined,
     flight: flies ? flightOf(u).id : undefined,
     fuel: flies ? Math.min(1, u.deltaV / craftDrive[deck?.craft ?? 'eagles'].deltaV) : undefined,
     spare: flies ? (deck ? u.deltaV - game.deck!.bingo(u) : spareOf(u)) : undefined,
+    deltaV: flies ? u.deltaV : undefined,
+    wait: deck?.launching ? Math.max(0, u.ignition - u.age) + clearing : undefined,
     action: flies ? doing(game, u) : undefined,
     returning: flies ? !!game.deck?.returning(u) : undefined,
     held: deck?.mechanical,
@@ -100,17 +110,27 @@ function flightsOf(game: VesselBattle, tracks: AirTrack[]): AirFlight[] {
     const { squadron, flight } = flightOf(pilot(lead));
     const task = game.commands.tasks.get(lead.id);
     const call = squadron === undefined ? undefined : game.deck?.plan.squadrons[squadron].call;
-    const order =
-      task?.kind === 'Attack' || task?.kind === 'Patrol' || task?.kind === 'Defend'
-        ? { kind: task.kind, target: task.target }
-        : task?.kind === 'Move'
-          ? { kind: task.kind }
-          : undefined;
+    const anchor = task && 'target' in task ? game.get(task.target) : undefined;
+    const order: AirFlight['order'] =
+      task?.kind === 'Attack'
+        ? { kind: task.kind, target: task.target, among: task.among }
+        : task?.kind === 'Patrol' || task?.kind === 'Defend'
+          ? {
+              kind: task.kind,
+              target: task.target,
+              priority: task.priority,
+              at: task.post && anchor && plus(subtract(anchor.position, game.flag.position), task.post),
+            }
+          : task?.kind === 'Move'
+            ? { kind: task.kind }
+            : undefined;
+    const roster = game.deck?.plan.seats.filter((s) => s.squadron === squadron && s.flight === flight - 1);
     return {
       id,
       name: call ? call + ' ' + flight : flight ? lead.name.replace(/ \d+$/, '') + ' pair ' + flight : lead.name,
       squadron,
       members: list,
+      seats: Math.max(list.length, squadron === undefined ? (flight ? 2 : 1) : (roster?.length ?? 0)),
       lead,
       fuel: Math.min(...list.map((t) => t.fuel ?? 1)),
       spare: Math.min(...list.map((t) => t.spare ?? Infinity)),
@@ -185,6 +205,33 @@ function groupsOf(game: VesselBattle, tracks: AirTrack[]): AirGroup[] {
   return groups;
 }
 
+/** How a body that coasts near the carrier falls away from her, in the pull of the world they circle. */
+function tide(game: VesselBattle): AirPicture['pull'] {
+  const world = game.space.primaryFor(game.flag.position, game.origin);
+  if (!world) return () => [0, 0, 0];
+  const here = plus(world.position, subtract(game.flag.position, game.origin));
+  const fall = (r: Vec3) => -world.mu / length(r) ** 3;
+  const own = fall(here);
+  return (at) => {
+    const there = plus(here, at);
+    const k = fall(there);
+    return [there[0] * k - here[0] * own, there[1] * k - here[1] * own, there[2] * k - here[2] * own];
+  };
+}
+
+/** When each squadron could have its next flight out, and on what is left in the tanks. */
+function nextFlights({ deck }: VesselBattle, tracks: AirTrack[]): AirPicture['next'] {
+  const fit = deck?.available('eagles') ?? [];
+  // A flight waits until those before her are off the catapults.
+  const busy = Math.max(0, ...tracks.map((t) => (t.kind === 'Fighter' && t.wait) || 0));
+  const wait = busy ? Math.max(scramble, busy + perFlight) : scramble;
+  return (deck?.plan.squadrons ?? []).map(({ index }) => {
+    const ready = fit.filter((s) => s.seat?.squadron === index);
+    const flight = ready.filter((s) => s.seat!.flight === ready[0].seat!.flight);
+    return { wait, deltaV: Math.min(craftDrive.eagles.deltaV, ...flight.map((s) => s.fuel)) };
+  });
+}
+
 /** The battle as combat air control may know it, about the ship that carries the wing. */
 export function airPicture(game: VesselBattle): AirPicture {
   const { flag } = game;
@@ -205,6 +252,9 @@ export function airPicture(game: VesselBattle): AirPicture {
     flights: flightsOf(game, tracks),
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
+    next: nextFlights(game, tracks),
     screen: 1000 * PD_RANGE,
+    pull: tide(game),
+    home: (at, speed) => homeCost('eagles', length(at), speed),
   };
 }
