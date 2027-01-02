@@ -1,21 +1,24 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,ships,plants]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,ships,refits,plants]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `ships` and `plants`: a captain who puts
 // every credit back into the company, the day each rank comes and the day each
-// stage of the Ring is closed. Every step goes through the rule functions the
+// stage of the Ring is closed. `refits`: the captain with the ships, who has
+// them refitted once there are no papers for more. Every step goes through the rule functions the
 // pages call.
 import { bays, galleryFor, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
 import { siteOf } from '../src/lib/uncharted/claims';
 import { buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
 import { settleCompany } from '../src/lib/uncharted/company-clock';
-import { suggestLines } from '../src/lib/uncharted/company-plans';
+import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
 import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { orderRefit, refitOffer } from '../src/lib/uncharted/refit-orders';
+import { slotIds, withStep } from '../src/lib/uncharted/refits';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
@@ -105,9 +108,22 @@ function rockOn(game: Game, ore: GoodsId): Deed | undefined {
 }
 /** What a rock costs from nothing: the paper, a rig, a second drill and a shaft, at an outfitter's prices. */
 const GROUND = 9_000;
-for (const bot of ['ships', 'plants'] as const) {
+/** The step that is paid back soonest on her line, if that takes less than a year. */
+function refit(game: Game, id: string): Game {
+  const ship = game.oldShips!.find((s) => s.id === id)!, line = game.company!.lines.find((l) => l.ship === id);
+  if (!line || ship.refit) return game;
+  const bare = forecast(game, id, line.stops).perDay;
+  const best = slotIds.flatMap((slot) => {
+    const offer = refitOffer(game, ship, slot);
+    if (!offer || offer.hold) return [];
+    const gain = forecast({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? withStep(ship, slot) : s)) }, id, line.stops).perDay - bare;
+    return gain > 0 ? [{ slot, days: offer.price / gain }] : [];
+  }).sort((a, b) => a.days - b.days)[0];
+  return best && best.days < 365 ? ok(orderRefit(game, id, best.slot)) : game;
+}
+for (const bot of ['ships', 'refits', 'plants'] as const) {
   if (!only || only.includes(bot)) {
-    console.log('\nA captain who puts everything back into ' + (bot === 'ships' ? 'ships' : 'ships, rocks and plants, and builds the Ring') + ': the day each rank comes.');
+    console.log('\nA captain who puts everything back into ' + (bot === 'ships' ? 'ships' : bot === 'refits' ? 'ships, and refits them when there are no papers for more' : 'ships, rocks and plants, and builds the Ring') + ': the day each rank comes.');
     const plans: Partial<Record<GoodsId, BayId[]>> = {
       'iron-nickel': ['sun', 'sun', 'habitat', 'smelter', 'workshop', 'sun', 'drill', 'slip'],
       basalt: ['sun', 'habitat', 'kiln', 'drill', 'sun'],
@@ -144,6 +160,7 @@ for (const bot of ['ships', 'plants'] as const) {
           const stops: Stop[] | undefined = bare ? [{ at: 'highport', loads: ['needs', 'trade'] }, { at: 'occator', loads: ['needs', 'trade'] }, { at: bare.site, loads: ['ring', 'makes'] }] : suggestLines(now, s.id, 1)[0]?.stops;
           if (stops) now = ok(startLine(now, s.id, stops));
         }
+        if (bot === 'refits' && now.oldShips!.length >= r.papers) now = refit(now, now.oldShips![(d / 10) % now.oldShips!.length].id);
         if (r.n > rank) { rank = r.n; got.push(ranks[rank].name + ' day ' + d); }
         // The workshop stands still while the Ring waits for metals.
         if (bot === 'plants') for (const deed of now.deeds) for (const [n, b] of (deed.gallery?.bays ?? []).entries()) if (b.id === 'workshop' && b.ready && b.ready <= now.at && !!b.rest !== (ringLeft(now, 'metals') > 0 && ringLeft(now, 'machinery') === 0)) now = ok(restBay(now, deed.site, n, !b.rest));
