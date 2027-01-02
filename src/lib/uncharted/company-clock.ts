@@ -1,11 +1,12 @@
 import { wayStations } from './anchorages';
 import { bays, baseName, dayAt, isTown, swap } from './bays';
-import { HULL_WORTH, OWN_HULL, payIn } from './company';
+import { OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
+import { draftOf, draftWorth } from './slip';
 import { DAY, type Game } from './types';
 
 // Time for the company. Bases are reckoned by whole days of the clock and
@@ -46,7 +47,9 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (deed.gallery!.short && !old.gallery.short) next = tell(next, name + ' runs short, and works at a slower pace.', t, deed.site);
     const hull = deed.gallery!.hull;
     if (hull && hull.ready <= t) {
-      const ship: OldShip = { id: OWN_HULL + Math.round(hull.ready), hull: 'ox', name: hull.name, sound: 100, cost: HULL_WORTH, works: wayStations.find((w) => w.works)!.id, due: t, use: 'freighter', ready: t, paid: t, berth: siteOf(deed.site)!.near };
+      const draft = draftOf(hull.hull);
+      // Two slips may be done in the same second, so the place is in her papers too.
+      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near };
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }

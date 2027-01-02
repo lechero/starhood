@@ -1,3 +1,4 @@
+import type { HullId } from './old-hulls';
 import type { GoodsId } from './types';
 
 // What the save keeps of the company: its account, its ships on lines, the
@@ -82,8 +83,10 @@ export interface Gallery {
   store: Stock;
   /** What was short yesterday. */
   short?: Want[];
-  /** A ship on the slip, and when she is done. */
-  hull?: { name: string; ready: number };
+  /** A ship on the slip, and when she is done. One without a class is an Ox. */
+  hull?: { name: string; ready: number; hull?: HullId };
+  /** The class the slip builds next, if it is not an Ox. */
+  keel?: HullId;
   name?: string;
 }
 

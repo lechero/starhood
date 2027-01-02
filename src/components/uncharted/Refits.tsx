@@ -17,7 +17,7 @@ const withShip = (game: Game, ship: OldShip): Game => ({ ...game, oldShips: game
 /** Four places aboard and the next step in each: what it does to her, what it brings in on her line, and the order for it. */
 export function Refits(props: { game: () => Game; ship: OldShip; stops?: Stop[]; run: (move: (game: Game) => Did) => void }) {
   const [picked, pick] = createSignal<SlotId>();
-  const [said, setSaid] = createSignal<{ key: string; now: Forecast; then: Forecast }>();
+  const [said, setSaid] = createSignal<{ key: string; now: Forecast; fitted: Forecast }>();
   const now = createMemo(() => refitOf(props.game(), props.ship));
   const offer = createMemo(() => { const slot = picked(); return slot && refitOffer(props.game(), props.ship, slot); });
   /** Her as she would be with the step that is looked at. */
@@ -34,12 +34,12 @@ export function Refits(props: { game: () => Game; ship: OldShip; stops?: Stop[];
     if (!key) return;
     const game = props.game(), stops = props.stops!, slot = picked()!, bare = { ...props.ship, refit: undefined };
     let here = true, before: Forecast | undefined, after: Forecast | undefined;
-    const done = () => { if (here && before && after) setSaid({ key, now: before, then: after }); };
+    const done = () => { if (here && before && after) setSaid({ key, now: before, fitted: after }); };
     planners[0].reckon(withShip(game, bare), bare.id, [stops], ([one]) => { before = one; done(); });
     planners[1].reckon(withShip(game, withStep(bare, slot)), bare.id, [stops], ([one]) => { after = one; done(); });
     return () => { here = false; };
   });
-  const gain = () => { const s = said(); return s && s.key === question() ? s.then.perDay - s.now.perDay : undefined; };
+  const gain = () => { const s = said(); return s && s.key === question() ? s.fitted.perDay - s.now.perDay : undefined; };
   return (
     <section class="uc-co-refits" aria-label={'Refits of ' + props.ship.name}>
       <ShipPortrait ship={shown()} />
@@ -71,7 +71,7 @@ export function Refits(props: { game: () => Game; ship: OldShip; stops?: Stop[];
               <Show when={props.stops}>
                 <p class="uc-co-gain" data-loss={gain() !== undefined && gain()! <= 0}>
                   <Show when={gain() !== undefined} fallback="Reckoning what it does on her line…">
-                    On her line {cr(said()!.now.perDay)} a day now, and <b>{cr(said()!.then.perDay)}</b> with it.
+                    On her line {cr(said()!.now.perDay)} a day now, and <b>{cr(said()!.fitted.perDay)}</b> with it.
                     <small>{gain()! > 0 ? 'Paid back in ' + daysOf(Math.ceil(offer().price / gain()!)) + '.' : offer().slot === 'guard' ? 'Raiders are not in the sum.' : 'On another line it may be worth it.'}</small>
                   </Show>
                 </p>

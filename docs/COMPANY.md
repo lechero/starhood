@@ -101,7 +101,18 @@ Plants run at the share of power, hands and ore there is. Hungry people work hal
 
 Once a line calls at a base, its ore goes up into the store, where no jumper gets at it. A tug of its own still takes it from the bunker.
 
-The **slip** builds an Ox to the old drawings, with nothing worn: 24 metals, 12 machinery and 4 electronics, in 40 days. She carries 200 pods.
+The **slip** builds ships to the old drawings, with nothing worn. You choose the class, and the store puts her parts by, so that no line sells them in the meantime. The bigger drawings wait for a rank. Where nobody has chosen, it is an Ox.
+
+| Class | Leaves the slip as | Parts | Days | From rank |
+| --- | --- | --- | --- | --- |
+| Whippet | freighter | 6 machinery, 6 metals, 3 electronics | 20 days | One rock |
+| Mule | freighter | 6 machinery, 12 metals, 2 electronics | 25 days | One rock |
+| Ox | freighter | 12 machinery, 24 metals, 4 electronics | 40 days | One rock |
+| Starling | excursion liner | 8 machinery, 12 metals, 4 electronics, 6 air filters | 35 days | A shipper |
+| Parasol | fuel tender | 14 machinery, 24 metals, 4 electronics | 40 days | A shipper |
+| Centipede | freighter | 8 machinery, 48 metals, 4 electronics | 45 days | A shipper |
+| Abacus | freighter | 20 machinery, 40 metals, 12 electronics | 65 days | A house |
+| Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.
 

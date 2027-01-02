@@ -1,10 +1,11 @@
 import { bayList, type BayKind } from './bays';
 import { ranks } from './company';
 import { goodsNames } from './goods';
-import { hullClasses, hullIds } from './old-hulls';
+import { hullClasses, hullIds, uses } from './old-hulls';
 import { slotIds, slots, STEPS, type Step } from './refits';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
+import { drafts } from './slip';
 import { cr, daysOf } from './types';
 
 // The rows of the tables in docs/COMPANY.md, from the rules themselves. A test
@@ -28,3 +29,4 @@ export const trimRows = () => hullIds.flatMap((id) => {
 const times = (n: number | undefined, word: string) => (n === undefined ? [] : [word + ' × ' + n]);
 const does = (s: Step) => [...times(s.pace, 'speed'), ...times(s.pods, 'pods'), ...times(s.turn, 'time at a stop'), ...times(s.fuel, 'fuel'), ...times(s.wage, 'wages'), ...times(s.risk, 'raiders'), ...times(s.clerk, 'the clerks’ share')].join(', ');
 export const refitRows = () => slotIds.flatMap((slot) => slots[slot].steps.map((s, i) => '| ' + [slots[slot].name + ' ' + (i + 1) + ' of ' + STEPS, s.name, does(s), cr(s.price), daysOf(s.days)].join(' | ') + ' |'));
+export const draftRows = () => drafts.map((d) => '| ' + [hullClasses[d.hull].name, uses[d.use].name.toLowerCase(), low(d.kit), daysOf(d.days), ranks[d.rank].name].join(' | ') + ' |');

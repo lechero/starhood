@@ -5,7 +5,7 @@ import { freePods, goodsNames, listPrice, ownPods, stow, unstow } from './goods'
 import { digTo, isDeep, paceOf } from './outposts';
 import { shareOf } from './rocks';
 import { goodsIn, hasRoom, kitPods, type Kit } from './rooms';
-import { HULL_KIT } from './slip';
+import { keelKit } from './slip';
 import { cr, daysOf, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 
 // A gallery off the shaft of a base, and the bays along it: light, air and
@@ -264,7 +264,10 @@ export function keeps(game: Game, deed: Deed, stores = STORES): Stock {
   for (const { goods, in: comes, out } of flows(game, deed)) if (out > 0) keep[goods] = out * (goods === 'food' || goods === 'filters' || goods === 'cells' ? stores : comes > 0 ? OWN_STOCK : STOCK);
   for (const bay of deed.gallery?.bays ?? []) if (bay.ready === undefined) for (const goods of goodsIn(bays[bay.id].kit)) keep[goods] = (keep[goods] ?? 0) + bays[bay.id].kit[goods]!;
   // Parts for the next hull are put by, once there is a slip.
-  if (hasBay(deed, 'slip', game.at) && !deed.gallery!.hull) for (const goods of goodsIn(HULL_KIT)) keep[goods] = (keep[goods] ?? 0) + HULL_KIT[goods]!;
+  if (hasBay(deed, 'slip', game.at)) {
+    const kit = keelKit(deed.gallery!);
+    for (const goods of goodsIn(kit)) keep[goods] = (keep[goods] ?? 0) + kit[goods]!;
+  }
   return keep;
 }
 /** What a base wants brought, in whole pods: parts first, then what people eat, then what the plants use and the rock has not. */

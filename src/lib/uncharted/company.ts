@@ -28,7 +28,6 @@ const FLOAT = 200;
 export const VI = { id: 'ship/auntie-vi', name: 'Auntie Vi', price: 3_600, sound: 71 } as const;
 /** What a hull off our own slip counts for, and how its papers begin. */
 export const OWN_HULL = 'ship/own/';
-export const HULL_WORTH = 16_000;
 
 export const ranks = [
   { name: 'One rock', worth: 0, lines: 2, papers: 6 },

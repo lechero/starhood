@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { bays, balance, deedAt, galleryFor, lacking, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, takeAt, TOWN } from './bays';
+import { bays, balance, deedAt, galleryFor, lacking, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, SHELF, takeAt, TOWN } from './bays';
 import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lineHold, papersFor, register, startLine, stopsHold, transfer, VI, worth } from './company';
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
 import { bySoon, forecast, suggestLines } from './company-plans';
-import { bayRows, payRow, rankRows, refitRows, stageRows, trimRows } from './company-tables';
-import { BEST, bayIds, type Stop } from './company-types';
+import { bayRows, payRow, rankRows, draftRows, refitRows, stageRows, trimRows } from './company-tables';
+import { BEST, bayIds, type Gallery, type Stock, type Stop } from './company-types';
 import { newGame } from './game';
 import { aboard, carries, daysBetween, legCost } from './lines';
 import { trimOf } from './refits';
@@ -14,9 +14,9 @@ import { hullClasses, hullIds } from './old-hulls';
 import { fleetPay } from './old-ships';
 import { giveRing, ringClosed, ringLeft, ringRows, stages } from './ring-orders';
 import { regionIds, rockOf, rocksIn } from './rocks';
-import { kitPods } from './rooms';
+import { goodsIn, kitPods } from './rooms';
 import { readGame } from './save';
-import { HULL_DAYS, HULL_KIT, layHull } from './slip';
+import { draftOf, drafts, draftWorth, layHull, planHull } from './slip';
 import { DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 
 const START = 200 * DAY;
@@ -165,16 +165,34 @@ describe('a line', () => {
   });
   test('a hull is built on a slip, for as many ships as there are papers', () => {
     const { game, site } = company();
-    const deed = deedAt(game, site)!, ready: Game = { ...game, deeds: [{ ...deed, gallery: { bays: [{ id: 'slip', since: START, ready: START }], store: { ...HULL_KIT } } }] };
+    const deed = deedAt(game, site)!, ready: Game = { ...game, deeds: [{ ...deed, gallery: { bays: [{ id: 'slip', since: START, ready: START }], store: { ...draftOf().kit } } }] };
     expect(layHull(game, site, 'First')).toHaveProperty('no');
     const laid = ok(layHull(ready, site, 'First'));
     expect(deedAt(laid, site)!.gallery!.store).toEqual({});
     expect(again(laid)).toEqual(laid);
-    const built = run(laid, HULL_DAYS + 1);
+    const built = run(laid, draftOf().days + 1);
     expect(built.oldShips!.map((s) => s.name)).toContain('First');
     expect(ok(startLine(built, built.oldShips!.at(-1)!.id, needsThenHome(site))).company!.lines).toHaveLength(1);
     const many: Game = { ...ready, oldShips: Array.from({ length: papersFor(ready) }, (_, i) => ({ ...ready.oldShips![0], id: 'ship/' + i })) };
     expect(layHull(many, site, 'One too many')).toEqual({ no: expect.stringContaining('papers') });
+  });
+  test('a slip builds what it is told to, and an Ox where nobody said anything', () => {
+    const { game, site } = company(), deed = deedAt(game, site)!;
+    const slip = (store: Stock, more: Partial<Gallery> = {}): Game => ({ ...game, purse: 300_000, deeds: [{ ...deed, gallery: { bays: [{ id: 'slip', since: START, ready: START }], store, ...more } }] });
+    for (const draft of drafts) {
+      const planned = ok(planHull(slip({ ...draft.kit }), site, draft.hull)), built = run(ok(layHull(planned, site, 'First')), draft.days + 1), ship = built.oldShips!.at(-1)!;
+      expect(ship).toMatchObject({ hull: draft.hull, use: draft.use, sound: 100, cost: draftWorth(draft) });
+      expect(hullClasses[draft.hull].uses).toContain(draft.use);
+      expect(again(built)).toEqual(built);
+      // The store has room for all of it, and the parts are not sold in the meantime.
+      for (const goods of goodsIn(draft.kit)) expect(draft.kit[goods]!).toBeLessThanOrEqual(SHELF);
+      expect(makes(planned, deedAt(planned, site)!)).toEqual([]);
+    }
+    expect(planHull({ ...slip({}), purse: 0 }, site, 'windjammer')).toEqual({ no: expect.stringMatching(/a concern/) });
+    // A keel from before there was a choice.
+    const old = run(slip({}, { hull: { name: 'Old', ready: START + 5 * DAY } }), 6);
+    expect(old.oldShips!.at(-1)).toMatchObject({ name: 'Old', hull: 'ox', use: 'freighter', cost: 16_000 });
+    expect(needs(slip({}), deedAt(slip({}), site)!).map((n) => [n.goods, n.pods])).toEqual(expect.arrayContaining([['metals', 24], ['machinery', 12], ['electronics', 4]]));
   });
   test('refuses what cannot be flown', () => {
     const { game, site } = company();
@@ -344,5 +362,5 @@ test('worth counts what is owned, and a charter does not change it by much', () 
 });
 test('the document says what the rules say', () => {
   const doc = readFileSync('docs/COMPANY.md', 'utf8');
-  for (const row of [...bayRows(), ...stageRows(), ...rankRows(), ...trimRows(), ...refitRows(), payRow()]) expect(doc, row).toContain(row);
+  for (const row of [...bayRows(), ...stageRows(), ...rankRows(), ...trimRows(), ...refitRows(), ...draftRows(), payRow()]) expect(doc, row).toContain(row);
 });
