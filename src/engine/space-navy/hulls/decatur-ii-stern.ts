@@ -22,7 +22,7 @@ import {
   type Ctx,
   type Place,
 } from '../kit';
-import { block, bulb, director, door, keep, louvers, type Wall } from './decatur-ii-parts';
+import { away, block, bulb, director, facing, door, keep, louvers, type Wall } from './decatur-ii-parts';
 
 // Her stern: the drives in their armor, the landing deck over them, the bay of the
 // drones, and the radiators that lie folded along her flanks.
@@ -49,28 +49,32 @@ const section = (s: number, w: number, h: number, cut: number): Vec3[] =>
   ).map(([y, z]): Vec3 => [at(s), y, axis + z]);
 
 export function drives(c: Ctx) {
-  const faces = (rings: Vec3[][], tone: number | ((j: number, i: number) => number)) => {
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j + 1 < rings.length; j++)
-        c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], typeof tone === 'number' ? tone : tone(j, i));
-  };
+  const faces = (rings: Vec3[][], tone: number | ((j: number) => number), out: (p: Vec3) => Vec3) =>
+    facing(c, out, ({ b }) => {
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j + 1 < rings.length; j++)
+          b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], typeof tone === 'number' ? tone : tone(j));
+    });
+  const aft = (): Vec3 => [-1, 0, 0],
+    fore = (): Vec3 => [1, 0, 0],
+    inward = (p: Vec3): Vec3 => [0, -p[1], axis - p[2]];
   const [w, h, cut] = [38, 24.4, 6.8];
   // Her hull swells into a collar of armor, and behind that her machinery lies open.
   const collar = [section(52, 27, 21, 6), section(43, 34.6, 23.4, 6.6), section(38.6, 34.6, 23.4, 6.6), section(37.8, 33, 21.8, 6.2)];
-  faces(collar, (j) => (j === 1 ? paint.haze : j ? paint.shaded : paint.haze));
-  kit.cap(c, collar[3], paint.gap);
-  faces([section(38, 26, 17.6, 5), section(29, 26, 17.6, 5)], paint.gap);
+  faces(collar, (j) => (j < 2 ? paint.haze : paint.shaded), away(axis, 45));
+  facing(c, aft, (b) => kit.cap(b, collar[3], paint.gap));
+  faces([section(38, 26, 17.6, 5), section(29, 26, 17.6, 5)], paint.gap, away(axis));
   if (c.fine) machinery(c);
   // The block itself, open at the back, with the bells standing back in it.
   const mouth = section(3.2, w - 2.4, h - 2.4, cut - 0.8),
     lip = section(3.5, w - 4, h - 4, cut - 1.3),
     back = section(15, w - 5.4, h - 5.4, cut - 1.7);
   const front = section(30.2, w - 2.6, h - 2.6, cut - 0.8);
-  faces([front, section(29, w, h, cut), section(5.2, w, h, cut), mouth], (j) => (j === 1 ? paint.haze : paint.shaded));
-  kit.cap(c, front, paint.shaded);
-  faces([mouth, lip], paint.pale);
-  faces([lip, back], paint.gap);
-  kit.cap(c, back, paint.tar);
+  faces([front, section(29, w, h, cut), section(5.2, w, h, cut), mouth], (j) => (j === 1 ? paint.haze : paint.shaded), away(axis, 17));
+  facing(c, fore, (b) => kit.cap(b, front, paint.shaded));
+  faces([mouth, lip], paint.pale, aft);
+  faces([lip, back], paint.gap, inward);
+  facing(c, aft, (b) => kit.cap(b, back, paint.tar));
   if (c.fine)
     for (let i = 0; i < 8; i++) {
       // Ribs along the inside of the mouth.
@@ -83,7 +87,7 @@ export function drives(c: Ctx) {
           return [q[0], q[1] * (1 - lift / d), axis + (q[2] - axis) * (1 - lift / d)];
         };
         const k = 0.35 / Math.hypot(lip[i][1] - lip[(i + 1) % 8][1], lip[i][2] - lip[(i + 1) % 8][2]);
-        c.b.quad(p(lip, t - k, 0.5), p(lip, t + k, 0.5), p(back, t + k, 0.5), p(back, t - k, 0.5), paint.belt);
+        facing(c, inward, ({ b }) => b.quad(p(lip, t - k, 0.5), p(lip, t + k, 0.5), p(back, t + k, 0.5), p(back, t - k, 0.5), paint.belt));
         for (const e of [-k, k]) c.b.quad(p(lip, t + e, 0), p(lip, t + e, 0.5), p(back, t + e, 0.5), p(back, t + e, 0), paint.tar);
       }
     }
@@ -123,13 +127,18 @@ function beams(c: Ctx, w: number, h: number, cut: number) {
         return [p(-half, foot), p(-half + 0.5, top), p(half - 0.5, top), p(half, foot)];
       };
       const rings = [ring(51.4, -4.6, -2.6, 0.62), ring(46.5, -3.4, 0.5, 0.94), ring(43, -2, 1.5, 1), ring(5, -2, 1.5, 1), ring(3.6, -2, 0.6, 0.86)];
-      for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < 3; i++) c.b.quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], i === 1 ? paint.pale : paint.haze);
-      c.b.quad(...(rings[0] as [Vec3, Vec3, Vec3, Vec3]), paint.haze);
-      c.b.quad(...(rings[4] as [Vec3, Vec3, Vec3, Vec3]), paint.shaded);
+      // Away from the middle of the beam, so that its sides look sideways.
+      const from = (p: Vec3): Vec3 => [(p[0] - at(28)) * 0.01, p[1] - mid[0] + out[0] * 3, p[2] - mid[1] + out[1] * 3];
+      facing(c, from, ({ b }) => {
+        for (let j = 0; j + 1 < rings.length; j++)
+          for (let i = 0; i < 3; i++) b.quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], i === 1 ? paint.pale : paint.haze);
+        b.quad(...(rings[0] as [Vec3, Vec3, Vec3, Vec3]), paint.haze);
+        b.quad(...(rings[4] as [Vec3, Vec3, Vec3, Vec3]), paint.shaded);
+      });
       const top = (s: number): Place => (a, u, l) => [
         at(s + u),
-        mid[0] + over[0] * a * -side * up + out[0] * (1.5 + l),
-        mid[1] + over[1] * a * -side * up + out[1] * (1.5 + l),
+        mid[0] + over[0] * a * side * up + out[0] * (1.5 + l),
+        mid[1] + over[1] * a * side * up + out[1] * (1.5 + l),
       ];
       thrusters(c, top(11), 2.9);
       if (!c.fine) continue;
@@ -231,7 +240,9 @@ export function radiators(c: Ctx) {
         s0 = s1 - 13.6;
       const leaf = (root: [number, number], tip: [number, number]) => {
         const p = (s: number, [y, z]: [number, number]): Vec3 => [at(s), side * y, z];
-        radiator(c, [p(s1, root), p(s1, tip), p(s0, tip), p(s0, root)], 0.5, 9);
+        // Away from a point just behind the middle of the leaf.
+        const from = ([x, y, z]: Vec3): Vec3 => [x - at((s0 + s1) / 2), y - side * ((root[0] + tip[0]) / 2 - 0.2), z - (root[1] + tip[1]) / 2];
+        facing(c, from, (b) => radiator(b, [p(s1, root), p(s1, tip), p(s0, tip), p(s0, root)], 0.5, 9));
       };
       leaf([17.2, 2.4], [16.2, 9.1]);
       leaf([16.4, -4.6], [14.5, -11]);

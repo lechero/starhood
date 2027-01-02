@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { AFT, AFT_PORT, AFT_STARBOARD, FORE_PORT, FORE_STARBOARD, FRONT, PORT, STARBOARD, at, blink, coat, flat, moved, paint, patch, sides, star, type Ctx, type Place } from '../kit';
-import { array, arrayFace, block, bulb, director, dome, door, hatch, keep, louvers, panes, rail, whip, type Wall } from './decatur-ii-parts';
+import { array, arrayFace, block, bulb, director, dome, door, facing, hatch, keep, louvers, panes, rail, whip, type Wall } from './decatur-ii-parts';
 
 // Her two towers. Each is built standing on station 120 with its foot at 0, and set
 // down on the back of her or under her keel. Four radars look out of each, a
@@ -103,8 +103,11 @@ function wings(c: Ctx) {
       [at(s), side * 7.4, 20.6],
     ];
     const rings = [section(S - 1.4, 0.8), section(S - 0.4, 0), section(S + 5.6, 0), section(S + 6.6, 0.8)];
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) c.b.quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], i === 2 ? paint.deck : paint.haze);
-    for (const r of [rings[0], rings[3]]) c.b.quad(r[0], r[1], r[2], r[3], paint.haze);
+    const from = ([x, y, z]: Vec3): Vec3 => [x - at(S + 2.6), y - side * 8.6, z - 19.4];
+    facing(c, from, ({ b }) => {
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) b.quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], i === 2 ? paint.deck : paint.haze);
+      for (const r of [rings[0], rings[3]]) b.quad(r[0], r[1], r[2], r[3], paint.haze);
+    });
     rail(c, [[at(S - 1.2), side * 8, 20.6], [at(S - 1.2), side * 10.3, 20.6], [at(S + 6.4), side * 10.3, 20.6], [at(S + 6.4), side * 8, 20.6]]);
     bulb(c, [at(S + 5), side * 11.1, 19.8], 0.5, side > 0 ? paint.port : paint.starboard);
   }

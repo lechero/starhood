@@ -161,12 +161,59 @@ export function bulb(c: Ctx, [x, y, z]: Vec3, r: number, hex: number, glow = ste
   c.b.patch(lamp(x, y, z, r), hex, c.fine ? Math.min(glow, hex === paint.white ? 1.6 : 0.9) : glow);
 }
 
+type Shell = Parameters<HullBuilder['shell']>;
+/** A builder that turns every sheet of points so that it looks the way `out` says. */
+class Facing extends HullBuilder {
+  private out: (p: Vec3) => Vec3;
+  constructor(out: (p: Vec3) => Vec3) {
+    super();
+    this.out = out;
+  }
+  /** Whether most of a sheet looks the other way. */
+  private wrong(rows: Vec3[][], cells: number) {
+    let sum = 0;
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i < cells; i++) {
+        const k = (i + 1) % rows[j].length,
+          [p, q, r, s] = [rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]].map(v);
+        const middle = p.clone().add(q).add(r).add(s).divideScalar(4);
+        sum += r.sub(p).cross(s.sub(q)).dot(v(this.out(middle.toArray() as Vec3)));
+      }
+    return sum < 0;
+  }
+  override patch(rows: Vec3[][], hex: number, glow = 0) {
+    super.patch(this.wrong(rows, rows[0].length - 1) ? rows.map((row) => [...row].reverse()) : rows, hex, glow);
+  }
+  override shell(rings: Vec3[][], hex: Shell[1], o: Shell[2] = {}) {
+    const n = rings[0].length;
+    if (!this.wrong(rings, o.open ? n - 1 : n)) return super.shell(rings, hex, o);
+    // Turned round, its cells count from the other end.
+    const back = <T,>(tone: T | ((j: number, i: number) => number)) =>
+      typeof tone === 'function' ? (j: number, i: number) => (tone as (j: number, i: number) => number)(j, (2 * n - 2 - i) % n) : tone;
+    super.shell(rings.map((ring) => [...ring].reverse()), back(hex) as Shell[1], { ...o, glow: back(o.glow) as number | undefined });
+  }
+}
+/**
+ * What `build` makes, with the front of every face to where `out` points. A face that is
+ * wound inside out is drawn all the same, but the finish gives it the wrong shadow.
+ */
+export function facing<T>(c: Ctx, out: (p: Vec3) => Vec3, build: (c: Ctx) => T): T {
+  const b = new Facing(out),
+    made = build({ ...c, b });
+  c.b.graft(b, new Matrix4());
+  return made;
+}
+/** Away from a line that runs from her stern to her bow at this height, and at its ends away from this station. */
+export const away =
+  (z: number, s = 120) =>
+  (p: Vec3): Vec3 => [(p[0] - at(s)) * 0.01, p[1], p[2] - z];
+
 /** A builder whose parts stand in the light of a room, where the sun does not come. */
 class Indoors extends HullBuilder {
   override patch(rows: Vec3[][], hex: number, glow = 0) {
     super.patch(rows, hex, Math.max(glow, 0.24));
   }
-  override shell(rings: Vec3[][], hex: Parameters<HullBuilder['shell']>[1], o: Parameters<HullBuilder['shell']>[2] = {}) {
+  override shell(rings: Vec3[][], hex: Shell[1], o: Shell[2] = {}) {
     super.shell(rings, hex, { ...o, glow: o.glow ?? 0.24 });
   }
 }

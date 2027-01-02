@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { at, coat, flat, moved, paint, patch, sides, slabHull, type Ctx, type Frame, type Hull } from '../kit';
-import { block } from './decatur-ii-parts';
+import { away, block, facing } from './decatur-ii-parts';
 
 // Her hull: a ship above and a smaller one below it, upside down, with a dark waist
 // between them where the water would be. One straight stem cuts through both, and every
@@ -51,13 +51,23 @@ const frames = (c: Ctx, lines: Line[], last: number): Frame[] => {
 export const alcove = [110, 124] as const;
 
 export function hulls(c: Ctx): { above: Hull; below: Hull } {
-  const above = slabHull(
-    c,
-    frames(c, upper, tip.s),
-    (face, s) => (face === 'keel' || (face === 2 && s > alcove[0] && s < alcove[1]) ? -1 : face === 'deck' ? paint.deck : paint.haze),
-    { marks: [...alcove], step: c.fine ? 5 : 20 },
+  // `slabHull` winds her starboard side inside out, so both are turned here.
+  const above = facing(c, away(5), (b) =>
+    slabHull(
+      b,
+      frames(c, upper, tip.s),
+      (face, s) => (face === 'keel' || (face === 2 && s > alcove[0] && s < alcove[1]) ? -1 : face === 'deck' ? paint.deck : paint.haze),
+      { marks: [...alcove], step: c.fine ? 5 : 20 },
+    ),
   );
-  const below = slabHull(c, frames(c, lower, lower[3].end), (face) => (face === 'deck' ? -1 : face === 0 || face === 'keel' ? paint.belt : paint.haze), { step: c.fine ? 5 : 20 });
+  const below = facing(c, away(-9), (b) =>
+    slabHull(
+      b,
+      frames(c, lower, lower[3].end),
+      (face) => (face === 'deck' ? -1 : face === 0 || face === 'keel' ? paint.belt : paint.haze),
+      { step: c.fine ? 5 : 20 },
+    ),
+  );
   waist(c);
   return { above, below };
 }
@@ -70,13 +80,16 @@ function waist(c: Ctx) {
     roof = (s: number) => along(upper[0], s)[1] + 0.3;
   const stations = c.fine ? [40, 75, 97, 110, 125, 140, 155, 170, 180, 190, 200, 208] : [40, 110, 140, 170, 190, 208];
   for (const side of sides) {
-    c.b.shell(
-      stations.map((s): Vec3[] => [
-        [at(s), side * inner(s), floor(s)],
-        [at(s), side * inner(s), roof(s)],
-      ]),
-      paint.gap,
-      { open: true },
+    const outboard = (): Vec3 => [0, side, 0];
+    facing(c, outboard, ({ b }) =>
+      b.shell(
+        stations.map((s): Vec3[] => [
+          [at(s), side * inner(s), floor(s)],
+          [at(s), side * inner(s), roof(s)],
+        ]),
+        paint.gap,
+        { open: true },
+      ),
     );
     if (!c.fine) {
       // From afar only the light in it.
@@ -110,12 +123,18 @@ function waist(c: Ctx) {
         [at(s + ds), y(0), roof(s)],
       ];
       const [fore, aft] = [at2(0.45), at2(-0.45)];
-      for (const r of [fore, aft]) {
-        c.b.quad(r[0], r[1], r[2], r[2], paint.belt);
-        c.b.quad(r[0], r[2], r[3], r[5], paint.belt);
-        c.b.quad(r[3], r[4], r[5], r[5], paint.belt);
-      }
-      for (let i = 1; i < 4; i++) c.b.quad(fore[i], fore[i + 1], aft[i + 1], aft[i], paint.shaded);
+      for (const [r, x] of [
+        [fore, 1],
+        [aft, -1],
+      ] as const)
+        facing(c, () => [x, 0, 0], ({ b }) => {
+          b.quad(r[0], r[1], r[2], r[2], paint.belt);
+          b.quad(r[0], r[2], r[3], r[5], paint.belt);
+          b.quad(r[3], r[4], r[5], r[5], paint.belt);
+        });
+      facing(c, outboard, ({ b }) => {
+        for (let i = 1; i < 4; i++) b.quad(fore[i], fore[i + 1], aft[i + 1], aft[i], paint.shaded);
+      });
       // A lit port in every other room, and none where the heat runs.
       if (s < 96 || Math.round(s / 5.4) % 3 === 0) continue;
       const m = s + 2.7,
@@ -179,8 +198,11 @@ export function shoulder(c: Ctx, side: number, { s, y, z, w, h }: { s: number; y
       ] as const
     ).map(([x, u]): Vec3 => [at(s + x), side * out, z + u]);
   const rings = [ring(0, y - 7), ring(0, y - 0.9), ring(0.8, y)];
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 8; i++) c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j ? paint.pale : paint.haze);
-  kit.cap(c, rings[2], paint.pale);
+  const from = (p: Vec3): Vec3 => [p[0] - at(s), p[1] - side * (y - 3), p[2] - z];
+  facing(c, from, (b) => {
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 8; i++) b.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j ? paint.pale : paint.haze);
+    kit.cap(b, rings[2], paint.pale);
+  });
   if (!c.fine) return;
   const face = flat(s, side * y, z, side > 0 ? 'port' : 'starboard');
   for (const [dx, dz] of [
