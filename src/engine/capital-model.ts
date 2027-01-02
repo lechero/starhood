@@ -63,7 +63,8 @@ import { seiikiGeometry } from './seiiki';
 import { merchantPlans } from './uncharted/merchant-plans';
 import { merchantGeometry } from './uncharted/merchant-ships';
 
-export const lineupMetresPerUnit = modelMetres.falcon / 400;
+// The row and its camera were laid out for 39 m to 400 units.
+export const lineupMetresPerUnit = 39 / 400;
 
 export function aircraft(hull: Craft) {
   const geometry =
@@ -298,7 +299,7 @@ export function makeCapital(
           for (const c of craft) {
             if (!isCraft(c.hull)) continue;
             const m = new Mesh(aircraft(c.hull), skin);
-            m.scale.setScalar(c.span / modelMetres.falcon);
+            m.scale.setScalar(c.span / (400 * lineupMetresPerUnit));
             m.rotation.z = Math.PI / 2;
             m.name = c.name;
             lineup.add(m);

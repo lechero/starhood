@@ -31,8 +31,7 @@ import { finishMaterial } from './finish/finish';
 import { mountParts } from './fitting/mount';
 import { hullGeometry } from './hull-material';
 import { libraryHull } from './library-hulls';
-import { isJungShip } from './jung-fleet';
-import { jungCoat } from './station-view';
+import { coatOf } from './station-view';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
 import { navyGeometry } from './uncharted/navy-ships';
 
@@ -176,7 +175,7 @@ export async function anyShip(source: ShipSource, dot: Texture, grain?: number):
   }
   if ('capital' in source) {
     let skin: Material | undefined;
-    const coat = isJungShip(source.capital.hull) ? jungCoat : {},
+    const coat = coatOf(source.capital.hull),
       model = makeCapital(
         source.capital,
         dot,
