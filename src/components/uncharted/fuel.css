@@ -41,6 +41,7 @@
   li img {flex:none;width:54px;height:40px;object-fit:contain}
   li > span {flex:1 1 110px;min-width:0;color:#fff;font:620 13.5px/1.25 var(--font-sans)}
   li small {display:block;margin-top:2px;color:var(--ink-2);font:500 12px/1.3 var(--font-sans)}
+  li > div {display:flex;gap:6px;margin-left:auto}
   li .uc-counter-action {flex:none;font-size:13px;padding-inline:11px}
   &[data-alarm=true] {background:#2b1b1a;box-shadow:inset 0 0 0 1px #ff8a7280}
 }

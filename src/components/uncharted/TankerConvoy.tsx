@@ -134,8 +134,10 @@ function Flock(props: { game: Game; convoy: Convoy; run: Run }) {
           <li>
             <img src={hullPicture(ship().hull, ship().use)} alt="" />
             <span>{ship().name}<small>{i() ? '' : 'In front · '}{holds(lineOf(props.game, ship().id)!)}</small></span>
-            <Show when={i()}><button class="uc-counter-action" data-quiet onClick={() => { const { id } = ship(); order((game, convoy) => leadConvoy(game, convoy, id)); }}>To the front</button></Show>
-            <button class="uc-counter-action" data-quiet onClick={() => { const { id } = ship(); props.run((game) => leaveTheConvoy(game, id)); }} aria-label={ship().name + ' leaves the convoy'}>Leave</button>
+            <div>
+              <Show when={i()}><button class="uc-counter-action" data-quiet onClick={() => { const { id } = ship(); order((game, convoy) => leadConvoy(game, convoy, id)); }}>To the front</button></Show>
+              <button class="uc-counter-action" data-quiet onClick={() => { const { id } = ship(); props.run((game) => leaveTheConvoy(game, id)); }} aria-label={ship().name + ' leaves the convoy'}>Leave</button>
+            </div>
           </li>
         }</For>
       </ul>
