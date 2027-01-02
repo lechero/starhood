@@ -12,5 +12,5 @@ export const tarawaII: SpaceNavySheet = {
   armament: 'Two missile boxes and six close-in guns',
   before: 'tarawa',
   room: { beam: 220, up: 150, down: 120 },
-  ready: false,
+  ready: true,
 };

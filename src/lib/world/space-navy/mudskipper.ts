@@ -8,8 +8,8 @@ export const mudskipper: SpaceNavySheet = {
   role: 'Lander',
   metres: 46,
   crew: 4,
-  carries: '60 marines, or two vehicles',
+  carries: '34 marines and a truck',
   armament: 'Two door guns',
   room: { beam: 48, up: 20, down: 14 },
-  ready: false,
+  ready: true,
 };
