@@ -47,8 +47,8 @@ describe('what a refit means for the next trip', () => {
   it('puts the trade of an engine in one sentence, good or bad', () => {
     const g = game();
     expect(engineOutlook(g, 'highport', 'twins')).toMatchObject({ way: 'Ceres', line: undefined, changes: [] });
-    expect(engineOutlook(g, 'highport', 'hotfoot').line).toMatch(/^Ceres in \d+ days in place of \d+, for \d\.\d t more\.$/);
-    expect(engineOutlook(g, 'highport', 'lantern').line).toMatch(/^Ceres in \d+ days in place of \d+, with \d\.\d t less\.$/);
+    expect(engineOutlook(g, 'highport', 'hotfoot').line).toMatch(/^Ceres in \d+ days in place of \d+, for \d\.\d\u00a0t more\.$/);
+    expect(engineOutlook(g, 'highport', 'lantern').line).toMatch(/^Ceres in \d+ days in place of \d+, with \d\.\d\u00a0t less\.$/);
     expect(engineOutlook(g, 'highport', 'hush').line).toMatch(/^Ceres in the same \d+ days, for/);
     expect(row(engineOutlook(g, 'highport', 'hush'), 'Engines in sight')).toMatchObject({ to: 'not seen', good: true });
     expect(row(engineOutlook(g, 'highport', 'torch'), 'Engines in sight')!.good).toBe(false);

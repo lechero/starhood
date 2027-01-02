@@ -8,6 +8,7 @@ import { expensesAt, headRate, loadHours, podRate } from './jobs';
 import { burnOf, leg } from './legs';
 import { answers } from './raiders';
 import { abroad, raiders } from './raider-crews';
+import { tonnes } from './readings';
 import { glowOf } from './thermal';
 import { classLoad, dateOf, towns, USUAL_JD } from './towns';
 import { cr, type EngineId, type Game, type LineId, type Meeting, type Tier, type TownId } from './types';
@@ -68,7 +69,6 @@ export function tripOf(game: Game, from: TownId, to: TownId) {
 /** A port is where its world is: the days are to Ceres, whoever keeps the dock there. */
 const worldOf = (town: TownId) => towns[town].world[0].toUpperCase() + towns[town].world.slice(1);
 const days = (d: number) => (d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) + (Math.round(d * 10) === 10 ? ' day' : ' days');
-const tonnes = (kg: number) => (Math.round(kg / 100) / 10).toFixed(1) + ' t';
 const hours = (seconds: number) => (seconds < 180 ? 'not seen' : (Math.round(seconds / 360) / 10).toFixed(1) + ' h');
 const percent = (p: number) => Math.round(p * 100) + '%';
 
