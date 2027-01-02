@@ -3,11 +3,10 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { shutDoors } from '../craft/bay-kit';
 import {
+  bendsOf,
   between,
   circle,
   close,
-  cross,
-  facing,
   flowing,
   intake,
   leading,
@@ -24,19 +23,25 @@ import {
   plug,
   roundNozzle,
   section,
+  recesses,
   stationsOf,
+  swing,
   trace,
   trailing,
   vent,
+  wingSkin,
   type Flat,
+  type Hinge,
+  type Recess,
   type Sheet,
   type Spar,
 } from '../craft/hulls/eagle-kit';
+import { cockpit, rimOf, type Cockpit } from '../craft/hulls/eagle-cockpit';
 import { eagle as plan } from '../craft/plans/eagle';
 import { interceptorGeometry } from './interceptors';
-import { black, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel, white } from './mesh';
+import { black, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel } from './mesh';
 import { sides } from './shell';
-import { block, coarse, level, spin } from './surfaces';
+import { block, coarse, spin } from './surfaces';
 
 // The Eagle, after the author's drawing of the EDF fighter. Her figures are
 // read off that sheet: see docs/craft/eagle.md, and eagle-sheet.test.ts, which
@@ -47,10 +52,6 @@ import { block, coarse, level, spin } from './surfaces';
 // panels lie inside that wing in space and swing out for an atmosphere.
 export const sheet: Sheet = { unit: 14.4 / 1064, nose: 7.9, rise: 41 };
 const at = onSheet(sheet);
-const smoke = 0x23415c,
-  sky = 0x53cafa,
-  suit = 0xb9c4cf;
-
 // Forward fuselage and belly: the keel corner, the chine, the shoulder and
 // the crown, as y and z. The belly is flat where the weapons bay is.
 const hull = [
@@ -94,15 +95,13 @@ const crown = (s: number, y: number) => {
 // The outer edge of that one thin skin: the chine of the cheek, the lip of the
 // slot and the hinge line of the flap.
 const slot = { fore: [411, 146] as Flat, aft: [832, 260] as Flat, hinge: 767 };
-const lipAt = (s: number) =>
-  slot.fore[1] + ((slot.aft[1] - slot.fore[1]) * (s - slot.fore[0])) / (slot.aft[0] - slot.fore[0]);
 /** The level of the middle of the slot, which is the plane the panel turns in. */
 const slotLevel = (s: number) => -20 - (s - slot.fore[0]) * 0.064;
-const edge = [
+const edge: Flat[] = [
   [174, 84],
   [270, 108],
   [411, 146],
-  [767, lipAt(767)],
+  [767, 242.4],
   [871, 90],
   [906, 63],
 ];
@@ -122,7 +121,7 @@ const cheek = [
   [906, 45, -27, 54, -25, 58, -22, 60, -20, 56, -8],
 ];
 // How thick the edge is, and how high its upper lip stands above the middle.
-const thick = [
+const thick: Flat[] = [
   [174, 0],
   [411, 0],
   [440, 7],
@@ -134,50 +133,22 @@ const thick = [
 ];
 // The mouth of each intake is raked: its lower lip stands further aft.
 const rake = (s: number, z: number) => Math.max(0, 1 - (s - 174) / 150) * Math.max(0, -18 - z) * 1.5;
-const skinBends = [-1, 0.42, 0.42, 0.3, 0, -1, -1, 0, 0.42, -1];
-function skinAt(s: number): Flat[] {
-  const [, jy, jz, by, bz, wy, wz, ly, lz, iy, iz] = flowing(cheek, s),
-    [, ey] = between(edge, s),
-    [, t] = between(thick, s);
-  // Past the hinge line the lip climbs along the flap back to the spine.
-  const aft = (s - slot.hinge) / (906 - slot.hinge);
-  const level = s < 411 ? cheekLevel(s) : aft > 0 ? slotLevel(767) + aft * 26 : slotLevel(s);
-  const top = level + t / 2,
-    low = level - t / 2;
-  // The slot opens behind its front end and shuts at the hinge line.
-  const open = aft > 0 ? 0 : Math.max(0, Math.min(6.2, t / 2 - 2.2)),
-    deep = open > 0 ? 18 : 0;
-  const before = s < 411;
-  const l: Flat = before
-    ? [ey, top]
-    : [ly + (ey - ly) * Math.max(0, 1 - (s - 411) / 40), lz + (low - lz) * Math.max(0, 1 - (s - 411) / 40)];
-  return trace(
-    [
-      [jy, jz],
-      [by, bz],
-      [wy, wz],
-      l,
-      [ey, low],
-      [ey - deep, level - open],
-      [ey - deep, level + open],
-      [ey, top],
-      [iy + (ey - iy) * 0.45, iz + (top - iz) * 0.45 + 3.2],
-      [iy, iz],
-    ],
-    skinBends,
-    5,
-  );
-}
-const cheekLevel = (s: number) =>
-  between(
-    [
-      [174, -17.5],
-      [270, -16],
-      [340, -17],
-      [411, -20],
-    ],
-    s,
-  )[1];
+const skin = wingSkin({
+  sheet,
+  edge,
+  cheek,
+  thick,
+  rake,
+  slot: { ...slot, level: slotLevel, climb: 26 },
+  chine: [
+    [174, -17.5],
+    [270, -16],
+    [340, -17],
+    [411, -20],
+  ],
+  step: 34,
+});
+const { lipAt } = skin;
 
 // The outer wing: from the front end of the slot out to the tip, and back.
 const panelTip: Vec3 = [668, 402, -43];
@@ -189,19 +160,6 @@ const tailFront: Vec3 = [895, 98.5, -8],
   tailRoot: Vec3 = [1006, 143.5, -8];
 
 const mirrorY = ([x, y, z]: Vec3, s: number): Vec3 => [x, s * y, z];
-type Hinge = { pivot: Vec3; stowed: Quaternion };
-/** The turn that lays one triangle's leading edge and face on another's. */
-function swing(pivot: Vec3, edgeTo: Vec3, faceTo: Vec3, ontoEdge: Vec3, ontoFace: Vec3): Hinge {
-  const frameOf = (a: Vec3, c: Vec3) => {
-    const o = new Vector3(...pivot),
-      x = new Vector3(...a).sub(o).normalize(),
-      z = new Vector3(...cross(x.toArray(), new Vector3(...c).sub(o).toArray())).normalize(),
-      y = new Vector3().crossVectors(z, x);
-    return new Matrix4().makeBasis(x, y, z);
-  };
-  const turn = frameOf(ontoEdge, ontoFace).multiply(frameOf(edgeTo, faceTo).invert());
-  return { pivot, stowed: new Quaternion().setFromRotationMatrix(turn) };
-}
 // The panels of both wings, then those of both tailplanes, starboard first as `sides` has it.
 const hinges: Hinge[] = [
   ...sides.map((s) => {
@@ -242,7 +200,7 @@ function airframe(airframeOnly: boolean, openBays: boolean) {
     on = plating(geometry, sheet);
   const top = pen(b, at, on, 'top'),
     under = pen(b, at, on, 'under');
-  cockpit(b, glazed);
+  cockpit(b, glass);
   tail(b);
   guns(b);
   for (const s of sides) {
@@ -257,8 +215,6 @@ function airframe(airframeOnly: boolean, openBays: boolean) {
   return b.geometry();
 }
 
-/** How many steps trace() takes round a bend at this level of detail. */
-const bendsOf = (round: number) => Math.max(2, Math.round(round * level()));
 function hullAt(s: number) {
   const [, by, bz, cy, cz, sy, sz, tz] = flowing(hull, s);
   return trace(
@@ -310,34 +266,9 @@ function mainSkin(b: HullBuilder) {
     }),
     (_, s) => (s > 868 ? steel : s < 300 ? pearl : silver),
   );
-  const skin = stationsOf([174, 200, 230, 270, 340, 411, 440, 520, 620, 700, 767, 820, 871, 906], 34);
-  for (const s of sides)
-    loft(
-      b,
-      at,
-      skin.map((x) => skinAt(x).map(([y, z]): Vec3 => [x + rake(x, z), y, z])),
-      skinCoat,
-      { starboard: s < 0 },
-    );
-  for (const s of sides)
-    plug(
-      b,
-      at,
-      skinAt(906).map(([y, z]): Vec3 => [906, s * y, z]),
-      black,
-      { aft: true },
-    );
-}
-// The corners of the skin in the order trace() lays them: see skinAt().
-function skinCoat(i: number, s: number) {
-  const n = bendsOf(5) + 1,
-    low = 1 + 3 * n,
-    lip = low + 2;
-  // The inside of the slot, then the strip under its lip, the top, the belly and the cheek.
-  if (i > low && i < lip + 2) return black;
-  if (i >= lip + 2) return i > low + n + 5 ? slate : pearl;
-  if (i >= 1 + 2 * n) return s < 404 ? silver : steel;
-  return i < 1.5 * n ? steel : silver;
+  skin.build(b, (zone, s) =>
+    zone === 'top' ? pearl : zone === 'under' ? (s < 404 ? silver : steel) : zone === 'belly' ? steel : silver,
+  );
 }
 
 // What is cut out of the skin before anything is laid on it: the cockpit and the vents on the cheeks.
@@ -354,294 +285,21 @@ const sill: Flat[] = [
   [296, 8.5],
   [299, 0],
 ];
-const rim = [
-  ...sill,
-  ...sill
-    .slice(1, -1)
-    .reverse()
-    .map(([s, y]): Flat => [s, -y]),
-];
+// The hoop leans forward from the sill to the crown, as on the sheet.
+const glass: Cockpit = { sheet, crown, sill, seats: [{ s: 206, up: 0 }], hoops: [[219, 199]], shelf: 252 };
 const cheekVents = { top: [309, 86] as Flat, side: [309, -37] as Flat, size: 20 };
-const axes = (from: Vec3, along: Vec3, up: Vec3) => {
-  const unit = (v: Vec3) => new Vector3(...v).sub(new Vector3(...from)).normalize();
-  const a = unit(along),
-    out = a.clone().cross(unit(up)).normalize();
-  return { along: a.toArray() as Vec3, up: out.clone().cross(a).toArray() as Vec3, out: out.toArray() as Vec3 };
-};
-let ventPlaces: { middle: Vec3; along: Vec3; up: Vec3 }[] = [];
+let ventPlaces: Recess[] = [];
 function openings(b: HullBuilder) {
   b.cutWell(
-    rim.map(([s, y]): Flat => [at(s, 0, 0)[0], sheet.unit * y]),
+    rimOf(sill).map(([s, y]): Flat => [at(s, 0, 0)[0], sheet.unit * y]),
     at(0, 0, -52)[2],
   );
-  const on = plating(b.geometry(), sheet);
-  ventPlaces = sides.flatMap((s) => {
-    const face = s > 0 ? 'port' : 'starboard';
-    const top = (x: number, y: number) => at(x, s * y, on('top', x, s * y) ?? -12),
-      side = (x: number, z: number) => at(x, on(face, x, z) ?? s * 115, z);
-    const [x, y] = cheekVents.top,
-      [u, v] = cheekVents.side;
-    // Each recess lies square to the skin about it. Its third axis must look out.
-    const a = axes(top(x, y), top(x - 8 * s, y), top(x, y + 8)),
-      c = axes(side(u, v), side(u - 8 * s, v), side(u, v - 8));
-    return [
-      { middle: top(x, y), along: a.along, up: a.up },
-      { middle: side(u, v), along: c.along, up: c.up },
-    ];
-  });
-  const size = cheekVents.size * sheet.unit;
-  for (const { middle, along, up } of ventPlaces) b.cutRoom(middle, along, up, cross(along, up), size, size, 0.12);
-}
-
-// A seat, a pilot and lit panels under clear glass. The glass itself is only
-// its frame and what shines on it: nothing else of it would be seen.
-function cockpit(b: HullBuilder, glazed: boolean) {
-  const over = (s: number, y: number, lift = 0) => at(s, y, crown(s, y) + lift);
-  const across = (s: number) => {
-    const i = Math.max(
-      1,
-      sill.findIndex((p) => p[0] >= s),
-    );
-    const [a, c] = [sill[i - 1], sill[i]];
-    return a[1] + ((c[1] - a[1]) * (s - a[0])) / (c[0] - a[0]);
-  };
-  const r = sheet.unit;
-  pipe(
-    b,
-    rim.map(([s, y]) => over(s, y, 0.3)),
-    1.5 * r,
-    navy,
-    { n: 6, closed: true },
-  );
-  // The hoop leans forward from the sill to the crown, as on the sheet.
-  const hoop = (foot: number, head: number, size: number, paint: number, lift = 0) => {
-    const half = across(foot);
-    pipe(
-      b,
-      Array.from({ length: 13 }, (_, i) => {
-        const a = (Math.PI * i) / 12,
-          y = half * Math.cos(a);
-        return over(foot + (head - foot) * Math.sin(a), y, lift);
-      }),
-      size * r,
-      paint,
-      { n: 6 },
-    );
-  };
-  hoop(219, 199, 1.6, navy, 0.2);
-  if (!glazed) {
-    // From afar the glass is a dark shell with the sky in it.
-    const rows = stationsOf([103, 127, 160, 210, 256, 298], 40);
-    b.shell(
-      rows.map((s) =>
-        Array.from({ length: 9 }, (_, i) => {
-          const y = across(s) * Math.sin((Math.PI * (i - 4)) / 8);
-          return over(s, y, 0.8);
-        }),
-      ),
-      (_, i) => (i === 4 ? sky : smoke),
-      { open: true },
-    );
-    return;
-  }
-  // The tub.
-  const inside = (s: number, z: number, y: number): Vec3 => at(s, y, z);
-  const face = (rows: Vec3[][], out: Vec3, paint: number, glow = 0) => b.patch(facing(rows, out), paint, glow);
-  const wallRows = stationsOf([103, 127, 160, 215, 268, 297], 26);
-  for (const s of sides)
-    b.shell(
-      (s < 0 ? wallRows : wallRows.slice().reverse()).map((x) => {
-        const w = across(x),
-          d = Math.min(1, (x - 99) / 46);
-        return [
-          over(x, s * w, -0.6),
-          inside(x, -12 - 6 * d, s * w * 0.9),
-          inside(x, -12 - 38 * d, s * w * 0.66),
-          inside(x, -12 - 40 * d, 0),
-        ];
-      }),
-      (_, i) => (i === 0 ? slate : i === 1 ? navy : black),
-      { open: true },
-    );
-  // Rear bulkhead, parcel shelf and the gear behind the seat.
-  face(
-    [
-      [inside(256, -50, -24), inside(256, -50, 24)],
-      [inside(252, 6, -33), inside(252, 6, 33)],
-    ],
-    [1, 0, 0],
-    slate,
-  );
-  const shelf = stationsOf([252, 275, 297], 16);
-  b.shell(
-    shelf.map((x) =>
-      [-1, -0.5, 0, 0.5, 1].map((k) => inside(x, 6 + (x - 252) * 0.42, k * Math.max(2, across(x) - 1.5))),
-    ),
-    navy,
-    { open: true },
-  );
-  block(b, ...inside(268, 15, 0), 20 * r, 30 * r, 9 * r, slate, { n: 10 });
-  block(b, ...inside(262, 21, 9), 8 * r, 7 * r, 5 * r, steel, { n: 8 });
-  block(b, ...inside(262, 21, -9), 8 * r, 7 * r, 5 * r, steel, { n: 8 });
-  // Ejection seat on its rails.
-  const seat = 206;
-  block(b, ...inside(seat - 4, -34, 0), 32 * r, 27 * r, 9 * r, navy, { n: 10, round: 5 });
-  face(
-    [
-      [inside(seat + 8, -32, -13), inside(seat + 8, -32, 13)],
-      [inside(seat + 20, 0, -13), inside(seat + 20, 0, 13)],
-      [inside(seat + 23, 15, -8), inside(seat + 23, 15, 8)],
-      [inside(seat + 27, 15, -8), inside(seat + 27, 15, 8)],
-      [inside(seat + 25, -32, -13), inside(seat + 25, -32, 13)],
-    ],
-    [1, 0, 1],
-    slate,
-  );
-  block(b, ...inside(seat + 19, 11, 0), 7 * r, 17 * r, 11 * r, steel, { n: 10 });
-  for (const s of sides) {
-    pipe(b, [inside(seat + 20, -40, s * 12), inside(seat + 26, 13, s * 7)], 1.2 * r, silver, { n: 5 });
-    pipe(b, [inside(seat + 21, 17, s * 5), inside(seat + 15, 17.6, s * 3)], 0.9 * r, gold, { n: 5 });
-  }
-  // The pilot: boots, legs, torso with a harness, arms to the stick and throttle, and a helmet.
-  for (const s of sides) {
-    pipe(
-      b,
-      [inside(seat + 4, -25, s * 6), inside(seat - 22, -19, s * 8), inside(seat - 46, -38, s * 8)],
-      (k) => [6, 5.4, 4][k] * r,
-      suit,
-      { n: 8 },
-    );
-    block(b, ...inside(seat - 51, -38, s * 8), 11 * r, 7 * r, 7 * r, navy, { n: 8 });
-    pipe(
-      b,
-      [inside(seat + 11, -1, s * 15), inside(seat - 2, -17, s * 20), inside(seat - 20, -17, s * (s > 0 ? 22 : 13))],
-      (k) => [4.6, 4, 3][k] * r,
-      suit,
-      { n: 8 },
-    );
-    pipe(b, [inside(seat + 9, 1, s * 6), inside(seat - 1, -12, s * 4), inside(seat - 1, -25, s * 3)], 1.1 * r, gold, {
-      n: 5,
-    });
-  }
-  pipe(
-    b,
-    [inside(seat + 6, -28, 0), inside(seat + 10, -12, 0), inside(seat + 13, 1, 0)],
-    (k) => [10, 12, 9][k] * r,
-    suit,
-    { n: 10 },
-  );
-  const head = inside(seat + 11, 11.5, 0);
-  spin(
-    b,
-    [head[0], head[1], head[2] - 8 * r],
-    [
-      [3.4, -2],
-      [6.6, 1.6],
-      [8.5, 6],
-      [8.8, 9],
-      [7.6, 13],
-      [4.4, 16],
-      [0, 17],
-    ].map(([u, v]) => [u * r, v * r]),
-    (k, i) => (k > 0 && k < 4 && (i < 4 || i > 11) ? (k === 3 ? white : 0x103a58) : white),
-    { axis: 'z', n: 16 },
-  );
-  // Instrument panel under its hood, side consoles, stick and throttle.
-  const board = 141;
-  face(
-    [
-      [inside(board, -26, -19), inside(board, -26, 19)],
-      [inside(board - 7, -5, -22), inside(board - 7, -5, 22)],
-    ],
-    [-1, 0, 1],
-    navy,
-  );
-  block(b, ...inside(board - 9, -1, 0), 20 * r, 42 * r, 6 * r, black, { n: 10 });
-  const lit = (y: number, z: number, w: number, h: number, paint: number, glow: number) => {
-    const x = (v: number) => board + 0.7 - ((v + 26) / 21) * 7;
-    face(
-      [
-        [inside(x(z - h), z - h, y - w), inside(x(z - h), z - h, y + w)],
-        [inside(x(z + h), z + h, y - w), inside(x(z + h), z + h, y + w)],
-      ],
-      [-1, 0, 1],
-      paint,
-      glow,
-    );
-  };
-  lit(0, -13.5, 6.4, 5.6, 0x2fd3c4, 0.9);
-  for (const s of sides) {
-    lit(s * 14, -12.5, 5, 4.4, s > 0 ? 0x4db6ff : 0x37c98a, 0.8);
-    for (let i = 0; i < 3; i++) lit(s * (10 + i * 4), -21.5, 1.1, 1, [gold, red, ice][i], 1);
-    block(b, ...inside(188, -19, s * 25), 74 * r, 9 * r, 7 * r, slate, { n: 8 });
-    for (let i = 0; i < 4; i++)
-      block(b, ...inside(168 + i * 12, -15, s * 25), 4 * r, 4 * r, 1.4 * r, [ice, gold, ice, 0x37c98a][i], {
-        n: 6,
-        glow: 0.8,
-      });
-  }
-  pipe(b, [inside(seat - 20, -44, -10), inside(seat - 21, -15, -12)], 1.1 * r, steel, { n: 5 });
-  // A dark shelf runs from the top of the panel to the foot of the windscreen.
-  face(
-    stationsOf([103, 112, 124, board - 5], 9).map((x) =>
-      [-1, -0.5, 0, 0.5, 1].map((k) => inside(x, crown(x, across(x)) - 1.2 + 1.6 * (1 - k * k), k * (across(x) - 0.8))),
-    ),
-    [0, 0, 1],
-    navy,
-  );
-  // A head-up display.
-  face(
-    [
-      [inside(127, 2.5, -6), inside(127, 2.5, 6)],
-      [inside(133, 10, -5), inside(133, 10, 5)],
-    ],
-    [-1, 0, 1],
-    0x2c8f86,
-    0.25,
-  );
-  // The edge of each pane is dark with its frame behind it, and shines like the rest.
-  for (const s of sides)
-    for (const [from, to] of [
-      [104, 217],
-      [222, 297],
-    ])
-      face(
-        stationsOf([from, (from + to) / 2, to], 9).map((x) =>
-          [1, 0.96, 0.91, 0.86].map((k) => over(x, s * k * across(x), 0.35)),
-        ),
-        [0, 0, 1],
-        smoke,
-      );
-  // What the glass throws back: a long streak on either side and one on the crown.
-  const glint = (from: number, to: number, y0: number, y1: number, paint: number, glow: number) => {
-    const n = 10;
-    face(
-      Array.from({ length: n + 1 }, (_, i) => {
-        const t = i / n,
-          x = from + (to - from) * t,
-          slim = Math.sin(Math.PI * t) ** 0.6,
-          m = (y0 + y1) / 2,
-          h = ((y1 - y0) / 2) * slim;
-        const w = across(x);
-        return [over(x, (m - h) * w, 0.5), over(x, (m + h) * w, 0.5)];
-      }),
-      [0, 0, 1],
-      paint,
-      glow,
-    );
-  };
-  for (const s of sides) {
-    glint(116, 196, s * 0.68, s * 0.76, 0xbfe9ff, 0.35);
-    glint(226, 288, s * 0.62, s * 0.72, 0xbfe9ff, 0.35);
-    glint(132, 192, s * 0.8, s * 0.83, sky, 0.3);
-  }
-  glint(120, 190, -0.06, 0.04, sky, 0.3);
-  glint(222, 290, -0.06, 0.05, sky, 0.3);
+  ventPlaces = recesses(b, sheet, cheekVents, cheekVents.size);
 }
 
 // The cheek: the lip of the intake, its duct, the two vents and the grille the sheet shows.
 function mouth(b: HullBuilder, starboard: boolean) {
-  const lip = skinAt(174).map(([y, z]): Vec3 => [174 + rake(174, z), y, z]);
+  const lip = skin.outline(174).map(([y, z]): Vec3 => [174 + rake(174, z), y, z]);
   // The corners that stand on one spot here would tear the lip.
   const ring = lip.filter((p, i) => {
     const q = lip[(i + lip.length - 1) % lip.length];

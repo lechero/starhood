@@ -1,4 +1,4 @@
-import type { BufferGeometry } from 'three';
+import { Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, silver, slate, steel } from '../../aurora/mesh';
 import { block, level, spin } from '../../aurora/surfaces';
@@ -17,6 +17,8 @@ export type Place = ReturnType<typeof onSheet>;
 export const close = () => level() > 0.9;
 export const near = () => level() > 0.6;
 const pieces = (n: number, least = 1) => Math.max(least, Math.round(n * level()));
+/** How many steps trace() takes round a bend at this level of detail. */
+export const bendsOf = (round: number) => pieces(round, 2);
 
 /** One row of a table between its knots. Straight, so a corner stays a corner. */
 export function between(knots: readonly (readonly number[])[], s: number): number[] {
@@ -70,7 +72,7 @@ export type Flat = [y: number, z: number];
  */
 export function trace(corners: readonly Flat[], bends: readonly number[], round = 5, closed = true): Flat[] {
   const n = corners.length,
-    m = pieces(round, 2);
+    m = bendsOf(round);
   const mix = (a: Flat, b: Flat, t: number): Flat => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   return corners.flatMap((c, k): Flat[] => {
     const bend = bends[k];
@@ -297,6 +299,110 @@ export function plank(
   b.patch(facing([upper[0], lower[0]].map(placed), [-along[0], -along[1], -along[2]]), edge());
   if (!o.tip) b.patch(facing([upper.at(-1)!, lower.at(-1)!].map(placed), along), edge());
   return { up, total };
+}
+
+// The wing that holds its own outer panel
+
+export type WingSkin = {
+  sheet: Sheet;
+  /** The outer edge: chine of the cheek, lip of the slot, hinge line of the flap. */
+  edge: readonly Flat[];
+  /** At a station: inner bottom, outer bottom, bilge, root of the wing below and the inner top, each as y and z. */
+  cheek: readonly (readonly number[])[];
+  /** How thick the edge is. */
+  thick: readonly Flat[];
+  /** How far aft the mouth of the intake shifts at a level. */
+  rake: (s: number, z: number) => number;
+  /** The slot in the edge: its two ends, where it shuts, and the level of its middle. */
+  slot: { fore: Flat; aft: Flat; hinge: number; level: (s: number) => number; climb: number };
+  /** The level of the chine ahead of the slot. */
+  chine: readonly Flat[];
+  step: number;
+};
+export type Zone = 'belly' | 'cheek' | 'under' | 'slot' | 'top' | 'inside';
+/**
+ * One thin skin from the lip of an intake round the cheek and out into the
+ * wing, with a slot along its edge that the outer panel comes out of.
+ */
+export function wingSkin({ sheet, edge, cheek, thick, rake, slot, chine, step }: WingSkin) {
+  const at = onSheet(sheet),
+    first = cheek[0][0],
+    last = cheek.at(-1)![0],
+    [fore, high] = [slot.fore[0], slot.fore[1]];
+  const lipAt = (s: number) => high + ((slot.aft[1] - high) * (s - fore)) / (slot.aft[0] - fore);
+  const outline = (s: number): Flat[] => {
+    const [, jy, jz, by, bz, wy, wz, ly, lz, iy, iz] = flowing(cheek, s),
+      [, ey] = between(edge, s),
+      [, t] = between(thick, s);
+    // Past the hinge line the lip climbs along the flap back to the spine.
+    const aft = (s - slot.hinge) / (last - slot.hinge);
+    const middle =
+      s < fore ? between(chine, s)[1] : aft > 0 ? slot.level(slot.hinge) + aft * slot.climb : slot.level(s);
+    const top = middle + t / 2,
+      low = middle - t / 2;
+    // The slot opens behind its front end and shuts at the hinge line.
+    const open = aft > 0 ? 0 : Math.max(0, Math.min(6.2, t / 2 - 2.2)),
+      deep = open > 0 ? 18 : 0,
+      start = Math.max(0, 1 - (s - fore) / 40);
+    const root: Flat = s < fore ? [ey, top] : [ly + (ey - ly) * start, lz + (low - lz) * start];
+    return trace(
+      [
+        [jy, jz],
+        [by, bz],
+        [wy, wz],
+        root,
+        [ey, low],
+        [ey - deep, middle - open],
+        [ey - deep, middle + open],
+        [ey, top],
+        [iy + (ey - iy) * 0.45, iz + (top - iz) * 0.45 + 3.2],
+        [iy, iz],
+      ],
+      [-1, 0.42, 0.42, 0.3, 0, -1, -1, 0, 0.42, -1],
+      5,
+    );
+  };
+  // The cells of the ring in the order trace() lays its corners.
+  const zone = (i: number): Zone => {
+    const n = bendsOf(5) + 1,
+      low = 1 + 3 * n,
+      lip = low + 2;
+    if (i > low && i < lip + 2) return 'slot';
+    if (i >= lip + 2) return i > low + n + 5 ? 'inside' : 'top';
+    return i >= 1 + 2 * n ? 'under' : i < 1.5 * n ? 'belly' : 'cheek';
+  };
+  const marks = [...new Set([...cheek, ...edge, ...thick].map((row) => row[0]))].sort((a, c) => a - c);
+  const build = (b: HullBuilder, paint: (zone: Zone, s: number) => number) => {
+    const rings = stationsOf(marks, step).map((s) => outline(s).map(([y, z]): Vec3 => [s + rake(s, z), y, z]));
+    for (const side of [-1, 1]) {
+      loft(b, at, rings, (i, s) => (zone(i) === 'slot' ? black : zone(i) === 'inside' ? slate : paint(zone(i), s)), {
+        starboard: side < 0,
+      });
+      plug(
+        b,
+        at,
+        rings.at(-1)!.map(([s, y, z]): Vec3 => [s, side * y, z]),
+        black,
+        { aft: true },
+      );
+    }
+  };
+  return { first, last, lipAt, outline, build };
+}
+
+/** A panel that turns about one point: where that is, and how it lies when stowed. */
+export type Hinge = { pivot: Vec3; stowed: Quaternion };
+/** The turn that lays one triangle's leading edge and face on another's. */
+export function swing(pivot: Vec3, edgeTo: Vec3, faceTo: Vec3, ontoEdge: Vec3, ontoFace: Vec3): Hinge {
+  const frameOf = (a: Vec3, c: Vec3) => {
+    const o = new Vector3(...pivot),
+      x = new Vector3(...a).sub(o).normalize(),
+      z = new Vector3(...cross(x.toArray(), new Vector3(...c).sub(o).toArray())).normalize(),
+      y = new Vector3().crossVectors(z, x);
+    return new Matrix4().makeBasis(x, y, z);
+  };
+  const turn = frameOf(ontoEdge, ontoFace).multiply(frameOf(edgeTo, faceTo).invert());
+  return { pivot, stowed: new Quaternion().setFromRotationMatrix(turn) };
 }
 
 /** A ring as two rows that close it. */
@@ -797,6 +903,32 @@ export function intake(
       slate,
     );
   }
+}
+
+export type Recess = { middle: Vec3; along: Vec3; up: Vec3 };
+/**
+ * Cut two square recesses into each cheek, one on top at s and y and one on
+ * the side at s and z. Both of a side come together, starboard first.
+ */
+export function recesses(b: HullBuilder, sheet: Sheet, { top, side }: { top: Flat; side: Flat }, size: number) {
+  const at = onSheet(sheet),
+    skin = plating(b.geometry(), sheet);
+  // Each recess lies square to the skin about it.
+  const square = (from: Vec3, ahead: Vec3, beside: Vec3): Recess => {
+    const along = unit(less(ahead, from)),
+      out = unit(cross(along, unit(less(beside, from))));
+    return { middle: from, along, up: cross(out, along) };
+  };
+  const places = [-1, 1].flatMap((s) => {
+    const on = (x: number, y: number) => at(x, s * y, skin('top', x, s * y) ?? 0),
+      by = (x: number, z: number) => at(x, skin(s > 0 ? 'port' : 'starboard', x, z) ?? 0, z);
+    const [x, y] = top,
+      [u, v] = side;
+    return [square(on(x, y), on(x - 8 * s, y), on(x, y + 8)), square(by(u, v), by(u - 8 * s, v), by(u, v - 8))];
+  });
+  const width = size * sheet.unit;
+  for (const { middle, along, up } of places) b.cutRoom(middle, along, up, cross(along, up), width, width, 0.12);
+  return places;
 }
 
 /** A round vent with vanes in a square recess, as the sheet draws two on each cheek. */
