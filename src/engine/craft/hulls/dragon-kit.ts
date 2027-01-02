@@ -328,7 +328,7 @@ export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11,
       [r * 1.01, 0.02],
     ],
     (k) => (k < 2 ? brass : coal),
-    { n: 24 },
+    { n: 20 },
   );
   // The shroud. Every petal is one tooth of the lip, with a dark slot beside it.
   const ring = (radius: number, at: number, tooth: number): Vec3[] =>
@@ -377,7 +377,7 @@ export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11,
       [r * 0.2, -0.08],
     ],
     (k) => [flame, amber, lamp][k],
-    { n: 24, glow: (k) => 1.1 + 0.45 * k },
+    { n: 16, glow: (k) => 1.1 + 0.45 * k },
   );
   if (!fine) return;
   spin(

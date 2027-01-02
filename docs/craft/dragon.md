@@ -101,6 +101,6 @@ The parts are XS because the barrels are about 4.5 m long. A size S rail turret 
 
 - Both hulls share [`dragon-kit.ts`](../../src/engine/craft/hulls/dragon-kit.ts), with paints, plates, tubes, guns and shoes, and [`dragon-parts.ts`](../../src/engine/craft/hulls/dragon-parts.ts), with cockpits, throats, wings, fins and drives.
 - Every cut comes before any part that is laid on the hull: `cutCockpit`, then `openBay`, then the rest.
-- The Dragon has about 47,000 triangles and the Super Dragon about 59,000. The limit is 60,000, so give something back before you add to her. In a parked row they have about 9,000 and 13,000.
+- The Dragon has about 45,000 triangles and the Super Dragon about 52,000, and in a parked row about 9,000 and 12,000. The limit is 60,000. Keep some 7,000 free on the Super Dragon: the moving doors of the weapons-bays branch cost about 1,000 for each bay.
 - After a change to a hull, trace the silhouette and take the small picture again. `scripts/silhouettes.ts` keeps a row that is there, so delete the row first.
 - If you move a wing or a trunk, measure `outline`, `pylon` and `mesh` in the plan again.

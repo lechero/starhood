@@ -123,9 +123,9 @@ const great: Pinion = {
   shoulder: 4.6,
   root: [-0.6, 6.3],
   girth: 1.28,
-  pipes: 7,
-  step: 0.55,
-  m: 12,
+  pipes: 6,
+  step: 0.65,
+  m: 10,
   edge: [
     [3.6, 5.4, 0.3, 0.4],
     [4.8, 4, 0.36, 0.9],
@@ -152,9 +152,9 @@ const small: Pinion = {
   wrist: 7.4,
   shoulder: 5.5,
   girth: 0.66,
-  pipes: 4,
-  step: 0.6,
-  m: 8,
+  pipes: 3,
+  step: 0.7,
+  m: 7,
   edge: [
     [5.2, 8.6, 0.2, 0.3],
     [5.9, 8.1, 0.25, 0.44],
@@ -199,19 +199,19 @@ function airframe(openBays: boolean) {
           : (x < -10 && up > 0.4) || (x > 11 && up > 0.8)
             ? coal
             : iron,
-    { n: 36, step: 0.75, fore: 0.24, capAft: coal },
+    { n: 32, step: 0.95, fore: 0.24, capAft: coal },
   );
-  body(b, keel, (x, up) => (x > 6 ? bone : up < 0.1 ? coal : iron), { n: 32, step: 1.8, aft: 0.3, fore: 0.3 });
+  body(b, keel, (x, up) => (x > 6 ? bone : up < 0.1 ? coal : iron), { n: 28, step: 1.8, aft: 0.3, fore: 0.3 });
   const ducts = sides.map(
     (s) =>
-      body(b, trunk, (_, up) => (up < 0.1 || up > 0.9 ? coal : iron), { y: s * trunkAt, n: 32, step: 1.8, aft: 0.2 })
+      body(b, trunk, (_, up) => (up < 0.1 || up > 0.9 ? coal : iron), { y: s * trunkAt, n: 28, step: 1.8, aft: 0.2 })
         .rings,
   );
   for (const s of sides)
     body(b, horn, (x, up) => (x > 9.6 ? coal : up > 0.52 ? graphite : iron), {
       y: s * hornAt,
-      n: 28,
-      step: 0.8,
+      n: 24,
+      step: 1.3,
       aft: 0.15,
       capFore: coal,
     });
@@ -247,7 +247,7 @@ function airframe(openBays: boolean) {
       });
     }
   }
-  for (const [y, x, r] of engines) for (const s of sides) barrel(b, [x, s * y, 0.1], r, r > 0.9 ? 9 : 7);
+  for (const [y, x, r] of engines) for (const s of sides) barrel(b, [x, s * y, 0.1], r, r > 0.9 ? 8 : 7);
   for (const s of sides) {
     face(b, s);
     flank(b, s, fine);
@@ -288,7 +288,7 @@ function airframe(openBays: boolean) {
     { up: [0, 1, 0], m: 10, cut: 0.5, tip: 0.1 },
   );
   block(b, -18.05, 0, 0.3, 0.3, 0.16, 0.16, lamp, { n: 8, glow: 1.8 });
-  for (const at of superDragon.guns) cannon(b, at, { r: 0.29, coil: amber, n: 16 });
+  for (const at of superDragon.guns) cannon(b, at, { r: 0.29, coil: amber, n: 12 });
   return b.geometry();
 }
 

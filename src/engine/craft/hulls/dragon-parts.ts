@@ -318,12 +318,12 @@ export function barrel(b: HullBuilder, [x, y, z]: Vec3, r: number, petals: numbe
       [x + 5.3, r * 0.2, r * 0.55, 0, 2, 2],
     ],
     (at, up) => (at < x + 0.5 ? plum : at < x + 1.1 ? blued : up > 0.34 ? graphite : coal),
-    { y, z, n: 24, step: 2 },
+    { y, z, n: 20, step: 2 },
   );
   drive(b, [x, y, z], r * 0.94, { petals });
   if (level() < 0.6) return;
   for (let i = 0; i < 3; i++)
-    block(b, x + 1.6 + i * 0.36, y, z + r * 1.1 - 0.02, 0.14, r * (1 - i * 0.14), 0.1, i % 2 ? iron : brass, { n: 8 });
+    b.box(x + 1.6 + i * 0.36, y, z + r * 1.1 - 0.02, 0.14, r * (1 - i * 0.14), 0.1, i % 2 ? iron : brass);
 }
 
 export type Pinion = Sail & {
