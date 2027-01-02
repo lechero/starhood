@@ -25,7 +25,7 @@ export function shutDoors(b: HullBuilder, bay: WeaponBay) {
   joint.box(0, 0, -0.01, room.l + 0.1, room.w + 0.1, 0.032, black);
   b.graft(joint, frame);
   const leaf = new HullBuilder();
-  leafFace(leaf, room, leafWidth(bay.doors, room), bay.doors !== 'slide');
+  leafFace(leaf, room, leafWidth(bay.doors, room), bay.doors !== 'slide', bay.paint);
   for (const each of leavesOf(bay.doors))
     b.graft(leaf, frame.clone().multiply(leafMatrix(leafPose(bay.doors, room, each, 0))));
 }

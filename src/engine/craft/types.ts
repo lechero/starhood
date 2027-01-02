@@ -31,6 +31,8 @@ export type WeaponBay = {
   size: 'XS' | 'S';
   /** The module she carries as built, by its id in the parts catalog. */
   module?: string;
+  /** The color of the doors. Leave it out for the blue-gray of the fleet. */
+  paint?: number;
 };
 
 export type CraftPlan = {

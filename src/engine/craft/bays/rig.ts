@@ -42,9 +42,13 @@ const shape = (draw: ((pen: Pen) => void) | undefined, steps: number) => {
 };
 const xAxis = new Vector3(1, 0, 0);
 
-/** Meters of a bay to a real one on this craft. Her bay may be a little smaller than the one modules are made for. */
+/**
+ * Meters of a bay to a real one on this craft. A module keeps its true size, also in a roomy bay. In a bay that is
+ * smaller than the one it was made for it is drawn smaller, because nothing may go through a wall or a neighbor.
+ */
 export const trueMeters = (bay: WeaponBay, plan: { metres: number; mesh: number }) =>
-  plan.mesh / plan.metres / roomOf(bay).grain;
+  Math.min(MOST_REAL, plan.mesh / plan.metres / roomOf(bay).grain);
+const MOST_REAL = 1.03;
 
 /** What is in a bay: the pieces of a module, one of each for every station. */
 function moduleRig(id: string, bay: WeaponBay, real: number, skin: Material) {

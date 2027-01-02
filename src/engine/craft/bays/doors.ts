@@ -73,12 +73,21 @@ export const onLeaf = ({ side, y, z, turn }: LeafPose, inward: number, height: n
   return [y + across * c - height * s, z + across * s + height * c];
 };
 
+const tint = (color: number, by: number) =>
+  [16, 8, 0].reduce((sum, bit) => sum | (Math.min(255, Math.round(((color >> bit) & 255) * by)) << bit), 0);
+/** Four tones of one paint, so that a door belongs to the hull it is in. */
+const tonesOf = (paint: number | undefined) =>
+  paint === undefined
+    ? { rim: slate, face: steel, dark: navy, edge: silver }
+    : { rim: tint(paint, 0.78), face: paint, dark: tint(paint, 0.55), edge: tint(paint, 1.3) };
+
 /** The outside of a leaf: armor with a darker rim, service panels, and hinges that show. */
-export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: boolean) {
+export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: boolean, paint?: number) {
+  const { rim, face, dark, edge } = tonesOf(paint);
   const long = l - 2 * GAP,
     mid = -wide / 2;
-  b.box(0, mid, -0.011, long, wide, 0.018, slate);
-  b.box(0, mid, -0.004, long - 0.05, wide - 0.05, 0.008, steel);
+  b.box(0, mid, -0.011, long, wide, 0.018, rim);
+  b.box(0, mid, -0.004, long - 0.05, wide - 0.05, 0.008, face);
   // Plates of different lengths, so the eye has something to measure the door by.
   const inner = wide - 0.16;
   const plates = [0.3, 0.17, 0.33, 0.2];
@@ -86,8 +95,8 @@ export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: bool
   const room = long - 0.18;
   plates.forEach((share, i) => {
     const size = room * share;
-    b.box(x + size / 2, mid, -0.001, size - 0.035, inner, 0.004, i % 2 ? slate : silver);
-    b.box(x + size / 2, mid, 0.001, size - 0.06, inner - 0.025, 0.003, i % 2 ? navy : steel);
+    b.box(x + size / 2, mid, -0.001, size - 0.035, inner, 0.004, i % 2 ? rim : edge);
+    b.box(x + size / 2, mid, 0.001, size - 0.06, inner - 0.025, 0.003, i % 2 ? dark : face);
     for (const end of [-1, 1])
       for (const side of [-1, 1])
         b.box(
@@ -97,7 +106,7 @@ export function leafFace(b: HullBuilder, { l }: Room, wide: number, hinged: bool
           0.016,
           0.016,
           0.004,
-          silver,
+          edge,
         );
     x += size;
   });
@@ -129,7 +138,7 @@ export function leafGeometry(bay: WeaponBay) {
   const b = new HullBuilder(),
     room = roomOf(bay),
     wide = leafWidth(bay.doors, room);
-  leafFace(b, room, wide, bay.doors !== 'slide');
+  leafFace(b, room, wide, bay.doors !== 'slide', bay.paint);
   leafLining(b, room, wide);
   return b.geometry();
 }
