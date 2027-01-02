@@ -1,7 +1,7 @@
 import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tugLoad, tugName, weekly } from './outposts';
 
 import { plotsFor } from './base-ground';
-import { baseName, bays, galleryFor, isTown, levelOf, opened, peopleIn } from './bays';
+import { baseName, bays, farmGoods, galleryFor, inStore, isTown, levelOf, opened, peopleIn, shelf } from './bays';
 import { bedUnder, siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
 import { moonHold } from './moon-office';
@@ -47,7 +47,7 @@ export interface SiteLook<On = Rock> {
   base?: BaseLook;
 }
 /** The works of one bay: on which place they stand, and whether they wait for their parts, are going up, run or stand still. A bay this file has never heard of is one like any other. */
-export interface BayLook { id: string; plot?: number; state: 'waits' | 'cut' | 'runs' | 'still'; share: number; /** How often it was enlarged. */ size?: 1 | 2; /** It is being enlarged now. */ grows?: boolean }
+export interface BayLook { id: string; plot?: number; state: 'waits' | 'cut' | 'runs' | 'still'; share: number; /** How often it was enlarged. */ size?: 1 | 2; /** It is being enlarged now. */ grows?: boolean; /** How full the spheres of a tank farm are, in eighths. */ full?: number }
 export interface BaseLook {
   name: string;
   bays: BayLook[];
@@ -89,6 +89,8 @@ export function tugAt(deed: Deed, now: number): { does: TugLook['does'] | 'away'
 
 /** The places are worked out once for a list of bays, and this is asked for every picture. */
 const known = new WeakMap<readonly Bay[], (number | undefined)[]>();
+/** How full the spheres of its tank farm stand, in eighths. */
+const fullness = (deed: Deed) => Math.min(8, Math.ceil((8 * Math.max(0, ...farmGoods.map((g) => inStore(deed.gallery, g) / shelf(deed, g)))))) / 8;
 export function baseLook(deed: Deed, now: number): BaseLook | undefined {
   const g: Gallery | undefined = deed.gallery, rock = bedUnder(deed);
   if (!g?.bays.length || !rock) return;
@@ -102,6 +104,7 @@ export function baseLook(deed: Deed, now: number): BaseLook | undefined {
       id: bay.id, plot: places[i],
       state: bay.ready === undefined ? 'waits' : !opened(bay, now) ? 'cut' : bay.rest || bay.ran === 0 ? 'still' : 'runs',
       share: bay.ready === undefined ? 0 : share(now, bay.ready - (bays[bay.id]?.days ?? 5) * DAY, bay.ready),
+      ...(bay.id === 'tankfarm' ? { full: fullness(deed) } : {}),
       ...(levelOf(bay, now) ? { size: levelOf(bay, now) as 1 | 2 } : {}), ...(bay.more?.ready && bay.more.ready > now ? { grows: true } : {}),
     })),
     people: peopleIn(deed, now), town: isTown(deed, now),

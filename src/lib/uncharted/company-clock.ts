@@ -1,5 +1,5 @@
 import { wayStations } from './anchorages';
-import { bays, baseName, dayAt, isTown, swap } from './bays';
+import { bays, baseName, dayAt, hasBay, isTown, swap } from './bays';
 import { OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
@@ -10,6 +10,11 @@ import { berthWord, duskWords, skyDate } from './moon-works';
 import type { OldShip } from './old-hulls';
 import { powersWeek, tookRoot } from './powers-clock';
 import { draftOf, draftWorth } from './slip';
+import { farmDay, fleetSoon } from './fuel-farm';
+import { supplyDay } from './fuel-supply';
+import { tanksDay } from './fuel-tanks';
+import { waitDay } from './convoy-lead';
+import { convoyDay, raidStop } from './tanker-convoy';
 import { starDay, starStop } from './star-work';
 import { DAY, type Game } from './types';
 
@@ -27,6 +32,8 @@ export function companyStop(game: Game): { until: number; label: string } | unde
   if (!c || !(star || c.lines.some((l) => !l.laid) || game.deeds.some((d) => d.gallery?.bays.length))) return;
   const stops = [{ until: (Math.floor(c.day / 7) + 1) * 7 * DAY, label: 'The week’s books' }];
   if (star) stops.push(star);
+  const raid = raidStop(game);
+  if (raid) stops.push(raid);
   const first = nextIn({ ...game, company: { ...c, lines: c.lines.filter((l) => !l.loops) } });
   if (first) stops.push({ until: first.due, label: shipOf(game, first.ship)?.name + ' calls at ' + placeName(game, first.to) });
   for (const deed of game.deeds) {
@@ -45,10 +52,11 @@ function daily(game: Game, t: number, dry: boolean): Game {
   let next: Game = { ...game, company: { ...game.company!, day: game.company!.day + 1 } };
   for (const old of game.deeds) {
     if (!old.gallery) continue;
-    const { deed, docking } = dayAt(next, old, t);
-    next = enter(swap(next, deed), 'docking', docking, t);
+    const day = dayAt(next, old, t), hose = farmDay(next, day.deed, t), { deed } = hose;
+    next = enter(enter(swap(next, deed), 'docking', day.docking, t), 'pumps', hose.cr, t);
     if (dry) continue;
-    const name = baseName(deed);
+    const name = baseName(deed), fleet = hasBay(deed, 'tankfarm', t) ? fleetSoon(next, deed.site, t) : undefined;
+    if (fleet && !fleetSoon(next, deed.site, t - DAY)) next = tell(next, 'A fleet of ' + fleet.ships + ' comes by ' + name + ' in a few days, and wants to fill up. A fleet pays what is asked.', t, deed.site);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' ' + berthWord(deed.site) + ' people move in.' : ''), t, deed.site);
     deed.gallery!.bays.forEach((bay, i) => { if ((bay.level ?? 0) > (old.gallery!.bays[i]?.level ?? 0)) next = tell(next, 'The ' + bays[bay.id].name.toLowerCase() + ' at ' + name + ' is ' + (bay.level === 2 ? 'three times' : 'twice') + ' the size it was cut.', t, deed.site); });
     if (isTown(deed, t) && !isTown(old, t - DAY)) next = tookRoot(deed.site, name, tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site), t);
@@ -62,6 +70,8 @@ function daily(game: Game, t: number, dry: boolean): Game {
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }
+  next = convoyDay(waitDay(next, t), t, dry);
+  next = supplyDay(tanksDay(next, t, dry), t);
   next = starDay(thrown(next, t), t);
   return next.company!.day % 7 === 0 ? powersWeek(payIn(next, t), t, dry) : next;
 }

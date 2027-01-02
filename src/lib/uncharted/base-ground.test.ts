@@ -52,7 +52,7 @@ describe('the place of a bay', () => {
     for (const of of [3, 5, 8, 12, 16])
       for (let first = 0; first < bayIds.length; first++) {
         // Different ones, as no rock has two slips.
-        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 5) % bayIds.length] === 'slip' && i > bayIds.length ? 'sun' : bayIds[(first + i * 5) % bayIds.length]);
+        const ids = Array.from({ length: of }, (_, i) => bayIds[(first + i * 5) % bayIds.length]).map((id, i, all) => (id === 'slip' && all.indexOf(id) < i ? 'sun' : id));
         let before: (number | undefined)[] = [];
         for (let n = 1; n <= of; n++) {
           const now = plotsFor(cut(ids.slice(0, n)), of);

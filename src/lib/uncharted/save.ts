@@ -7,7 +7,8 @@ import { powersSchema } from './powers-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
 import { drillSchema } from './drill-save';
-import { airs, bayIds, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
+import { convoySchema, fuelSchema } from './fuel-save';
+import { airs, bayIds, farmFees, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
 import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
 import { stages } from './ring-orders';
@@ -116,10 +117,13 @@ const companySchema = v.object({
     next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
     cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id), net: v.optional(v.boolean()) })), v.maxLength(60)),
     guests: v.optional(v.object({ n: v.pipe(count, v.integer()), fare: count })),
-    bill: v.optional(v.object({ wages: count, fuel: count, ice: v.optional(count) })),
+    bill: v.optional(v.object({ wages: count, fuel: count, ice: v.optional(count), spared: v.optional(count), t: v.optional(count) })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
+    muster: v.optional(v.object({ since: n, ready: n })),
   })), v.maxLength(PAPERS_MOST)),
+  convoys: v.optional(v.fallback(v.optional(v.pipe(v.array(convoySchema), v.maxLength(PAPERS_MOST))), undefined)),
+  fuel: v.optional(v.fallback(v.optional(fuelSchema), undefined)),
   halls: v.optional(partial(townIds, n)),
   weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),
   news: v.pipe(v.array(v.object({ at: n, text, about: v.optional(id) })), v.maxLength(40)),
@@ -259,7 +263,7 @@ export const gameSchema = v.object({
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),
       })),
       gallery: v.optional(v.object({
-        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })), aim: v.optional(v.literal('ships')), threw: v.optional(v.object({ pods: count, cr: count })) })), v.maxLength(BAYS_MOST)),
+        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })), aim: v.optional(v.literal('ships')), threw: v.optional(v.object({ pods: count, cr: count })), press: v.optional(v.boolean()), fee: v.optional(v.picklist(farmFees)) })), v.maxLength(BAYS_MOST)),
         store: partial(goodsIds, count),
         short: v.optional(v.array(v.picklist(wants))),
         hull: v.optional(v.object({ name: text, ready: n, hull: v.optional(v.picklist(hullIds)) })),

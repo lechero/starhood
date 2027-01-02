@@ -113,7 +113,7 @@ function quote(trip: Trip, course: Course) {
   const pay = Math.round(payOf(game, job) * share);
   const topUp = Math.max(0, course.startFuel - (game.fuel ?? 0));
   const stores = Math.max(0, Math.ceil(people * Math.min(flight / DAY, sheet(game).provisionsDays) - game.provisions));
-  const cash = portDues(game) + waiting + fuelCost(from, topUp)
+  const cash = portDues(game) + waiting + fuelCost(from, topUp, game)
     + stores * towns[from].provisionsPerHeadDay;
   const short = cash - game.purse - (signed ? 0 : job.advance ?? 0);
   // Port services can be paid before departure. Check other holds after

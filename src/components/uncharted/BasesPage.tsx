@@ -19,6 +19,7 @@ import { BoardBlank } from './BoardHead';
 import { BaseTrade, Chains } from './Chains';
 import { bringUp, Sure } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
+import { FuelBays } from './FuelBays';
 import { Icon, type IconName } from './icons';
 import { usePlay } from './play';
 import { MoonFace } from './MoonDrawing';
@@ -119,6 +120,7 @@ function BaseCard(props: CardProps) {
                 <BaseTrade game={game()} deed={deed()} />
                 <Wanted game={game} deed={deed()} lines={() => props.go('lines')} />
                 <BayRows {...props} game={game} deed={deed()} />
+                <FuelBays game={game()} deed={deed()} run={props.run} />
                 <Slip {...props} game={game} deed={deed()} />
                 <Store {...props} game={game} deed={deed()} />
               </Show>

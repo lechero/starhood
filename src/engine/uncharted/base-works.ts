@@ -8,6 +8,7 @@ import type { BaseLook, BayLook } from '~/lib/uncharted/rock-site';
 import { Parts, sides, tank, type XYZ } from '../outposts/parts';
 import { beats, liveLamps, type Beat } from './live-lamps';
 import { moonPlants } from './moon-plants';
+import { frosted, frostTo, fuelPlants } from './fuel-works';
 import { nameBars } from './name-board';
 import { deepbore } from './deep-bore-works';
 import { annex, plants } from './plant-works';
@@ -335,6 +336,7 @@ const shapes: Record<string, (k: Kit) => void> = {
   ...plants,
   ...moonPlants,
   deepbore,
+  ...fuelPlants,
 };
 /** Works nobody here has a drawing of: a plain house with a door, windows and a mast. */
 function plain({ p, beacon }: Kit) {
@@ -399,7 +401,7 @@ function works(id: string) {
   let found = made.get(id);
   if (!found) {
     const k = kit();
-    (id === '+scaffold' ? scaffold : id === '+stakes' ? stakes : id.startsWith('+annex') ? (to: Kit) => annex(to, Number(id.at(-1))) : shapes[id] ?? plain)(k);
+    (id === '+scaffold' ? scaffold : id === '+stakes' ? stakes : id === '+frost' ? frosted : id.startsWith('+annex') ? (to: Kit) => annex(to, Number(id.at(-1))) : shapes[id] ?? plain)(k);
     found = {
       kit: k,
       parts: [[k.p.build(id), 'steady'], ...(['beacon', 'ember', 'spark', 'sun'] as const).map((beat): [Group, Beat] => [k[beat].build(id + ' ' + beat), beat])],
@@ -457,7 +459,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
   plate.box(0, 0, 0, 3.1, 2.3, 0.18, white);
   const plateModel = plate.build('Mirror'), plateMesh = plateModel.children[0] as Mesh;
   (plateMesh.material as MeshStandardMaterial).dispose();
-  let meshes: Mesh[] = [], movers: { mesh: Mesh; axis: 'x' | 'y'; speed: number; runs: boolean }[] = [], mirrors: InstancedMesh | undefined, mirrorsAt: { at: Vector3; up: Vector3; head: Vector3 }[] = [], key = '';
+  let meshes: Mesh[] = [], movers: { mesh: Mesh; axis: 'x' | 'y' | 'z'; speed: number; sway?: number; runs: boolean }[] = [], mirrors: InstancedMesh | undefined, mirrorsAt: { at: Vector3; up: Vector3; head: Vector3 }[] = [], key = '';
   let crowd: InstancedMesh[] = [];
   const facing = new Vector3(2, 0, 0), q = new Quaternion(), m = new Matrix4(), one = new Vector3(), v = new Vector3(), w = new Vector3(), Z = new Vector3(0, 0, 1), box = new Object3D();
   const clear = () => {
@@ -520,6 +522,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
       }
       const runs = bay.state === 'runs', id = shapes[bay.id] ? bay.id : '+plain', { kit: k, turns } = works(id);
       put(id, { level: runs ? 1 : 0.035 });
+      if (bay.id === 'tankfarm' && bay.full) put('+frost', { below: frostTo(bay.full) });
       if (bay.size) put('+annex' + bay.size, { level: runs ? 1 : 0.035 });
       if (bay.grows) put('+scaffold');
       line(lines, plot, runs);
@@ -530,7 +533,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
         mesh.castShadow = mesh.receiveShadow = true;
         holder.add(mesh);
         root.add(holder);
-        movers.push({ mesh, axis: k.turns.axis, speed: k.turns.speed, runs });
+        movers.push({ mesh, axis: k.turns.axis, speed: k.turns.speed, sway: k.turns.sway, runs });
       }
       if (bay.id === 'sun') fields.push(at);
     });
@@ -587,7 +590,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
       lamps.uniforms.clock.value = seconds;
       lamps.uniforms.calm.value = calm ? 1 : 0;
       lamps.uniforms.day.value = day;
-      for (const mover of movers) if (mover.runs) mover.mesh.rotation[mover.axis] = seconds * mover.speed;
+      for (const mover of movers) if (mover.runs) mover.mesh.rotation[mover.axis] = mover.sway ? mover.sway * Math.sin(seconds * mover.speed) : seconds * mover.speed;
       if (mirrors && facing.distanceToSquared(sun) > 2e-5) {
         facing.copy(sun);
         mirrorsAt.forEach(({ at, up, head }, i) => {
@@ -630,4 +633,4 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
 export type Base = ReturnType<typeof makeBase>;
 /** What goes up, goes up in so many steps. */
 const steps = (share: number) => Math.floor(share * 8) / 8;
-const keyOf = (look: BaseLook) => look.bays.map((b: BayLook) => [b.id, b.plot, b.state, b.state === 'cut' ? steps(b.share) : '', b.size, b.grows].join()).join(';') + '|' + (look.town ? look.name : '');
+const keyOf = (look: BaseLook) => look.bays.map((b: BayLook) => [b.id, b.plot, b.state, b.state === 'cut' ? steps(b.share) : '', b.size, b.grows, b.full].join()).join(';') + '|' + (look.town ? look.name : '');

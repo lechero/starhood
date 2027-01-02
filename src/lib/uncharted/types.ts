@@ -61,10 +61,13 @@ export const goodsIds = [
   'nitrogen',
   'tholin',
   'comet-ice',
-  // What lies in the ground of moons.
+  // What lies in the ground of moons. A refinery runs on methane as well.
   'ilmenite',
   'sulfur',
   'methane',
+  // What a refinery leaves beside propellant, and what it presses for the fast drives.
+  'oxygen',
+  'reactor-fuel',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 

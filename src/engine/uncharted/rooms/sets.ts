@@ -200,6 +200,8 @@ export const cargo: Record<GoodsId, number> = {
   ilmenite: 0x5c5868,
   sulfur: 0xf6de4a,
   methane: 0xf0a04e,
+  oxygen: 0x86c6ff,
+  'reactor-fuel': 0xff7350,
 };
 
 /** Harbour office: a departure board with real destinations, a rack of ship papers, a window on the piers. */

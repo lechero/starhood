@@ -1,6 +1,7 @@
 import type { CourseAsk, GameFacts } from '../flight/deck-profile';
 import { runsOf } from './shuttle-roster';
 import { book, note } from './money';
+import { ledBy, ledCover } from './convoy-lead';
 import { partnerCover } from './partners';
 
 import { towns } from './towns';
@@ -57,14 +58,16 @@ export const sameSailing = (a: Sailing | undefined, b: Sailing) =>
 export const accepting = (s: Sailing, at: number) => at < s.depart - musterLead;
 export const launching = (s: Sailing, at: number) => at >= s.depart && at < s.depart + launchWindow;
 export const inFormation = (game: Game) => game.convoy?.arrival !== undefined ? game.convoy : undefined;
-/** The guns that fly beside us: a booked escort, or a partner's cutter on a joint contract. */
+/** The guns that fly beside us: a booked escort, who guards a convoy of ours we lead, or a partner's cutter on a joint contract. */
 export function cover(game: Game): Pick<ReturnType<typeof escort>, 'captain' | 'lead' | 'wing' | 'faction'> | undefined {
   const sailing = inFormation(game);
-  return sailing ? escort(sailing) : partnerCover(game);
+  return sailing ? escort(sailing) : (ledCover(game) ?? partnerCover(game));
 }
 
 export function bookingHold(game: Game, s: Sailing) {
   if (game.convoy) return 'Withdraw your current reservation first.';
+  const ours = ledBy(game);
+  if (ours) return 'We lead ' + ours.name + '.';
   if (!game.inPort || game.call?.town !== s.from) return 'Book at the departure station.';
   if (!accepting(s, game.at) || !departures(s.from, game.at, s.to).some(d => sameSailing(s, d))) return 'Booking closed.';
   if (Math.max(game.busy?.until ?? 0, ...runsOf(game).map(run => run.until)) >= s.depart + launchWindow)

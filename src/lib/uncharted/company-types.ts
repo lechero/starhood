@@ -1,3 +1,4 @@
+import type { FuelBook } from './fuel-types';
 import type { HullId } from './old-hulls';
 import type { GoodsId, TownId } from './types';
 
@@ -49,8 +50,8 @@ export interface Line {
   left: number;
   cargo: Cargo[];
   guests?: Guests;
-  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. */
-  bill?: { wages: number; fuel: number; ice?: number };
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. A ship with a still flies on so many pods of her ice. `spared` is what fuel of our own would have cost, and `t` the tonnes of it that came out of a tank. */
+  bill?: { wages: number; fuel: number; ice?: number; spared?: number; t?: number };
   since: number;
   /** Times round the loop, what this one has brought in so far, and when it began. */
   loops: number;
@@ -64,11 +65,57 @@ export interface Line {
   rest?: boolean;
   /** She lies still because of that. */
   laid?: boolean;
+  /** She waits here for the rest of her convoy: since when, and when she is ready. */
+  muster?: { since: number; ready: number };
+}
+
+// ── Convoys ────────────────────────────────────────────────────────────
+
+export const guardIds = ['cutter', 'patrol'] as const;
+export type Guard = (typeof guardIds)[number];
+/** What a convoy does when raiders come and nobody tells it otherwise. */
+export const standings = ['pay', 'run', 'fight'] as const;
+export type Standing = (typeof standings)[number];
+export interface ConvoyRaid {
+  id: string;
+  /** Who it is, with how many ships, and what they want. */
+  crew: string;
+  ships: number;
+  toll: number;
+  /** When they come alongside, and until when they wait for a word. */
+  at: number;
+  until: number;
+  asked?: boolean;
+}
+/** Ships of ours that fly one loop together. */
+export interface Convoy {
+  id: string;
+  name: string;
+  /** The one in front first. */
+  ships: string[];
+  guard?: Guard;
+  standing: Standing;
+  /** The captain in front decides, and asks nobody. */
+  trust?: boolean;
+  since: number;
+  /** Windfall leads them on this leg: until when they wait for her, and when she is there. */
+  ours?: { until: number; arrival?: number };
+  /** They have gathered, and cast off together from then on. */
+  formed?: boolean;
+  /** The leg they are on. */
+  lane?: { from: string; to: string; left: number; due: number };
+  raid?: ConvoyRaid;
+  /** Nobody tries them again before this moment. */
+  shy?: number;
+  /** Legs flown together, raids that took nothing, and pods that were lost. */
+  legs: number;
+  held: number;
+  lost: number;
 }
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'massdriver', 'deepbore'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'massdriver', 'deepbore', 'refinery', 'tankfarm'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;
@@ -87,7 +134,13 @@ export interface Bay {
   aim?: 'ships';
   /** What it threw yesterday, and what the port paid for it. */
   threw?: { pods: number; cr: number };
+  /** A refinery that presses fuel pellets, and makes no propellant. */
+  press?: boolean;
+  /** What a tank farm asks of ships that are not ours. Left out: a fair price. */
+  fee?: (typeof farmFees)[number];
 }
+/** Cheap brings more ships, dear leaves more for each tonne, and shut keeps all of it for our own. */
+export const farmFees = ['cheap', 'dear', 'shut'] as const;
 /** What keeps a base from a full day's work. */
 export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;
 export type Want = (typeof wants)[number];
@@ -105,7 +158,7 @@ export interface Gallery {
 
 // ── The company ────────────────────────────────────────────────────────
 
-export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'contracts', 'bought', 'wages', 'fuel', 'yard', 'lost'] as const;
+export const sums = ['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'contracts', 'bought', 'wages', 'fuel', 'yard', 'lost', 'pumps', 'tanks', 'tolls', 'spared'] as const;
 export type Sum = (typeof sums)[number];
 export interface Week extends Partial<Record<Sum, number>> {
   n: number;
@@ -130,6 +183,9 @@ export interface Company {
   halls?: Partial<Record<TownId, number>>;
   /** Pods of our own make that were sold, and people who moved in. */
   made: number;
+  /** The fuel business: our tanks at the ports, and what we promised to bring. */
+  fuel?: FuelBook;
+  convoys?: Convoy[];
 }
 /** What the Ring has had of the stage that is open. */
 export interface RingBook {

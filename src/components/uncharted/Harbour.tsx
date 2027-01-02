@@ -8,6 +8,7 @@ import { larderDays, storesHold } from '~/lib/uncharted/larder';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { PortFuel, PortTanks } from './FuelDesk';
 import { ShipStatus } from './ShipStatus';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
@@ -144,6 +145,7 @@ export function Harbour(props: OfficeProps) {
               reading={tank(fuel(), limit())}
               warning={closed() ? 'Clear the course before refuelling.' : props.trip && short() > 0
                 ? 'Allow ' + (Math.ceil(short() / 100) / 10) + ' t more for ' + props.trip.to : undefined} />
+            <PortTanks game={game()} town={props.town} />
             <div class="uc-buys">
               <Buy primary label={tanks().partial ? 'Partial fill' : 'Fill the tanks'} amount={'+' + tonnes(tanks().kg)}
                 cost={tanks().cost} off={fuelOff()} onBuy={() => takeFuel(props.town, tanks().kg)} />
@@ -170,6 +172,7 @@ export function Harbour(props: OfficeProps) {
                 cost={stores().cost} off={storesOff()} onBuy={() => buy()} />
             </div>
           </section>
+          <PortFuel game={game()} town={props.town} run={act} />
           <Show when={props.deck.status().berth && arm() && !props.deck.preview()}>
             <section class="uc-supply">
               <header>

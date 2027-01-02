@@ -36,6 +36,7 @@ import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/unc
 import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
+import { captainPays } from '~/lib/uncharted/fuel-market';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { groundTip, townFor } from '~/lib/uncharted/moon-office';
 import { groundRead } from './MoonParts';
@@ -43,6 +44,7 @@ import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
 import { Jumpers } from './Jumpers';
+import { TankerRaid } from './TankerConvoy';
 import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
@@ -54,6 +56,8 @@ import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-lo
 import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
+import { leading, ledHulls } from '~/lib/uncharted/convoy-lead';
+import { raidAsked } from '~/lib/uncharted/tanker-convoy';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, type Game, type LookKind, type TownId } from '~/lib/uncharted/types';
@@ -852,7 +856,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </aside>
           )}
         </Show>
-        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && jointJob(game())}>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && leading(game())}>
+          {convoy => (
+            <aside class="uc-screen" aria-label="Our convoy in formation">
+              <Icon name="convoy" size={22} />
+              <div><strong>We lead {convoy().name}</strong>
+                <span>{convoy().ships.length} ships behind us, to {towns[convoy().lane!.to as TownId].name}</span>
+              </div>
+            </aside>
+          )}
+        </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && !leading(game()) && jointJob(game())}>
           {job => (
             <aside class="uc-screen" aria-label="Partners in formation">
               <Icon name="convoy" size={22} />
@@ -1002,7 +1016,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       props.deck.play((state) => state);
       then();
     };
-    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
+    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(town() ? captainPays(game(), town()!) : 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
     const { to, gentler: slow } = dry() ?? {};
     const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg, 'up') + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
     const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.deck.destinations()) };
@@ -1171,7 +1185,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       pods: usedPods(game()),
       cargo: game().hold.map(({ goods, pods }) => ({ goods, pods })),
       // The intercept chart positions and names the two escorts itself.
-      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? partnerHulls(game()) : undefined,
+      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? (ledHulls(game()) ?? partnerHulls(game())) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
@@ -1277,6 +1291,27 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => caller(),
     (id) => {
       if (id) props.deck.pause(true);
+    },
+  );
+
+  // Somebody is alongside a convoy of ours, somewhere else. The clock waits for the answer, or for her to say that it can wait.
+  const [putOff, setPutOff] = createSignal('');
+  const raided = createMemo(() => {
+    const raid = raidAsked(game())?.raid;
+    return !raid || raid.id === putOff() || props.ui.board() === 'lines' || storyPage() || humPage() || unread(game()) || game().meeting || hunted(game()) || game().signal || props.ui.skip() || props.ui.paid() || !quiet(game(), props.deck.status().phase) ? undefined : raid.id;
+  });
+  let heldForRaid = false;
+  createEffect(
+    () => raided(),
+    (id) => {
+      if (id) {
+        if (props.deck.session().ship.clock.paused) return;
+        heldForRaid = true;
+        props.deck.pause(true);
+      } else if (heldForRaid) {
+        heldForRaid = false;
+        props.deck.pause(false);
+      }
     },
   );
 
@@ -1429,6 +1464,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <Show when={!!game().meeting?.site}>
         <Jumpers game={game()} answer={answerRaider} />
+      </Show>
+
+      <Show when={raided()}>
+        <TankerRaid game={game()} answer={(move) => { act(move); props.deck.tell(last()); }} later={() => setPutOff(raidAsked(game())?.raid?.id ?? '')} />
       </Show>
 
       <Show when={props.ui.restarting()}>

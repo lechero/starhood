@@ -5,13 +5,15 @@ import { lineOf } from '~/lib/uncharted/company-books';
 import type { Plan } from '~/lib/uncharted/company-plans';
 import type { Line, Stop } from '~/lib/uncharted/company-types';
 import { bestPlans, firstLoop, fleetOf, liesAt, loadsWords, loopOf, loopsToTry, shipState, signed, signOf, standing, stopNames } from '~/lib/uncharted/company-views';
-import { aboard, cargoWords, carries, inNet, ESCORT, shipOf } from '~/lib/uncharted/lines';
+import { aboard, cargoWords, carries, inNet, ESCORT, hauls, shipOf } from '~/lib/uncharted/lines';
+import { convoyById, convoyOf, lure } from '~/lib/uncharted/tanker-convoy';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
 import { escortShare } from '~/lib/uncharted/powers-standing';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
 import { bringUp, Sure } from './CompanyKeys';
+import { FuelCard } from './FuelDesk';
 import { Icon } from './icons';
 import { LineEditor } from './LineEditor';
 import { createPlanner } from './line-plans';
@@ -21,6 +23,7 @@ import { showPart } from './RingMenu';
 import { hallWord, isLiner } from '~/lib/uncharted/passengers';
 import { Refits } from './Refits';
 import type { PageProps } from './ShipPages';
+import { ConvoyOrders } from './TankerConvoy';
 import { ShipTrim } from './ShipTrim';
 import './company.css';
 
@@ -36,7 +39,12 @@ export function LinesPage(props: PageProps) {
   // A single ship needs no press to be seen.
   const open = () => picked() ?? (ids().length === 1 ? ids()[0] : '');
   // An alert, a line of news or a pod means one ship: her card opens, and the page goes to it.
-  createEffect(() => { const aim = props.ui.aim(); return aim && ids().includes(aim) ? aim : undefined; }, (aim) => {
+  createEffect(() => {
+    const aim = props.ui.aim();
+    // A convoy is on the card of the ship in front of it, and tanks and contracts are on the card for fuel.
+    const means = aim?.startsWith('convoy/') ? convoyById(game(), aim.slice(7))?.ships[0] : aim && /^(supply|tank)\//.test(aim) ? 'fuel' : aim;
+    return means && (means === 'fuel' || ids().includes(means)) ? means : undefined;
+  }, (aim) => {
     if (!aim) return;
     pick(aim);
     props.ui.setAim(undefined);
@@ -58,6 +66,7 @@ export function LinesPage(props: PageProps) {
             <p class="uc-co-sum"><span><b>{game().company!.lines.length}</b> of {at().lines} lines flown</span><span><b>{ids().length}</b> of {at().papers} ships</span></p>
             <For each={ids()}>{(id) => <ShipCard {...props} id={id} open={open() === id} turn={() => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); }} go={props.open} />}</For>
           </Show>
+          <FuelCard game={game()} run={props.run} open={open() === 'fuel'} turn={() => { const on = open() !== 'fuel'; pick(on ? 'fuel' : ''); if (on) bringUp(() => page, 'fuel'); }} />
         </Show>
       </div>
     </div>
@@ -136,11 +145,12 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
             <Icon name={props.line.rest ? 'away' : 'clock'} size={17} />{props.line.rest ? (props.line.laid ? 'Send her off again' : 'Do not wait after all') : 'Wait at the next stop'}
           </button>
           <button class="uc-counter-action" onClick={() => edit(props.line.stops)}><Icon name="lines" size={17} />Change the stops</button>
-          <button class="uc-counter-action" aria-pressed={props.line.escort ? 'true' : 'false'} onClick={() => { const ship = id(), on = !props.line.escort; props.run((game) => escortLine(game, ship, on)); }}>
-            <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : (escortShare(game()) ? cr(Math.round(ESCORT * escortShare(game()))) + ' a day' : 'Ironvale asks nothing for it') + ', and nobody raids her'}</small></span>
-          </button>
+          <Show when={!convoyOf(game(), id())}><button class="uc-counter-action" aria-pressed={props.line.escort ? 'true' : 'false'} onClick={() => { const ship = id(), on = !props.line.escort; props.run((game) => escortLine(game, ship, on)); }}>
+            <Icon name="shield" size={17} /><span>{props.line.escort ? 'A cutter flies with her' : 'Send a cutter with her'}<small>{props.line.escort ? 'Press to send it home' : (escortShare(game()) ? cr(Math.round(ESCORT * escortShare(game()))) + ' a day' : 'Ironvale asks nothing for it') + (lure(props.line.cargo) > 1 ? ', and raiders think twice' : ', and nobody raids her')}</small></span>
+          </button></Show>
           <Sure label="Take her off the line" icon="docking" ask={aboard(props.line) ? 'Her cargo goes for half.' : props.line.guests ? 'Her passengers will not pay.' : 'She is for hire again.'} yes="Take her off" onYes={() => { const ship = id(); props.run((game) => endLine(game, ship)); }} />
         </div>
+        <Show when={hauls(props.ship)}><ConvoyOrders game={game()} ship={id()} run={props.run} /></Show>
       </Show>
     </>
   );

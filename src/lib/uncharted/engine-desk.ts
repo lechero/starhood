@@ -3,7 +3,7 @@ import { skill } from './crew';
 import { built, conditionOf, engineOf, systems, wearOf, works, WORN, type Condition, type System } from './engine-room';
 import { engineer, jobName, list, rounds, serviceHold, serviceQuote, workHold, workHours } from './engineering';
 
-import { engineIn, lit } from './engines';
+import { engineIn, feedOf, lit } from './engines';
 import { livesWith, voiceOf, type Voice } from './engine-words';
 import { ownPods } from './goods';
 import { feedName } from './torch';
@@ -61,12 +61,12 @@ export function driveWords(game: Game) {
 }
 /** What the torch or the bonfire has to burn. Nothing: neither is on her mounts. */
 export function torchWord(game: Game) {
-  const { feed } = engineIn(game), name = feedName(game);
+  const feed = feedOf(game), name = feedName(game);
   if (!feed) return;
   const pods = ownPods(game, feed.goods), some = pods === 1 ? '1 pod' : pods + ' pods', lasts = 'A pod lasts for ' + feed.kg / 1000 + ' t of fuel.';
   if (game.engines?.plain) return 'It runs plain: slower, on more fuel, and harder to see. ' + (pods ? some + ' of ' + name + ' stay in the hold.' : 'There is no ' + name + ' aboard.');
   if (lit(game)) return 'It burns ' + name + '. ' + (pods ? some + ' aboard. ' : 'The last pod is in the burner. ') + lasts;
-  return 'There is no ' + name + ' aboard, so it runs plain. ' + feed.from + ' ' + lasts;
+  return 'There is no ' + name + ' aboard, so it runs plain. ' + feed.from + ' Fuel pellets do as well, and last half as long again. ' + lasts;
 }
 /** The list: what can be built first, then what asks for more, then what is built. */
 export const readList = (game: Game) => {

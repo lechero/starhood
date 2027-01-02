@@ -1,5 +1,5 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,ships,refits,plants,makers,powers,comets,moons,drills]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,classes,bases,chains,fuel,ships,refits,plants,makers,powers,comets,moons,drills]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `classes`: the same for every class, on her best
@@ -7,7 +7,9 @@
 // `--each=1` names the line. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
 // what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
-// enlarge every bay of theirs once and twice. `far`: the same ship on loops to the
+// enlarge every bay of theirs once and twice. `fuel`: a refinery with two tankers
+// beside a plain line with two freighters for the same rock, alone, in a convoy and
+// with the ports' contracts. `far`: the same ship on loops to the
 // ports beyond the belt, over 3,000 days. `ships`, `plants` and `makers`: a
 // captain who puts every credit back into the company, the day each rank comes
 // and the day each stage of the Ring is closed. `refits`: the captain with the
@@ -33,7 +35,11 @@ import { forecast, suggestLines } from '../src/lib/uncharted/company-plans';
 import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
 import { newGame } from '../src/lib/uncharted/game';
 import { canFly } from '../src/lib/uncharted/lines';
-import { hullClasses, hullIds, uses } from '../src/lib/uncharted/old-hulls';
+import { lineOf } from '../src/lib/uncharted/company-books';
+import { guardConvoy, joinTheConvoy } from '../src/lib/uncharted/convoy-orders';
+import { signSupply, supplyOffers } from '../src/lib/uncharted/fuel-supply';
+import { hullClasses, hullIds, uses, type HullId, type UseId } from '../src/lib/uncharted/old-hulls';
+import { convoysOf } from '../src/lib/uncharted/tanker-convoy';
 import { ownerIds, type OwnerId } from '../src/lib/uncharted/owners';
 import { contractPays, sign, signHold } from '../src/lib/uncharted/powers-contracts';
 import { powersOf, withPowers } from '../src/lib/uncharted/powers-standing';
@@ -53,7 +59,6 @@ import { RACK, HEAD_CASE, RIG_PRICE, drillDesk, drillOf } from '../src/lib/uncha
 import { BORE_EATS, boreOre, boreRate } from '../src/lib/uncharted/drill-bay';
 import { HEADS_A_CASE, heads } from '../src/lib/uncharted/drill-run';
 import { headIds, type DrillOrder, type HeadId, type RigId } from '../src/lib/uncharted/drill-types';
-import { settleOutposts } from '../src/lib/uncharted/outposts';
 import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
@@ -255,6 +260,67 @@ if (!only || only.includes('chains')) {
     const said = new Map<string, number>();
     for (const row of rows) for (const text of row.alerts) { const kind = text.replace(/^The store at [^.]*? is/, 'A store is').replace(/^[A-Z][a-z]+ [A-Z][a-z]+ (waits|is|runs|brings)/, 'One $1'); said.set(kind, (said.get(kind) ?? 0) + 1); }
     if (said.size) console.log('      said: ' + [...said].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([text, n]) => n + '× ' + text).join(' '));
+  }
+}
+if (!only || only.includes('fuel')) {
+  // Auntie Vi flies between the rock and Occator in every one of them and brings what the base needs. What differs is the other two ships, and the bays.
+  type Two = { name: string; hull: HullId; use: UseId; plan: BayId[]; ore?: GoodsId; convoy?: 'nobody' | 'cutter'; signs?: true };
+  const fuelBays: BayId[] = ['reactor', 'habitat', 'refinery', 'drill', 'tankfarm'];
+  const plans: Two[] = [
+    { name: 'Two Mules, iron as it is', hull: 'mule', use: 'freighter', plan: [], ore: 'iron-nickel' },
+    { name: 'Two Mules, ice as it is', hull: 'mule', use: 'freighter', plan: [] },
+    { name: 'Two tankers, ice as it is', hull: 'pelican', use: 'tanker', plan: [] },
+    { name: 'Two tankers and a still', hull: 'pelican', use: 'tanker', plan: ['sun', 'habitat', 'still'] },
+    { name: 'Refinery, two Mules', hull: 'mule', use: 'freighter', plan: fuelBays },
+    { name: 'Refinery, two tankers', hull: 'pelican', use: 'tanker', plan: fuelBays },
+    { name: '… in a convoy', hull: 'pelican', use: 'tanker', plan: fuelBays, convoy: 'nobody' },
+    { name: '… with a hired cutter', hull: 'pelican', use: 'tanker', plan: fuelBays, convoy: 'cutter' },
+    { name: '… and with contracts', hull: 'pelican', use: 'tanker', plan: fuelBays, convoy: 'cutter', signs: true },
+  ];
+  const ports: TownId[] = ['occator', 'highport', 'phobos-yard', 'rheasilvia'];
+  console.log('\nA refinery and two tankers beside two freighters, on one rock of ice. Credits a day over the last 400 of ' + DAYS + ' days, the middle of ' + SEEDS + ' saves. A third ship brings the stores in all of them.');
+  for (const two of plans) {
+    const rows = Array.from({ length: SEEDS }, (_, i) => {
+      const { game, site } = begin(i + 1, two.ore ?? 'ice', 200_000, 90_000);
+      const known: Game = { ...game, tally: { ...game.tally, visited: [...new Set([...game.tally.visited, ...ports])] } };
+      let now = ok(startLine(known, VI.id, [{ at: 'occator', loads: ['needs', 'trade'] }, { at: site, loads: ['makes'] }]));
+      const kind = hullClasses[two.hull], price = kind.price + uses[two.use].price * kind.size, before = total(now);
+      for (const n of [0, 1]) now = { ...now, oldShips: [...now.oldShips!, { ...now.oldShips![0], id: 'ship/new' + n, hull: two.hull, use: two.use, name: 'New ' + n, sound: 90, cost: price }], purse: now.purse - price };
+      for (const id of two.plan) {
+        now = ok(orderBay(now, site, id));
+        const e = bays[id].kit.electronics, at = deedAt(now, site)!;
+        if (e) now = { ...now, purse: now.purse - 600 * e, deeds: now.deeds.map((x) => (x === at ? { ...at, gallery: { ...at.gallery!, store: { ...at.gallery!.store, electronics: (at.gallery!.store.electronics ?? 0) + e } } } : x)) };
+      }
+      // Each captain gives the two the best line there is on the day the plant opens.
+      const laneTo = (port: TownId): Stop[] => [{ at: port, loads: two.use === 'tanker' ? ['needs'] : ['needs', 'trade'] }, { at: site, loads: ['makes'] }];
+      const best = (g: Game, ship: string) => ports.map((port) => ({ port, day: forecast(g, ship, laneTo(port)).perDay })).sort((a, b) => b.day - a.day)[0].port;
+      const send = (g: Game) => {
+        for (const n of [0, 1]) { const id = 'ship/new' + n, port = two.convoy && n ? undefined : best(g, id); if (port) g = ok(lineOf(g, id) ? changeStops(g, id, laneTo(port)) : startLine(g, id, laneTo(port))); }
+        return g;
+      };
+      now = send(now);
+      let late = 0, kept = 0, signed = 0, back = Infinity;
+      const seen = (g: Game) => (g.company!.fuel?.supply ?? []).reduce((n, s) => n + s.kept, 0);
+      const ran: number[] = [];
+      for (let d = 10; d <= DAYS; d += 10) {
+        now = run(now, 10);
+        if (two.plan.length && d === 200) {
+          now = send(now);
+          if (two.convoy) { now = ok(joinTheConvoy(now, 'ship/new0', 'ship/new1')); if (two.convoy === 'cutter') now = ok(guardConvoy(now, convoysOf(now)[0].id, 'cutter')); }
+        }
+        // One contract at a time, with the port they call at anyway.
+        if (two.signs && d >= 200 && !now.company!.fuel?.supply?.length) {
+          const offer = supplyOffers(now).find((o) => lineOf(now, 'ship/new0')!.stops.some((stop) => stop.at === o.town) && two.plan.includes('refinery') && o.goods !== 'reactor-fuel');
+          if (offer) { now = ok(signSupply(now, offer.id)); signed++; }
+        }
+        kept = Math.max(kept, seen(now));
+        if (total(now) < before) back = Infinity; else if (back === Infinity) back = d;
+        if (d === DAYS - 400) late = total(now);
+        if (d > DAYS - 400) ran.push(deedAt(now, site)!.gallery?.bays.find((b) => b.id === 'refinery' || b.id === 'still')?.ran ?? 0);
+      }
+      return { day: (total(now) - late) / 400, paid: total(now) - before, ran: ran.reduce((n, x) => n + x, 0) / ran.length, kept, signed, back };
+    });
+    console.log('  ' + two.name.padEnd(30) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), after ' + DAYS + ' days ' + Math.round(mid(rows.map((r) => r.paid))) + ' cr' + (two.plan.length ? ', ships and bays paid back on day ' + mid(rows.map((r) => r.back)) + ', the plant ran at ' + Math.round(100 * mid(rows.map((r) => r.ran))) + '%' : '') + (two.signs ? ', ' + mid(rows.map((r) => r.kept)) + ' months kept in a row at best, ' + mid(rows.map((r) => r.signed)) + ' signed' : ''));
   }
 }
 /** What a rock costs from nothing: the paper, a rig, a second drill and a shaft, at an outfitter's prices. */

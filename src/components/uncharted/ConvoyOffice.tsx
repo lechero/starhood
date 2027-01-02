@@ -13,6 +13,7 @@ import { DAY, cr, type Game, type Job, type Offer, type TownId } from '~/lib/unc
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { PortBanner } from './PortBanner';
+import { OwnConvoys } from './TankerConvoy';
 import { momentAt, span } from '~/lib/uncharted/readings';
 import './convoy.css';
 
@@ -100,6 +101,7 @@ export function ConvoyOffice(props: {
         closeLabel="Close convoy office" onClose={() => dialog.close()} />
       <div class="uc-sailings uc-desk-scroll">
         <div class="uc-departures">
+          <Show when={!props.job}><OwnConvoys game={game()} town={props.town} run={(move) => { act(move, true); say(last()); }} /></Show>
           <Show when={props.job} fallback={
             <label class="uc-lane-picker">
               <i class="sd-planet" data-id={towns[destination()].world} aria-hidden="true" />

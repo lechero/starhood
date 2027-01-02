@@ -31,7 +31,7 @@ export const companyShown = (game: Pick<Game, 'company' | 'deeds'>) => !!game.co
 export type CompanyPageId = 'company' | 'lines' | 'bases' | 'powers';
 /** The page an alert or a line of news opens: a ship lies on the lines, a claim among the bases. */
 export function pageAbout(game: Pick<Game, 'oldShips' | 'deeds'>, about?: string): CompanyPageId {
-  if (about && shipOf(game, about)) return 'lines';
+  if (about && (shipOf(game, about) || /^(supply|tank|convoy)\//.test(about))) return 'lines';
   if (about && /^(power|rival|contract)\//.test(about)) return 'powers';
   return about && deedAt(game, about) ? 'bases' : 'company';
 }
@@ -87,7 +87,7 @@ export const charterSteps = (game: Game) => [
 // ── The account ────────────────────────────────────────────────────────
 
 export const sumNames: Record<Sum, string> = {
-  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', contracts: 'Contracts', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
+  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', contracts: 'Contracts', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders', pumps: 'Fuel sold at our hoses', tanks: 'Our tanks, and what fills them', tolls: 'Tolls, and what raiders left behind', spared: 'Our own fuel, in our own ships',
 };
 export interface WeekBar {
   n: number;
@@ -97,6 +97,8 @@ export interface WeekBar {
   rows: { sum: Sum; name: string; cr: number }[];
   /** What raiders took. It was never in the account. */
   lost: number;
+  /** What our ships would have paid for the fuel they had from us. */
+  spared: number;
   /** The company was not there yet. */
   before: boolean;
 }
@@ -107,8 +109,8 @@ export function weekBars(game: Game): WeekBar[] {
   return Array.from({ length: WEEKS }, (_, i) => {
     const n = now - WEEKS + 1 + i, week = kept.get(n) ?? { n };
     return {
-      n, at: n * 7 * DAY, net: weekNet(week), lost: Math.abs(week.lost ?? 0), before: n < first,
-      rows: sums.filter((sum) => sum !== 'lost' && week[sum]).map((sum) => ({ sum, name: sumNames[sum], cr: week[sum]! })),
+      n, at: n * 7 * DAY, net: weekNet(week), lost: Math.abs(week.lost ?? 0), spared: week.spared ?? 0, before: n < first,
+      rows: sums.filter((sum) => sum !== 'lost' && sum !== 'spared' && week[sum]).map((sum) => ({ sum, name: sumNames[sum], cr: week[sum]! })),
     };
   });
 }

@@ -1,3 +1,4 @@
+import type { LedHull } from '../../lib/uncharted/convoy-lead';
 import type { Load } from '../../lib/uncharted/pods';
 import type { EngineId, LineId, Tier } from '../../lib/uncharted/types';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
@@ -15,7 +16,7 @@ export interface WindfallLook {
   /** What those pods hold, lot by lot. Left out: a mixed load of as many. */
   cargo?: readonly Load[];
   /** The ships in company, by name. `hulls` when they are not the two cutters of a booked escort. */
-  escorts?: { lead: string; wing: string; hulls?: readonly { name: string; hull: 'Magpie' | 'Courier' | 'Cutter' | 'Hauler'; paint: string }[] };
+  escorts?: { lead: string; wing: string; hulls?: readonly { name: string; hull: 'Magpie' | 'Courier' | 'Cutter' | 'Hauler'; paint: string }[]; /** A convoy of our own that she leads, and the name of the cutter beside it. */ ours?: readonly LedHull[]; guard?: string };
   /** Port cradle, then starboard, then the two a yard adds ahead of them. Nothing: no craft is kept there. */
   cradles: readonly (CradleLook | undefined)[];
   /** Boats already drawn in the orbital flight scene. */
@@ -82,6 +83,7 @@ export function lookKey(look: WindfallLook) {
     look.cradles.map((cradle) => cradle ?? '-').join(','),
     look.escorts?.lead, look.escorts?.wing,
     look.escorts?.hulls?.map(({ name, hull, paint }) => name + '=' + hull + paint).join(','),
+    look.escorts?.ours?.map(({ name, hull, use }) => name + '=' + hull + use).join(','), look.escorts?.guard,
     look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
     (look.engine ?? 'twins') + (look.mark ?? 0),

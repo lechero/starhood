@@ -33,6 +33,7 @@ import { shipModel } from '../../lib/flight/ship-model';
 import { mixedLoad } from '../../lib/uncharted/pods';
 import { magpie } from '../../lib/uncharted/ship';
 import { cargoDeck } from './cargo-handling';
+import { companyHull } from './company-hull';
 import { crawlerAt } from './engine-parts';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { burnOf, withoutBells } from './engine-bells';
@@ -358,8 +359,8 @@ function make(dot: Texture): PlayerHull {
     formation ??= hull.add(new Group()).children.at(-1) as Group;
     formation.visible = !!escorts;
     if (!escorts) return;
-    const ships = escorts.hulls ?? convoy(escorts.lead, escorts.wing);
-    const word = ships.map((s) => s.name + s.hull + s.paint).join();
+    const ships = escorts.hulls ?? (escorts.ours ? (escorts.guard ? [{ name: escorts.guard, hull: 'Cutter' as const, paint: registry.Cutter.paint }] : []) : convoy(escorts.lead, escorts.wing));
+    const word = ships.map((s) => s.name + s.hull + s.paint).join() + (escorts.ours?.map((s) => s.name + s.hull + s.use).join() ?? '');
     if (word === formed) return;
     formed = word;
     formation.clear();
@@ -375,6 +376,24 @@ function make(dot: Texture): PlayerHull {
       vessel.name = name;
       vessel.scale.setScalar(lengths[type] / geometry.boundingBox!.getSize(new Vector3()).x);
       vessel.position.set(...slots[i]);
+      formation!.add(vessel);
+    });
+    // Our own ships are as long as they are. Their bows stay behind her stern, so that she is always in sight, and each lies outside the one before her.
+    const out = [55, 55];
+    escorts.ours?.forEach(({ name, hull: type, use }, i) => {
+      const key = 'formation/ours/' + type + use;
+      let geometry = shapes.get(key);
+      if (!geometry) {
+        geometry = companyHull({ hull: type, use, sound: 100 }, 0.6).rotateZ(-Math.PI / 2);
+        // The light of this view is in the paint of the hull, and that asks every corner whether it glows.
+        geometry.setAttribute('glow', new BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
+        geometry.computeBoundingBox();
+        shapes.set(key, geometry);
+      }
+      const { min, max } = geometry.boundingBox!, side = i % 2, beam = max.y - min.y, vessel = new Mesh(geometry, material);
+      vessel.name = name;
+      vessel.position.set(-115 - 75 * Math.floor(i / 2) - max.x, (side ? -1 : 1) * (out[side] + beam / 2) - (min.y + max.y) / 2, -35 - 22 * i);
+      out[side] += beam + 45;
       formation!.add(vessel);
     });
   }

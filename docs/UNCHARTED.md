@@ -202,7 +202,7 @@ From chapter 9 you run a company. The rules are in [The company](COMPANY.md). Wh
 12. **Two addresses.** A second base, and a second ship on a line.
 13. **The Ring.** The Ring round the Earth has gaps. Highport buys what you made yourself to close them, in four stages. Each stage closes its gaps in the sky. After the last plate Pip adds up the whole flight, and the game goes on.
 
-Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**.
+Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**. A convoy flies as a wedge, with a diamond in front where a cutter or a patrol goes along, and two red marks beside it while raiders are alongside.
 
 In port, **Skip ahead** goes to the next thing the company has to show when nothing else is under way: a new ship that calls, a bay that opens, or the books of the week. Its menu offers a day and a week, and a longer time passes those by.
 
@@ -353,7 +353,8 @@ A course is refused when it is longer in days than her stores and our own food i
 ## The harbour office
 
 - **Docking fees** are paid once per visit. The fee is in the ports table.
-- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
+- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows. Once you run a company the price moves with how full the port's tanks are, and the page says how full, how far from the usual price, why, and until when.
+- **Fuel for the company**: tanks of our own at this port, with orders for when to buy and sell, and what ports ask for by the month. [The company](COMPANY.md#fuel) has the rules.
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
 - **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Engineer → Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
@@ -396,6 +397,8 @@ The chart uses the same loaded ship and course planner as **Preview route**. Wai
 **Join convoy** reserves a place. Take and load the job separately. Return for muster two hours before departure, when bookings close. Pip and **Skip ahead** mark both muster and departure. Pay the harbour, fuel up and check **Nearby**. During the hour starting at departure, choose **Plot convoy course**, review the fee and press **Depart** at 1 g. The fee goes into the ledger once, when you commit the course. Withdraw before committing or miss the hour and the place lapses without charge.
 
 On exposed lanes the two named cutters screen two thirds of the distance used for raider draws. A raider can still get through. The wing covers a run and the lead returns fire, each adding 15 percentage points to the relevant chance up to the usual 95% limit. Protection ends on arrival or when Windfall leaves the course. It does not extend to claims or local excursions.
+
+A convoy of your own ships is the same idea with you as the owner. Those that lie here stand at the top of the page, and **Fly in front of them** puts Windfall at their head. [Convoys of our own](COMPANY.md#convoys-of-our-own) says how they are made, guarded and led.
 
 ## The exchange
 
@@ -808,6 +811,8 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Ilmenite | pays 157 (titanium for the yards) | pays 91 (oxygen and titanium) | pays 166 (the slips) | pays 114 (air for the long hall) |
 | Sulfur | pays 124 (the farms below) | pays 147 (concrete without water) | pays 200 (concrete and fertilizer) | pays 143 (the cell plant) |
 | Liquid methane | pays 143 (the lifters burn it) | · | pays 152 (the landers burn it) | pays 109 (the chemists) |
+| Liquid oxygen | pays 133 (the ring breathes) | pays 90 (the domes breathe) | pays 114 (landers burn it) | pays 57 (the long hall breathes) |
+| Fuel pellets | pays 4,750 (the fusion works) | pays 4,465 (the reactor school) | pays 4,940 (the long-haul drives) | · |
 
 The five further ports:
 
@@ -847,6 +852,8 @@ The five further ports:
 | Ilmenite | · | pays 143 (the furnaces) | · | · | · |
 | Sulfur | · | · | pays 171 (belts for the crushers) | · | · |
 | Liquid methane | · | · | · | · | · |
+| Liquid oxygen | pays 119 (the raft breathes) | pays 152 (the furnaces breathe first) | pays 124 (three shifts breathe) | pays 162 (metal all round, no air) | pays 119 (no questions) |
+| Fuel pellets | · | pays 4,655 (the night reactor) | · | pays 5,035 (light for the shafts) | pays 4,845 (no questions) |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -854,7 +861,7 @@ The five far ports. What is not in this list nobody out there deals in:
 | --- | --- | --- | --- | --- | --- |
 | Machinery | pays 580 (the cold breaks it) | pays 865 (the cold breaks it) | pays 1,482 (the pumps never rest) | pays 2,185 (the long ships wear it) | pays 2,660 (one pump, one spare) |
 | Food | pays 456 (four moons eat here) | pays 751 (nothing grows under the haze) | pays 1,349 (one table, thirty people) | pays 2,043 (two years from a farm) | pays 2,518 (the wardens are polite about it) |
-| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | · |
+| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | pays 181 (the last hose there is) |
 | Water ice | costs 68 (the whole moon) | · | costs 84 (canyon walls) | · | · |
 | Metals | pays 475 (a moon of ice and gravel) | pays 779 (there is none on Titan) | pays 1,378 (the next mine is Psyche) | pays 2,043 (the long ships need plate) | · |
 | Basalt | pays 181 (ice is no foundation) | · | · | · | · |
@@ -876,6 +883,8 @@ The five far ports. What is not in this list nobody out there deals in:
 | First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
 | Sulfur | pays 90 (it comes in by the sledge) | pays 304 (there is none on Titan) | · | · | · |
 | Liquid methane | pays 162 (the sledges burn it) | pays 43 (one more hose in the sea) | · | · | · |
+| Liquid oxygen | pays 143 (shelters are shut for weeks) | pays 399 (methane burns with nothing else) | · | · | · |
+| Fuel pellets | pays 5,130 (four moons, one grid) | pays 5,700 (no sun at all) | pays 6,270 (Longline’s ships) | pays 7,030 (the long ships burn it) | pays 7,410 (the lamp) |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
