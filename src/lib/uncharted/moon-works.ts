@@ -109,7 +109,7 @@ const POD = 0.05;
 /** What the fuel costs that brings one pod up to the port, at the price of fuel there. Nothing where nothing weighs anything. */
 export function liftPrice(id: string) {
   const moon = moonOf(id), town = moon && townOn(moon.near);
-  return moon && town ? lifting(moon) * POD * (towns[town.id].fuelPerTonne ?? 90) : 0;
+  return moon && town && !moon.loose ? lifting(moon) * POD * (towns[town.id].fuelPerTonne ?? 90) : 0;
 }
 export const liftCost = (id: string, pods: number) => Math.round(liftPrice(id) * pods);
 

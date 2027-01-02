@@ -98,11 +98,13 @@ export function moonForm(s: MoonSite): MoonForm {
   const moon = moons[s.moon], land = landOf(s), R = moon.km * 1_000, r = (...part: (string | number)[]) => roll(s.id, 'ground', ...part);
   const rail = railLong(s), noise = noiseOf(s.id), reach = moon.air ? 14_000 : Math.min(38_000, horizon(moon, EYE) * 1.12 + (land.far ? 0 : 200));
   const edge = -(EDGE.rim + EDGE.wide), lean = (r('lean') - 0.5) * 0.9, a = TAU * r('a'), b = TAU * r('b');
+  const driven = ROUTE.flatMap(([x, y], i) => { const [u, v] = ROUTE[(i + 1) % ROUTE.length]; return [0, 1 / 3, 2 / 3].map((k) => [x + (u - x) * k, y + (v - y) * k] as const); });
   // The smaller, the more of them, as it is everywhere that nothing wears them down.
   const pits = Array.from({ length: land.craters }, (_, i) => {
     const way = TAU * r('way', i), out = 130 + Math.min(reach * 0.5, 5_200) * r('far', i) ** 2.1;
     return { x: out * Math.cos(way), y: out * Math.sin(way), size: 9 + out * (0.05 + 0.16 * r('size', i) ** 2) };
-  });
+    // The way of the rover goes round the holes, and so does nothing else here.
+  }).filter((p) => !driven.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < p.size * 1.35 + 5) && Math.hypot(PADS.hopper[0] - p.x, PADS.hopper[1] - p.y) > p.size * 1.3 + 16);
   const spires = Array.from({ length: land.spires ?? 0 }, (_, i) => {
     const way = TAU * r('spire', i), out = 360 + 2_600 * r('spire', 'far', i) ** 1.3;
     return { x: out * Math.cos(way), y: out * Math.sin(way), high: 22 + 70 * r('spire', 'high', i) ** 1.5, wide: 40 + 60 * r('spire', 'wide', i) };
@@ -146,7 +148,8 @@ export function moonForm(s: MoonSite): MoonForm {
     // Whoever lays a rail lays it where it is level, and levels the rest.
     if (rail) {
       const dx = x - RAIL.at[0], dy = y - RAIL.at[1], t = dx * RAIL.way[0] + dy * RAIL.way[1];
-      if (t > -80 && t < rail + 300) h *= 0.16 + 0.84 * smooth(40, 380, Math.abs(dy * RAIL.way[0] - dx * RAIL.way[1]));
+      const beside = Math.max(smooth(40, 380, Math.abs(dy * RAIL.way[0] - dx * RAIL.way[1])), 1 - smooth(-150, -20, t), smooth(rail + 60, rail + 500, t));
+      h *= 0.16 + 0.84 * beside;
     }
     const gone = into(x, y);
     if (gone > -40) h = h * (1 - 0.94 * smooth(-40, 18, gone)) - (gone > 0 ? EDGE.deep * smooth(0, 1, gone / EDGE.wall) + deeper(gone, x, y) : 0);
