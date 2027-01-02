@@ -184,7 +184,7 @@ import { lengthM, apron, liftTop, slot, lift, launchTubes } from './aurora/airfr
 import { flightTracks } from './aurora/flight-tracks';
 import { callSigns } from './aurora/squadrons';
 import { metresPerUnit as auroraMetresPerUnit } from './aurora/shell';
-import type { PlayerHull, PlayerHullSpec } from './player-hull';
+import type { DriveLook, PlayerHull, PlayerHullSpec } from './player-hull';
 import { createSky } from './sky';
 import { makeGlowTexture, picturesIn } from './textures';
 import { handheld } from './turns';
@@ -998,6 +998,22 @@ export function shipView(
     return lamp;
   });
   const jets = maneuverJets(ship, engines);
+  // A hull that can change her engine says how the new one burns: its plume, and the glow in its bells.
+  let burns: DriveLook | undefined,
+    glowing = 1;
+  function burnAsFitted() {
+    const look = aurora.burns?.();
+    if (look === burns) return;
+    burns = look;
+    jets.burnAs(look);
+    light.color.setHex(look?.lamp ?? 0x54dfff);
+    glowing = look?.size ?? 1;
+    for (const [i, lamp] of lamps.entries()) {
+      const y = look ? look.at[i] : engines[i];
+      lamp.visible = y !== undefined;
+      lamp.position.y = y ?? 0;
+    }
+  }
   const bodies = new Map<string, ReturnType<typeof planet>>();
   let star: ReturnType<typeof makeSun> | undefined;
   const director = new TransitCamera();
@@ -1231,8 +1247,9 @@ export function shipView(
     history.root.visible = false;
     drill.update(undefined, false, undefined);
     craft.update(flights, 0, systems.wing);
+    burnAsFitted();
     jets.fire(s.motion, 1, 42 + 36 * s.burn, reduced.matches);
-    for (const lamp of lamps) lamp.scale.setScalar((9 + 22 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
+    for (const lamp of lamps) lamp.scale.setScalar(glowing * (9 + 22 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
 
     station.mesh.visible = !map.combined && map.visible(map.station, map.station.r);
     if (station.mesh.visible) {
@@ -2640,8 +2657,9 @@ export function shipView(
       );
       const burning = aurora.damage.update(layers.damage, dt, canvas.height, reduced.matches);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
+      burnAsFitted();
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
-      for (const lamp of lamps) lamp.scale.setScalar((13 + 36 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
+      for (const lamp of lamps) lamp.scale.setScalar(glowing * (13 + 36 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
       origin.fromArray(s.state.position);
       first = false;
       shipOrbit(azimuth, polar, camera.quaternion);
@@ -4002,6 +4020,10 @@ export function shipView(
       if (chartInk < 1) inkSeen = String(chartInk);
       write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
+      // Whoever lies at the pier can be picked where she is, as the marks of the charts are.
+      if (locked && station.mesh.visible && !motion.moving && blend < 0.3 && !watch && !battle)
+        for (const spot of station.spots(camera, w, h))
+          hits.push({ ...spot, y: spot.y + h / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2 });
       const busy =
         route.moving ||
         ringMoving ||

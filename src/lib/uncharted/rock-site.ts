@@ -1,12 +1,17 @@
 import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tugLoad, tugName, weekly } from './outposts';
 
+import { plotsFor } from './base-ground';
+import { baseName, bays, galleryFor, isTown, levelOf, opened, peopleIn } from './bays';
 import { siteOf } from './claims';
+import type { Bay, Gallery } from './company-types';
+import type { HullId } from './old-hulls';
 import { findsAt, findWord } from './prospecting';
 import { regions, rockOf, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
 import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
 import { left } from './readings';
+import { draftOf } from './slip';
 
 // A rock near the port as the main view draws it: what stands on it, what is
 // being done to it at a moment, and how far along that is. It is worked out
@@ -30,6 +35,18 @@ export interface SiteLook {
   drones?: { spots: number[]; share: number; hours: number };
   /** The tug on the ore run while she is in sight: coming down, loading or going up, and how far along. */
   tug?: TugLook;
+  /** What its gallery has put on the ground. */
+  base?: BaseLook;
+}
+/** The works of one bay: on which place they stand, and whether they wait for their parts, are going up, run or stand still. A bay this file has never heard of is one like any other. */
+export interface BayLook { id: string; plot?: number; state: 'waits' | 'cut' | 'runs' | 'still'; share: number; /** How often it was enlarged. */ size?: 1 | 2; /** It is being enlarged now. */ grows?: boolean }
+export interface BaseLook {
+  name: string;
+  bays: BayLook[];
+  people: number;
+  town: boolean;
+  /** The ship on the slip, and how much of her there is. */
+  hull?: { name: string; kind: HullId; share: number };
 }
 export interface TugLook { name: string; does: 'comes' | 'loads' | 'goes'; share: number; pods: number }
 const share = (now: number, from: number, to: number) => (to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1);
@@ -61,6 +78,30 @@ export function tugAt(deed: Deed, now: number): { does: TugLook['does'] | 'away'
   if (gone >= 0 && now < back) return { does: 'comes', share: share(now, back - moves, back), until: back };
   return { does: 'loads', share: share(now, back, tug.next), until: tug.next };
 }
+
+/** The places are worked out once for a list of bays, and this is asked for every picture. */
+const known = new WeakMap<readonly Bay[], (number | undefined)[]>();
+export function baseLook(deed: Deed, now: number): BaseLook | undefined {
+  const g: Gallery | undefined = deed.gallery, rock = rockOf(deed.site);
+  if (!g?.bays.length || !rock) return;
+  let places = known.get(g.bays);
+  if (!places) known.set(g.bays, (places = plotsFor(g.bays, galleryFor(rock.metres))));
+  // A slip builds an Ox, unless the save says what else.
+  const hull = g.hull && { name: g.hull.name, kind: g.hull.hull ?? 'ox', share: share(now, g.hull.ready - draftOf(g.hull.hull).days * DAY, g.hull.ready) };
+  return {
+    name: baseName(deed),
+    bays: g.bays.map((bay, i) => ({
+      id: bay.id, plot: places[i],
+      state: bay.ready === undefined ? 'waits' : !opened(bay, now) ? 'cut' : bay.rest || bay.ran === 0 ? 'still' : 'runs',
+      share: bay.ready === undefined ? 0 : share(now, bay.ready - (bays[bay.id]?.days ?? 5) * DAY, bay.ready),
+      ...(levelOf(bay, now) ? { size: levelOf(bay, now) as 1 | 2 } : {}), ...(bay.more?.ready && bay.more.ready > now ? { grows: true } : {}),
+    })),
+    people: peopleIn(deed, now), town: isTown(deed, now),
+    ...(hull ? { hull } : {}),
+  };
+}
+/** What stands on a slip can be looked at by itself. */
+export const hasSlip = (look: SiteLook) => !!look.base?.bays.some((bay) => bay.id === 'slip' && bay.state !== 'waits');
 
 /** Why a rock cannot be looked at from here, or nothing. */
 export function visitHold(game: Game, id: string) {
@@ -94,16 +135,17 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
       hours: (craft.away.until - craft.away.since) / HOUR,
     },
     ...(out?.rock === id ? { drones: { spots: out.spots, share: share(now, out.since, out.until), hours: (out.until - out.since) / HOUR } } : {}),
+    base: deed && baseLook(deed, now),
     tug: tug && tug.does !== 'away' && stands ? { name: tugName(id), does: tug.does, share: tug.share, pods: tug.does === 'comes' ? 0 : Math.min(tugLoad(deed!), tug.does === 'goes' ? o!.tug!.pods || tugLoad(deed!) : Math.floor(store!.pods)) } : undefined,
   };
 }
 
 /** A craft that digs loads at the dock, where there is one. */
 export const docks = (look: SiteLook) => look.craft?.task === 'dig' && look.open.includes('dock');
-/** What the camera is turned to: one of the scouts that go round the rock, a drone that listens on it, the ground where the work is, or a room on its face. */
-export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | RoomId;
+/** What the camera is turned to: one of the scouts that go round the rock, a drone that listens on it, the ground where the work is, the works of the base, its slip, or a room on its face. */
+export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | 'base' | 'slip' | RoomId;
 export const siteShot = (look: SiteLook): SiteShot =>
-  look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.rig > 0 || look.craft ? 'works' : look.drones ? 'drones' : 'rock';
+  look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.base && !look.craft && !(look.rig < 1) ? 'base' : look.rig > 0 || look.craft ? 'works' : look.drones ? 'drones' : 'rock';
 
 /** One line on what is going on there. */
 export function siteWords(game: Game, look: SiteLook, now = game.at): string {
@@ -112,6 +154,10 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + left(deed!.outpost!.ready - now);
   if (look.cutting) return 'The drill is on the ' + rooms[look.cutting.id].name.toLowerCase() + ' · opens in ' + left(cutting(deed!)!.ready - now);
   if (craft?.away && look.craft) return craft.name + (look.craft.task === 'core' ? ' takes a core' : ' digs here') + ' · back in ' + left(craft.away.until - now);
+  const bay = look.base?.bays.find((b) => b.state === 'cut');
+  if (bay) return 'The ' + bayName(bay.id) + ' goes up · open in ' + left(deed!.gallery!.bays.find((b) => b.id === bay.id && !opened(b, now) && b.ready)!.ready! - now);
+  if (look.base?.hull) return look.base.hull.name + ' is on the slip · ' + Math.floor(100 * look.base.hull.share) + '% of her, done in ' + left(deed!.gallery!.hull!.ready - now);
+  if (look.base?.town) return 'A town of ' + look.base.people + (look.base.bays.some((b) => b.state === 'still') ? ' · part of it stands still' : ' · everything runs');
   const tug = deed && look.store ? tugAt(deed, now) : undefined;
   if (tug && !deed!.outpost!.tug!.rest) {
     const name = tugName(look.rock.id), to = left(tug.until - now);
@@ -125,6 +171,7 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
   return find ? findWord(game, find) : look.rock.metres + ' m across · one turn in ' + spinWords(look.rock.spin);
 }
+const bayName = (id: string) => ((bays as Record<string, { name: string } | undefined>)[id]?.name ?? 'bay').toLowerCase();
 /** What is to be seen, for whoever cannot. */
 export function siteAlt(look: SiteLook) {
   const names = look.open.map((id) => rooms[id].name.toLowerCase());
@@ -132,9 +179,22 @@ export function siteAlt(look: SiteLook) {
     'Three scout drones go round it and sweep it with light. ' +
     (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
+    baseAlt(look.base) +
     (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +
     (look.drones ? ' Prospector drones stand on it and listen.' : '') +
     (look.tug ? ' ' + look.tug.name + ', the tug, ' + { comes: 'comes down.', loads: 'stands loading.', goes: 'goes up with ore.' }[look.tug.does] : '');
+}
+
+const listed = (ids: string[]) => [...new Set(ids)].map((id) => { const n = ids.filter((x) => x === id).length; return (n > 1 ? n + ' of ' : 'the ') + bayName(id); }).join(', ');
+function baseAlt(base: BaseLook | undefined) {
+  if (!base) return '';
+  const now = (state: BayLook['state']) => base.bays.filter((b) => b.state === state).map((b) => b.id), says: string[] = [];
+  if (now('runs').length) says.push('On the ground round the rig work ' + listed(now('runs')));
+  if (now('still').length) says.push('Dark and still: ' + listed(now('still')));
+  if (now('cut').length) says.push('Scaffolds stand round ' + listed(now('cut')));
+  if (base.hull) says.push('On the slip stands ' + base.hull.name + ', ' + Math.floor(100 * base.hull.share) + ' percent built');
+  if (base.town) says.push('The name of ' + base.name + ' stands over it in lights, and ferries go about');
+  return says.map((line) => ' ' + line + '.').join('');
 }
 
 /** What the tug of a site is doing, in a line. */

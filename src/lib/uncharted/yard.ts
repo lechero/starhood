@@ -1,8 +1,13 @@
+import { hasBay } from './bays';
+import { rankOf, ranks } from './company';
 import { credit, people, workPace } from './crew';
+import { engines, ownsEngine, shedOf, type Needs } from './engines';
+import { goodsNames, ownPods, unstow } from './goods';
 import { book, note, pay } from './money';
+import { goodsIn } from './rooms';
 import { craftKinds, type CraftKind } from './ship';
 import { figure, lines, offerOf, sheet } from './upgrades';
-import { cr, did, no, HOUR, type Did, type Game, type LineId, type TownId } from './types';
+import { cr, did, no, HOUR, type Did, type EngineId, type Game, type LineId, type TownId } from './types';
 import { towns } from './towns';
 import { answer, crewSay, say, wantedSay } from './words';
 import { spoken } from './readings';
@@ -43,9 +48,54 @@ export function mendHull(game: Game, workshop: string, q: ReturnType<typeof hull
   return crewSay(credit(next, 'engineer', q.points), 'repair');
 }
 
+/** Why money alone does not buy it here, or nothing: a rank in the register, a slip of our own, or goods we bring. */
+export function needHold(game: Game, needs?: Needs): string | undefined {
+  if (!needs) return;
+  if (needs.rank && (!game.company || rankOf(game).n < needs.rank))
+    return 'The yard does this for “' + ranks[needs.rank].name + '” in the register, or higher. ' + (game.company ? 'We are “' + rankOf(game).name + '”.' : 'We are not in it.');
+  if (needs.slip && !game.deeds.some((deed) => hasBay(deed, 'slip', game.at))) return 'This is built on a slip of our own, and we have none at work.';
+  const wants = goodsIn(needs.goods ?? {});
+  if (wants.some((goods) => ownPods(game, goods) < needs.goods![goods]!))
+    return 'The yard wants our own ' + wants.map((goods) => needs.goods![goods] + ' ' + goodsNames[goods].toLowerCase()).join(' and ') +
+      ' in the hold, in pods. We have ' + wants.map((goods) => ownPods(game, goods)).join(' and ') + '.';
+}
+const bring = (game: Game, needs?: Needs): Game['hold'] =>
+  goodsIn(needs?.goods ?? {}).reduce((hold, goods) => unstow(hold, goods, needs!.goods![goods]!), game.hold);
+
+/** Hanging an engine on her that we own already. The yards keep what is not on her mounts. */
+export const REHANG = { price: 900, hours: 24 };
+/** What a yard says to an engine: its price here, its hours, and why it will not. */
+export function engineOffer(game: Game, { yard }: { yard: number }, id: EngineId) {
+  const engine = engines[id], owned = ownsEngine(game, id), fitted = shedOf(game).fitted === id;
+  const hold = fitted ? 'On her mounts now.'
+    : yard < 2 ? 'An engine is a job for a yard.'
+    : yard < engine.yard ? 'That is a job for Highport or Phobos Yard.'
+    : owned ? undefined : needHold(game, engine.needs);
+  return { engine, owned, fitted, ...(owned ? REHANG : { price: engine.price, hours: engine.hours }), hold };
+}
+export function fitEngine(game: Game, town: TownId, id: EngineId): Did {
+  const { engine, owned, fitted, price, hours, hold } = engineOffer(game, towns[town], id);
+  if (hold) return no(fitted ? hold : answer(game, town, 'yard', 'bigger', hold));
+  const paid = pay(game, 'Refit', say.booking('engine', { engine: engine.name, town: towns[town].name }), price);
+  if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
+  const shed = shedOf(game);
+  return did(
+    {
+      ...paid.game,
+      hold: owned ? game.hold : bring(game, engine.needs),
+      engines: { ...shed, fitted: id, owned: owned ? shed.owned : [...shed.owned, id] },
+      busy: { until: busyUntil(game, hours), what: 'On the slip: engines' },
+      tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
+    },
+    answer(game, town, 'yard', 'upgraded', engine.name + ' on her mounts for ' + cr(price) + '. She is on the slip for ' + spoken(hours * HOUR) + '. The yards keep the old one for us.'),
+  );
+}
+
 export function upgrade(game: Game, town: TownId, id: LineId): Did {
   const offer = offerOf(game, town, id);
   if (offer.hold || !offer.next) return no(answer(game, town, 'yard', offer.next ? 'bigger' : 'done', offer.hold ?? 'Fitted as far as it goes.'));
+  const lacks = needHold(game, offer.late?.needs);
+  if (lacks) return no(answer(game, town, 'yard', 'short', lacks));
   const fitted = fitLine(game, towns[town].name, offer);
   if ('no' in fitted) return no(answer(game, town, 'yard', 'short', fitted.no));
   return did(fitted.game, answer(game, town, 'yard', 'upgraded', fitted.say));
@@ -54,12 +104,14 @@ export function upgrade(game: Game, town: TownId, id: LineId): Did {
 /** Pay for the next tier of a line and put her on the slip for it, whoever's slip it is. */
 export function fitLine(game: Game, workshop: string, offer: ReturnType<typeof offerOf>): Did {
   const id = offer.line.id;
-  if (offer.hold || !offer.next) return no(offer.hold ?? 'Fitted as far as it goes.');
+  const hold = offer.hold ?? needHold(game, offer.late?.needs);
+  if (hold || !offer.next) return no(hold ?? 'Fitted as far as it goes.');
   const paid = pay(game, 'Refit', say.booking('refit', { part: offer.line.name, tier: offer.next, town: workshop }), offer.price!);
   if ('no' in paid) return paid;
   let next: Game = {
     ...paid.game,
     upgrades: { ...game.upgrades, [id]: offer.next },
+    hold: bring(game, offer.late?.needs),
     busy: { until: busyUntil(game, offer.hours!), what: 'On the slip: ' + offer.line.name.toLowerCase() },
     tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
   };

@@ -12,7 +12,6 @@ import {
   ice,
   lamp,
   navy,
-  outlet,
   pearl,
   pit,
   plate,
@@ -31,9 +30,12 @@ import {
   white,
   type Ctx,
 } from '../classes/kit';
-import { magpieBells, magpieBodies, magpieCradleRig, magpieRacks } from '../classes/magpie';
+import { magpieBodies, magpieCradleRig, magpieRacks, onRadiator } from '../classes/magpie';
+import { armRail } from '../classes/magpie-arm';
 import { drawRacks } from '../classes/magpie-cargo';
+import type { EngineId } from '../../lib/uncharted/types';
 import { forwardCradle } from './cradles';
+import { drawEngine, mouthsOf, shutterIn } from './engine-bells';
 import type { Dress, Hurt } from './windfall-look';
 
 // What the yards add to Windfall, drawn on her class hull in the same units:
@@ -41,17 +43,21 @@ import type { Dress, Hurt } from './windfall-look';
 // line of the upgrade table has one place on her, so every tier of every line
 // can be worn together and none stands in a rack, a cradle or a window:
 //
-//   drive       sleeves on the bells, then a second radiator pair under the first
-//   tanks       saddle tanks on the top chord, forward of the gun tub and then aft
+//   drive       sleeves on the bells, then a second radiator pair under the first (another engine: engine-bells.ts)
+//   tanks       saddle tanks on the top chord, forward of the gun tub and then aft, last a long pair under the spine
 //   provisions  store modules under the keel behind the cabin, then a garden under them
-//   frame       ribs along the spine, doubled plates on the brow, a belt round the stern
+//   frame       ribs along the spine, doubled plates on the brow, a belt round the stern, last a prow of belt metal
 //   gun mounts  a ring on the foredeck, one under the cabin, one at the fore end of the after deck
 //   reactor     a housing under the stern between the cradles, then its radiators
 //   hold        the upper racks on to the cabin, then racks outboard at both ends, then a second row on those
-//   cabins      two more windows, then a band of cabins round the cabin, then a second
+//   cabins      two more windows, then a band of cabins round the cabin, then a second, last a saloon on the roof
 //   cradles     a third and a fourth frame ahead of the first two, then one long one
 //   lines       a workshop blister on the starboard wall, longer, then one to port
 //   bunker      bins on the after deck to starboard, a second row, then to port
+//   computer    a star tracker on the brow to port, one to starboard, a dish on the roof behind the mast
+//   cooling     coolers along the roots of the radiators, a header along each tip, pipes over both faces
+//   sick bay    a white module on the port cheek, a longer one, one to starboard
+//   cargo arm   lamps along its outer rail, a parts crane on the after deck, a second one
 
 const { cabin, stern, section } = magpieBodies;
 const rig = magpieCradleRig;
@@ -65,7 +71,7 @@ const half = (s: number) => ease(cabin, s)[1],
   roof = (s: number) => ease(cabin, s)[2],
   keel = (s: number) => ease(cabin, s)[3];
 
-function drive(c: Ctx, tier: number) {
+function drive(c: Ctx, tier: number, engine: EngineId) {
   if (!tier) return;
   // A sleeve on the lip of each bell carries it further aft, and at the third tier further still.
   const lip =
@@ -81,7 +87,7 @@ function drive(c: Ctx, tier: number) {
           [2.2, 9.75],
           [0.7, 10.4],
         ];
-  for (const y of [-15, 15]) {
+  for (const y of engine === 'twins' ? [-15, 15] : []) {
     turn(c, y, 0, lip, steel, { seg: 16, coat: (_s, i) => (i % 2 ? steel : shade(steel, -0.24)) });
     turn(
       c,
@@ -160,7 +166,7 @@ function tanks(c: Ctx, tier: number) {
       [73, 90.5],
       [92.5, 111],
     ],
-  ][tier];
+  ][Math.min(3, tier)];
   const { y, z, r } = saddle;
   for (const [s0, s1] of pairs) {
     for (const side of sides) {
@@ -184,6 +190,28 @@ function tanks(c: Ctx, tier: number) {
     for (const s of [s0 + 3.2, s1 - 3.2]) c.b.box(at(s), 0, 9.3, 1.3, 8, 1.7, steel);
     tube(c, point(s1 - 1.4, 0, z), point(s1 - 1.4, 0, 8.3), 0.36, silver, { seg: 5 });
   }
+  if (tier < 4) return;
+  // The long pair off our own slip, slung under the spine behind the stores.
+  const low = { y: 2.75, z: -8.1, r: 2.5 };
+  for (const side of sides) {
+    drum(c, 107, 154, side * low.y, low.z, low.r, pearl, { seg: 14, head: 2.4 });
+    for (const [i, s] of [111, 120.5, 130.5, 140.5, 150].entries())
+      turn(
+        c,
+        side * low.y,
+        low.z,
+        [
+          [s - 0.8, low.r - 0.04],
+          [s - 0.8, low.r + 0.2],
+          [s + 0.8, low.r + 0.2],
+          [s + 0.8, low.r - 0.04],
+        ],
+        i % 2 ? c.paint : slate,
+        { seg: 14 },
+      );
+  }
+  for (const s of [111, 130.5, 150]) c.b.box(at(s), 0, -5.5, 1.4, 7, 1.3, steel);
+  tube(c, point(152, 0, -7.6), point(152, 0, -4.8), 0.5, silver, { seg: 6 });
 }
 
 function provisions(c: Ctx, tier: number) {
@@ -239,6 +267,18 @@ function frame(c: Ctx, tier: number, foredeckRing: boolean) {
       plate(c, stern, shape, 24.5, 55.5, span, silver, { lift: 0.6, rim: steel, step: 4 });
     belt([round.keel, round.bandLow]);
     belt([starboard(round.bandLow), starboard(round.keel)]);
+  }
+  if (tier >= 4) {
+    // A prow of belt metal: dark cheeks each side of the bow light, and a keel plate ahead of the chin gun.
+    const metal = shade(slate, -0.42);
+    const cast = (from: number, to: number, span: [number, number], lift: number) =>
+      plate(c, cabin, shape, from, to, span, metal, { lift, rim: amber, step: 2 });
+    cast(232, 237.6, [round.keel, round.chamfer], 0.9);
+    cast(232, 237.6, [starboard(round.chamfer), starboard(round.keel)], 0.9);
+    cast(223, 237.6, [starboard(round.keel), round.keel], 1);
+    // The stem itself, a blade down the middle of the keel plate.
+    for (const [s0, s1] of [[223.4, 228], [228, 233], [233, 237.4]])
+      slab(c, s0, s1 + 0.3, 0, 1.6, keel(s1) - 2.4, keel(s0) - 0.6, metal, { round: 0.3, bevel: 0.2 });
   }
 }
 
@@ -343,6 +383,16 @@ function cabins(c: Ctx, tier: number) {
   };
   const second = [194.8, 199.6],
     first = [180.5, 185.3];
+  if (tier >= 4) {
+    // The saloon: a glazed room on the roof behind the bridge, with a light on for company.
+    const [s0, s1, wide, foot, top] = [185.6, 194.4, 10.4, 12.7, 17.2];
+    slab(c, s0, s1, 0, wide, foot, top, white, { round: 1.1, bevel: 0.9, ends: pearl });
+    for (const side of sides) c.b.box(at((s0 + s1) / 2), side * (wide / 2 + 0.02), 15.1, s1 - s0 - 2.2, 0.3, 1.9, lamp, 0.9);
+    for (const s of [s0 - 0.02, s1 + 0.02]) c.b.box(at(s), 0, 15.1, 0.3, wide - 3, 1.9, glass, 0.6);
+    for (const side of sides) for (const s of [188.5, 191.5]) c.b.box(at(s), side * (wide / 2 + 0.12), 15.1, 0.35, 0.3, 2.1, white);
+    c.b.box(at((s0 + s1) / 2), 0, top + 0.05, s1 - s0 - 2.4, wide - 3.4, 0.24, c.paint);
+    for (const y of [-1.8, 1.8]) spin(c, 190, y, top, [[1.1, 0.05], [0.9, 0.55], [0, 0.85]], glass, { seg: 10, glow: 0.5 });
+  }
   if (tier >= 2) band(second[0], second[1]);
   if (tier >= 3) band(first[0], first[1]);
   if (!tier) return;
@@ -427,6 +477,102 @@ function bunker(c: Ctx, tier: number) {
   if (tier >= 3) for (const y of [12.7, 16.1]) row(y, [34.3, 37.5]);
 }
 
+function computer(c: Ctx, tier: number) {
+  // A star tracker: a short barrel on a shoe, looking up and out to its own side.
+  const tracker = (side: number) => {
+    const s = 215.6,
+      y = side * 3.9,
+      z = roof(s) + 0.2;
+    slab(c, s - 1.9, s + 1.9, y, 3.4, z - 0.9, z + 0.7, slate, { round: 0.4, bevel: 0.3 });
+    const foot = point(s, y, z + 0.5),
+      eye = point(s + 0.9, y + side * 1, z + 3.2);
+    tube(c, foot, eye, 1.15, white, { r2: 1.3, seg: 12, ends: navy });
+    tube(c, point(s + 0.72, y + side * 0.8, z + 2.66), point(s + 0.84, y + side * 0.93, z + 3.02), 1.48, c.paint, { seg: 12 });
+    c.b.box(eye[0], eye[1], eye[2] + 0.05, 0.9, 0.9, 0.24, ice, 1.7);
+  };
+  if (tier >= 1) tracker(1);
+  if (tier >= 2) tracker(-1);
+  if (tier < 3) return;
+  // The tracking dish on the roof, between the booth of the arm and the mast.
+  const s = 180.6,
+    y = 1.9,
+    z = 12.9;
+  spin(c, s, y, z, [[1.5, -0.1], [1.5, 0.7], [0.7, 1.1], [0.6, 2.8], [0, 2.9]], slate, { seg: 12 });
+  spin(c, s, y, z + 2.5, [[0.4, 0], [1.9, 0.5], [3.1, 1.5], [3.3, 1.9], [3, 1.8], [1.7, 0.95], [0, 0.7]], white, { seg: 18 });
+  tube(c, point(s, y, z + 3.1), point(s, y, z + 5.4), 0.2, silver, { seg: 5 });
+  c.b.box(at(s), y, z + 5.5, 0.7, 0.7, 0.6, amber, 1.6);
+}
+
+function cooling(c: Ctx, tier: number) {
+  if (!tier) return;
+  for (const side of sides) {
+    // A pair of coolers along the root of each radiator, on the header they feed.
+    for (const [s0, s1] of [[36, 42.4], [43.6, 50]]) {
+      drum(c, s0, s1, side * 20.5, 10.1, 1.35, white, { seg: 10, head: 0.9 });
+      for (const s of [s0 + 1.5, s1 - 1.5]) c.b.box(at(s), side * 20.5, 9.1, 0.9, 2, 1, slate);
+      c.b.box(at((s0 + s1) / 2), side * 20.5, 11.5, 1.4, 1, 0.3, ice, 1.1);
+    }
+    tube(c, point(42.2, side * 20.5, 10.1), point(43.8, side * 20.5, 10.1), 0.5, silver, { seg: 6 });
+    if (tier >= 2)
+      // A header along the tip, in two lengths: the running light stands between them.
+      for (const [s0, s1] of [[29.6, 37.4], [42.6, 49.4]]) {
+        tube(c, onRadiator(side, 1.005, s0), onRadiator(side, 1.005, s1), 0.85, silver, { seg: 8 });
+        for (const s of [s0 + 1, s1 - 1]) tube(c, onRadiator(side, 1.005, s - 0.4), onRadiator(side, 1.005, s + 0.4), 1.1, c.paint, { seg: 8 });
+      }
+    if (tier >= 3)
+      // Pipes over both faces, each between two of the ship's own, held off the panel by a clip at either end.
+      for (const face of sides)
+        for (const s of [30.4, 34, 38, 42, 46, 49]) {
+          tube(c, onRadiator(side, 0.05, s, face * 1.35), onRadiator(side, 0.95, s, face * 1.25), 0.36, ice, { glow: 0.25, seg: 5, open: true });
+          for (const reach of [0.07, 0.93]) tube(c, onRadiator(side, reach, s, face * 0.2), onRadiator(side, reach, s, face * 1.4), 0.3, steel, { seg: 4, open: true });
+        }
+  }
+}
+
+function sickbay(c: Ctx, tier: number) {
+  // A white module let into the cheek of the cabin, ahead of the bridge and under its glass.
+  const module = (side: number, to: number) => {
+    const from = 213.6,
+      span: [number, number] = side > 0 ? [round.bilge, round.bandLow] : [starboard(round.bandLow), starboard(round.bilge)];
+    plate(c, cabin, shape, from, to, span, white, { lift: 2, rim: slate, step: 3 });
+    const wall = (s: number) => half(s) + 2.02;
+    // A green cross by the door, and a window for every bed.
+    const z = -4.1,
+      s = from + 2.2;
+    c.b.box(at(s), side * wall(s), z, 2, 0.24, 0.66, green, 0.9);
+    c.b.box(at(s), side * wall(s), z, 0.66, 0.26, 2, green, 0.9);
+    for (let w = from + 5; w < to - 0.6; w += 2.6) c.b.box(at(w), side * (wall(w) + 0.02), z, 1.3, 0.3, 1.1, ice, 1.5);
+  };
+  if (tier >= 1) module(1, tier >= 2 ? 225 : 220);
+  if (tier >= 3) module(-1, 225);
+}
+
+/** The parts cranes of the arm line: where each stands on the after deck, and where its hook hangs. Hull units. */
+export const partsCranes = [
+  { s: 52.6, y: 13.1, tip: 42.4 },
+  { s: 57.4, y: -9.6, tip: 47.4 },
+] as const;
+function arm(c: Ctx, tier: number) {
+  if (!tier) return;
+  // Lamps along the outer rail, clear of the carriage that runs on it. She is no wider for them amidships.
+  for (const s of [82, 94, 106.4, 133.6, 146, 158]) {
+    c.b.box(at(s), armRail.outer - 0.24, armRail.z - 0.5, 1.8, 0.44, 0.7, slate);
+    c.b.box(at(s), armRail.outer - 0.5, armRail.z - 0.5, 1.2, 0.12, 0.44, lamp, 1.9);
+  }
+  // A crane folded along the deck: a post, a jib aft, and the hook on its line.
+  for (const { s, y, tip } of partsCranes.slice(0, tier - 1)) {
+    const deck = afterDeck(s),
+      high = deck + 6.2;
+    spin(c, s, y, deck, [[1.7, -0.6], [1.7, 0.5], [1, 0.9], [0.9, 5.4], [1.15, 5.6], [1.15, 6.9], [0, 7.1]], white, { seg: 10 });
+    slab(c, tip, s + 2.6, y, 0.9, high - 0.5, high + 0.5, amber, { round: 0.2, bevel: 0.2 });
+    slab(c, s + 1.2, s + 3.4, y, 1.7, high - 0.9, high + 0.7, slate, { round: 0.3, bevel: 0.3 });
+    tube(c, point(s, y, high + 2.4), point(s, y, high + 0.3), 0.3, white, { seg: 5 });
+    tube(c, point(s, y, high + 2.3), point(tip + 1, y, high + 0.4), 0.16, silver, { seg: 4 });
+    tube(c, point(tip + 0.9, y, high - 0.3), point(tip + 0.9, y, high - 2.1), 0.14, silver, { seg: 4 });
+    c.b.box(at(tip + 0.9), y, high - 2.3, 0.8, 0.5, 0.7, c.paint);
+  }
+}
+
 const context = (paint: number): Ctx => ({ ...quality('flight'), b: new HullBuilder(), paint, racks: 0 });
 
 /**
@@ -435,18 +581,17 @@ const context = (paint: number): Ctx => ({ ...quality('flight'), b: new HullBuil
  */
 export const bellShutter = (() => {
   // As kit's `bell` draws it: the throat narrows from the lip to the bed, which lies 0.4 to 0.46 of the way in.
-  const inward = 0.35,
-    wall = magpieBells.r * (0.8 + ((0.58 - 0.8) * (inward - 0.22)) / (0.46 - 0.22));
-  return { s: outlet + inward * (magpieBells.root - outlet), r: wall + 0.08 };
+  return shutterIn(mouthsOf('twins')[0]);
 })();
-export function bellShutters(): BufferGeometry {
+export function bellShutters(engine: EngineId = 'twins', tier = 0): BufferGeometry {
   const c = context(0);
-  const { s, r } = bellShutter;
-  for (const y of magpieBells.y) {
+  for (const mouth of mouthsOf(engine, tier)) {
+    const { y, z } = mouth,
+      { s, r } = shutterIn(mouth);
     turn(
       c,
       y,
-      0,
+      z,
       [
         [s, r],
         [s - 0.12, r * 0.24],
@@ -459,7 +604,7 @@ export function bellShutters(): BufferGeometry {
     turn(
       c,
       y,
-      0,
+      z,
       [
         [s - 0.1, r * 0.24],
         [s - 0.45, r * 0.18],
@@ -485,9 +630,9 @@ export function nameBoards(name: string): BufferGeometry {
 }
 
 /** One line of the dress alone at a tier, for a test or a picture. */
-export function dressLine(line: keyof Dress, tier: number, paint: number): BufferGeometry {
+export function dressLine(line: keyof Dress, tier: number, paint: number, engine: EngineId = 'twins'): BufferGeometry {
   const c = context(paint);
-  draw(c, { ...bare, [line]: tier } as Dress);
+  draw(c, { ...bare, [line]: tier } as Dress, engine);
   return c.b.geometry();
 }
 const bare: Dress = {
@@ -502,9 +647,14 @@ const bare: Dress = {
   cradles: 0,
   lines: 0,
   bunker: 0,
+  computer: 0,
+  cooling: 0,
+  sickbay: 0,
+  arm: 0,
 };
-function draw(c: Ctx, dress: Dress) {
-  drive(c, dress.drive);
+function draw(c: Ctx, dress: Dress, engine: EngineId) {
+  drive(c, dress.drive, engine);
+  drawEngine(c, engine, dress.drive);
   tanks(c, dress.tanks);
   provisions(c, dress.provisions);
   frame(c, dress.frame, dress.mounts >= 1);
@@ -516,12 +666,16 @@ function draw(c: Ctx, dress: Dress) {
   cradles(c, dress.cradles);
   workshop(c, dress.lines);
   bunker(c, dress.bunker);
+  computer(c, dress.computer);
+  cooling(c, dress.cooling);
+  sickbay(c, dress.sickbay);
+  arm(c, dress.arm);
 }
 
 /** Everything the yards have added, as one mesh in the units of her class hull. Nothing: she is as she was built. */
-export function windfallDress(dress: Dress, paint: number): BufferGeometry | undefined {
+export function windfallDress(dress: Dress, paint: number, engine: EngineId = 'twins'): BufferGeometry | undefined {
   const c = context(paint);
-  draw(c, dress);
+  draw(c, dress, engine);
   const geometry = c.b.geometry();
   if (geometry.index!.count) return geometry;
   geometry.dispose();

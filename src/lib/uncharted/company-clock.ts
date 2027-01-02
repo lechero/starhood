@@ -1,11 +1,12 @@
 import { wayStations } from './anchorages';
 import { bays, baseName, dayAt, isTown, swap } from './bays';
-import { HULL_WORTH, OWN_HULL, payIn } from './company';
+import { OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
 import { siteOf } from './claims';
 import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
+import { draftOf, draftWorth } from './slip';
 import { DAY, type Game } from './types';
 
 // Time for the company. Bases are reckoned by whole days of the clock and
@@ -26,6 +27,7 @@ export function companyStop(game: Game): { until: number; label: string } | unde
     const { bays: cut = [], hull } = deed.gallery ?? {};
     // A base is reckoned by whole days: what is done in the course of one is there at its end.
     for (const bay of cut) if (bay.ready !== undefined && bay.ready > c.day * DAY) stops.push({ until: Math.ceil(bay.ready / DAY) * DAY, label: bays[bay.id].name + ' at ' + baseName(deed) + ' opens' });
+    for (const bay of cut) if (bay.more?.ready !== undefined && bay.more.ready > c.day * DAY) stops.push({ until: Math.ceil(bay.more.ready / DAY) * DAY, label: 'A larger ' + bays[bay.id].name.toLowerCase() + ' at ' + baseName(deed) + ' opens' });
     if (hull) stops.push({ until: Math.ceil(hull.ready / DAY) * DAY, label: hull.name + ' leaves the slip' });
   }
   return stops.filter((s) => s.until > game.at).sort((a, b) => a.until - b.until)[0];
@@ -42,11 +44,14 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (dry) continue;
     const name = baseName(deed);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' Six people move in.' : ''), t, deed.site);
+    deed.gallery!.bays.forEach((bay, i) => { if ((bay.level ?? 0) > (old.gallery!.bays[i]?.level ?? 0)) next = tell(next, 'The ' + bays[bay.id].name.toLowerCase() + ' at ' + name + ' is ' + (bay.level === 2 ? 'three times' : 'twice') + ' the size it was cut.', t, deed.site); });
     if (isTown(deed, t) && !isTown(old, t - DAY)) next = tell(next, name + ' is a town now. Ships that are not ours ask for a berth.', t, deed.site);
     if (deed.gallery!.short && !old.gallery.short) next = tell(next, name + ' runs short, and works at a slower pace.', t, deed.site);
     const hull = deed.gallery!.hull;
     if (hull && hull.ready <= t) {
-      const ship: OldShip = { id: OWN_HULL + Math.round(hull.ready), hull: 'ox', name: hull.name, sound: 100, cost: HULL_WORTH, works: wayStations.find((w) => w.works)!.id, due: t, use: 'freighter', ready: t, paid: t, berth: siteOf(deed.site)!.near };
+      const draft = draftOf(hull.hull);
+      // Two slips may be done in the same second, so the place is in her papers too.
+      const ship: OldShip = { id: OWN_HULL + deed.site + '/' + Math.round(hull.ready), hull: draft.hull, name: hull.name, sound: 100, cost: draftWorth(draft), works: wayStations.find((w) => w.works)!.id, due: t, use: draft.use, ready: t, paid: t, berth: siteOf(deed.site)!.near };
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }

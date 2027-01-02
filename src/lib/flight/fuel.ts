@@ -15,6 +15,8 @@ export interface MassProfile {
   cargoKg: number;
   /** How much more her drive gives for the same fuel in a good hand. 1 when unsaid. */
   trim?: number;
+  /** How much faster than an ordinary drive hers cruises where the times are left to the planner. 1 when unsaid. */
+  pace?: number;
 }
 export const inertMass = (mass?: MassProfile) => (mass ? mass.dryKg + mass.cargoKg : DRY_MASS);
 // Economy mode trades power for higher effective exhaust velocity. The

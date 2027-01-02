@@ -1,6 +1,6 @@
 
 import { heads, wagesPerDay } from './crew';
-import { buy, freePods, goodsNames, listPrice, ownCost, ownPods, quoteBuy, quoteSell, stow, unstow } from './goods';
+import { buy, freePods, goodsNames, marketPrice, ownCost, ownPods, quoteBuy, quoteSell, stow, unstow } from './goods';
 import { berthFee, fuelCost, portDues, storesQuote } from './harbour';
 import { jobSpace } from './jobs';
 import { daysOn } from './legs';
@@ -144,7 +144,7 @@ export function cargoFor(game: Game, from: TownId, to: TownId, purse: number, ro
  * lie in one lot with bought ones, and must not make those look cheap.
  */
 const worth = (game: Game, town: TownId, goods: GoodsId) =>
-  Math.max(ownCost(game, goods), (listPrice(town, goods) ?? 0) * ownPods(game, goods));
+  Math.max(ownCost(game, goods), (marketPrice(game, town, goods) ?? 0) * ownPods(game, goods));
 
 interface Hop {
   days: number;
@@ -248,10 +248,13 @@ export function runsFrom(game: Game, from: TownId, fuelKg: number): Run[] {
   });
 }
 
-/** What one pod fetches today in the ports in reach that want it, nearest first. */
+/** What one pod fetches in the ports in reach that want it, on the day we could be there, nearest first. */
 export const fetches = (game: Game, from: TownId, goods: GoodsId) =>
   towns[from].lanes.filter((to) => towns[to].wants.includes(goods))
-    .map((to) => ({ to, world: towns[to].worldName.replace(/^the /, ''), price: quoteSell(game, to, goods, 1)!, days: Math.max(1, Math.round(typicalDays(from, to, game))) }))
+    .map((to) => {
+      const days = typicalDays(from, to, game);
+      return { to, world: towns[to].worldName.replace(/^the /, ''), price: quoteSell({ ...game, at: game.at + days * DAY }, to, goods, 1)!, days: Math.max(1, Math.round(days)) };
+    })
     .sort((a, b) => a.days - b.days);
 
 /** Cargo in words: "8 electronics and 24 food". */

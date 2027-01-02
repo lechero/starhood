@@ -86,3 +86,48 @@ describe('a rock in the main view', () => {
     expect(siteShot(look(docked))).toBe('dock');
   });
 });
+
+describe('a base in the main view', () => {
+  const DAY = 24 * HOUR;
+  const based = (gallery: NonNullable<Game['deeds'][number]['gallery']>): Game => {
+    const game = owner();
+    return { ...game, deeds: game.deeds.map((deed) => ({ ...deed, gallery })) };
+  };
+  it('is nothing before the first bay, and the camera goes to it after that', () => {
+    expect(look(owner()).base).toBeUndefined();
+    expect(look(based({ bays: [], store: {} })).base).toBeUndefined();
+    const game = based({ bays: [{ id: 'sun', since: -9, ready: -1 }], store: {} });
+    expect(look(game).base).toMatchObject({ bays: [{ id: 'sun', state: 'runs' }], town: false });
+    expect(siteAlt(look(game))).toMatch(/the sun field/);
+  });
+  it('shows what waits, what goes up, what runs and what stands still', () => {
+    const { at } = owner(), game = based({
+      bays: [{ id: 'sun', since: 0, ready: at - DAY, ran: 1 }, { id: 'smelter', since: 0, ready: at - DAY, rest: true }, { id: 'kiln', since: at, ready: at + DAY }, { id: 'habitat', since: at }, { id: 'still', since: 0, ready: at - DAY, ran: 0 }],
+      store: {},
+    });
+    const { base } = look(game);
+    expect(base!.bays.map((b) => b.state)).toEqual(['runs', 'still', 'cut', 'waits', 'still']);
+    // Three days of four.
+    expect(base!.bays[2].share).toBeCloseTo(0.75);
+    expect(new Set(base!.bays.map((b) => b.plot)).size).toBe(5);
+    expect(siteWords(game, look(game))).toBe('The kiln goes up · open in 24h');
+    expect(look(game, at + 2 * DAY).base!.bays[2].state).toBe('runs');
+    expect(siteAlt(look(game))).toMatch(/Dark and still: the smelter, the still\./);
+  });
+  it('is a town with twelve people, and a hull on its slip grows by the day', () => {
+    const { at } = owner(), game = based({
+      bays: [{ id: 'habitat', since: -9, ready: -3 }, { id: 'habitat', since: -9, ready: -2 }, { id: 'slip', since: -9, ready: -1 }], store: {}, name: 'Anvil Row', hull: { name: 'Firstborn', ready: at + 10 * DAY },
+    });
+    const { base } = look(game);
+    expect(base).toMatchObject({ name: 'Anvil Row', town: true, people: 12, hull: { name: 'Firstborn', kind: 'ox' } });
+    expect(base!.hull!.share).toBeCloseTo(0.75);
+    expect(look(game, at + 20 * DAY).base!.hull!.share).toBe(1);
+    expect(siteWords(game, look(game))).toBe('Firstborn is on the slip · 75% of her, done in 10d');
+    expect(siteAlt(look(game))).toMatch(/2 of habitat|Anvil Row stands over it in lights/);
+  });
+  it('takes a bay nobody has heard of for a bay like any other', () => {
+    const game = based({ bays: [{ id: 'perfumery' as never, since: -9, ready: -1 }], store: {} });
+    expect(look(game).base!.bays[0]).toMatchObject({ id: 'perfumery', state: 'runs' });
+    expect(siteAlt(look(game))).toMatch(/the bay/);
+  });
+});

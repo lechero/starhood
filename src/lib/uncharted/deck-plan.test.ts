@@ -5,15 +5,15 @@ import { deckPlan, hitRooms, planKeys, rooms, told, PLAN_HEIGHT, PLAN_WIDTH, typ
 import { markup } from './drawing';
 import { newGame } from './game';
 import { lineIds, stations, type Game, type LineId, type Tier } from './types';
-import { sheet } from './upgrades';
+import { lines, sheet, topOf, valueOf } from './upgrades';
 
-const tiers: Tier[] = [0, 1, 2, 3];
+const tiers: Tier[] = [0, 1, 2, 3, 4];
 /** A sound ship with these tiers fitted. */
 const fitted = (upgrades: Game['upgrades']): Game => {
   const game = { ...newGame(7), upgrades };
   return { ...game, hull: sheet(game).hullPoints };
 };
-const all = (tier: Tier) => fitted(Object.fromEntries(lineIds.map((id) => [id, tier])));
+const all = (tier: Tier) => fitted(Object.fromEntries(lineIds.map((id) => [id, Math.min(tier, topOf(lines[id])) as Tier])));
 const one = (id: LineId, tier: Tier) => fitted({ [id]: tier });
 const room = (game: PlanGame, id: string) => rooms(game).find((r) => r.id === id)!;
 
@@ -34,7 +34,7 @@ describe('the rooms of the deck plan', () => {
 
   it('changes at least one room, and the drawing, at every tier of every line', () => {
     for (const id of lineIds)
-      for (const tier of [1, 2, 3] as Tier[]) {
+      for (const tier of ([1, 2, 3, 4] as Tier[]).slice(0, topOf(lines[id]))) {
         const before = one(id, (tier - 1) as Tier);
         const after = one(id, tier);
         const changed = rooms(after).filter((r, i) => JSON.stringify(r) !== JSON.stringify(rooms(before)[i]));
@@ -44,7 +44,7 @@ describe('the rooms of the deck plan', () => {
   });
 
   it('counts what her sheet counts, at every tier', () => {
-    const games = [...tiers.map(all), ...lineIds.flatMap((id) => tiers.map((tier) => one(id, tier)))];
+    const games = [...tiers.map(all), ...lineIds.flatMap((id) => tiers.slice(0, topOf(lines[id]) + 1).map((tier) => one(id, tier)))];
     for (const game of games) {
       const s = sheet(game);
       const list = rooms(game);
@@ -53,6 +53,7 @@ describe('the rooms of the deck plan', () => {
       expect(told(list, 'cabins'), label).toBe(s.cabins);
       expect(told(list, 'cradles'), label).toBe(s.cradles);
       expect(told(list, 'bunks'), label).toBe(s.bunks);
+      expect(told(list, 'beds'), label).toBe(valueOf(game, 'sickbay'));
       expect(told(list, 'days'), label).toBe(s.provisionsDays);
       expect(told(list, 't') * 1000, label).toBe(s.tankKg);
       expect(told(list, 'lines'), label).toBe(s.lines);
@@ -67,7 +68,7 @@ describe('the rooms of the deck plan', () => {
 
   it('draws a room a yard adds dashed until it is fitted', () => {
     const bare = rooms(all(0));
-    const added = ['saddle-tanks', 'cabin-ring', 'workshop', 'store-modules', 'garden', 'cradles-forward', 'racks-upper', 'racks-outboard'];
+    const added = ['saddle-tanks', 'cabin-ring', 'workshop', 'store-modules', 'garden', 'cradles-forward', 'racks-upper', 'racks-outboard', 'sick-bay'];
     expect(bare.filter((r) => r.state === 'dashed').map((r) => r.id).sort()).toEqual([...added].sort());
     expect(rooms(all(3)).every((r) => r.state === 'fitted')).toBe(true);
     expect(room(one('hold', 1), 'racks-upper').state).toBe('fitted');
@@ -104,7 +105,7 @@ describe('the rooms of the deck plan', () => {
     expect(amber).toContain('frame');
     expect(amber).toContain('mast');
     expect(rooms({ ...game, hull: 10 }).filter((r) => r.state === 'amber').map((r) => r.id)).toContain('tanks');
-    expect(rooms(hurt).filter((r) => r.state === 'dashed')).toHaveLength(8);
+    expect(rooms(hurt).filter((r) => r.state === 'dashed')).toHaveLength(9);
     expect(markup(deckPlan(hurt))).toContain('data-state="amber"');
     expect(rooms(hurt).map((r) => r.state)).toEqual(rooms({ ...hurt }).map((r) => r.state));
   });

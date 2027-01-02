@@ -38,7 +38,7 @@ const endings = {
 
 export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, change, now, fuel } = usePlay(() => props.deck, () => props.ui);
-  const engines = (at: number) => engineHeat(props.deck.status().course ?? undefined, sheet(game()).drives.at(-1)!, at);
+  const engines = (at: number) => engineHeat(props.deck.status().course ?? undefined, sheet(game()).plume, at);
   const look = createMemo(() => reading(game(), engines));
   const paused = () => props.deck.status().paused;
   // A hunt that has only just begun opens on Pip's word. One that was under way goes straight to the watch.
@@ -94,7 +94,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
 
   function give(order: HuntOrder) {
     const course = props.deck.status().course ?? undefined;
-    const rating = sheet(game()).drives.at(-1)!;
+    const rating = sheet(game()).plume;
     act(g => huntOrder(g, order, at => engineHeat(course, rating, at)), true);
   }
   /** What Pip would do now. The key that does it is lit, whichever it is. */

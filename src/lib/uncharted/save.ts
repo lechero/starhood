@@ -10,13 +10,14 @@ import { galleryFor } from './bays';
 import { STOPS_MOST } from './lines';
 import { stages } from './ring-orders';
 import { hullIds, useIds } from './old-hulls';
+import { slotIds } from './refits';
 import { TRIALS_MOST } from './labs';
 import { wayStations } from './anchorages';
 import { craftKinds, isShuttle } from './ship';
 import { MAX_PLAN } from './shuttle-roster';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
+import { engineIds, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -109,10 +110,12 @@ const companySchema = v.object({
     stops: v.pipe(v.array(v.object({ at: id, loads: v.pipe(v.array(v.picklist([...loadKinds, ...goodsIds])), v.maxLength(4)), ring: v.optional(v.boolean()) })), v.minLength(2), v.maxLength(STOPS_MOST)),
     next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
     cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id) })), v.maxLength(60)),
+    guests: v.optional(v.object({ n: v.pipe(count, v.integer()), fare: count })),
     bill: v.optional(v.object({ wages: count, fuel: count })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
   })), v.maxLength(PAPERS_MOST)),
+  halls: v.optional(partial(townIds, n)),
   weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),
   news: v.pipe(v.array(v.object({ at: n, text, about: v.optional(id) })), v.maxLength(40)),
 });
@@ -162,6 +165,8 @@ export const gameSchema = v.object({
   oldShips: v.optional(v.pipe(v.array(v.object({
     id, hull: v.picklist(hullIds), name: text, sound: percent, cost: count, works: point, due: n,
     use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n), berth: v.optional(id),
+    fit: v.optional(partial(slotIds, v.picklist([1, 2, 3]))),
+    refit: v.optional(v.object({ slot: v.picklist(slotIds), level: v.picklist([1, 2, 3]), cr: count, at: v.optional(id), until: v.optional(n) })),
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
@@ -192,7 +197,11 @@ export const gameSchema = v.object({
     world: id, since: count, period: v.pipe(n, v.gtValue(0)),
     u: v.tuple([n, n, n]), v: v.tuple([n, n, n]),
   })),
-  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3])),
+  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
+  engines: v.optional(v.pipe(v.object({
+    fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
+    burnt: v.optional(count), plain: v.optional(v.boolean()),
+  }), v.check((shed) => shed.owned.includes(shed.fitted)))),
   craft: v.array(
     v.object({
       kind: v.picklist(Object.keys(craftKinds) as (keyof typeof craftKinds)[]),
@@ -225,10 +234,11 @@ export const gameSchema = v.object({
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),
       })),
       gallery: v.optional(v.object({
-        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()) })), v.maxLength(BAYS_MOST)),
+        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()), level: v.optional(v.picklist([1, 2])), more: v.optional(v.object({ ready: v.optional(n) })) })), v.maxLength(BAYS_MOST)),
         store: partial(goodsIds, count),
         short: v.optional(v.array(v.picklist(wants))),
-        hull: v.optional(v.object({ name: text, ready: n })),
+        hull: v.optional(v.object({ name: text, ready: n, hull: v.optional(v.picklist(hullIds)) })),
+        keel: v.optional(v.picklist(hullIds)),
         name: v.optional(text),
       })),
     }),

@@ -2,7 +2,7 @@ import { bays, hasBay, isTown, working } from './bays';
 import { OWN_HULL, rankOf } from './company';
 import { built } from './engine-room';
 import { listed } from './engineering';
-import { canFly } from './lines';
+import { hauls } from './lines';
 import { PATROLLED_AU } from './raiders';
 import { ringBook, stages } from './ring-orders';
 import { isRock, rockOf } from './rocks';
@@ -213,9 +213,9 @@ export const chapters: Chapter[] = [
       'Your aunt ran her mine from a kitchen table, Captain. The registrar would like something more official.\n\nA company has a name and an account of its own. Its ships fly without us, and what they earn goes where it’s needed. An old ore carrier called Auntie Vi is for sale at Occator. I asked how old. They asked how much I had.',
     orders: [
       { id: 'enter', text: 'Enter a company', hint: 'The registrar at Occator Exchange asks 500 cr. Open Company, choose a name and it is ours.', go: 'company', at: 'occator', met: (g) => !!g.company },
-      { id: 'vi', text: 'Get a ship that can fly a line', hint: 'Auntie Vi lies at Occator Exchange. Any old ship of ours that is a freighter or a fuel tender will do as well.', go: 'company', at: 'occator', met: (g) => !!g.oldShips?.some(canFly) },
+      { id: 'vi', text: 'Get a ship that can fly a line', hint: 'Auntie Vi lies at Occator Exchange. Any old ship of ours that is a freighter or a fuel tender will do as well.', go: 'company', at: 'occator', met: (g) => !!g.oldShips?.some(hauls) },
       { id: 'line', text: 'Give her a line', hint: 'Open Company, then Lines. The first loop on the list is the one that pays best today.', go: 'lines', met: (g) => !!g.company?.lines.length },
-      { id: 'payday', text: 'See her first cargo sold', hint: 'It goes into the company’s account. Skip ahead, or fly a job of our own in the meantime.', go: 'lines', met: (g) => !!g.company?.weeks.some((w) => (w.sold ?? 0) + (w.ring ?? 0) > 0) },
+      { id: 'payday', text: 'See her first cargo sold', hint: 'It goes into the company’s account. Skip ahead, or fly a job of our own in the meantime.', go: 'lines', met: (g) => !!g.company?.weeks.some((w) => (w.sold ?? 0) + (w.ring ?? 0) + (w.fares ?? 0) > 0) },
     ],
   },
   {

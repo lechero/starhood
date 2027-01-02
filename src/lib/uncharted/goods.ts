@@ -1,7 +1,8 @@
 import { credit, haggle } from './crew';
+import { swingOn } from './market';
 import { book, short } from './money';
 import { sheet } from './upgrades';
-import { cr, did, no, dayOf, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
+import { cr, did, no, dayOf, townIds, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
 import { towns } from './towns';
 import { afterDeal, answer, say } from './words';
 
@@ -28,7 +29,19 @@ export const goodsNames: Record<GoodsId, string> = {
   cobalt: 'Cobalt',
   pallasite: 'Pallasite',
   deuterium: 'Heavy ice',
+  glass: 'Glass',
+  plastics: 'Plastics',
+  alloy: 'Hard alloy',
+  sheet: 'Solar sheet',
+  bits: 'Drill heads',
+  medicine: 'Medicine',
+  sections: 'Hull sections',
+  drones: 'Work drones',
 };
+/** What is made of what other plants made. Nobody but a company has it, so no lift and no station order asks a captain for it. */
+export const plantGoods: readonly GoodsId[] = ['glass', 'plastics', 'alloy', 'sheet', 'bits', 'medicine', 'sections', 'drones'];
+/** What a port buys from anybody: its lifts and its orders are drawn from this. */
+export const commonWants = (town: TownId) => towns[town].wants.filter((goods) => !plantGoods.includes(goods));
 
 /** What a pod is worth at each exchange on a quiet day, with the reason in a word. */
 export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why: string]>>> = {
@@ -47,6 +60,10 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cobalt: [640, 'the battery works'],
     pallasite: [2_050, 'the jewellers'],
     deuterium: [5_400, 'the reactors'],
+    sheet: [620, 'the ring wants light'],
+    sections: [840, 'the yards'],
+    alloy: [270, 'the tool rooms'],
+    plastics: [260, 'a million cups'],
   },
   shackleton: {
     propellant: [60, 'made here'],
@@ -62,6 +79,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     ammonia: [150, 'the domes grow beans'],
     cobalt: [560, 'the cell works'],
     deuterium: [4_700, 'the reactor school'],
+    sheet: [580, 'solar farms'],
+    bits: [560, 'ice shafts at the pole'],
+    sections: [870, 'the slips'],
+    drones: [700, 'the slips are short-handed'],
+    glass: [140, 'domes'],
   },
   'phobos-yard': {
     food: [70, 'the farms of Mars'],
@@ -80,6 +102,12 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cobalt: [600, 'turbine blades'],
     pallasite: [1_400, 'the medal makers'],
     deuterium: [4_300, 'the long-haul drives'],
+    sheet: [600, 'weak sun on Mars'],
+    medicine: [1_350, 'towns without a clinic'],
+    sections: [910, 'the slips'],
+    drones: [740, 'the farms'],
+    glass: [145, 'greenhouses'],
+    plastics: [250, 'pipes for the farms'],
   },
   occator: {
     ice: [60, 'cut below'],
@@ -98,6 +126,13 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cobalt: [300, 'the cell plant'],
     pallasite: [850, 'for the trip in'],
     deuterium: [2_700, 'the separators'],
+    sheet: [660, 'the sun is far'],
+    bits: [690, 'every rock wears them out'],
+    medicine: [1_500, 'nobody grows it here'],
+    drones: [840, 'hands are scarce'],
+    glass: [125, 'every window came by ship'],
+    plastics: [200, 'hoses crack in the cold'],
+    alloy: [290, 'the rig fitters'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -111,6 +146,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     electronics: [690, 'acid eats the boards'],
     ammonia: [165, 'the hanging gardens'],
     tar: [215, 'the raft leaks'],
+    sheet: [560, 'light, so it can fly'],
+    medicine: [1_400, 'acid lungs'],
+    sections: [890, 'the raft grows'],
+    plastics: [130, 'spun from the clouds'],
+    glass: [150, 'acid leaves glass alone'],
   },
   terminator: {
     metals: [95, 'smelted on the spot'],
@@ -130,6 +170,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cobalt: [660, 'hard steel'],
     pallasite: [1_250, 'the olivine ovens'],
     deuterium: [4_100, 'the night reactor'],
+    bits: [620, 'hard rock'],
+    drones: [860, 'nobody works in that heat'],
+    alloy: [280, 'furnace doors'],
   },
   rheasilvia: {
     metals: [120, 'refined below'],
@@ -147,6 +190,12 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     tar: [120, 'belts and seals'],
     cobalt: [330, 'the smelter'],
     pallasite: [900, 'for the trip in'],
+    glass: [65, 'basalt, twice melted'],
+    sheet: [700, 'the works want light'],
+    bits: [760, 'three shifts of drills'],
+    medicine: [1_480, 'nine hundred miners'],
+    drones: [880, 'cheaper than a fourth shift'],
+    plastics: [215, 'belts for the crushers'],
   },
   'psyche-deep': {
     'iron-nickel': [120, 'the whole world is ore'],
@@ -161,6 +210,13 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     filters: [242, 'metal dust'],
     cobalt: [310, 'nickel cobalt cells'],
     tar: [140, 'the shafts leak'],
+    alloy: [200, 'nickel and cobalt'],
+    sheet: [740, 'so far from the sun'],
+    bits: [820, 'a world of metal'],
+    medicine: [1_650, 'the last doctor left'],
+    drones: [940, 'nobody goes down there'],
+    glass: [150, 'the end of every lane'],
+    plastics: [230, 'the shafts leak'],
   },
   // The black market: no papers, so dearer to buy and better to sell.
   'pallas-freehold': {
@@ -182,11 +238,21 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cobalt: [420, 'no questions'],
     pallasite: [1_300, 'no questions'],
     deuterium: [3_300, 'no questions'],
+    bits: [740, 'no questions'],
+    medicine: [1_600, 'no questions'],
+    sections: [960, 'no questions'],
+    drones: [900, 'no questions'],
+    glass: [130, 'no questions'],
+    plastics: [210, 'no questions'],
+    alloy: [320, 'no questions'],
   },
 };
 
 /** How many pods, bought or sold, move a price by a third. A port's row may say more: a steady buyer. */
 export const DEPTH = 48;
+/** Few people a year want what a plant finishes, so the price of it moves sooner: two bases that make the same thing earn less than two that do not. */
+const thin: Partial<Record<GoodsId, number>> = { sheet: 12, bits: 12, sections: 12, drones: 12, medicine: 4 };
+export const depthOf = (town: TownId, goods: GoodsId) => ((towns[town].depth ?? DEPTH) * (thin[goods] ?? DEPTH)) / DEPTH;
 const SWING = 1 / 3;
 const SPREAD = 0.05;
 /** A port forgets what you sold it in about ten days. */
@@ -198,15 +264,18 @@ export function glut(game: Game, town: TownId, goods: GoodsId) {
   if (!mark) return 0;
   return mark.pods * Math.max(0, 1 - (game.at - mark.at) / MEMORY);
 }
-const mid = (town: TownId, goods: GoodsId, pushed: number) => {
+/** The list price on the day, with what goes on at that port. */
+export const marketPrice = (game: Pick<Game, 'seed' | 'company' | 'at'>, town: TownId, goods: GoodsId) => {
   const base = prices[town][goods]?.[0];
-  if (base === undefined) return undefined;
-  return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / (towns[town].depth ?? DEPTH))));
+  return base === undefined ? undefined : base * swingOn(game, town, goods);
+};
+const mid = (town: TownId, goods: GoodsId, pushed: number, base: number) => {
+  return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / depthOf(town, goods))));
 };
 /** A captain follows local scarcity but fills orders from a separate hold. */
 export function shipPrice(game: Game, town: TownId, goods: GoodsId, usual: number) {
   const base = prices[town][goods]?.[0];
-  return base ? usual * mid(town, goods, glut(game, town, goods))! / base : usual;
+  return base ? usual * mid(town, goods, glut(game, town, goods), marketPrice(game, town, goods)!) / base : usual;
 }
 export const sellsHere = (town: TownId, goods: GoodsId) => towns[town].sells.includes(goods);
 export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.includes(goods);
@@ -215,15 +284,15 @@ export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.inc
 export function quoteBuy(game: Game, town: TownId, goods: GoodsId, pods: number) {
   if (!sellsHere(town, goods)) return undefined;
   let total = 0;
-  const start = glut(game, town, goods);
-  for (let i = 0; i < pods; i++) total += mid(town, goods, start - i)! * (1 + SPREAD) * (1 - haggle(game));
+  const start = glut(game, town, goods), base = marketPrice(game, town, goods)!;
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start - i, base) * (1 + SPREAD) * (1 - haggle(game));
   return Math.round(total);
 }
 export function quoteSell(game: Game, town: TownId, goods: GoodsId, pods: number) {
   if (!wantsHere(town, goods)) return undefined;
   let total = 0;
-  const start = glut(game, town, goods);
-  for (let i = 0; i < pods; i++) total += mid(town, goods, start + i)! * (1 - SPREAD) * (1 + haggle(game));
+  const start = glut(game, town, goods), base = marketPrice(game, town, goods)!;
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start + i, base) * (1 - SPREAD) * (1 + haggle(game));
   return Math.round(total);
 }
 
@@ -310,8 +379,11 @@ export function seePrices(game: Game, town: TownId): Game {
   const day = dayOf(game.at);
   if (game.seen[town]?.day === day) return game;
   const shown: Partial<Record<GoodsId, number>> = {};
-  for (const goods of Object.keys(prices[town]) as GoodsId[]) shown[goods] = Math.round(mid(town, goods, glut(game, town, goods))!);
+  for (const goods of Object.keys(prices[town]) as GoodsId[]) shown[goods] = Math.round(mid(town, goods, glut(game, town, goods), marketPrice(game, town, goods)!));
   return { ...game, seen: { ...game.seen, [town]: { day, prices: shown } } };
 }
 /** The price on a quiet day, for the rumours and the sums. */
 export const listPrice = (town: TownId, goods: GoodsId) => prices[town][goods]?.[0];
+/** What a pod in a store of ours counts for: the price at the port that stands for the belt, or the lowest anybody gives for what only a plant makes. */
+export const storePrice = (goods: GoodsId) =>
+  listPrice('occator', goods) ?? (plantGoods.includes(goods) ? Math.min(...townIds.flatMap((town) => listPrice(town, goods) ?? [])) : 100);

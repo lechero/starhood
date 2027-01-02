@@ -1,12 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
-import type { RockStage } from '~/engine/uncharted/rock-view';
-import { siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
+import type { RockPicture, RockStage } from '~/engine/uncharted/rock-view';
+import { callersOff } from '~/lib/uncharted/company-callers';
+import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
+import { openAt } from './company-open';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import './rock-visit.css';
@@ -38,12 +40,18 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   const [asked, setAsked] = createSignal<{ shot: SiteShot; beside: string }>();
   const look = createMemo(() => siteLook(game(), props.id, now())!);
   const work = () => look().cutting?.id ?? (look().craft ? 'craft' : look().rig > 0 && look().rig < 1 ? 'rig' : look().drones ? 'drones' : '');
+  /** What is filmed here. Whoever touches the picture has the camera, and the film goes on without it. */
+  const day = createMemo(() => (props.ui.day()?.site === props.id ? props.ui.day() : undefined));
+  const [taken, setTaken] = createSignal(false);
   const shot = createMemo((): SiteShot => {
-    const a = asked();
+    const a = asked(), filmed = day();
+    if (filmed && !taken()) return filmed.kind === 'hull' ? 'slip' : 'base';
     return a && a.beside === work() ? a.shot : siteShot(look());
   });
   const shots = createMemo((): { key: SiteShot; name: string }[] => [
     { key: 'rock', name: 'Rock' },
+    ...(look().base ? [{ key: 'base' as const, name: look().base!.town ? 'Town' : 'Base' }] : []),
+    ...(hasSlip(look()) ? [{ key: 'slip' as const, name: 'Slip' }] : []),
     { key: 'scouts', name: 'Scouts' },
     ...(look().drones ? [{ key: 'drones' as const, name: 'Drones' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
@@ -84,7 +92,28 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
     return (clear = { top, bottom: card?.height ? Math.max(0, all.bottom - card.top) : 90 });
   }
   onSettled(() => {
-    let dead = false, view: RockStage | undefined;
+    let dead = false, view: RockStage | undefined, shown: RockPicture['day'], of: ReturnType<typeof day>;
+    const filmed = () => {
+      const now = day();
+      if (now !== of) {
+        of = now;
+        shown = now && { kind: now.kind, name: now.name, hull: now.hull, over: () => {
+          if (day() !== now) return;
+          props.ui.setDay(undefined);
+          // Back to where the captain was, unless they have begun to look round.
+          if (now.brought && !taken()) leave();
+          setTaken(false);
+        } };
+      }
+      return shown;
+    };
+    let took = false;
+    const take = () => {
+      took = !!day() && !taken();
+      if (!took) return;
+      see(shot());
+      setTaken(true);
+    };
     import('~/engine/uncharted/rock-view').then(({ rockView }) => {
       if (dead) return;
       view = rockView(pane, () => {
@@ -92,7 +121,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
         const skip = props.ui.skip();
         const seen = siteLook(game(), props.id, clock);
         return seen && {
-          look: seen, shot: shot(), clear: room(performance.now()),
+          look: seen, shot: shot(), day: filmed(), steers: !taken(), clear: room(performance.now()), ships: callersOff(game(), props.id), now: clock,
           skip: skip && { share: (clock - skip.from) / Math.max(1, skip.until - skip.from), hours: (skip.until - skip.from) / 3600 },
         };
       }, () => props.deck.wake());
@@ -100,6 +129,18 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
       props.deck.visit(frame);
       setStage(view);
     }).catch(() => { if (!dead) setFailed(true); });
+    // A tap on a ship of ours opens her card, and one on the works the page of the base.
+    const tap = (event: MouseEvent) => {
+      // The tap that ends the film does nothing else.
+      if (took) return void (took = false);
+      const on = view?.at(event.clientX, event.clientY);
+      if (on) openAt(props.ui, on === 'base' ? 'bases' : 'lines', on === 'base' ? props.id : on.ship);
+    };
+    const point = (event: PointerEvent) => { pane.style.cursor = !event.buttons && view?.at(event.clientX, event.clientY) ? 'pointer' : ''; };
+    pane.addEventListener('click', tap);
+    pane.addEventListener('pointermove', point);
+    pane.addEventListener('pointerdown', take);
+    pane.addEventListener('wheel', take, { passive: true });
     const keys = (event: KeyboardEvent) => {
       // One thing at a time: a board in front has closed on this key already.
       if (event.defaultPrevented) return;
@@ -123,6 +164,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
       window.removeEventListener('keydown', keys, true);
       props.deck.visit();
       view?.dispose();
+      if (day()) props.ui.setDay(undefined);
     };
   });
   return (
@@ -132,7 +174,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
         <header>
           <button class="uc-visit-back" onClick={leave} title="Back to the ship · Esc"><Icon name="wren" size={20} /><span>Ship</span></button>
           <div>
-            <strong>{look().rock.name}</strong>
+            <strong>{look().base?.name ?? look().rock.name}</strong>
             <small aria-live="polite">{failed() ? 'The picture did not load. The work goes on.' : siteWords(game(), look(), now())}</small>
           </div>
           <button class="uc-visit-board" aria-expanded={props.ui.board() === 'belt' ? 'true' : 'false'} onClick={() => {

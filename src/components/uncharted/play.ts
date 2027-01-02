@@ -13,6 +13,7 @@ import { firstLoad } from '~/lib/uncharted/outposts';
 import { onDock } from '~/lib/uncharted/jobs';
 import { led, paySlip, type PaySlip } from '~/lib/uncharted/moments';
 import { loadingSeconds, portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
+import type { BaseDay } from '~/lib/uncharted/company-moments';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import type { PageId } from '~/lib/uncharted/ship-desks';
@@ -70,6 +71,8 @@ export function createUi() {
   const [selected, watch] = createSignal<number>();
   // A rock near the port that the main view shows in place of the ship.
   const [site, visit] = createSignal<string>();
+  // A great day at a base, for as long as it is filmed, and whether that is why we are there.
+  const [day, setDay] = createSignal<BaseDay & { brought: boolean }>();
   // A rock on the prospecting desk, over everything else.
   const [prospect, setProspect] = createSignal<string>();
   // The place on the long belt that the Belt view is about, while it is open.
@@ -302,6 +305,8 @@ export function createUi() {
     watch,
     site,
     visit,
+    day,
+    setDay,
     prospect,
     setProspect,
     belt,

@@ -1,4 +1,5 @@
-import { freePods, goodsNames, ownCost, ownPods, prices, stow, unstow, wantsHere } from './goods';
+import { freePods, goodsNames, marketPrice, ownCost, ownPods, prices, stow, unstow, wantsHere } from './goods';
+import { swingOn } from './market';
 import { pay } from './money';
 import { towns } from './towns';
 import { cr, did, no, HOUR, type Did, type Game, type GoodsId, type TownId } from './types';
@@ -82,9 +83,9 @@ export const resources: Resource[] = [
   { goods: 'pallasite', is: 'Green olivine crystal set in bright metal, from the edge of a dead world’s core.', where: 'Mantle rock. The best is opposite Ceres' },
   { goods: 'deuterium', is: 'Ice with heavy hydrogen in it, from before the Sun. Reactors run on it.', where: 'Dark rock past 150 degrees, and on the far side' },
 ];
-/** The ports that pay most for an ore, the best first. */
-export const buyersOf = (goods: GoodsId) =>
-  (Object.keys(prices) as TownId[]).filter((town) => wantsHere(town, goods)).map((town) => ({ town, name: towns[town].name, price: prices[town][goods]![0] }))
+/** The ports that pay most for a good, the best first: on a quiet day, or on the day of the game. */
+export const buyersOf = (goods: GoodsId, game?: Game) =>
+  (Object.keys(prices) as TownId[]).filter((town) => wantsHere(town, goods)).map((town) => ({ town, name: towns[town].name, price: Math.round(game ? marketPrice(game, town, goods)! : prices[town][goods]![0]), by: game ? swingOn(game, town, goods) : 1 }))
     .sort((a, b) => b.price - a.price);
 /** What the plants make of an ore. */
 export const madeOf = (goods: GoodsId) => recipes.filter((r) => r.from === goods);

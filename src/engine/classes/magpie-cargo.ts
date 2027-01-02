@@ -63,6 +63,14 @@ export const podPaint: Record<GoodsId, number> = {
   cobalt: 0x3f63c8,
   pallasite: 0x9fc35a,
   deuterium: 0x8f78e0,
+  glass: 0x8fd8cf,
+  plastics: 0xe7608f,
+  alloy: 0x6a5f8f,
+  sheet: 0x27397a,
+  bits: 0xf0c419,
+  medicine: 0xd93a3a,
+  sections: 0xe8702a,
+  drones: 0xa8d626,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */

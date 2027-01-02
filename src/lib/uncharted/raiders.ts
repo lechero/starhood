@@ -1,5 +1,5 @@
 import type { Course } from '../flight/navigation';
-import { exposedSeconds, thermalProfile } from './thermal';
+import { exposedSeconds, thermalProfile, type Plume } from './thermal';
 import { escapeOdds, tollFor } from '../world/encounters';
 import { cover } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
@@ -70,7 +70,7 @@ const beyond = (au: number) => Math.max(PATROLLED_AU, au);
 
 /** An exposed day on hot radiators adds the same risk as another 0.04 AU
  * of unescorted travel. Use the same daily interval for quotes and flight. */
-export function thermalDistance(course: Course | undefined, rating: number, until: number) {
+export function thermalDistance(course: Course | undefined, rating: Plume, until: number) {
   if (!course) return 0;
   const { visible } = thermalProfile(course, rating, until);
   return .04 * exposedSeconds(course, visible, PATROLLED_AU, until - DAY, until) / DAY;
@@ -86,7 +86,7 @@ export function drawMeeting(game: Game, au: number, forced = false, course?: Cou
   let next: Game = { ...game, raids: { ...game.raids, day, au } };
   if (au < PATROLLED_AU) return next;
   if (game.raids.met < 0) return next;
-  const distance = moved + (course ? thermalDistance(course, sheet(game).drives.at(-1)!, day * DAY) : 0);
+  const distance = moved + (course ? thermalDistance(course, sheet(game).plume, day * DAY) : 0);
   const guard = cover(game);
   const draw = roll(game.seed, 'raid', day);
   if (!forced && draw >= laneRisk(meetingChance(game), distance, false)) return next;

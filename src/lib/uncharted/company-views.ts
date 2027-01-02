@@ -1,5 +1,5 @@
 import { wayStation } from './anchorages';
-import { balance, baseName, bays, canRest, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { balance, baseName, bays, canRest, deedAt, flows, galleryFor, growDays, growPrice, inStore, isTown, kindAt, lacking, levelOf, opened, peopleIn, waitsFor } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
@@ -9,9 +9,11 @@ import { BEST, loadKinds, sums, type Bay, type BayId, type Line, type Load, type
 import { goodsNames, ownPods, sellsHere } from './goods';
 import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
 import { working, type OldShip } from './old-hulls';
+import { isLiner } from './passengers';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
-import { goodsIn } from './rooms';
+import { market, NOTICE, type Swing } from './market';
+import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId } from './types';
 
@@ -77,7 +79,7 @@ export const charterSteps = (game: Game) => [
 // ── The account ────────────────────────────────────────────────────────
 
 export const sumNames: Record<Sum, string> = {
-  sold: 'Cargo sold', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', lost: 'Taken by raiders',
+  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
 };
 export interface WeekBar {
   n: number;
@@ -169,25 +171,27 @@ export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) =
 export const loadsWords = (loads: readonly Load[]) => loads.map((load) => (load === 'ring' ? 'for the Ring' : loadName(load).toLowerCase())).join(', ');
 const loadNames: Record<(typeof loadKinds)[number], string> = { needs: 'What our bases need', ring: 'For the Ring', makes: 'What the base can spare', trade: 'What pays more further on' };
 export const loadName = (load: Load) => loadNames[load as keyof typeof loadNames] ?? goodsNames[load as GoodsId];
-/** A stop as it is first put down: with what a line usually loads there. */
-export const newStop = (at: string): Stop => ({ at, loads: at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
-/** Where a stop can be: our bases, the ports we know, and the rest of them. */
-export function placesFor(game: Game) {
+/** A stop as it is first put down: with what a line usually loads there. A liner loads nothing, people walk. */
+export const newStop = (at: string, ship?: Pick<OldShip, 'use'>): Stop => ({ at, loads: ship && isLiner(ship) ? [] : at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
+/** Where a stop can be: our bases, the ports we know, and the rest of them. A liner has the ports. */
+export function placesFor(game: Game, ship?: Pick<OldShip, 'use'>) {
   const known = new Set<string>(game.tally.visited), port = (at: (typeof townIds)[number]) => ({ at: at as string, name: towns[at].name });
+  const liner = !!ship && isLiner(ship);
   return [
-    { name: 'Our bases', places: basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
-    { name: 'Ports we know', places: [{ at: BEST as string, name: 'The best port on the day' }, ...townIds.filter((t) => known.has(t)).map(port)] },
+    { name: 'Our bases', places: liner ? [] : basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
+    { name: 'Ports we know', places: [...(liner ? [] : [{ at: BEST as string, name: 'The best port on the day' }]), ...townIds.filter((t) => known.has(t)).map(port)] },
     { name: 'Other ports', places: townIds.filter((t) => !known.has(t)).map(port) },
   ].filter((group) => group.places.length);
 }
 /** A loop to begin with on an empty table: the port she lies at or the one we know best, and the base that stands first. */
-export function firstLoop(game: Game): Stop[] {
-  const port = game.tally.visited.at(-1) ?? RING_TOWN, base = basesOf(game)[0]?.site;
+export function firstLoop(game: Game, ship?: Pick<OldShip, 'use'>): Stop[] {
+  const port = game.tally.visited.at(-1) ?? RING_TOWN, base = ship && isLiner(ship) ? undefined : basesOf(game)[0]?.site;
   const other = base ?? game.tally.visited.find((t) => t !== port) ?? (port === RING_TOWN ? 'shackleton' : RING_TOWN);
-  return [newStop(port), newStop(other)];
+  return [newStop(port, ship), newStop(other, ship)];
 }
 /** What she can be told to load at one stop of a loop. What is ordered already stays on the list. */
-export function loadsFor(game: Game, ship: Pick<OldShip, 'use'>, stops: readonly Stop[], i: number): Load[] {
+export function loadsFor(game: Game, ship: Pick<OldShip, 'hull' | 'use'>, stops: readonly Stop[], i: number): Load[] {
+  if (isLiner(ship)) return [];
   const stop = stops[i], town = asTown(stop.at), list: Load[] = [];
   if (town || stop.at === BEST) {
     if (stops.some((s) => s.at !== BEST && !asTown(s.at))) list.push('needs');
@@ -206,7 +210,7 @@ export function loadsFor(game: Game, ship: Pick<OldShip, 'use'>, stops: readonly
 export const withLoad = (stop: Stop, load: Load): Stop => ({ ...stop, loads: stop.loads.includes(load) ? stop.loads.filter((l) => l !== load) : [...stop.loads, load] });
 
 /** Loops to look at for a ship. A worker reckons them, so they may be more than `suggestLines` looks at. */
-export const loopsToTry = (game: Game, most = 48) => ideas(game).slice(0, most);
+export const loopsToTry = (game: Game, most = 48, ship?: Pick<OldShip, 'use'>) => ideas(game, ship).slice(0, most);
 /** The best few once they are reckoned, as `suggestLines` picks them. */
 export const bestPlans = (tried: readonly Stop[][], said: readonly (Forecast | undefined)[], count = 3): Plan[] =>
   tried.flatMap((stops, i) => (said[i] && said[i].perDay > 0 ? [{ stops, said: said[i] }] : [])).sort(bySoon).slice(0, count);
@@ -218,29 +222,45 @@ export type BayState = 'waits' | 'cutting' | 'rests' | 'open';
 export const bayState = (bay: Bay, at: number): BayState => (bay.ready === undefined ? 'waits' : !opened(bay, at) ? 'cutting' : bay.rest ? 'rests' : 'open');
 /** How far the drill is through it. */
 export const cutShare = (bay: Bay, at: number) => (bay.ready === undefined ? 0 : Math.max(0, Math.min(1, 1 - (bay.ready - at) / (bays[bay.id].days * DAY))));
+/** Being made larger, while it works on. */
+export const growing = (bay: Bay, at: number) => bay.more?.ready !== undefined && bay.more.ready > at;
+/** What of a list of parts is not in store yet, in words. */
+function shortOf(deed: Deed, kit: Kit) {
+  const short = goodsIn(kit).filter((goods) => inStore(deed.gallery, goods) < kit[goods]!);
+  return kitWords(Object.fromEntries(short.map((g) => [g, Math.ceil(kit[g]! - inStore(deed.gallery, g))])));
+}
+/** A bay by its size. */
+export const sizedName = (id: BayId, level: 0 | 1 | 2) => (level ? (level > 1 ? 'Great ' : 'Large ') + bays[id].name.toLowerCase() : bays[id].name);
+/** What it means to enlarge a bay, and what it takes: for the one who is to say yes. */
+export function growWords(id: BayId, level: 0 | 1, ran = 1) {
+  const now = kindAt(id, level), then = kindAt(id, (level + 1) as 1 | 2), power = now.power - then.power, people = now.people - then.people;
+  const asks = [power > 0 ? power + ' more power' : '', people > 0 ? (people > 1 ? people + ' more people' : 'one more hand') : ''].filter(Boolean).join(' and ');
+  return (level ? 'Three times' : 'Twice') + ' what it did when it was cut' + (asks ? ', for ' + asks : '') + '. It takes ' + kitWords(bays[id].grow![level]) + ', about ' + growPrice(id, level) + ', and ' + daysOf(growDays(id, level)) + '.' + (ran < 0.7 ? ' It runs at ' + Math.round(100 * ran) + '% as it is, for want of work or hands: more of it would only stand idle.' : '');
+}
 export function bayWord(deed: Deed, bay: Bay, at: number): string {
-  const { kit } = bays[bay.id], has = (goods: GoodsId) => inStore(deed.gallery, goods);
   switch (bayState(bay, at)) {
     case 'waits': {
-      const short = goodsIn(kit).filter((goods) => has(goods) < kit[goods]!);
-      return short.length ? 'Waits for ' + kitWords(Object.fromEntries(short.map((g) => [g, Math.ceil(kit[g]! - has(g))]))) : 'Its parts are here, and the drill comes to it next';
+      const short = shortOf(deed, bays[bay.id].kit);
+      return short ? 'Waits for ' + short : 'Its parts are here, and the drill comes to it next';
     }
     case 'cutting': return 'Being cut, ' + left(bay.ready! - at) + ' to go';
     case 'rests': return 'Stands still';
     case 'open':
+      if (growing(bay, at)) return 'Runs, and is being enlarged, ' + left(bay.more!.ready! - at) + ' to go';
+      if (waitsFor(bay)) { const short = shortOf(deed, waitsFor(bay)!); return short ? 'Runs, and waits for ' + short + ' to grow' : 'Runs, and the drill comes to it next'; }
       if (bay.ran === undefined || bay.ran >= 0.995) return 'Runs';
       return bay.ran < 0.005 ? 'Open, with nothing to do' : 'Runs at ' + Math.round(100 * bay.ran) + '%';
   }
 }
 /** The bays as the list shows them. Those that only stand there and run alike are one row, and a row with an order of its own is one bay. */
-export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string }
+export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string; level: 0 | 1 | 2; grows: 'can' | 'waits' | 'no'; ran: number }
 export function bayRows(deed: Deed, at: number): BayRow[] {
   const rows: BayRow[] = [];
   (deed.gallery?.bays ?? []).forEach((bay, index) => {
-    const state = bayState(bay, at), word = bayWord(deed, bay, at), alone = state === 'waits' || (canRest(bay.id) && state !== 'cutting');
-    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word);
+    const state = bayState(bay, at), word = bayWord(deed, bay, at), level = levelOf(bay, at), busy = growing(bay, at) || !!waitsFor(bay), alone = state === 'waits' || busy || (canRest(bay.id) && state !== 'cutting');
+    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word && row.level === level);
     if (like) like.n++;
-    else rows.push({ id: bay.id, index, n: 1, state, word });
+    else rows.push({ id: bay.id, index, n: 1, state, word, level, ran: bay.rest || !bays[bay.id].to ? 1 : (bay.ran ?? 1), grows: state !== 'open' && state !== 'rests' ? 'no' : waitsFor(bay) ? 'waits' : bays[bay.id].grow && level < 2 && !growing(bay, at) ? 'can' : 'no' });
   });
   return rows;
 }
@@ -266,12 +286,17 @@ export function wantedAt(game: Game, deed: Deed) {
 export const liesBy = (game: Game, site: string) => !!game.inPort && !!game.world && game.world === siteOf(site)?.near;
 /** What is ours in the hold and could be left there. */
 export const handOvers = (game: Game) => goodsIds.flatMap((goods) => { const pods = ownPods(game, goods); return pods ? [{ goods, pods }] : []; });
-/** The slip of a base: nothing where there is none. */
-export function slipAt(game: Game, deed: Deed) {
-  const hull = deed.gallery?.hull;
-  if (!hull && !hasBay(deed, 'slip', game.at)) return;
-  return {
-    hull, share: hull ? Math.max(0, Math.min(1, 1 - (hull.ready - game.at) / (HULL_DAYS * DAY))) : 0, hold: hullHold(game, deed.site),
-    parts: goodsIn(HULL_KIT).map((goods) => ({ goods, want: HULL_KIT[goods]!, have: Math.min(HULL_KIT[goods]!, Math.floor(inStore(deed.gallery, goods) + 1e-6)) })),
-  };
+// ── What goes on at the ports ──────────────────────────────────────────
+
+export interface MarketRow extends Swing { running: boolean; rows: { goods: GoodsId; ours?: 'makes' | 'aboard' }[]; whisper: boolean }
+/** The news of the markets, for the ports we know. What is good for a thing of ours stands in front, and then what is soonest. */
+export function marketRows(game: Game): MarketRow[] {
+  const made = new Set((game.deeds ?? []).flatMap((deed) => (deed.gallery ? flows(game, deed).filter((f) => f.in > f.out).map((f) => f.goods) : [])));
+  const aboard = new Set(game.hold.filter((lot) => !lot.job).map((lot) => lot.goods));
+  const rows = market(game).filter((one) => game.tally.visited.includes(one.town)).map((one): MarketRow => ({
+    ...one, running: one.from <= game.at, whisper: one.from > game.at + NOTICE * DAY,
+    rows: one.goods.map((goods) => ({ goods, ours: made.has(goods) ? 'makes' : aboard.has(goods) ? 'aboard' : undefined })),
+  }));
+  const good = (row: MarketRow) => (row.by > 1 && row.rows.some((r) => r.ours) ? 1 : 0);
+  return rows.map((row, i) => ({ row, i })).sort((a, b) => good(b.row) - good(a.row) || a.i - b.i).map(({ row }) => row);
 }

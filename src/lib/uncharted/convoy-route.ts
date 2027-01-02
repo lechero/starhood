@@ -25,7 +25,7 @@ function exposure(game: Game, course: Course, protectedLane: boolean, job?: Job)
   } : game;
   const radius = (t: number) => Math.hypot(...sampleCourse(course, t).position) / AU_KM;
   let previous = Math.max(PATROLLED_AU, radius(course.departure));
-  const rating = sheet(game).drives.at(-1)!;
+  const rating = sheet(game).plume;
   let distance = 0;
   let forced = false;
   for (let t = (Math.floor(course.departure / DAY) + 1) * DAY; t < course.arrival; t += DAY) {

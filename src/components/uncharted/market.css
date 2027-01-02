@@ -1,0 +1,28 @@
+/* What goes on at the ports: who pays more, who pays less, and until when. */
+@scope (:root) {
+.uc-market {
+  > ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px;margin:0;padding:0;list-style:none}
+  > ul > li {--sign:#a9d98a;display:grid;align-content:start;gap:8px;min-width:0;padding:11px 12px;border-radius:13px;background:#1b1d22;box-shadow:inset 3px 0 var(--sign),inset 0 0 0 1px #d3d0c81c}
+  > ul > li[data-sign=less] {--sign:#f0a488}
+  > ul > li:not([data-running]) {background:#15171b}
+  > ul > li[data-none] {--sign:#63666d}
+  p {margin:0;color:#c6c4bf;font:500 13px/1.4 var(--font-sans)}
+  li ul {display:flex;flex-wrap:wrap;gap:5px 6px;margin:0;padding:0;list-style:none}
+  li li {display:flex;align-items:center;gap:6px;padding:2px 9px 2px 3px;border-radius:99px;background:#ffffff0f;color:#e4e2dd;font:560 12.5px/1.2 var(--font-sans)}
+  li li[data-ours] {background:#ffdc892b;color:#ffe9b8}
+  img {width:26px;height:26px;object-fit:contain}
+}
+.uc-market-top {
+  display:flex;align-items:flex-start;gap:11px;
+  > b {flex:none;min-width:52px;color:var(--sign);font:680 18px/1.2 var(--font-mono)}
+  span {min-width:0}
+  strong {display:block;color:#fff;font:640 15px/1.25 var(--font-sans)}
+  small {display:block;margin-top:3px;color:#cdcbc5;font:520 12.5px/1.25 var(--font-sans);text-transform:none}
+}
+.uc-market .uc-market-ours {color:#ffe0a0}
+.uc-lot .uc-lot-news {
+  display:block;margin-top:4px;color:#d9d7d2;
+  b {color:#a9d98a;font-weight:680}
+  &[data-sign=out] b {color:#f0a488}
+}
+}

@@ -61,7 +61,7 @@ export function* trafficParts(port: Port) {
 }
 
 // A flame lies along -x from 0 to -1, one wide at its root, and is brightest there.
-const flameMaterial = () =>
+export const flameMaterial = () =>
   new ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -92,7 +92,7 @@ const flameMaterial = () =>
       }`,
   });
 // Lamps keep their size on the screen, so that a ship far off is still a light that moves.
-const lampMaterial = () =>
+export const lampMaterial = () =>
   new ShaderMaterial({
     transparent: true,
     depthWrite: false,

@@ -15,6 +15,7 @@ import {
   trialAt,
   TRIALS_MOST,
 } from './labs';
+import type { Company } from './company-types';
 import { madeInto, hullClasses, hullIds, hullPictures, useIds, uses } from './old-hulls';
 import {
   buyShip,
@@ -212,8 +213,24 @@ describe('the old ships', () => {
           expect(ship.price).toBeLessThan(hullClasses[ship.hull].price * 1.25);
         }
       }
-    expect([...seen].sort()).toEqual([...hullIds].sort());
+    expect([...seen].sort()).toEqual(['cathedral', 'mule', 'ox', 'pelican', 'starling']);
     expect(shipsFor(moored(noon), noon)).toEqual([]);
+  });
+  it('are more once there is a company, and the others stay the same ships', () => {
+    const company: Company = { name: 'Dust & Daughters', since: 0, account: 0, day: 0, lines: [], weeks: [], news: [], made: 0 };
+    const seen = new Set<string>();
+    for (let month = 0; month < 24; month++)
+      for (const stop of [ozan, row]) {
+        const before = shipsFor(moored(stop, { at: month * 30 * DAY }), stop);
+        const lot = shipsFor(moored(stop, { at: month * 30 * DAY, company }), stop);
+        expect(lot.slice(0, before.length)).toEqual(before);
+        expect(lot).toHaveLength(stop.dealer!.ships + stop.dealer!.also!.ships);
+        expect(new Set(lot.map((ship) => ship.name)).size).toBe(lot.length);
+        for (const ship of lot.slice(before.length)) seen.add(ship.hull);
+      }
+    expect([...seen].sort()).toEqual(['centipede', 'parasol', 'whippet']);
+    // What is left is built, on a slip of ours.
+    expect(hullIds.filter((id) => ![ozan, row].some(({ dealer }) => [...dealer!.hulls, ...dealer!.also!.hulls].includes(id)))).toEqual(['abacus', 'windjammer']);
   });
   it('are bought, towed, made into something, and earn', () => {
     const game = moored(row);
@@ -264,7 +281,7 @@ describe('the old ships', () => {
   it('pay for themselves in three to seven months', () => {
     for (const stop of [ozan, row])
       for (const works of [yards, wind])
-        for (const hull of stop.dealer!.hulls)
+        for (const hull of [...stop.dealer!.hulls, ...stop.dealer!.also!.hulls])
           for (const sound of [35, 62, 90])
             for (const plan of plans({ hull, sound }, works)) {
               const price = hullClasses[hull].price * (0.55 + 0.006 * sound) * stop.dealer!.asks;
@@ -312,6 +329,6 @@ describe('the old ships', () => {
   it('each have a use for every kind of work, and a picture of it', () => {
     expect(new Set(hullIds.flatMap((hull) => hullClasses[hull].uses)).size).toBe(useIds.length);
     for (const use of useIds) expect(uses[use].does.endsWith('.')).toBe(true);
-    expect(hullPictures).toHaveLength(17);
+    expect(hullPictures).toHaveLength(30);
   });
 });

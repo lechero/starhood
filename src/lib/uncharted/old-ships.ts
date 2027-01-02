@@ -1,10 +1,14 @@
 import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
+import { siteOf } from './claims';
 import { papersFor } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
-import { dateOf, USUAL_JD } from './towns';
-import { cr, DAY, daysOf, did, no, roll, type Did, type Game } from './types';
+import { carries } from './lines';
+import { isLiner } from './passengers';
+import { riskFor, slots, trimOf } from './refits';
+import { dateOf, towns, USUAL_JD } from './towns';
+import { cr, DAY, daysOf, did, no, roll, type Did, type Game, type TownId } from './types';
 import { keepSay, leaving } from './way-station';
 import { left } from './readings';
 
@@ -48,6 +52,21 @@ const names = [
   'Good Intentions',
   'Mind the Gap',
 ];
+/** The names of those that only a company is shown. A list of its own, so that the other ships keep theirs. */
+const namesBehind = [
+  'Two Hats',
+  'Sunday Best',
+  'Long Story',
+  'Paid in Full',
+  'Nobody’s Fault',
+  'Small Print',
+  'Second Mortgage',
+  'Tall Order',
+  'Plan B',
+  'Early Bird',
+  'Wet Paint',
+  'Quiet Word',
+];
 
 export interface ShipOffer {
   id: string;
@@ -57,30 +76,34 @@ export interface ShipOffer {
   lore: string;
   price: number;
 }
-/** What lies for sale here this month. */
+/** What lies for sale here this month. The bigger and the faster ones are shown to a captain with a company. */
 export function shipsFor(game: Game, stop: WayStation): ShipOffer[] {
   const { dealer } = stop;
   if (!dealer) return [];
   const month = Math.floor(game.at / MONTH);
-  const from = Math.floor(roll(game.seed, 'dealer', stop.id) * names.length);
-  return Array.from({ length: dealer.ships }, (_, i) => {
-    const r = (what: string) => roll(game.seed, 'ship', stop.id, month, i, what);
-    const hull =
-      dealer.hulls[
-        (i + Math.floor(roll(game.seed, 'row', stop.id, month) * dealer.hulls.length)) % dealer.hulls.length
-      ];
-    const { price, lore } = hullClasses[hull];
-    const sound = 35 + Math.round(r('sound') * 55);
-    return {
-      id: 'ship/' + stop.id + '/' + month + '/' + i,
-      hull,
-      // No two in a row, or in two months that follow, have the same name.
-      name: names[(from + month * dealer.ships + i) % names.length],
-      sound,
-      lore: lore[Math.floor(r('lore') * lore.length)],
-      price: Math.round((price * (0.55 + 0.006 * sound) * dealer.asks) / 10) * 10,
-    };
-  }).filter((offer) => !game.taken.includes(offer.id));
+  const row = (ships: number, hulls: readonly HullId[], called: string[], key: string): ShipOffer[] => {
+    const from = Math.floor(roll(game.seed, 'dealer' + key, stop.id) * called.length);
+    const turn = Math.floor(roll(game.seed, 'row' + key, stop.id, month) * hulls.length);
+    return Array.from({ length: ships }, (_, i) => {
+      const r = (what: string) => roll(game.seed, 'ship' + key, stop.id, month, i, what);
+      const hull = hulls[(i + turn) % hulls.length];
+      const { price, lore } = hullClasses[hull];
+      const sound = 35 + Math.round(r('sound') * 55);
+      return {
+        id: 'ship/' + stop.id + '/' + month + '/' + key + i,
+        hull,
+        // No two in a row, or in two months that follow, have the same name.
+        name: called[(from + month * ships + i) % called.length],
+        sound,
+        lore: lore[Math.floor(r('lore') * lore.length)],
+        price: Math.round((price * (0.55 + 0.006 * sound) * dealer.asks) / 10) * 10,
+      };
+    });
+  };
+  return [
+    ...row(dealer.ships, dealer.hulls, names, ''),
+    ...(game.company && dealer.also ? row(dealer.also.ships, dealer.also.hulls, namesBehind, 'x') : []),
+  ].filter((offer) => !game.taken.includes(offer.id));
 }
 
 /** The hull works, and how long a tow to each takes from here. */
@@ -138,6 +161,21 @@ export function plans(ship: Pick<OldShip, 'hull' | 'sound'>, stop: WayStation) {
     };
   });
 }
+/** How a ship flies a line of ours, for a card. Nothing for a class that flies none. */
+export function trimFacts(ship: Pick<OldShip, 'hull' | 'fit' | 'use'>) {
+  const { trim: flies, uses: able } = hullClasses[ship.hull];
+  if (!flies) return [];
+  const trim = trimOf(ship), risk = riskFor(ship), times = (n: number) => '× ' + Math.round(100 * n) / 100;
+  const berths = ship.use ? isLiner(ship) : !able.some((use) => use === 'freighter' || use === 'tanker');
+  return [
+    { name: 'Carries', text: carries(ship) + (berths ? ' berths' : ' pods') },
+    { name: 'Speed', text: times(trim.pace) },
+    { name: 'Crew a day', text: cr(Math.round(trim.wage)) },
+    { name: 'Fuel', text: times(trim.fuel) },
+    { name: 'At a stop', text: times(trim.turn) },
+    ...(risk < 1 ? [{ name: 'Raiders', text: risk ? 'one in ' + Math.round(1 / risk) : 'none' }] : []),
+  ];
+}
 /** What she earns in a day. */
 export const perDay = (ship: Pick<OldShip, 'hull' | 'use'>) =>
   ship.use ? Math.round(uses[ship.use].earns * hullClasses[ship.hull].size) : 0;
@@ -145,12 +183,16 @@ export const perDay = (ship: Pick<OldShip, 'hull' | 'use'>) =>
 export type Stage = 'tow' | 'waiting' | 'works' | 'working';
 export const stageOf = (game: Pick<Game, 'at'>, ship: OldShip): Stage =>
   working(game, ship) ? 'working' : ship.use ? 'works' : ship.due > game.at ? 'tow' : 'waiting';
+/** The yard of a refit by its own name: what it is called is the same for every captain. */
+const refitYard = (ship: OldShip) => { const at = ship.refit?.at ?? ''; return wayStation(at)?.name ?? towns[at as TownId]?.name ?? siteOf(at)?.name ?? 'our slip'; };
 /** Where she is and what she does, in a line. */
 export function shipWord(game: Pick<Game, 'at'>, ship: OldShip) {
   const works = wayStation(ship.works)!.name;
   const stage = stageOf(game, ship);
   if (stage === 'tow') return 'In tow to ' + works + ', ' + left(ship.due - game.at);
   if (stage === 'waiting') return 'Waits at ' + works + ' for your orders';
+  if (stage === 'works' && ship.refit?.until === ship.ready)
+    return 'In the yard at ' + refitYard(ship) + ' for ' + slots[ship.refit!.slot].steps[ship.refit!.level - 1].name.toLowerCase() + ', ' + left(ship.ready! - game.at);
   if (stage === 'works')
     return 'Being made into ' + madeInto(ship.use!) + ' at ' + works + ', ' + left(ship.ready! - game.at);
   return uses[ship.use!].name + ' · ' + cr(perDay(ship)) + ' a day';

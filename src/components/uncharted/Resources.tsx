@@ -2,11 +2,14 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { batch, buyersOf, madeOf, recipesAt, refine, refineHold, resources, type Recipe } from '~/lib/uncharted/belt-works';
+import { madeInBase } from '~/lib/uncharted/company-chains';
 import { goodsNames, ownPods } from '~/lib/uncharted/goods';
+import { swingSign } from '~/lib/uncharted/market';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { oreInk } from '~/lib/uncharted/rock-look';
 import { towns } from '~/lib/uncharted/towns';
 import { HOUR, cr, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { Chains } from './Chains';
 import { usePlay, type Ui } from './play';
 import { span } from '~/lib/uncharted/readings';
 import './resources.css';
@@ -54,7 +57,8 @@ function Plant(props: { game: Game; recipe: Recipe; run: (move: (g: Game) => Did
 export function Resources(props: { deck: DeckFrame; ui: Ui; run: (move: (g: Game) => Did) => void }) {
   const { game } = usePlay(() => props.deck, () => props.ui);
   const [by, setBy] = createSignal<'worth' | 'aboard'>('worth');
-  const top = (goods: GoodsId) => buyersOf(goods)[0]?.price ?? 0;
+  const top = (goods: GoodsId) => buyersOf(goods, game())[0]?.price ?? 0;
+  const firm = createMemo(() => !!game().company);
   const list = createMemo(() => {
     const mine = (goods: GoodsId) => (aboardFirst ? ownPods(g, goods) : 0), g = game(), aboardFirst = by() === 'aboard';
     return [...resources].sort((a, b) => mine(b.goods) - mine(a.goods) || top(b.goods) - top(a.goods));
@@ -62,6 +66,7 @@ export function Resources(props: { deck: DeckFrame; ui: Ui; run: (move: (g: Game
   return (
     <>
       <Plants game={game()} run={props.run} />
+      <Show when={firm()}><Chains game={game()} /></Show>
       <h3 class="rs-head">What the belt is dug for
         <span role="group" aria-label="Order">
           <button aria-pressed={by() === 'worth' ? 'true' : 'false'} onClick={() => setBy('worth')}>By price</button>
@@ -70,7 +75,8 @@ export function Resources(props: { deck: DeckFrame; ui: Ui; run: (move: (g: Game
       </h3>
       <ul class="rs-list">
         <For each={list()} keyed={(r) => r.goods}>{(row) => {
-          const buyers = createMemo(() => buyersOf(row().goods).slice(0, 3));
+          const buyers = createMemo(() => buyersOf(row().goods, game()).slice(0, 3));
+          const base = createMemo(() => (firm() ? [...new Set(madeInBase(row().goods))] : []));
           const made = createMemo(() => madeOf(row().goods));
           const aboard = createMemo(() => ownPods(game(), row().goods));
           return (
@@ -80,15 +86,16 @@ export function Resources(props: { deck: DeckFrame; ui: Ui; run: (move: (g: Game
                 <b>{goodsNames[row().goods]}<Show when={aboard()}><i>{aboard()} aboard</i></Show></b>
                 <p>{row().is}</p>
                 <small><em>Found</em> {row().where}</small>
-                <small><em>Best price</em> {buyers().map((b) => b.name + ' ' + b.price.toLocaleString('en-US')).join(' · ')}</small>
+                <small><em>Best price</em> {buyers().map((b) => b.name + ' ' + b.price.toLocaleString('en-US') + (b.by === 1 ? '' : ' (' + swingSign(b.by) + ')')).join(' · ')}</small>
                 <Show when={made().length}><small><em>Becomes</em> {[...new Set(made().map((m) => goodsNames[m.to].toLowerCase() + ' at ' + towns[m.town].name))].join(', ')}</small></Show>
+                <Show when={base().length}><small><em>In a base</em> {base().map((g) => goodsNames[g].toLowerCase()).join(', ')}</small></Show>
               </div>
               <strong>{cr(top(row().goods))}</strong>
             </li>
           );
         }}</For>
       </ul>
-      <p class="uc-hint">Credits for a pod of 50 kg at the port that pays most, on a quiet day.</p>
+      <p class="uc-hint">Credits for a pod of 50 kg at the port that pays most today.</p>
     </>
   );
 }

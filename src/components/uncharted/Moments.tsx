@@ -1,12 +1,15 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { useDeckWord } from '~/components/ship/deck-words';
+import { whenOneLeaves } from '~/engine/uncharted/company-look';
 import { orderArm } from '~/engine/uncharted/windfall-look';
+import { baseDay, firstOut, FIRST_OUT, type BaseDay } from '~/lib/uncharted/company-moments';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { landfall, led, type PaySlip } from '~/lib/uncharted/moments';
-import { shots } from '~/lib/uncharted/shots';
+import { visitHold } from '~/lib/uncharted/rock-site';
+import { castOff, shots } from '~/lib/uncharted/shots';
 import { towns } from '~/lib/uncharted/towns';
-import { cr, type Game } from '~/lib/uncharted/types';
+import { cr, DAY, type Game } from '~/lib/uncharted/types';
 import { usePlay, type Ui } from './play';
 import './moments.css';
 
@@ -56,25 +59,76 @@ export function Moments(props: { deck: DeckFrame; ui: Ui; page: boolean }) {
   );
   onCleanup(() => orderArm({}));
 
-  const [port, setPort] = createSignal<ReturnType<typeof landfall>>();
+  const [title, setTitle] = createSignal<{ over: string; name: string }>();
   let gone: ReturnType<typeof setTimeout> | undefined;
+  const call = (over: string, name: string) => {
+    clearTimeout(gone);
+    setTitle({ over, name });
+    gone = setTimeout(() => { setTitle(undefined); }, TITLE);
+  };
   createEffect(
     () => game(),
     (now, before) => {
       const found = landfall(before, now);
       if (!found || before?.seed !== now.seed) return;
-      clearTimeout(gone);
-      setPort(found);
-      gone = setTimeout(() => { setPort(undefined); }, TITLE);
+      call(found.world, found.name);
     },
   );
   onCleanup(() => clearTimeout(gone));
 
+  // ── The great days of the company ──
+  /** Nothing else is going on, and the captain looks at the ship. */
+  const free = () => {
+    const status = props.deck.status(), { ui, deck } = props;
+    return deck.onShip() && !ui.board() && !ui.ashore() && !ui.skip() && !ui.paid() && !ui.watching() && !ui.prospect() && !props.page &&
+      !game().meeting && !status.planning && !status.passage && !deck.preview() && !deck.sheet();
+  };
+  // A base has its day while time is skipped, as a rule. It is shown when that is over, within a day.
+  const [waits, setWaits] = createSignal<BaseDay>();
+  createEffect(
+    () => game(),
+    (now, before) => {
+      const found = baseDay(before, now);
+      if (found) setWaits(found);
+    },
+  );
+  createEffect(
+    () => {
+      const day = waits(), here = props.ui.site();
+      if (!day || !(free() || (here === day.site && !props.ui.board() && !props.ui.skip()))) return;
+      return { day, here, late: game().at - day.at > DAY || !!visitHold(game(), day.site) };
+    },
+    (next) => {
+      if (!next) return;
+      const { day, here, late } = next;
+      setWaits(undefined);
+      if (late) return;
+      call(day.line, day.name);
+      // Who wants no movement reads it, and stays where they are.
+      if (still()) return;
+      props.ui.setDay({ ...day, brought: here !== day.site });
+      if (here !== day.site) props.ui.visit(day.site);
+    },
+  );
+  onSettled(() => {
+    let told = '';
+    whenOneLeaves((one) => {
+      const key = one.ship.id + '/' + one.ship.left;
+      if (told === key) return;
+      if (one.out > 0.12 || !firstOut(game(), one.ship.id)) return void (told = key);
+      if (!free() || props.ui.site()) return;
+      told = key;
+      call(FIRST_OUT, one.ship.name);
+      props.deck.film(castOff(one));
+    });
+    return () => whenOneLeaves();
+  });
+
   return (
     <>
-      <Show when={port()} keyed>
+      <Show when={title()} keyed>
         {found => (
-          <p class="uc-landfall" role="status"><small>{found.world}</small><b>{found.name}</b></p>
+          <p class="uc-landfall" role="status"><small>{found.over}</small><b>{found.name}</b></p>
         )}
       </Show>
       <Show when={props.ui.paid()} keyed>

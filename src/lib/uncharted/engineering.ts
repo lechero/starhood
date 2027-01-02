@@ -1,7 +1,9 @@
 import { metalKg, take } from './bench';
 import { credit, heads, mateAt, skill } from './crew';
 import { built, conditionOf, CRAWLER_PACE, engineOf, handPace, systems, wearOf, wearRate, works } from './engine-room';
+import { engineIn } from './engines';
 import { usedPods } from './goods';
+import { feedTorch } from './torch';
 import { note } from './money';
 import { did, no, DAY, HOUR, goodsIds, roll, systemIds, workIds, type Did, type EngineJob, type Engineering, type Game, type GoodsId, type HumPart, type SystemId, type WorkId } from './types';
 import { spoken } from './readings';
@@ -49,7 +51,7 @@ function wearAndMend(before: Game, game: Game, dt: number): Game {
   const add = (id: SystemId, points: number) => { if (points > 0) wear[id] = Math.min(100, (wear[id] ?? 0) + points); };
   if (sailing) {
     const tonnes = Math.max(0, (before.fuel ?? 0) - (game.fuel ?? before.fuel ?? 0)) / 1000;
-    add('drive', tonnes * wearRate.driveTonne * (built(game, 'collar') ? 0.5 : 1));
+    add('drive', tonnes * wearRate.driveTonne * engineIn(before).wear * (built(game, 'collar') ? 0.5 : 1));
     add('pumps', tonnes * wearRate.pumpTonne);
     add('reactor', days * wearRate.reactorDay);
     add('radiators', days * (before.hunt?.dark || before.quiet ? wearRate.sealedDay : wearRate.radiatorDay));
@@ -57,7 +59,7 @@ function wearAndMend(before: Game, game: Game, dt: number): Game {
   }
   add('arm', lifted * wearRate.pod);
   let points = dt > 0 ? rounds(game) * days : 0;
-  let next = game;
+  let next = sailing ? feedTorch(game, Math.max(0, (before.fuel ?? 0) - (game.fuel ?? before.fuel ?? 0))) : game;
   // Under way what is lashed up comes first. In a berth all hands are on it already.
   if (points > 0 && game.mend && !game.inPort) {
     const hours = Math.min(game.mend, points * LASHED_HOURS);

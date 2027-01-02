@@ -1,6 +1,6 @@
-import { For, Show, createMemo } from 'solid-js';
-import { bays } from '~/lib/uncharted/bays';
-import { baseView, bayState, bayWord, cutShare } from '~/lib/uncharted/company-views';
+import { For, Repeat, Show, createMemo } from 'solid-js';
+import { bays, levelOf } from '~/lib/uncharted/bays';
+import { baseView, bayState, bayWord, cutShare, growing } from '~/lib/uncharted/company-views';
 import { bayMarks, crown, CUTAWAY, groundAt, hallOf, landings, placed } from '~/lib/uncharted/gallery-look';
 import { oreInk, pits, rockInks, smooth } from '~/lib/uncharted/rock-look';
 import { classes, type Rock } from '~/lib/uncharted/rocks';
@@ -45,6 +45,8 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
       <For each={layout().inside} keyed={false}>{(spot) => {
         const state = () => (spot().bay ? bayState(spot().bay!, props.game.at) : 'free');
         const share = () => (spot().bay ? cutShare(spot().bay!, props.game.at) : 0);
+        const level = () => (spot().bay ? levelOf(spot().bay!, props.game.at) : 0);
+        const grows = () => !!spot().bay && growing(spot().bay!, props.game.at);
         return (
           <g class="uc-co-bay" data-state={state()} data-slow={state() === 'open' && (spot().bay!.ran ?? 1) < 0.5} transform={`translate(${spot().x} ${spot().y})`}>
             <path d={spot().up ? `M${spot().w / 2 - 6} ${spot().h}v4h12v-4` : `M${spot().w / 2 - 6} 0v-4h12v4`} />
@@ -56,7 +58,8 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
             </Show>
             <Show when={spot().id}>{(id) => <>
               <path class="uc-co-mark" d={bayMarks[id()]} transform={`translate(${spot().w / 2} 12)`} />
-              <text x={spot().w / 2} y={spot().h - 5}>{bays[id()].name}</text>
+              <Repeat count={level() + (grows() ? 1 : 0)}>{(n) => <circle class="uc-co-size" data-grows={n >= level()} cx={spot().w - 7 - 7 * n} cy="7" r="2.3" />}</Repeat>
+              <text data-long={bays[id()].name.length > 12} x={spot().w / 2} y={spot().h - 5}>{bays[id()].name}</text>
             </>}</Show>
           </g>
         );

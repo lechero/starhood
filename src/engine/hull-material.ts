@@ -11,10 +11,19 @@ const smoothVertex = `
  varying vec3 local,paint,N,eye;
  varying float emissive;
  void main(){
-   vec4 p=modelViewMatrix*vec4(position,1.);
-   local=position; eye=-p.xyz;
+   vec4 place=vec4(position,1.);
+   vec3 side=normal;
    paint=color; emissive=glow;
-   N=normalMatrix*normal;
+   #ifdef USE_INSTANCING
+   place=instanceMatrix*place;
+   side=mat3(instanceMatrix)*side;
+   #endif
+   #ifdef USE_INSTANCING_COLOR
+   paint*=instanceColor;
+   #endif
+   vec4 p=modelViewMatrix*place;
+   local=position; eye=-p.xyz;
+   N=normalMatrix*side;
    gl_Position=projectionMatrix*p;
    #include <logdepthbuf_vertex>
  }`;

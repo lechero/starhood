@@ -25,12 +25,12 @@ it('trades propellant and infrared visibility for a faster loaded Phobos flight'
   expect(fast.fuelUsed).toBeGreaterThan(normal.fuelUsed);
   expect(fast.fuelUsed).toBeLessThan(order.fuel);
   expect(norm(fast.inbound) / G).toBeCloseTo(3);
-  const signature = thermalProfile(fast, 1.5);
+  const signature = thermalProfile(fast, { rating: 1.5 });
   expect(signature.boost).toBe(true);
-  expect(signature.peak).toBeGreaterThan(thermalProfile(fast, 3).peak);
-  expect(signature.peak).toBeGreaterThan(thermalProfile(normal, 1.5).peak);
-  expect(thermalProfile(fast, 1.5, fast.brake).heat).toBeLessThan(signature.cutoff);
-  expect(thermalStep(0, PORT_SECONDS, 'cold', PORT_ACCEL / G, 1.5)).toBeLessThan(0.001);
+  expect(signature.peak).toBeGreaterThan(thermalProfile(fast, { rating: 3 }).peak);
+  expect(signature.peak).toBeGreaterThan(thermalProfile(normal, { rating: 1.5 }).peak);
+  expect(thermalProfile(fast, { rating: 1.5 }, fast.brake).heat).toBeLessThan(signature.cutoff);
+  expect(thermalStep(0, PORT_SECONDS, 'cold', PORT_ACCEL / G, { rating: 1.5 })).toBeLessThan(0.001);
 });
 
 it('honours all three intervals and closes on the moving berth with matched velocity', () => {

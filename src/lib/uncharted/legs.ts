@@ -1,6 +1,6 @@
 import { AU_KM } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
-import { G, transferDuration } from '../flight/controls';
+import { cruiseSpeed, G, transferDuration } from '../flight/controls';
 import { inertMass, propellant, type MassProfile } from '../flight/fuel';
 import { voyageSol } from '../flight/lagrange';
 
@@ -55,18 +55,18 @@ export function charted(world: string) {
   return layout.indexOf(world) >= 0;
 }
 
-/** A crossing between two worlds for a ship casting off on this Julian date at this many g. */
-export function leg(from: string, to: string, jd: number, drive = 1): Leg {
+/** A crossing between two worlds for a ship casting off on this Julian date at this many g. `pace` is that of her engine, as `mass.pace` has it. */
+export function leg(from: string, to: string, jd: number, drive = 1, pace = 1): Leg {
   if (from === to || !charted(from) || !charted(to)) return { days: 0, deltaV: 0, au: 0 };
   // The same answer all day: nothing a captain reads moves faster than that.
   const day = Math.floor(jd);
-  const key = from + '>' + to + '@' + day + 'x' + drive;
+  const key = from + '>' + to + '@' + day + 'x' + drive + (pace === 1 ? '' : '/' + pace);
   const kept = known.get(key);
   if (kept) return kept;
   const a = place(from, day);
   const range = gap(place(to, day), a);
   const local = range < LOCAL_KM;
-  const seconds = transferDuration(range, drive);
+  const seconds = transferDuration(range, drive, cruiseSpeed(range, drive, pace));
   const there = place(to, day + seconds / 86_400);
   const mean: V = [(there[0] - a[0]) / seconds, (there[1] - a[1]) / seconds, (there[2] - a[2]) / seconds];
   const zero: V = [0, 0, 0];

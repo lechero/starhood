@@ -63,7 +63,7 @@ function estimator({ game, course, epoch, due }: Question) {
   const jd = epoch + now / DAY;
   const rates = ratesAt(game, origin);
   const wages = wagesPerDay(game), people = heads(game);
-  const usual = crossing(origin, target, jd).days * DAY;
+  const usual = crossing(origin, target, jd, 1, mass?.pace).days * DAY;
   const limit = (sheet(game).provisionsDays / (townOn(target) ? 1 : 2)) * DAY;
   const fuel = (seconds: number, drive: number, delay: number) => {
     const deltaV = paced(origin, target, jd + delay / DAY, seconds, drive);
@@ -173,7 +173,7 @@ export function pipsPick(paths: readonly FlightPath[]) {
 export function findPaths(question: Question, fly: (change: Change, done: (result: Result) => void) => () => void, publish: (paths: FlightPath[]) => void) {
   const { game, course, due } = question;
   const asked = candidates(question);
-  const rating = sheet(game).drives.at(-1)!;
+  const rating = sheet(game).plume;
   const found = new Map<PathKind, FlightPath>();
   const stops = new Map<PathKind, () => void>();
   const tell = () => { publish(distinct(order.flatMap((kind) => found.get(kind) ?? []))); };

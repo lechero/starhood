@@ -435,11 +435,18 @@ Open **Repairs** to see how much of the hull you can mend with the money in your
 
 The rail turret replaces the chin chain gun and can reach a raider before her guns reach you. Missile cells require tier 2 gun mounts. They come with one salvo. On the lane you decide when to fire. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
-**Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown. **Parts**, at Occator Exchange and Rheasilvia Works, sells what a rig and the rooms of a base are made of.
+**Upgrades** opens one department at a time, with the tiers fitted under its name. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown. **Parts**, at Occator Exchange and Rheasilvia Works, sells what a rig and the rooms of a base are made of.
+
+Before anything is paid, every engine and every line says what it means for **her next trip**: the world her cargo is bound for, or else Ceres, and Earth once she is there. Both ships fly the same crossing on today's date with a full hold, the one she is and the one she would be. “Ceres in 33 days in place of 45, for 1.7 t more” is an engine. Under it stand only the figures that change: the soonest she can be there flat out, how many such trips her tanks hold, what the trip costs to run, the hours her engines can be seen, what a full hold and full cabins pay, and the odds against the crew that works the lane today. The days are the navigator's own. The fuel is the harbour office's estimate, good to one part in ten.
+
+**See it on her** puts the part on Windfall in the card, with the new work lit in gold. Drag to turn her, and press **As she is now** to compare. Looking is free.
+
+**Pip** says at the top of both pages what to take next here, and why: an engine for what has happened to you (raiders three times, passengers in eight cabins, a trip that takes six tenths of the tanks), a line for the trips it takes to earn its price back. It is always something this yard fits and you can pay for, with 1,600 cr left over. Pip does not talk down an engine you have bought. **Show me** opens the card. When an engine is open, whoever stands at Engineering says what it is to keep it running.
 
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
-- **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
+- **Upgrades**: sixteen lines, three tiers each, and a fourth on three of them (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
+- **Engines**: another pair, or the one great bell, on her drive mounts (see [Engines](#engines)).
 - **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
 - **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 500 cr.
 - **Repair docks**: Terminator Foundry, Rheasilvia Works and Pallas Freehold have a dock and no yard. A dock mends a hull for 9 cr a point and fits a drill pack. It fits no upgrade and sells no craft. Ishtar Aerostat and Psyche Deep have nobody who mends a hull, so she is not held there at 10 points: she may limp on to a port that can.
@@ -569,10 +576,10 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 | Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 60 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
-| Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters | no |
+| Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters, plastics | no |
 | Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
-| Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles | the deep belt |
-| Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells | no |
+| Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
+| Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
 
 "Under" is who runs the port. A port with no yard and no dock mends nothing.
@@ -674,6 +681,8 @@ Carousel is one machine. Its eight halls stand 45 degrees apart round the balanc
 
 Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has three at a time. The Receivers at Mothball Row have five, and ask a fifth less. There are others every 30 days.
 
+To a captain with a [company](COMPANY.md) they also show what stands at the back: Ozan one more, a Whippet or a Parasol, and The Receivers two, a Centipede among them as a rule. Nobody sells an Abacus or a Windjammer. Those come off a slip of your own.
+
 | Class | What she was | Length | As good as new | What can be made of her |
 | --- | --- | --- | --- | --- |
 | Mule | short-haul freighter | 90 m | 4,200 cr | freighter, laboratory |
@@ -681,6 +690,11 @@ Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has th
 | Starling | liner | 110 m | 5,200 cr | excursion liner, laboratory |
 | Ox | ore carrier | 210 m | 9,500 cr | freighter, greenhouse, floating dock |
 | Cathedral | colony transport | 420 m | 16,000 cr | habitat, floating dock, greenhouse |
+| Whippet | mail courier | 74 m | 3,600 cr | freighter, excursion liner |
+| Parasol | gas carrier | 190 m | 9,800 cr | fuel tender, habitat |
+| Centipede | ore train | 330 m | 11,500 cr | freighter, greenhouse |
+| Abacus | container ship | 250 m | 21,000 cr | freighter |
+| Windjammer | flagship | 520 m | 58,000 cr | freighter |
 
 None is as good as new. **Sound** says how much of her is. A low number makes her cheaper to buy and dearer to rebuild.
 
@@ -726,6 +740,14 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Cobalt | pays 608 (the battery works) | pays 532 (the cell works) | pays 570 (turbine blades) | pays 285 (the cell plant) |
 | Pallasite | pays 1,948 (the jewellers) | · | pays 1,330 (the medal makers) | pays 808 (for the trip in) |
 | Heavy ice | pays 5,130 (the reactors) | pays 4,465 (the reactor school) | pays 4,085 (the long-haul drives) | pays 2,565 (the separators) |
+| Glass | · | pays 133 (domes) | pays 138 (greenhouses) | pays 119 (every window came by ship) |
+| Plastics | pays 247 (a million cups) | · | pays 238 (pipes for the farms) | pays 190 (hoses crack in the cold) |
+| Hard alloy | pays 257 (the tool rooms) | · | · | pays 276 (the rig fitters) |
+| Solar sheet | pays 589 (the ring wants light) | pays 551 (solar farms) | pays 570 (weak sun on Mars) | pays 627 (the sun is far) |
+| Drill heads | · | pays 532 (ice shafts at the pole) | · | pays 656 (every rock wears them out) |
+| Medicine | · | · | pays 1,283 (towns without a clinic) | pays 1,425 (nobody grows it here) |
+| Hull sections | pays 798 (the yards) | pays 827 (the slips) | pays 865 (the slips) | · |
+| Work drones | · | pays 665 (the slips are short-handed) | pays 703 (the farms) | pays 798 (hands are scarce) |
 
 The five further ports:
 
@@ -750,6 +772,23 @@ The five further ports:
 | Cobalt | · | pays 627 (hard steel) | pays 314 (the smelter) | pays 295 (nickel cobalt cells) | pays 399 (no questions) |
 | Pallasite | · | pays 1,188 (the olivine ovens) | pays 855 (for the trip in) | · | pays 1,235 (no questions) |
 | Heavy ice | · | pays 3,895 (the night reactor) | · | · | pays 3,135 (no questions) |
+| Glass | pays 143 (acid leaves glass alone) | · | costs 68 (basalt, twice melted) | pays 143 (the end of every lane) | pays 124 (no questions) |
+| Plastics | costs 137 (spun from the clouds) | · | pays 204 (belts for the crushers) | pays 219 (the shafts leak) | pays 200 (no questions) |
+| Hard alloy | · | pays 266 (furnace doors) | · | costs 210 (nickel and cobalt) | pays 304 (no questions) |
+| Solar sheet | pays 532 (light, so it can fly) | · | pays 665 (the works want light) | pays 703 (so far from the sun) | · |
+| Drill heads | · | pays 589 (hard rock) | pays 722 (three shifts of drills) | pays 779 (a world of metal) | pays 703 (no questions) |
+| Medicine | pays 1,330 (acid lungs) | · | pays 1,406 (nine hundred miners) | pays 1,568 (the last doctor left) | pays 1,520 (no questions) |
+| Hull sections | pays 846 (the raft grows) | · | · | · | pays 912 (no questions) |
+| Work drones | · | pays 817 (nobody works in that heat) | pays 836 (cheaper than a fourth shift) | pays 893 (nobody goes down there) | pays 855 (no questions) |
+
+### What goes on at the ports
+
+Every port has something going on for some weeks now and then, and pays by it. A **project** wants two or three goods and pays 25 to 40% more for them. A **shortage** pays 40 to 70% more. After a **flood** the port pays 25 to 40% less, and what it sells itself is as much cheaper. Near Earth a hundred ships a week even things out, and it is about half as much. At most ports something of the good kind goes on half of the time, for 50 to 80 days.
+
+- **It is known beforehand.** What happens and when follows from the save and the date, never from a throw at the moment of a sale. The news has it 120 days before, which is longer than any crossing with cargo, so a captain who casts off knows what is waiting. The bars know of some of it up to 120 days earlier still.
+- **Every price moves with it**: the Exchange, the runs, the buyers of an ore, the forecast of a line, and what our ships get. A line to **the best port** reckons with what goes on there on the day she comes in. What a tug pays is a contract, and stays as it is.
+- It begins with a company, or on day 200. A new captain has enough to read.
+- The events of each port are written out in `market.ts`: five that pay more and three that pay less. None comes twice before the others had their turn.
 
 ## Upgrades
 
@@ -769,12 +808,62 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
 | Tooling | Engineering | level 0 | level 1 · 1,300 cr · +60 kg · 6 h | level 2 · 4,800 cr · +120 kg · 24 h | level 3 · 16,000 cr · +180 kg · 72 h | a yard |
 | Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
+| Course computer | Helm | 0 % more from a tonne | 2 % more from a tonne · 1,900 cr · +40 kg · 6 h | 4 % more from a tonne · 6,000 cr · +80 kg · 24 h | 7 % more from a tonne · 18,000 cr · +120 kg · 72 h | a yard |
+| Cooling | Tactical | 100 % cooling | 140 % cooling · 1,700 cr · +120 kg · 6 h | 200 % cooling · 5,400 cr · +240 kg · 24 h | 300 % cooling · 17,000 cr · +400 kg · 72 h | a yard |
+| Sick bay | Operations | 0 beds | 1 bed · 1,600 cr · +150 kg · 6 h | 2 beds · 5,000 cr · +250 kg · 24 h | 4 beds · 16,000 cr · +400 kg · 72 h | a yard |
+| Cargo arm | Engineering | 100 % pace | 140 % pace · 1,500 cr · +90 kg · 6 h | 200 % pace · 4,900 cr · +180 kg · 24 h | 300 % pace · 15,000 cr · +300 kg · 72 h | a yard |
 
 Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
 
+What the last four do:
+
+- The **course computer** takes a little more out of every tonne, so each course burns less. At tier 3 it also adds 11 points to the odds of getting clear of a raider.
+- **Cooling** darkens her engines sooner after a burn, and in a hunt it empties the heat bank faster, so the radiators can be sealed again.
+- A **sick bay** is worth 5% more on a fare for every bed, and short rations no longer cost the crew a point at their desks.
+- The **cargo arm** loads and unloads in less time: at tier 3 in a third of it.
+
+Three lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
+
+| | Line | Goes to | Price | Asks for |
+| --- | --- | --- | --- | --- |
+| Slip-built tanks | Tanks | 30 t | 42,000 cr · +1,300 kg · 120 h | a slip of our own |
+| Belt-metal prow | Frame | 180 hull points | 45,000 cr · +1,900 kg · 120 h | 16 pods of metals, 4 pods of heat tiles |
+| The saloon | Cabins | 16 cabins | 48,000 cr · +900 kg · 120 h | the rank “A house” |
+
+Goods it asks for come out of our own hold, and the yard keeps them. A slip has to stand at work in one of our bases, wherever that is.
+
+### Engines
+
+Her two drive mounts take another engine than the one she was built with. That is no step up but a choice: each is better at one thing and worse at another. The pair she was built with is 100% in every column.
+
+| Engine | For | Out of a tonne | Cruise | Rating | Heat | Wear | Mass | Price | Yard | Asks for |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Builder’s pair | As built | 100% | 100% | +0 g | 100% | 100% | +0 kg | hers already | tier 2 | nothing more |
+| Lantern | Long burn | 134% | 92% | −0.5 g | 70% | 50% | +350 kg | 12,000 cr · 36 h | tier 2 | nothing more |
+| Hotfoot | Sprint | 108% | 135% | +0.5 g | 170% | 200% | +200 kg | 16,000 cr · 36 h | tier 2 | nothing more |
+| Hush | Cold | 94% | 100% | +0 g | 34% | 120% | +600 kg | 20,000 cr · 48 h | tier 3 | nothing more |
+| Torch | Heavy ice | 175% | 150% | +0.5 g | 220% | 150% | +1,400 kg | 68,000 cr · 120 h | tier 3 | the rank “A house”, 1 pod of heavy ice |
+
+An engine is fitted at a yard, under **Engines**. The yards keep the ones that are not on her mounts, and hang one back for 900 cr and a day on the slip. The rating comes on top of the Drive line, and never passes 3 g.
+
+The planner flies her on the engine she has, so the days and the fuel on the Plan page, Pip’s flight paths, the job board and the harbour office follow it. What raiders see follows the heat: at 1 g the **Hush** is never hot enough to show from far off. The same three trips on 1 March 2027, at 1 g with a full 12 t tank and 24 pods aboard:
+
+| Engine | Earth to Mars | Mars to Ceres | Ceres to Vesta |
+| --- | --- | --- | --- |
+| Builder’s pair | 18.7 days, 8.5 t, 3.8 h hot | 42.0 days, 8.7 t, 4.0 h hot | 77.4 days, 8.4 t, 3.8 h hot |
+| Lantern | 20.3 days, 6.4 t, 2.7 h hot | 45.7 days, 6.5 t, 2.8 h hot | 84.1 days, 6.4 t, 2.6 h hot |
+| Hotfoot | 13.9 days, 10.1 t, 6.1 h hot | 31.2 days, 10.2 t, 6.2 h hot | 57.4 days, 10.0 t, 6.1 h hot |
+| Hush | 18.7 days, 9.2 t, never seen | 42.0 days, 9.3 t, never seen | 77.4 days, 9.1 t, never seen |
+| Torch | 12.5 days, 7.9 t, 7.1 h hot | 28.1 days, 8.0 t, 7.1 h hot | 51.6 days, 7.9 t, 7.0 h hot |
+| Torch, plain | 18.7 days, 9.4 t, 4.2 h hot | 42.0 days, 9.6 t, 4.3 h hot | 77.4 days, 9.4 t, 4.2 h hot |
+
+The days a job allows stay those of a Magpie as built. So a quick engine has time to spare, and a Lantern takes care which postings it signs.
+
+The **Torch** burns heavy ice with its fuel: a pod of our own for every 16 t. It asks for them before she casts off, and never runs out on the way. A pod that was opened serves the next course too. Without heavy ice, or when you tell it to **run plain** in the engine room, it is an ordinary engine with a great deal of steel round it. To see the table for other dates, run `node --import tsx scripts/engine-trips.ts`.
+
 ## Engineering
 
-Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. To go there, choose **Engineer** on the ship button and then **Engine room**, or **Go aft** on the **Ship** page of that desk, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again.
+Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. To go there, choose **Engineer** on the ship button and then **Engine room**, or **Go aft** on the **Ship** page of that desk, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again. Her drives are drawn as the engine that hangs there today, and its name stands in the list. Under it the Torch says what it has to burn, with **Run it plain** to keep the heavy ice in the hold. That is for a berth: a course is laid for one of the two.
 
 Three lists stand beside her: **Systems**, **To build** and **Bench**.
 
@@ -1135,6 +1224,8 @@ Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the
 
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
+A base of the company stands there too, bay by bay, with the ships that call at it. [COMPANY.md](COMPANY.md#see-it) has the rest.
+
 ## Raiders
 
 Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
@@ -1242,7 +1333,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules for fuel, stores and the slip, `WayStation.tsx` the board, `WayTrades.tsx` its other pages |
 | What a way station trades in, and the experiments | `anchorages.ts` has the goods with their prices. `way-trade.ts` has the rules of the counter, `labs.ts` the laboratories |
 | The old ships: classes, prices, what they can become and earn | `old-hulls.ts` has both tables. `old-ships.ts` has the rules, `fleet-news.ts` what the log says |
-| How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models |
+| How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships and `company-hulls.ts` for those of the company, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models: `node --import tsx scripts/uncharted-hulls.ts` draws the ships that have none yet, and with `--review=<folder>` a sheet of each from five sides |
 | The ships of the balance points | `src/lib/world/point-ships.ts` for their sizes, crews and names, `src/engine/point-ships` for the models, `src/data/starhood/points.ts` for their pages. After a change to a model run `node --import tsx scripts/silhouettes.ts` with her id |
 | Who flies round a way station, and where | `src/engine/uncharted/point-rounds.ts`: a list of stops for each, in meters round the station. `point-rounds.test.ts` checks that nobody hits the station, a berth or another lane. `point-traffic.ts` draws them, `src/engine/moored-ships.ts` those at their moorings |
 | The runs between the worlds | `roster` in `src/engine/harbour.ts`. A new ship goes last, or the others get another berth and another hour |
@@ -1256,6 +1347,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |
 | Upgrade lines, prices and hours | `upgrades.ts` |
+| What a refit means for the next trip | `forecast.ts`. `RefitOutlook.tsx` shows it, `YardModel.tsx` and `yard-view.ts` show her wearing it |
+| The engines: what each gives, costs and shows | `engines.ts`. `torch.ts` has the heavy ice, `yard.ts` the sale, `EngineShelf.tsx` the cards, `engine-words.ts` what Pip and the engineer say of them, `engine-bells.ts` the bells and plumes, `scripts/engine-trips.ts` the table of trips |
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
 | Engineering | `engine-room.ts` has the six systems, what wears them and the list to build. `engineering.ts` has the rounds, the services and the jobs, `engine-desk.ts` what the engineer and the keys say, `EngineeringDesk.tsx` shows it, and `src/engine/uncharted/engineering-view.ts` draws the glass ship with `engine-parts.ts` |
@@ -1286,6 +1379,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
+| The company in the main view | `company-look.ts` tells it, `company-craft.ts`, `base-works.ts` and `port-hands.ts` in `src/engine/uncharted` draw it. More in [COMPANY.md](COMPANY.md#how-it-is-built) |
 | The scenes of the first voyages | `shots.ts` for where the eye stands, second by second, and `src/engine/ship-shot.ts` for how a shot is played. `Moments.tsx` says when, `moments.ts` what a pay slip shows and how far Pip leads |
 | What the keepers and the crew say | `words.ts` |
 | Crossing days and fuel for the boards | `legs.ts` |

@@ -5,7 +5,7 @@ The second half of [Uncharted](UNCHARTED.md). The first eight chapters end with 
 Three rules hold everywhere:
 
 1. **It works while she flies.** Every order can be given by radio, from anywhere. What is needed arrives in the company's own ships.
-2. **The orbits decide.** A line is as long as the worlds are far apart on the day. Ceres to Mars takes 45 to 118 days, whatever the engine.
+2. **The orbits decide.** A line is as long as the worlds are far apart on the day. Ceres to Mars takes a Mule 45 to 118 days. A faster ship takes fewer, and a good month is still twice as good as a bad one.
 3. **Nothing is lost for good.** A ship, a deed, a base and its people are never lost. What goes wrong costs time, cargo or money.
 
 ## The company and its account
@@ -16,7 +16,7 @@ From then on an old ore carrier lies for sale at Occator for 3,600 cr: **Auntie 
 
 ## Lines
 
-An old ship made into a **freighter** or a **fuel tender** can fly a line in place of being hired out. A line is a loop of two to four stops. A stop is a port, a base of ours, or **the best port on the day**, which is chosen when she sails: the one that pays most for the days there and back.
+An old ship made into a **freighter** or a **fuel tender** can fly a line in place of being hired out, and so can a **liner**, with [people](#passengers) in place of pods. A line is a loop of two to four stops. A stop is a port, a base of ours, or **the best port on the day**, which is chosen when she sails: the one that pays most for the days there and back.
 
 | At a stop | What happens |
 | --- | --- |
@@ -31,11 +31,76 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 | **Trade** | What this port sells and a later stop pays more for, with the price as far down as our own ships have pushed it. She never trades at a loss. |
 | One kind of goods | As much as fits |
 
-- A Mule carries 100 pods, and the larger hulls by their size. A tender carries only ice, hydrated ore, propellant and heavy ice, and half as much again of it.
-- A stop takes two days at a port and at a base, and one at a base with a dock. Wages are 12 cr a day for a Mule, and fuel goes by the days. At a base with a still it is free.
+- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant and heavy ice.
+- A stop takes a Mule two days at a port and at a base, and one at a base with a dock. Fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
+- Prices move with what goes on at the ports ([Uncharted](UNCHARTED.md#what-goes-on-at-the-ports)). The Company page lists it, with what is good for our own goods in front.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
+
+## Classes
+
+Speed, fuel and time at a stop are those of a Mule, times so much. What a class earns when she is hired out goes by her size and not by this table.
+
+| Class | Carries | Speed | Crew a day | Fuel | Time at a stop | Good for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mule | 100 pods | × 1 | 12 cr | × 1 | × 1 | A bit of everything, anywhere. |
+| Pelican | 195 pods | × 0.95 | 14 cr | × 0.9 | × 1 | Ice and propellant, and little else. |
+| Starling | 60 berths | × 1.4 | 34 cr | × 1.5 | × 1 | People, between two ports that like each other. |
+| Ox | 200 pods | × 1 | 24 cr | × 2 | × 1 | Twice what a Mule does, and twice the bill. |
+| Whippet | 50 pods | × 2.2 | 13 cr | × 1.2 | × 0.5 | Little of it, dear, and there by Tuesday. |
+| Parasol | 380 pods | × 0.85 | 20 cr | × 1.6 | × 1 | A whole rock’s ice at a time. |
+| Centipede | 520 pods | × 0.7 | 20 cr | × 1.9 | × 0.5 | Ore, by the hill. Nothing that minds the cold. |
+| Abacus | 270 pods | × 1.25 | 18 cr | × 2.8 | × 0.5 | Long loops with many stops. She counts, and never rounds. |
+| Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
+
+A Centipede carries ore, metals, hard alloy, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
+
+## Passengers
+
+A liner flies a line too, between ports only. People gather in the departure hall of every port, a few a day, and wait sixty days at most. She takes as many as she has berths for to the next port of her line, and they pay when they get there: 20 cr for the berth and 2.5 cr for every day a Mule would have taken. So a fast ship sells the same ticket more often, and a second liner on the same line finds fewer people in the hall.
+
+| Port | People a day | A full hall |
+| --- | --- | --- |
+| Highport | 4 | 240 |
+| Phobos Yard | 2 | 120 |
+| Shackleton Port | 1.5 | 90 |
+| Occator Exchange | 1.4 | 84 |
+| Ishtar Aerostat | 1 | 60 |
+| Terminator Foundry | 0.6 | 36 |
+| Rheasilvia Works | 0.8 | 48 |
+| Psyche Deep | 0.6 | 36 |
+| Pallas Freehold | 0.6 | 36 |
+
+- A Starling has 60 berths. On a good line she brings in 160 to 190 cr a day, against 99 for hire. A Whippet has 22 berths, and is there twice as often.
+- Racks on her sides are cabins on a liner. Every refit works for her as it does for a freighter.
+- Raiders go through the cabins past the patrols, and everybody aboard then pays a third less.
+- Who is taken off a line in the middle of a trip has passengers who pay nothing.
+
+## Refits
+
+A freighter, a tender or a liner of the company has four places aboard, and each takes three steps, one after the other. Every step gives something and takes something. Which of them pays depends on the line: a faster ship is worth her fuel on the way to Ceres, and not between the Earth and the Moon.
+
+| Place | What is fitted | What it does | Price, for a Mule | In the yard, a Mule |
+| --- | --- | --- | --- | --- |
+| Engine 1 of 3 | Polished bells | speed × 1.12, fuel × 1.15 | 1,400 cr | 5 days |
+| Engine 2 of 3 | A second-hand torch | speed × 1.25, fuel × 1.35 | 3,200 cr | 9 days |
+| Engine 3 of 3 | A stage off a cruiser | speed × 1.42, pods × 0.9, fuel × 1.6 | 6,500 cr | 14 days |
+| Hold 1 of 3 | Racks on her sides | speed × 0.97, pods × 1.15 | 1,200 cr | 5 days |
+| Hold 2 of 3 | A longer row | speed × 0.93, pods × 1.3 | 2,800 cr | 9 days |
+| Hold 3 of 3 | Racks on the racks | speed × 0.88, pods × 1.5 | 5,800 cr | 15 days |
+| Crew 1 of 3 | A loadmaster | pods × 1.06, time at a stop × 0.7, wages × 1.2 | 600 cr | 2 days |
+| Crew 2 of 3 | Two shifts | pods × 1.1, time at a stop × 0.45, wages × 1.45 | 1,500 cr | 4 days |
+| Crew 3 of 3 | A purser | pods × 1.1, time at a stop × 0.45, wages × 1.7, the clerks’ share × 0.6 | 2,600 cr | 5 days |
+| Guard 1 of 3 | Watch lights and decoys | pods × 0.99, raiders × 0.5 | 700 cr | 3 days |
+| Guard 2 of 3 | A pair of guns | pods × 0.98, wages × 1.1, raiders × 0.25 | 1,900 cr | 6 days |
+| Guard 3 of 3 | Guns all round | pods × 0.97, wages × 1.25, raiders × 0 | 3,800 cr | 9 days |
+
+- The figures are next to her class as it was, and a step takes the place of the one before it. Price and days grow with her size.
+- The price leaves the account with the order, which can be given by radio. A ship on a line has it done at the next stop with a yard, before she loads, and sails so many days later. An order nobody has begun is paid back whole. One that is for hire goes into the yard where she lies.
+- Highport and Phobos Yard do all three steps, Shackleton two, Occator one. A hull works does everything, and so does a slip of ours, for a quarter less.
+- The page reckons her line with the step and without it, from the same day. What is fitted can be seen on her.
+- What she earns for hire goes by her size, and no refit changes it. A dealer pays 55% of a refit back, as of everything she has cost.
 
 ## Bays
 
@@ -53,12 +118,74 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Kiln | 1 machinery, 1 metals | 4 days | −2 | −1 | 3 basalt → 3 heat tiles |
 | Workshop | 3 machinery, 2 metals, 1 electronics | 8 days | −3 | −2 | 3 metals → 2.2 machinery |
 | Slip | 6 machinery, 8 metals, 2 electronics | 14 days | −4 | −3 | · |
+| Glassworks | 2 machinery, 2 metals | 5 days | −3 | −1 | 3 basalt → 2 glass |
+| Cracker | 3 machinery, 2 metals | 6 days | −2 | −1 | 2 carbon tar → 2 plastics |
+| Alloy furnace | 3 machinery, 4 metals | 7 days | −4 | −2 | 2 metals and 0.4 cobalt → 1.6 hard alloy |
+| Sheet mill | 4 machinery, 2 metals, 2 electronics | 10 days | −2 | −2 | 1.5 glass and 0.5 metals → 1.4 solar sheet |
+| Tool shop | 5 machinery, 3 metals, 1 electronics | 10 days | −3 | −3 | 1 hard alloy and 0.5 machinery → 1.4 drill heads |
+| Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
+| Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
+| Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 
-Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
+### Goods of two steps
+
+Some plants live on what other plants made. A rock has one ore, so most of these chains need two rocks, and a line that calls at both.
+
+| Good | Starts as | Made in | And asks for |
+| --- | --- | --- | --- |
+| Solar sheet | Basalt, then glass | Glassworks, sheet mill | Metals |
+| Medicine | Ice, then food | Greenhouse, vat house | Glass, from a basalt rock |
+| Drill heads | Iron-nickel, then metals, then hard alloy | Smelter, alloy furnace, tool shop | Cobalt, which lies further round the belt, and machinery |
+| Hull sections | Iron-nickel, then metals | Smelter, frame shop | Plastics, from a dark rock with tar |
+| Work drones | Iron-nickel, then metals, then machinery | Smelter, workshop, drone shop | Electronics, which only the yards near Earth sell |
+
+- A loop **port, first rock, second rock** feeds the second from the first. Both are left what they need, and the rest goes to the port. Such loops are among those the Lines page suggests.
+- A ship keeps up to half her hold free at the port for what the first rock has for the second. Two ships that call at one base share the work: each loads first what the other cannot buy.
+- Nobody buys as much of a fine thing as of metal. Medicine, and after it the other four, give way in price four to twelve times sooner, so a big plant wants more than one port.
+- A plant that waits for something says so on the Company page, with who has it.
+
+**What becomes what** stands on the Bases page and under Resources on the Belt board: one road of pictures for each finished good, from the rock up. The ring round a picture says how far we are: ours, waits, on order, can be bought, not yet. What else goes in stands over the arrow. Under it is the next step in a sentence, and beside the name who pays most for it today. The chain we are nearest to comes first. Every base lists what it **makes**, for which base of ours or which port, and what it **lacks**, for how long that lasts and who has it.
+
+### A larger bay
+
+A bay that is open can be **enlarged** twice, in place of digging another. It then does twice and three times what it did when it was cut. Plants and people ask for about half as much again each time in light and hands, and the cells, food and ore go up with the work. It works on at the old size until the new part is open. The second time it takes what only our own plants make.
+
+| Bay | Twice the size | In | Three times | In |
+| --- | --- | --- | --- | --- |
+| Sun field | 6 metals, 3 power cells | 3 days | 3 metals, 6 solar sheet | 5 days |
+| Reactor | 5 machinery, 5 metals, 2 electronics | 9 days | 4 machinery, 3 electronics, 8 hard alloy | 15 days |
+| Habitat | 2 machinery, 6 metals, 5 air filters | 8 days | 9 glass, 6 plastics, 2 medicine | 13 days |
+| Greenhouse | 6 metals, 4 air filters, 3 power cells | 8 days | 10 glass, 5 plastics, 2 solar sheet | 13 days |
+| Deep drill | 5 machinery, 6 metals | 8 days | 5 hard alloy, 8 drill heads | 13 days |
+| Still | 3 machinery, 5 metals | 6 days | 3 machinery, 5 hard alloy | 10 days |
+| Smelter | 5 machinery, 7 metals | 9 days | 7 hard alloy, 4 work drones | 15 days |
+| Kiln | 3 machinery, 4 metals | 6 days | 4 hard alloy, 2 work drones | 10 days |
+| Workshop | 6 machinery, 6 metals, 2 electronics | 12 days | 5 hard alloy, 5 drill heads, 4 work drones | 20 days |
+| Glassworks | 5 machinery, 6 metals | 8 days | 5 hard alloy, 4 work drones | 13 days |
+| Cracker | 6 machinery, 6 metals | 9 days | 6 glass, 5 hard alloy, 3 work drones | 15 days |
+| Alloy furnace | 7 machinery, 9 metals | 11 days | 9 hard alloy, 4 work drones | 18 days |
+| Sheet mill | 8 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 hard alloy, 5 work drones | 25 days |
+| Tool shop | 9 machinery, 6 metals, 3 electronics | 15 days | 3 electronics, 6 drill heads, 5 work drones | 25 days |
+| Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
+| Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
+| Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+
+Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 
 Once a line calls at a base, its ore goes up into the store, where no jumper gets at it. A tug of its own still takes it from the bunker.
 
-The **slip** builds an Ox to the old drawings, with nothing worn: 24 metals, 12 machinery and 4 electronics, in 40 days. She carries 200 pods.
+The **slip** builds ships to the old drawings, with nothing worn. You choose the class, and the store puts her parts by, so that no line sells them in the meantime. The bigger drawings wait for a rank. Where nobody has chosen, it is an Ox.
+
+| Class | Leaves the slip as | Parts | Days | From rank |
+| --- | --- | --- | --- | --- |
+| Whippet | freighter | 6 machinery, 6 metals, 3 electronics | 20 days | One rock |
+| Mule | freighter | 6 machinery, 12 metals, 2 electronics | 25 days | One rock |
+| Ox | freighter | 12 machinery, 24 metals, 4 electronics | 40 days | One rock |
+| Starling | excursion liner | 8 machinery, 12 metals, 4 electronics, 6 air filters | 35 days | A shipper |
+| Parasol | fuel tender | 14 machinery, 24 metals, 4 electronics | 40 days | A shipper |
+| Centipede | freighter | 8 machinery, 48 metals, 4 electronics | 45 days | A shipper |
+| Abacus | freighter | 20 machinery, 40 metals, 12 electronics | 65 days | A house |
+| Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.
 
@@ -99,6 +226,14 @@ By worth: the purse, the account, the ships, the bases and what is in store.
 
 The eighth chapter stays as it is. Its suggestions no longer end the story: chapter 9 opens once the first tug has paid. The last page of 13 adds up the whole flight, and the game goes on after it.
 
+## See it
+
+Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
+
+Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
+
+Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
+
 ## How it is built
 
 One plain object in the save, and functions from one game to the next, as everywhere in Uncharted. A save without a company stays valid. Bases are reckoned by whole days of the clock and ships by the second they arrive, in the order of time, so a long skip and many short ones end the same.
@@ -110,8 +245,19 @@ One plain object in the save, and functions from one game to the next, as everyw
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
 | Lines: orders, sailing dates, what a stop does, what a line will earn | `src/lib/uncharted/lines.ts` |
 | Bays, flows, needs and people | `src/lib/uncharted/bays.ts` |
+| What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
+| What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
 | Types | `src/lib/uncharted/company-types.ts` |
+| Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
+| How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |
+| People in the halls, and what they pay | `src/lib/uncharted/passengers.ts` |
+| The slip and the keel on it | `src/lib/uncharted/slip.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |
+| What the page tells the 3D view about the company | `src/engine/uncharted/company-look.ts`, filled in `Frame.tsx`. `src/lib/uncharted/company-callers.ts` says which ships are where |
+| The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, `plant-works.ts` for the plants of the second step, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
+| Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station. A hull too large for a lane (`LANE_HOLDS`) gets one of the vast places, and one too large for those (`VAST_HOLDS`) fails the test |
+| Tugs, trains of pods and welding torches at a port | `src/engine/uncharted/port-hands.ts` |
+| The three great days | `src/lib/uncharted/company-moments.ts` for what counts as one, `Moments.tsx` for when it is shown, `castOff` in `shots.ts` and the film in `rock-view.ts` for the camera |

@@ -20,7 +20,7 @@ function weekly(weeks: Week[], n: number, sum: Sum, cr: number): Week[] {
   return [...weeks, { n, [sum]: cr }].sort((a, b) => a.n - b.n).slice(-WEEKS);
 }
 /** What a week left over. What raiders took was never in the account. */
-export const weekNet = (w: Week) => (['sold', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel'] as Sum[]).reduce((n, sum) => n + (w[sum] ?? 0), 0);
+export const weekNet = (w: Week) => (['sold', 'fares', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'yard'] as Sum[]).reduce((n, sum) => n + (w[sum] ?? 0), 0);
 /** A line of news for the company's page. */
 export const tell = (game: Game, text: string, at = game.at, about?: string): Game => withCompany(game, (c) => ({ ...c, news: [{ at, text, ...(about ? { about } : {}) }, ...c.news].slice(0, NEWS) }));
 export const lineOf = (game: Pick<Game, 'company'>, ship: string) => game.company?.lines.find((l) => l.ship === ship);

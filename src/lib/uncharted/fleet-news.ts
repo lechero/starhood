@@ -11,7 +11,7 @@ export function fleetNews(game: Game, since: number): Game {
     if (!ship.use && past(ship.due))
       next = note(next, ship.name + ' is at ' + wayStation(ship.works)!.name + ', and waits for your orders.');
     if (ship.use && past(ship.ready))
-      next = note(next, ship.name + ' is ' + madeInto(ship.use) + ' now, and has begun to earn.');
+      next = note(next, ship.name + (ship.refit?.until === ship.ready ? ' is out of the yard, and for hire again.' : ' is ' + madeInto(ship.use) + ' now, and has begun to earn.'));
   }
   return next;
 }

@@ -12,6 +12,7 @@ import {
   Vector3,
 } from 'three';
 import { breadth, plating, section } from './aurora/shell';
+import type { DriveLook } from './player-hull';
 import type { ShipMotion } from './ship-transit';
 
 // A local reference plane parallel to the J2000 ecliptic. XY stays fixed in
@@ -106,13 +107,22 @@ export function gasDemand(motion: ShipMotion, nozzle: (typeof outlets)[number]) 
 export function plumeMaterial(drive = false) {
   return new ShaderMaterial({
     defines: drive ? { DRIVE: 1 } : {},
-    uniforms: { power: { value: 0 }, phase: { value: 0 }, reach: { value: 0 } },
+    uniforms: {
+      power: { value: 0 },
+      phase: { value: 0 },
+      reach: { value: 0 },
+      // Half its width at the bell, how fast it grows wider, and its two colours.
+      mouth: { value: 6 },
+      flare: { value: 0.14 },
+      sheathInk: { value: new Vector3(0.09, 0.58, 1) },
+      coreInk: { value: new Vector3(0.92, 1, 1) },
+    },
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
     side: DoubleSide,
     vertexShader: `
-      uniform float power,reach;
+      uniform float power,reach,mouth,flare;
       varying vec2 coord;
       void main(){
         coord=vec2(uv.x*2.-1.,uv.y);
@@ -122,7 +132,7 @@ export function plumeMaterial(drive = false) {
         vec3 across=length(transverse)>.00001 ? normalize(transverse) : vec3(1.,0.,0.);
         #ifdef DRIVE
           float extent=reach*power;
-          float width=6.*sqrt(power)+uv.y*extent*.14;
+          float width=mouth*sqrt(power)+uv.y*extent*flare;
         #else
           float extent=14.+70.*sqrt(power);
           float width=3.1+uv.y*extent*.31;
@@ -132,6 +142,7 @@ export function plumeMaterial(drive = false) {
       }`,
     fragmentShader: `
       uniform float power,phase;
+      uniform vec3 sheathInk,coreInk;
       varying vec2 coord;
       void main(){
         float t=coord.y;
@@ -142,7 +153,7 @@ export function plumeMaterial(drive = false) {
         float width=.38-.26*t+.035*wave;
         float core=exp(-2.*x*x/(width*width))*(1.-smoothstep(.05,.83,t));
         float sheath=exp(-5.*x*x)*(1.-smoothstep(.0,1.,t))*(.74+.09*wave);
-        vec3 emission=vec3(.09,.58,1.)*sheath+vec3(.92,1.,1.)*core;
+        vec3 emission=sheathInk*sheath+coreInk*core;
         gl_FragColor=vec4(emission,power);
         #else
         float x=coord.x+.065*t*wave;
@@ -206,13 +217,29 @@ export function maneuverJets(ship: Group, engines: number[]) {
     ship.add(mesh);
     return mesh;
   });
+  let long = 1;
+  const built = { at: engines, sheath: [0.09, 0.58, 1], core: [0.92, 1, 1], mouth: 6, flare: 0.14, reach: 1 } as const;
   return {
+    /** Burn as an engine of her own does. Nothing: as she was built to. */
+    burnAs(look?: DriveLook) {
+      const { at, sheath, core, mouth, flare, reach } = look ?? built,
+        u = main.uniforms;
+      u.sheathInk.value.fromArray(sheath);
+      u.coreInk.value.fromArray(core);
+      u.mouth.value = mouth;
+      u.flare.value = flare;
+      long = reach;
+      for (const [i, exhaust] of drives.children.entries()) {
+        exhaust.visible = i < at.length;
+        exhaust.position.y = at[i] ?? 0;
+      }
+    },
     fire(motion: ShipMotion, gain: number, reach: number, reduced: boolean) {
       drives.visible = motion.drive > 0.001;
       const burnPhase = reduced ? 0 : motion.drivePhase * 12;
       main.uniforms.power.value = motion.drive;
       main.uniforms.phase.value = burnPhase;
-      main.uniforms.reach.value = reach * (1 + 0.035 * Math.sin(burnPhase * 2 * Math.PI));
+      main.uniforms.reach.value = long * reach * (1 + 0.035 * Math.sin(burnPhase * 2 * Math.PI));
       const phase = motion.pulse;
       const puff = reduced ? 1 : 0.34 + 0.66 * MathUtils.smoothstep(Math.sin(phase * Math.PI * 2), -0.9, 0.53);
       for (const [i, mesh] of gas.entries()) {

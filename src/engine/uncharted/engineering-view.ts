@@ -5,12 +5,13 @@ import { hullGeometry } from '../hull-material';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
 import type { Condition } from '../../lib/uncharted/engine-room';
-import { systemIds, type SystemId, type WorkId } from '../../lib/uncharted/types';
+import { systemIds, type EngineId, type SystemId, type WorkId } from '../../lib/uncharted/types';
 import { OrbitInput } from '../camera';
 import { shipOrbit } from '../ship-transit';
 import { makeGlowTexture } from '../textures';
 import { backdrop, table } from './desk-room';
-import { coupling, drawCrawler, engineSpot, partsPaint, passageMesh, systemMesh, walk, workMesh, type EnginePlace } from './engine-parts';
+import { coupling, drawCrawler, driveMesh, engineSpot, partsPaint, passageMesh, systemMesh, walk, workMesh, type EnginePlace } from './engine-parts';
+import { withoutBells } from './engine-bells';
 import { windfallDress } from './windfall-dress';
 import type { Dress } from './windfall-look';
 
@@ -36,6 +37,8 @@ export interface EnginePicture {
   /** Something hums in the port coupling. */
   hums: boolean;
   dress: Dress;
+  /** What is on her drive mounts. */
+  engine: EngineId;
 }
 const FOV = 30,
   HALF = 124,
@@ -117,10 +120,13 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
 
   // ── Her, and what is in her ──
   const shellMaterial = keep(glass());
-  const hull = new Mesh(keep(hullGeometry(shipModel({ ...displayDesign('Magpie', 0), live: true }, registry.Magpie.paint, 'display'))), shellMaterial);
+  const model = shipModel({ ...displayDesign('Magpie', 0), live: true }, registry.Magpie.paint, 'display');
+  // Her class hull has the pair she was built with. Any other engine hangs on the plain face.
+  const whole = keep(hullGeometry(model)), plain = keep(hullGeometry(withoutBells(model)));
+  const hull = new Mesh<BufferGeometry, typeof shellMaterial>(whole, shellMaterial);
   hull.renderOrder = 4;
   ship.add(hull);
-  const yard = new Mesh(hull.geometry, shellMaterial);
+  const yard = new Mesh<BufferGeometry, typeof shellMaterial>(whole, shellMaterial);
   yard.renderOrder = 4;
   yard.visible = false;
   ship.add(yard);
@@ -185,11 +191,14 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
     if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) renderer.setSize(width, height, false);
 
     // ── What the yards have hung on her ──
-    const word = Object.values(picture.dress).join('');
+    const word = Object.values(picture.dress).join('') + picture.engine;
     if (word !== dressed) {
       dressed = word;
       fitted?.dispose();
-      fitted = windfallDress(picture.dress, partsPaint);
+      fitted = windfallDress(picture.dress, partsPaint, picture.engine);
+      hull.geometry = picture.engine === 'twins' ? whole : plain;
+      rooms.drive.geometry.dispose();
+      rooms.drive.geometry = driveMesh(picture.engine, picture.dress.drive);
       yard.visible = !!fitted;
       if (fitted) yard.geometry = fitted;
     }
@@ -320,6 +329,7 @@ export function engineeringView(canvas: HTMLCanvasElement, el: HTMLElement, mark
     cancelAnimationFrame(frame);
     input.dispose();
     fitted?.dispose();
+    rooms.drive.geometry.dispose();
     for (const thing of made) thing.dispose();
     for (const thing of [wall, floor]) {
       thing.geometry.dispose();

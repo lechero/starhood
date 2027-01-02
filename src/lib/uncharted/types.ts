@@ -40,6 +40,15 @@ export const goodsIds = [
   'cobalt',
   'pallasite',
   'deuterium',
+  // What the plants of a base make out of what other plants made.
+  'glass',
+  'plastics',
+  'alloy',
+  'sheet',
+  'bits',
+  'medicine',
+  'sections',
+  'drones',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 
@@ -60,6 +69,20 @@ export type WorkId = (typeof workIds)[number];
 export const humParts = ['heard', 'opening', 'crack', 'quiet', 'sent', 'answer', 'told'] as const;
 export type HumPart = (typeof humParts)[number];
 
+/** What can stand on her drive mounts: the pair she was built with, and the four a yard sells. */
+export const engineIds = ['twins', 'lantern', 'hotfoot', 'hush', 'torch'] as const;
+export type EngineId = (typeof engineIds)[number];
+/** Left out: she flies on the pair she was built with and has never owned another. */
+export interface EngineShed {
+  fitted: EngineId;
+  /** Every engine that is hers, the fitted one among them. The yards keep the rest. */
+  owned: EngineId[];
+  /** Kilograms burned on the pod of heavy ice that is in the burner now. */
+  burnt?: number;
+  /** The captain keeps the heavy ice for sale: the torch runs plain. */
+  plain?: boolean;
+}
+
 export const lineIds = [
   'drive',
   'tanks',
@@ -73,9 +96,14 @@ export const lineIds = [
   'lines',
   'tooling',
   'bunker',
+  'computer',
+  'cooling',
+  'sickbay',
+  'arm',
 ] as const;
 export type LineId = (typeof lineIds)[number];
-export type Tier = 0 | 1 | 2 | 3;
+/** The fourth is one of a kind, and few lines have it: see `late` in `upgrades.ts`. */
+export type Tier = 0 | 1 | 2 | 3 | 4;
 
 export const ledgerKinds = [
   'Fare',
@@ -639,6 +667,7 @@ export interface Game {
   /** Hires she let go, by the port where they went ashore. */
   ashore: Partial<Record<TownId, string[]>>;
   upgrades: Partial<Record<LineId, Tier>>;
+  engines?: EngineShed;
   craft: Craft[];
   bench: { queue: Work[]; stock: Partial<Record<GoodsId, number>>; patches: number; decoys: number; belts: number };
   deeds: Deed[];
