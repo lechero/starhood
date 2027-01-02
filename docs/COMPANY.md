@@ -202,6 +202,10 @@ A pod pays: machinery 480, food 320, propellant 340, metals 360, heat tiles 360.
 | The frames | 60 machinery, 60 propellant, 160 metals | 28,000 cr |
 | The last plate | 80 machinery, 60 food, 240 metals, 80 heat tiles | 60,000 cr |
 
+## The powers
+
+Who runs the ports has an opinion of the company, gives out contracts, and has other companies to choose from. [The powers](POWERS.md) has all of it.
+
 ## Ranks
 
 By worth: the purse, the account, the ships, the bases and what is in store.

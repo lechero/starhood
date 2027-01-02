@@ -192,7 +192,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 ### The company
 
-From chapter 9 you run a company. The rules are in [The company](COMPANY.md).
+From chapter 9 you run a company. The rules are in [The company](COMPANY.md). Who runs the ports, and what they think of you, is in [The powers](POWERS.md).
 
 9. **Letterhead.** The registrar at Occator Exchange enters a company for 500 cr. Auntie Vi, an old ore carrier, is for sale there. Give her a **line**: a loop of ports and rocks that she flies on her own, while you fly yours. The page says what a loop will bring in before you choose it.
 10. **The lights stay on.** Order the first **bays** in a rock: a sun field and a habitat. The parts come with the ships on her line, and so does what the people eat.

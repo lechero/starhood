@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { alerts, buyVi, register, startLine, transfer } from './company';
 import { companyStep, offerTip } from './company-advice';
@@ -10,6 +10,7 @@ import { sign } from './powers-contracts';
 import { mark, powersOf, withPowers } from './powers-standing';
 import type { Contract } from './powers-types';
 import { canCarry } from './powers-lanes';
+import { favourRows, houseRows, memberRowsOf, sheetRows } from './powers-tables';
 import { contractView, envoyPictures, movesSay, othersAt, powerCalls, powerRows, powerSheet, powersWord, powerView, rivalViews } from './powers-views';
 import { allCallers, MOST_RIVALS, rivalCallers } from './rival-callers';
 import { rivalsOf } from './rivals';
@@ -99,4 +100,9 @@ describe('the other companies, as they are seen', () => {
     expect(allCallers(ours, [], 'ceres')).toBe(ours);
     if (theirs.length) expect(allCallers(ours, theirs, 'ceres')).toBe(allCallers(ours, theirs, 'ceres'));
   });
+});
+
+test('the tables in docs/POWERS.md are the rules', () => {
+  const doc = readFileSync('docs/POWERS.md', 'utf8');
+  for (const row of [...sheetRows(), ...favourRows(), ...memberRowsOf(), ...houseRows()]) expect(doc, row).toContain(row);
 });

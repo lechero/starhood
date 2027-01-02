@@ -46,13 +46,13 @@ export interface Power {
 export const powers: Record<OwnerId, Power> = {
   'earth-accord': {
     id: 'earth-accord', called: 'the Accord',
-    is: 'Nine billion people, one Assembly, and a form for everything.',
+    is: 'Nine billion people, one council, and a form for everything.',
     livesOn: 'Chips, tools and taxes', short: ['metals', 'ceramics', 'filters'],
     friends: ['selene', 'meridian'], foe: 'mars-commonwealth',
     envoy: { id: 'hadiza-fairweather', name: 'Hadiza Fairweather', role: 'Secretary for supply',
       cold: 'Your file is open on my desk, Captain. I had hoped to close it.',
       known: 'We pay what we said, when we said. Somebody has to fill in the form first.',
-      trusted: 'Your name goes through the Assembly without a question. Do you know how rare that is?' },
+      trusted: 'Your name goes through the council without a question. Do you know how rare that is?' },
     trusted: { kind: 'berth', by: 0.5, say: 'Half the docking fee at Highport and Terminator' },
     partner: { kind: 'clerk', by: 0, say: 'No clerk keeps a share of what our lines trade there' },
   },
