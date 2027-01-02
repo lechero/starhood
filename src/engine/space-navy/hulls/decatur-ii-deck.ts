@@ -43,7 +43,9 @@ export function deck(c: Ctx, above: Hull) {
   frame(c, above, 'deck', 176, 18.6, 11.2, paint.yellow);
   bollards(c, above, 'deck', 217, 2.4);
   bollards(c, above, 'deck', 89, 9.6);
-  bulb(c, [at(238.6), 0, 13.4], 0.45, paint.white);
+  const staff = above.deck(235)(0, 0, 0);
+  kit.tube(c, staff, [staff[0], 0, staff[2] + 2], 0.14, paint.shaded, { seg: 5 });
+  bulb(c, [staff[0], 0, staff[2] + 2.2], 0.36, paint.white);
   if (!c.fine) return;
   for (let s = 208; s < 226; s += 4) patch(c, above.deck(s), 0.35, 2.4, paint.white, coat(1), 0.07);
   for (const side of sides) {

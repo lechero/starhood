@@ -33,7 +33,7 @@ const upper: Line[] = [
 ];
 /** And from the keel up: the keel, the chine, the shoulder and the edge of the waist. */
 const lower: Line[] = [
-  { y: 7, z: -14.5, end: forefoot.s, bow: forefoot.z },
+  { y: 7, z: -14.5, end: forefoot.s, bow: forefoot.z, from: 152 },
   { y: 12.8, z: -10.2, end: onStem(-6.8), bow: -6.8 },
   { y: 15.4, z: -4, end: onStem(-2.6), bow: -2.6 },
   { y: 12.3, z: -3.3, end: onStem(-1.9), bow: -1.9 },
@@ -68,7 +68,7 @@ const inner = (s: number) => Math.max(0.3, along(upper[0], s)[0] - 0.9 - 0.02 * 
 function waist(c: Ctx) {
   const floor = (s: number) => along(lower[3], s)[1] - 0.3,
     roof = (s: number) => along(upper[0], s)[1] + 0.3;
-  const stations = c.fine ? [40, 75, 110, 125, 140, 155, 170, 180, 190, 200, 208] : [40, 110, 140, 170, 190, 208];
+  const stations = c.fine ? [40, 75, 97, 110, 125, 140, 155, 170, 180, 190, 200, 208] : [40, 110, 140, 170, 190, 208];
   for (const side of sides) {
     c.b.shell(
       stations.map((s): Vec3[] => [
@@ -92,7 +92,9 @@ function waist(c: Ctx) {
     ])
       for (let i = 0; i + 1 < stations.length - 1; i++) {
         const [a, b] = [stations[i], stations[i + 1]];
-        kit.tube(c, [at(a), side * (inner(a) + 0.5), floor(a) + dz + 0.3], [at(b), side * (inner(b) + 0.5), floor(b) + dz + 0.3], r, hex, { seg: 6, open: true });
+        // Abaft the shoulder the large one carries her heat to the radiators, and glows.
+        const hot = b <= 97 && r > 0.3;
+        kit.tube(c, [at(a), side * (inner(a) + 0.5), floor(a) + dz + 0.3], [at(b), side * (inner(b) + 0.5), floor(b) + dz + 0.3], hot ? 0.5 : r, hot ? 0xa8421f : hex, { seg: 8, open: true, glow: hot ? 0.55 : 0 });
       }
     for (let s = 48; s < 196; s += 5.4) {
       const deep = along(upper[0], s)[0] - inner(s) + 1.5,
@@ -143,11 +145,18 @@ export function eye(c: Ctx) {
     ).map(([y, z]): Vec3 => [at(s), y, z]);
   const rings = [ring(168, 1.6, -13.9, -11, 0.5), ring(186, 3.2, -14.9, -8, 1.2), ring(199, 3.7, -14.7, -7.3, 1.5), ring(204.6, 2.9, -13.5, -7.9, 1.2)];
   for (let i = 0; i < 8; i++) for (let j = 0; j + 1 < rings.length; j++) c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j === 2 ? paint.shaded : paint.haze);
-  kit.cap(c, rings[3], paint.gap);
+  // Her face, with the hole for the tube left open.
+  {
+    const seg = 8,
+      hole = Array.from({ length: seg }, (_, i): Vec3 => [at(204.6), 1.9 * Math.cos(((i - 1.5) * Math.PI) / 4), -10.7 + 1.9 * Math.sin(((i - 1.5) * Math.PI) / 4)]);
+    for (let i = 0; i < seg; i++) c.b.quad(rings[3][i], rings[3][(i + 1) % seg], hole[(i + 1) % seg], hole[i], paint.gap);
+  }
   const z = -10.7,
     seg = c.fine ? 28 : 10;
   kit.turn(c, 0, z, [[204.5, 2.4], [205.4, 2.25], [205.3, 1.9], [204, 1.8]], paint.pale, { seg });
-  kit.turn(c, 0, z, [[204.2, 1.81], [204.8, 1.1], [205, 0]], paint.glass, { seg, glow: 0.45 });
+  // A mirror deep in the tube, and the small one that stands before it.
+  kit.turn(c, 0, z, [[204.1, 1.81], [201.5, 1.7], [201.1, 0.6]], 0x2f6f8f, { seg, glow: 0.14 });
+  kit.turn(c, 0, z, [[201.1, 0.62], [203.3, 0.5], [203.5, 0]], paint.glass, { seg, glow: 0.35 });
   if (!c.fine) return;
   for (const side of sides) for (const s of [189, 194.5]) patch(c, flat(s, side * 3.5, -11, side > 0 ? 'port' : 'starboard'), 3.4, 1.6, paint.shaded, coat(1), 0.06);
 }

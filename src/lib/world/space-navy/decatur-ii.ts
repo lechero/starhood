@@ -8,9 +8,9 @@ export const decaturII: SpaceNavySheet = {
   role: 'Missile destroyer',
   metres: 390,
   crew: 240,
-  carries: 'Two scout drones',
+  carries: 'Two scout drones and two boats',
   armament: '128 missile cells, two deck guns and four close-in guns',
   before: 'decatur',
   room: { beam: 110, up: 85, down: 65 },
-  ready: false,
+  ready: true,
 };

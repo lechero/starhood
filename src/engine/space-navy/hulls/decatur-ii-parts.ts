@@ -1,5 +1,6 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
+import { HullBuilder } from '../../aurora/mesh';
 import * as kit from '../../classes/kit';
 import { at, coat, lamp, moved, paint, patch, steady, turned, type Ctx, type Place } from '../kit';
 
@@ -143,20 +144,43 @@ export function hatch(c: Ctx, place: Place, w: number, h: number, hex: number = 
 
 /** A whip antenna, thin and leaning. */
 export function whip(c: Ctx, foot: Vec3, tip: Vec3, r = 0.14) {
-  kit.tube(c, foot, tip, r, paint.shaded, { r2: r * 0.45, seg: c.fine ? 6 : 4 });
+  kit.tube(c, foot, tip, r, paint.shaded, { r2: r * 0.45, seg: c.fine ? 6 : 3, open: !c.fine });
 }
 
 /** A white dome on a short neck, with an aerial of her satellites under it. */
 export function dome(c: Ctx, s: number, y: number, z: number, r: number) {
-  const arc = c.fine ? [-0.55, -0.25, 0.05, 0.35, 0.62, 0.84, 0.96, 1] : [-0.5, 0.2, 0.8, 1];
+  const arc = c.fine ? [-0.55, -0.25, 0.05, 0.35, 0.62, 0.84, 0.96, 1] : [-0.4, 0.3, 0.8, 1];
   kit.spin(c, s, y, z, [[r * 0.72, -0.2], [r * 0.66, r * 0.34], ...arc.map((t) => [r * Math.sqrt(1 - t * t), r * (0.86 + t)])], paint.white, { seg: c.fine ? 20 : 9 });
 }
 
-/** A lamp that is seen from far off: eight faces about its middle, as the harbor likes them. */
+/**
+ * A lamp: eight faces about its middle. The harbor draws one that is `steady` or that blinks
+ * larger from afar. Up close so much light would wash out its color, so there it has less.
+ */
 export function bulb(c: Ctx, [x, y, z]: Vec3, r: number, hex: number, glow = steady) {
-  c.b.patch(lamp(x, y, z, r), hex, glow);
+  c.b.patch(lamp(x, y, z, r), hex, c.fine ? Math.min(glow, hex === paint.white ? 1.6 : 0.9) : glow);
 }
 
+/** A builder whose parts stand in the light of a room, where the sun does not come. */
+class Indoors extends HullBuilder {
+  override patch(rows: Vec3[][], hex: number, glow = 0) {
+    super.patch(rows, hex, Math.max(glow, 0.24));
+  }
+  override shell(rings: Vec3[][], hex: Parameters<HullBuilder['shell']>[1], o: Parameters<HullBuilder['shell']>[2] = {}) {
+    super.shell(rings, hex, { ...o, glow: o.glow ?? 0.24 });
+  }
+}
+/** The same part, in the light of a bay. */
+export const indoors =
+  (build: (c: Ctx) => void) =>
+  (c: Ctx): void => {
+    const room = new Indoors();
+    build({ ...c, b: room });
+    c.b.graft(room, new Matrix4());
+  };
+
+/** Dark enough that the sun does not turn it white when it stands square to it. */
+export const arrayFace = 0x4a555e;
 /**
  * One of her eyes: a flat eight-sided radar. The one in the kit is as pale as the wall it
  * hangs on. This one has a dark face in a pale frame, with the seams of its tiles.
@@ -169,6 +193,11 @@ export function array(c: Ctx, place: Place, w: number, h = w) {
       return place(w * k * r * Math.cos(a), h * k * r * Math.sin(a), lift);
     });
   const face = (edge: Vec3[], lift: number, hex: number, glow = 0) => c.b.patch([edge, edge.map(() => place(0, 0, lift))], hex, glow);
+  if (!c.fine) {
+    // From afar a pale frame and a dark face.
+    for (let i = 0; i < 8; i++) c.b.quad(ring(1.1, -0.05)[i], ring(1.1, -0.05)[i + 1], ring(0.93, 0.5)[i + 1], ring(0.93, 0.5)[i], paint.pale);
+    return face(ring(0.93, 0.5), 0.5, arrayFace);
+  }
   // Flat frames have hard corners, so each of their rings is a strip of its own.
   for (const [a, b, hex] of [
     [ring(1.1, -0.05), ring(1.08, 0.5), paint.haze],
@@ -177,8 +206,7 @@ export function array(c: Ctx, place: Place, w: number, h = w) {
     [ring(0.93, 0.6), ring(0.9, 0.28), paint.gap],
   ] as const)
     for (let i = 0; i < 8; i++) c.b.quad(a[i], a[i + 1], b[i + 1], b[i], hex);
-  face(ring(0.9, 0.28), 0.28, 0x59656e);
-  if (!c.fine) return;
+  face(ring(0.9, 0.28), 0.28, arrayFace);
   for (const q of [0, 1])
     for (const k of [-0.27, 0, 0.27]) {
       const [across, long] = q ? [h, w] : [w, h];

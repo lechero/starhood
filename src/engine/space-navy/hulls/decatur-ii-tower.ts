@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { AFT, AFT_PORT, AFT_STARBOARD, FORE_PORT, FORE_STARBOARD, FRONT, PORT, STARBOARD, at, blink, coat, flat, moved, paint, patch, sides, star, type Ctx, type Place } from '../kit';
-import { array, block, bulb, director, dome, door, hatch, keep, louvers, panes, rail, whip, type Wall } from './decatur-ii-parts';
+import { array, arrayFace, block, bulb, director, dome, door, hatch, keep, louvers, panes, rail, whip, type Wall } from './decatur-ii-parts';
 
 // Her two towers. Each is built standing on station 120 with its foot at 0, and set
 // down on the back of her or under her keel. Four radars look out of each, a
@@ -17,10 +17,10 @@ const flanks = [
 const spot = (wall: Wall, k: number, ahead: number, up: number): Place => moved(wall.place, k * ahead, up);
 
 /** What she was given, as every ship of the Navy wears it under her bridge: ribbons, a row for each war that did not happen. */
-const ribbons = [
-  [0x2c5aa0, 0xf0b72f, 0xb33a2e],
-  [0x3f7d4e, 0xf2f5f6, 0x2c5aa0],
-  [0xb33a2e, 0x2c5aa0, 0xd98a2b],
+const ribbons: [edge: number, middle: number][][] = [
+  [[0x2c5aa0, 0xf0b72f], [0xb33a2e, 0xf2f5f6], [0x3f7d4e, 0xd98a2b]],
+  [[0xf0b72f, 0xb33a2e], [0x2c5aa0, 0xf2f5f6], [0xb33a2e, 0x24426e]],
+  [[0x3f7d4e, 0xf2f5f6], [0xd98a2b, 0x2c5aa0], [0x24426e, 0xf0b72f]],
 ];
 
 export function tower(c: Ctx) {
@@ -64,13 +64,19 @@ export function tower(c: Ctx) {
       low = base(0, face);
     door(c, spot(wall, k, -5.4, foot + 1.1));
     louvers(c, spot(wall, k, -3.2, foot + 5.4), 6.4, 3.4, 6);
-    louvers(c, spot(low, k, -8, 0.4), 8, 2.4, 5);
+    louvers(c, spot(low, k, -8, 0.4), 8, 2.4, 3);
     door(c, spot(low, k, 1.5, 0.1));
     if (!c.fine) continue;
     hatch(c, spot(wall, k, 4.6, foot + 2.4), 4.6, 2.6, paint.haze);
     hatch(c, spot(low, k, 8.5, 0.5), 7, 2.2, paint.haze);
-    block(c, spot(wall, k, 2.6, 2.9), 3.5, 2, 0.12, paint.tar);
-    ribbons.forEach((row, j) => row.forEach((hex, i) => patch(c, spot(wall, k, 3.6 - i * 1.05, 3.5 - j * 0.6), 0.92, 0.46, hex, coat(2), 0.2)));
+    block(c, spot(wall, k, 2.4, 2.9), 4.9, 1.75, 0.12, paint.tar);
+    ribbons.forEach((row, j) =>
+      row.forEach(([edge, middle], i) => {
+        const ribbon = spot(wall, k, 3.95 - i * 1.55, 3.44 - j * 0.54);
+        patch(c, ribbon, 1.45, 0.44, edge, coat(2), 0.2);
+        patch(c, ribbon, 0.6, 0.44, middle, coat(3), 0.24);
+      }),
+    );
     // A ladder from the deck to the bridge.
     for (let i = 0; i < 16; i++) patch(c, spot(wall, k, -7.4 + i * 0.08, foot + 0.9 + i * 0.78), 0.8, 0.16, paint.pale, coat(1), 0.16);
   }
@@ -143,7 +149,7 @@ function spire(c: Ctx) {
       [-4, -3.4, 2.2],
       [-0.6, -3.4, 2.2],
     ]) {
-      if (c.fine) block(c, spot(wall, k, ahead, up), w, 1.5, 0.3, paint.pale, { bevel: 0.14, top: 0x59656e });
+      if (c.fine) block(c, spot(wall, k, ahead, up), w, 1.5, 0.3, paint.pale, { bevel: 0.14, top: arrayFace });
     }
   }
   const front = trunk(0, FRONT);
@@ -178,7 +184,7 @@ function spire(c: Ctx) {
     star(c, 0.95, place);
   }
   for (const side of sides) {
-    whip(c, [at(S - 12.4), side * 5.6, 24.4], [at(S - 15.6), side * 7.4, 33]);
+    whip(c, [at(S - 7), side * 6.2, 24.5], [at(S - 9.6), side * 7.8, 33]);
     whip(c, [at(S + 3), side * 5.2, 24.9], [at(S + 1.6), side * 6.6, 31]);
   }
 }

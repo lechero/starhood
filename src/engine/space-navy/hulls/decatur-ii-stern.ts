@@ -87,7 +87,8 @@ export function drives(c: Ctx) {
         for (const e of [-k, k]) c.b.quad(p(lip, t + e, 0), p(lip, t + e, 0.5), p(back, t + e, 0.5), p(back, t + e, 0), paint.tar);
       }
     }
-  for (const [y, z, r] of [...mains, ...small]) kit.bell(c, y, r, { z: axis + z, frame: paint.belt, hot: paint.hot, root: 2 + r * (r > 3 ? 1.7 : 2.6) });
+  // From afar the small ones need no more than their outline.
+  for (const [y, z, r] of [...mains, ...small]) kit.bell(c.fine || r > 3 ? c : { ...c, mid: false }, y, r, { z: axis + z, frame: paint.belt, hot: paint.hot, root: 2 + r * (r > 3 ? 1.7 : 2.6) });
   beams(c, w, h, cut);
   plating(c, w, h, cut);
 }
@@ -121,7 +122,7 @@ function beams(c: Ctx, w: number, h: number, cut: number) {
         const half = (wide / 2) * k2;
         return [p(-half, foot), p(-half + 0.5, top), p(half - 0.5, top), p(half, foot)];
       };
-      const rings = [ring(62, -4.6, -3.2, 0.5), ring(48, -3, 0.5, 0.9), ring(44, -2, 1.5, 1), ring(5, -2, 1.5, 1), ring(3.6, -2, 0.6, 0.86)];
+      const rings = [ring(51.4, -4.6, -2.6, 0.62), ring(46.5, -3.4, 0.5, 0.94), ring(43, -2, 1.5, 1), ring(5, -2, 1.5, 1), ring(3.6, -2, 0.6, 0.86)];
       for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < 3; i++) c.b.quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], i === 1 ? paint.pale : paint.haze);
       c.b.quad(...(rings[0] as [Vec3, Vec3, Vec3, Vec3]), paint.haze);
       c.b.quad(...(rings[4] as [Vec3, Vec3, Vec3, Vec3]), paint.shaded);
@@ -132,7 +133,7 @@ function beams(c: Ctx, w: number, h: number, cut: number) {
       ];
       thrusters(c, top(11), 2.9);
       if (!c.fine) continue;
-      for (const s of [20, 27, 41]) block(c, top(s), 3.6, 1.6, 0.35, paint.shaded, { bevel: 0.2 });
+      for (const s of [20, 27, 40.5]) block(c, top(s), 3.6, 1.6, 0.35, paint.shaded, { bevel: 0.2 });
       patch(c, top(34), 1.1, 7, paint.yellow, coat(1), 0.06);
     }
 }

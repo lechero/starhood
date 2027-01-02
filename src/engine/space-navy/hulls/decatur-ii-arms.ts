@@ -32,12 +32,12 @@ export function gun(c: Ctx) {
   const front = house(1, FRONT);
   patch(c, front.place, 1.5, front.h * 0.8, paint.gap, coat(1), 0.05);
   const along = (x: number): Vec3 => [at(S) + x, 0, 2.9 + x * 0.05];
-  const barrel = (x0: number, x1: number, r0: number, r1: number, hex: number) => kit.tube(c, along(x0), along(x1), r0, hex, { r2: r1, seg: c.fine ? 14 : 6 });
+  const barrel = (x0: number, x1: number, r0: number, r1: number, hex: number) => kit.tube(c, along(x0), along(x1), r0, hex, { r2: r1, seg: c.fine ? 14 : 5 });
   barrel(1.2, 4.6, 0.95, 0.8, paint.shaded);
   barrel(4.4, 8.4, 0.6, 0.54, paint.belt);
   barrel(8.3, 14.6, 0.44, 0.36, paint.shaded);
   barrel(14.4, 15.8, 0.58, 0.58, paint.belt);
-  barrel(15.75, 15.85, 0.36, 0.36, paint.tar);
+  if (c.fine) barrel(15.75, 15.85, 0.36, 0.36, paint.tar);
   if (!c.fine) return;
   for (const side of sides) {
     const wall = house(1, side > 0 ? PORT : STARBOARD);
@@ -49,16 +49,16 @@ export function gun(c: Ctx) {
 
 /** A close-in gun: a white dome that looks for what comes, over the barrels that stop it. */
 export function closeIn(c: Ctx, aim = 1) {
-  const n = c.fine ? 20 : 8;
-  kit.spin(c, S, 0, 0, [[1.9, -0.3], [1.9, 0.4], [1.55, 0.7], [0, 0.7]], paint.shaded, { seg: n });
+  const n = c.fine ? 20 : 7;
+  kit.spin(c, S, 0, 0, c.fine ? [[1.9, -0.3], [1.9, 0.4], [1.55, 0.7], [0, 0.7]] : [[1.9, -0.3], [1.9, 0.6], [0, 0.6]], paint.shaded, { seg: n });
   // The cradle and the barrels in it.
-  for (const side of sides) c.b.box(at(S) - aim * 0.2, side * 1.05, 1.5, 1.5, 0.4, 1.9, paint.haze);
+  for (const side of c.fine ? sides : []) c.b.box(at(S) - aim * 0.2, side * 1.05, 1.5, 1.5, 0.4, 1.9, paint.haze);
   const axis = (x: number, a: number, r: number): Vec3 => [at(S) + aim * x, r * Math.cos(a), 1.75 + x * 0.1 + r * Math.sin(a)];
-  kit.tube(c, axis(-0.9, 0, 0), axis(1.3, 0, 0), 0.62, paint.belt, { seg: c.fine ? 12 : 6 });
-  for (let i = 0; i < (c.fine ? 6 : 1); i++) kit.tube(c, axis(1.2, (i * Math.PI) / 3, c.fine ? 0.26 : 0), axis(4, (i * Math.PI) / 3, c.fine ? 0.26 : 0), c.fine ? 0.12 : 0.3, paint.gap, { seg: c.fine ? 6 : 5 });
+  kit.tube(c, axis(-0.9, 0, 0), axis(1.3, 0, 0), 0.62, paint.belt, { seg: c.fine ? 12 : 5 });
+  for (let i = 0; i < (c.fine ? 6 : 1); i++) kit.tube(c, axis(1.2, (i * Math.PI) / 3, c.fine ? 0.26 : 0), axis(4, (i * Math.PI) / 3, c.fine ? 0.26 : 0), c.fine ? 0.12 : 0.3, paint.gap, { seg: c.fine ? 6 : 4 });
   if (c.fine) kit.tube(c, axis(3.2, 0, 0), axis(3.45, 0, 0), 0.44, paint.shaded, { seg: 12 });
   const arc = c.fine ? [0, 0.3, 0.56, 0.78, 0.93, 1] : [0, 0.7, 1];
-  kit.spin(c, S, 0, 2.35, [[0.6, 0], [1.15, 0.15], [1.15, 1.7], ...arc.slice(1).map((t) => [1.15 * Math.sqrt(1 - t * t), 1.7 + 1.15 * t])], paint.white, { seg: n });
+  kit.spin(c, S, 0, 2.35, [...(c.fine ? [[0.6, 0], [1.15, 0.15]] : [[1.15, 0]]), [1.15, 1.7], ...arc.slice(1).map((t) => [1.15 * Math.sqrt(1 - t * t), 1.7 + 1.15 * t])], paint.white, { seg: n });
 }
 
 /** A scout drone, 15 m long: a flat wedge between four small engines on arms. */
@@ -82,8 +82,8 @@ export function drone(c: Ctx) {
   for (const side of sides)
     for (const s of [2, -3]) {
       const hub: Vec3 = [at(S + s + 0.6), side * 3.2, 1.9];
-      kit.tube(c, [at(S + s * 0.6), side * 0.9, 1.7], hub, 0.24, paint.shaded, { seg: 5 });
-      kit.spin(c, S + s + 0.6, side * 3.2, 1.1, [[0.5, 0], [0.8, 0.5], [0.8, 1.2], [0.45, 1.5], [0, 1.5]], paint.belt, { seg: c.fine ? 12 : 5 });
+      kit.tube(c, [at(S + s * 0.6), side * 0.9, 1.7], hub, 0.24, paint.shaded, { seg: c.fine ? 5 : 3, open: !c.fine });
+      kit.spin(c, S + s + 0.6, side * 3.2, 1.1, c.fine ? [[0.5, 0], [0.8, 0.5], [0.8, 1.2], [0.45, 1.5], [0, 1.5]] : [[0.5, 0], [0.8, 0.8], [0, 1.5]], paint.belt, { seg: c.fine ? 12 : 5 });
       if (c.fine) kit.spin(c, S + s + 0.6, side * 3.2, 1.08, [[0.46, 0], [0, 0.1]], paint.hot, { seg: 12, glow: 0.7 });
       // The foot she stands on.
       if (c.fine) kit.tube(c, [at(S + s + 0.6), side * 3.2, 1.2], [at(S + s + 0.6), side * 3.2, 0.02], 0.14, paint.gap, { seg: 5 });

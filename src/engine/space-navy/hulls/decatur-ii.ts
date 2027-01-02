@@ -3,6 +3,7 @@ import type { Collar, SpaceHull } from '../types';
 import { boat, closeIn, drone, gun, gunCircle } from './decatur-ii-arms';
 import { belly, deck, flanks } from './decatur-ii-deck';
 import { alcove, eye, hulls, shoulder } from './decatur-ii-hull';
+import { indoors } from './decatur-ii-parts';
 import { drives, hangar, landing, landingDeck, radiators } from './decatur-ii-stern';
 import { lowerTower, tower } from './decatur-ii-tower';
 
@@ -45,14 +46,14 @@ function build(c: Ctx, number: string) {
   mounted(c, below.keel(145.6), closeIn, 1);
   mounted(c, below.keel(93), (b) => closeIn(b, -1), 1.1);
 
-  mounted(c, flat(25, 0, landing, 'up'), drone, 1);
-  mounted(c, flat(57, 4.5, landing + 0.25, 'up'), drone, 1);
+  mounted(c, flat(25, 0, landing, 'up'), drone, 0.86);
+  if (c.fine) mounted(c, flat(54.5, 4.5, landing + 0.25, 'up'), indoors(drone), 0.86);
 
   for (const side of sides) {
     const middle = (alcove[0] + alcove[1]) / 2,
       [lo, hi] = [above.frame(middle)[2], above.frame(middle)[3]];
     bay(c, above.on(2, side, middle), alcove[1] - alcove[0], Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), 5);
-    mounted(c, flat(middle, side * 12.4, 3.7, 'up'), boat, 0.95);
+    mounted(c, flat(middle, side * 12.4, 3.7, 'up'), indoors(boat), 0.95);
     for (const at of shoulders) {
       shoulder(c, side, at);
       collar(c, flat(at.s, side * at.y, at.z, side > 0 ? 'port' : 'starboard'), at.r);
