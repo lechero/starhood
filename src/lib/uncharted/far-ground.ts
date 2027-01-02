@@ -1,3 +1,4 @@
+import { cometOf, type CometId } from '../flight/comets';
 import { farReach, farReaches, type FarId } from '../flight/far-reaches';
 import { beltLog } from './belt-scout';
 import { rankOf } from './company';
@@ -65,3 +66,17 @@ export function loadCrates(game: Game): Did {
   const log = beltLog(game), at = game.world!;
   return did({ ...game, hold: stow(game.hold, 'food', pods), belt: { ...log, tenders: { ...log.tenders, [at]: { ...log.tenders[at], crates: have - pods } } } }, pods + ' crates of food are aboard. They were ours to begin with.');
 }
+
+// ── What the Belt view and the dial show of it ─────────────────────────
+
+/** A comet as the picture needs it: where it is, or how far it has come to the place where it is to lie. */
+export interface CometMark { id: CometId; name: string; towards?: string; share?: number; ours: boolean }
+export function cometMarks(game: Game, now = game.at): CometMark[] {
+  const chase = cometLog(game).chase, rows = cometRows(game).map(({ comet, ours }): CometMark => ({ id: comet.id, name: comet.name, ours: ours || chase?.comet === comet.id }));
+  if (chase?.step !== 'haul' || rows.some((r) => r.id === chase.comet)) return rows;
+  return [{ id: chase.comet, name: cometOf(chase.comet)!.name, towards: chase.place, share: Math.max(0, Math.min(1, (now - chase.since) / (chase.due - chase.since))), ours: true }, ...rows];
+}
+/** Whether the picture of the belt goes out past Neptune at all: when there is something for her out there. */
+export const farShown = (game: Game) => farOpen(game) || cometLog(game).posts.length > 0;
+/** The far places one steps through after the ring: the reaches of the Kuiper belt, and every comet on the chart. */
+export const farRound = (game: Game): string[] => [...(farShown(game) ? farReaches.map((r) => r.id) : []), ...(cometsOpen(game) ? cometMarks(game).map((c) => c.id) : [])];

@@ -47,14 +47,14 @@ const fresh = (n: number, name: string, near: number, q: number, i: number, node
   ({ id: ('comet-' + n) as CometId, name: 'Comet ' + name, family: name, near, q, i, node, peri, color: '#9fe8ff', note });
 const rows: Row[] = [
   fresh(1, 'Adeyemi', 560, 2.1, 14, 40, 218, 'It fell for three million years to get here, and will be gone again in two.'),
-  fresh(2, 'Lindqvist', 985, 0.9, 74, 118, 262, 'It comes down on the planets from above and goes close by the Sun.'),
-  fresh(3, 'Marchetti', 1_390, 2.6, 31, 331, 128, 'It never comes nearer than the belt, and keeps most of what it has.'),
+  fresh(2, 'Achterberg', 985, 0.9, 74, 118, 262, 'It comes down on the planets from above and goes close by the Sun.'),
+  fresh(3, 'Farrugia', 1_390, 2.6, 31, 331, 128, 'It never comes nearer than the belt, and keeps most of what it has.'),
   fresh(4, 'Petrosyan', 1_855, 1.6, 118, 205, 81, 'It goes round the wrong way, and everything about it is a little too fast.'),
   fresh(5, 'Oduya', 2_265, 3.1, 9, 77, 12, 'It comes in along the plane of the planets, as if somebody had shown it the way.'),
   fresh(6, 'Halvorsen', 2_700, 0.5, 48, 152, 96, 'It goes inside the orbit of Mercury. What comes out again is anybody’s guess.'),
   fresh(7, 'Ibarra', 3_130, 2.4, 62, 9, 271, 'It drops through the belt from above and is out on the other side within a year.'),
   fresh(8, 'Tanaka–Ruiz', 3_560, 1.9, 24, 196, 74, 'Two people saw it in the same hour and have not spoken since.'),
-  fresh(9, 'Castellane', 4_010, 2.8, 84, 63, 99, 'It comes up from below, straight as a lift.'),
+  fresh(9, 'Drummond', 4_010, 2.8, 84, 63, 99, 'It comes up from below, straight as a lift.'),
   fresh(10, 'Ngata', 4_430, 1.2, 151, 288, 166, 'It meets everybody head on.'),
   fresh(11, 'Vermeulen', 4_885, 2.9, 19, 242, 37, 'Slow, wide and in the plane. Every company has a plan for it.'),
   fresh(12, 'Solberg', 5_310, 2.2, 57, 174, 264, 'The last one on the list of the Comet Watch. The list will grow.'),

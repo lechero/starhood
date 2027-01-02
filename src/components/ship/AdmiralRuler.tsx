@@ -29,6 +29,7 @@ const views = {
   Reach: { icon: 'focus', zone: 'solar', title: 'The rocks beside the buoys' },
   Arm: { icon: 'route', zone: 'solar', title: 'One way round from Ceres' },
   Belt: { icon: 'orbit', zone: 'solar', title: 'The long belt, both ways round from Ceres' },
+  Far: { icon: 'stars', zone: 'solar', title: 'Out past Neptune, and what falls from there' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
 /** The icon the rail draws beside a view, for a key that has no room for its name. */
