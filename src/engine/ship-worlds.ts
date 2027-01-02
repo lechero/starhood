@@ -11,6 +11,7 @@ import {
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
+  TorusGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -222,6 +223,7 @@ function globe(body: Body, wake: () => void) {
     shell.scale.setScalar(1 + atmosphere[1]);
     pole.add(shell);
   }
+  let edge: Mesh | undefined;
   const rings =
     ringMap &&
     new Mesh(
@@ -261,6 +263,13 @@ function globe(body: Body, wake: () => void) {
   if (rings) {
     rings.rotation.x = Math.PI / 2;
     pole.add(rings);
+    // Seen from a moon in their own plane they are one line, and a sheet without an edge would be nothing at all.
+    if (body.rings?.line) {
+      const line = new Mesh(new TorusGeometry(inner + body.rings.line * (outer - inner), 0.0045, 4, 192), rings.material);
+      line.rotation.x = Math.PI / 2;
+      pole.add(line);
+      edge = line;
+    }
   }
   // On a chart the globe is picked by the disc that is drawn there.
   for (const part of pole.children)
@@ -321,6 +330,7 @@ function globe(body: Body, wake: () => void) {
       geometry.dispose();
       air?.dispose();
       rings?.geometry.dispose();
+      edge?.geometry.dispose();
       ringMap?.dispose();
       rings?.material.dispose();
     },

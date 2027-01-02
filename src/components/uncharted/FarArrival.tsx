@@ -1,10 +1,23 @@
 import { For, onSettled } from 'solid-js';
+import { Vector3 } from 'three';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { useDeckWord } from '~/components/ship/deck-words';
 import { pipPortrait } from '~/lib/uncharted/faces';
-import { arrivalShot, farArrivals } from '~/lib/uncharted/far-arrivals';
+import { arrivalShot, farArrivals, shotBefore } from '~/lib/uncharted/far-arrivals';
 import { towns } from '~/lib/uncharted/towns';
 import type { FarTownId } from '~/lib/uncharted/types';
+
+/** The shot for how she lies today: see `shotBefore`. */
+function shotOf(deck: DeckFrame, id: string) {
+  const { bodies, state, motion } = deck.status(), home = motion.pose.clone().invert();
+  const find = (one?: string | null) => bodies.find(({ body }) => body.id === one);
+  const seen = ({ position }: { position: readonly number[] }) => new Vector3(...position.map((x, i) => x - state.position[i])).applyQuaternion(home);
+  const world = find(id);
+  if (!world) return arrivalShot;
+  const way = seen(world), planet = find(world.body.parentId);
+  const half = (Math.asin(Math.min(1, world.body.radiusKm / way.length())) * 180) / Math.PI;
+  return shotBefore(way.toArray(), half, planet && planet.body.kind !== 'star' ? seen(planet).toArray() : undefined);
+}
 
 /** In at a port beyond the belt for the first time: the place itself, and a few words under it. */
 export function FarArrival(props: { town: FarTownId; deck: DeckFrame; close: () => void }) {
@@ -12,7 +25,7 @@ export function FarArrival(props: { town: FarTownId; deck: DeckFrame; close: () 
   onSettled(() => {
     const deck = props.deck;
     deck.watchShip();
-    deck.film(arrivalShot);
+    deck.film(shotOf(deck, towns[props.town].world));
     return () => deck.film();
   });
   const open = (dialog: HTMLDialogElement) => {
