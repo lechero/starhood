@@ -144,8 +144,8 @@ function Squadron(props: {
 
 /** The deck as a whole: the tubes, the way down, the crews below. */
 function Desk(props: { desk: CacDesk; deck: AirDeck }) {
-  const last = () => props.deck.landings.at(-1);
   const coming = () => props.deck.landings.length;
+  const last = () => Math.max(...props.deck.landings.map((landing) => landing.seconds));
   const busy = () => Math.max(...props.deck.tubes);
   const clearing = () => props.deck.clearing !== undefined;
   return (
@@ -164,8 +164,7 @@ function Desk(props: { desk: CacDesk; deck: AirDeck }) {
         </dd>
         <dt>Landing</dt>
         <dd data-held={!!props.deck.hold}>
-          {props.deck.hold ??
-            (coming() ? coming() + ' in line · last below in ' + time(last()!.seconds) : 'Nobody in line')}
+          {props.deck.hold ?? (coming() ? coming() + ' in line · last below in ' + time(last()) : 'Nobody in line')}
         </dd>
         <dt>Below</dt>
         <dd>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { castOf, exerciseById } from './battle-scenarios';
 import { practice, stationSpace } from './battle-trials';
-import { deckBoard, timeHome, type AirDeck } from './deck-board';
+import { deckBoard, lowSpare, timeHome, type AirDeck } from './deck-board';
 import { turnRound } from './aurora/turn-round';
 import { craftDrive } from './aurora/flight-physics';
 import { laneStagger, tubeCycle } from './aurora/squadrons';
@@ -256,6 +256,48 @@ describe('a cleared deck', () => {
       return took;
     };
     expect(land(false) - land(true)).toBeGreaterThan(20);
+  });
+});
+
+describe('low on fuel', () => {
+  it('names those who should go home, before they have to', () => {
+    const { game, deck } = fight();
+    deck.launch('eagles', false);
+    game.advance(60);
+    game.commit();
+    const [low, most, full] = units(game);
+    low.deltaV = deck.bingo(low) + 50;
+    most.deltaV = deck.bingo(most) + lowSpare - 50;
+    full.deltaV = deck.bingo(full) + lowSpare + 50;
+    const { low: named, lowHome } = board(game);
+    expect(named).toEqual([low.id, most.id]);
+    deck.recall(game.units.filter((u) => named.includes(u.id)));
+    expect(board(game)).toMatchObject({ low: [], landings: { length: 2 } });
+    const took = until(game, () => deck.active.length === 2);
+    expect(Math.abs(took - lowHome!)).toBeLessThan(6);
+  });
+
+  it('lines them up by when they come, not by how far they are', () => {
+    const { game, deck } = fight();
+    deck.launch('eagles', false);
+    game.advance(60);
+    game.commit();
+    // The nearest two have to save their fuel. The others overtake them.
+    for (const [i, unit] of units(game).entries()) {
+      unit.position = unit.position.map((x, axis) => x + (axis ? 0 : 1000 * (300 + 20 * i))) as typeof unit.position;
+      unit.deltaV = i < 2 ? 1000 : 5000;
+    }
+    deck.track();
+    deck.recall(units(game));
+    const { landings, flights } = board(game);
+    const times = landings.map((l) => l.seconds);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(landings.slice(-2).map((l) => l.id)).toEqual(
+      units(game)
+        .slice(0, 2)
+        .map((u) => u.id),
+    );
+    expect(flights[0].seconds).toBe(Math.max(...times));
   });
 });
 

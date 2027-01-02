@@ -46,7 +46,7 @@ Tap a flight to give her an order. Every button says what it costs before you pr
 - **Alert** keeps her crews in their seats. One flight can stand alert at a time. Aurora has four tubes, so that flight stands in the way of the others and they leave ten seconds later.
 - **Recall** brings her home, and says when she is below and when she could fly again.
 - **Clear deck** tows the two Petrels off the apron and holds all launches. Fighters then land on the apron as well as on the lift, which saves time with a squadron or more in line and costs time with fewer.
-- **Recall low** calls home everybody who has little left over after the way back.
+- **Recall low** calls home everybody who has less than about half a minute of fighting left over after the way back. Without it they turn back by themselves, one by one and with nothing to spare.
 
 A fighter that lands during a fight is stowed, fuelled, armed and patched, in that order. A dry Eagle takes about four minutes. Each of Aurora's two bays has four crews, so part of a squadron that comes home together has to wait in line. After the fight the crews have all the time they want, and the work is done at once. On a patrol nobody refuels her: the fuel she burnt is gone, as before.
 

@@ -75,8 +75,10 @@ export interface AirDeck {
   crews: { busy: number; waiting: number };
 }
 
-/** A fighter with less than this to spare, in m/s, has to think of home. */
-export const lowSpare = 400;
+/** With less than this to spare after the way home, in m/s, a fighter has to
+ * think of it. It is about half a minute of fighting. At nothing she turns
+ * back by herself. */
+export const lowSpare = 1000;
 
 type Recovery = DeckGear['recovery'];
 /** Seconds a craft needs to the stack over the carrier. */
@@ -128,7 +130,6 @@ const reach = (slot: Slot, recovery: Recovery) => {
 export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
   const { turn, gear } = deck;
   const { recovery } = gear;
-  const inbound = deck.landing;
   const open = (count: number, cleared = false) => {
     if (!deck.power.locks) return [];
     if (!cleared && !deck.apronOpen() && count <= organisation.flight) return [];
@@ -144,6 +145,8 @@ export function deckBoard(deck: AdmiralDeck, now: number): AirDeck {
     if (rig.stage === 'Descent') return -recovery.lift + 11;
     return rig.stage === 'Holding' ? 0 : reach(slot, recovery);
   };
+  // A fighter with a full tank overtakes one that has to save her fuel.
+  const inbound = [...deck.landing].sort((a, b) => left(a) - left(b));
   const arrivals = inbound.map(left);
   const down = landingTimes(arrivals, recovery, deck.power.lifts, open(inbound.length));
   const below = new Map(inbound.map((slot, i) => [slot, Math.max(1, down[i])]));
