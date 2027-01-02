@@ -27,8 +27,6 @@ dialog.cac[open] {
   .cac .bc-brand,.cac>header>nav {display:none}
   .cac .vb-clock {margin-right:auto}
   .cac-call {top:8px;max-width:94%;padding:6px 12px;font-size:12px}
-  .cac-zoom {bottom:auto;top:52px;left:auto;right:8px;translate:none;flex-direction:column}
-  .cac-zoom button {width:44px;height:44px}
   .cac>header button {min-height:44px;min-width:44px}
   /* The open panel takes its own place, so that the middle of the plot stays in sight. */
   .cac-stage {display:flex;flex-direction:column}

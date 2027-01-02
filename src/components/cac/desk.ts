@@ -4,9 +4,30 @@ import type { Priority } from '~/engine/fighter-command';
 import type { Instruction } from '~/engine/fleet-orders';
 import { airPicture } from '~/engine/cac/picture';
 import type { AirFlight, AirPlan, AirTrack } from '~/engine/cac/types';
-import { fit, keepUp, openingView, zoom, type PlotView } from '~/engine/cac/view';
+import type { Vec3 } from '~/lib/astro/kepler';
+import {
+  closest,
+  fit,
+  keepUp,
+  nearby,
+  openingView,
+  stances,
+  zoom,
+  type PlotView,
+  type Screen,
+  type Stance,
+} from '~/engine/cac/view';
 
 type Controls = ReturnType<typeof createBattleControls>;
+/** A finger on something that a layer of the plot lets you drag. */
+export interface PlotGrip {
+  handle: string;
+  phase: 'down' | 'move' | 'up' | 'cancel';
+  x: number;
+  y: number;
+  /** The point of the carrier's plane under the finger. */
+  at: Vec3;
+}
 export type Mission = 'Attack' | 'Defend' | 'Patrol';
 
 /** The controller's desk: what is chosen, what is about to be ordered and
@@ -69,38 +90,99 @@ export function createDesk(controls: () => Controls, watch: (pilot: number) => v
   }
 
   // The camera moves many times a second, so it is no signal. Whoever draws
-  // the plot is told when it has changed.
+  // the plot is told when it has changed. Only what its buttons show is one.
   let goal: PlotView = openingView;
   let changed = () => {};
+  let grip: ((grip: PlotGrip) => void) | undefined;
+  const [stance, showStance] = createSignal<Stance | undefined>('Tilted');
+  const [toScale, showScale] = createSignal(false);
   const look = {
     get goal() {
       return goal;
     },
     /** Move the camera: at once for a finger, or smoothly on the way to the goal. */
     set(next: PlotView, now = false) {
+      // Whoever zooms or carries the plot has a view of their own, and keeps it.
+      if (next.reach !== goal.reach || next.follow !== goal.follow || next.center !== goal.center) look.framing = false;
+      if (next.pitch !== goal.pitch)
+        showStance((Object.keys(stances) as Stance[]).find((name) => Math.abs(stances[name] - next.pitch) < 0.01));
+      if (next.near !== goal.near) showScale(!next.near);
       goal = next;
       look.jump ||= now;
       changed();
     },
     jump: false,
+    /** The plot keeps the whole battle on it until somebody takes the camera. */
+    framing: true,
+    /** How large the plot is, and what of it no panel covers. The painter says. */
+    screen: undefined as Screen | undefined,
     /** The goal has moved along with her. The painter knows already. */
     keep(next: PlotView) {
       goal = next;
     },
+    /** Put somebody in the middle. The battle about her stays on the plot, if it was. */
     follow(id: number) {
+      const { framing } = look;
       look.set(keepUp({ ...goal, follow: id }, air()));
+      if (!framing) return;
+      look.set(look.whole(true));
+      look.framing = true;
+    },
+    /** Go close to somebody, near enough to have these metres about her on the plot. */
+    visit(id: number, metres: number) {
+      look.set(keepUp({ ...goal, follow: id, reach: Math.max(3 * closest, metres) }, air()));
     },
     zoom: (factor: number) => look.set(zoom(goal, factor)),
-    /** Everything that matters for the wing: nobody's courier on the far side of the Moon. */
-    fit() {
+    stance,
+    stand: (name: Stance) => look.set({ ...goal, pitch: stances[name] }),
+    toScale,
+    /** Draw every distance to scale, or squeeze the far ones so that near and far are both on the plot. */
+    scale(all: boolean) {
+      const { framing } = look;
+      look.set({ ...goal, near: all ? undefined : nearby });
+      if (!framing) return;
+      look.set(look.whole(goal.follow !== undefined));
+      look.framing = true;
+    },
+    /** The view with everything that matters for the wing: nobody's courier on the far side of the Moon. */
+    whole(along = false) {
       const { tracks } = air();
       const foes = tracks.filter((t) => !t.friendly && !t.lost);
-      const near = tracks.filter((t) => t.flight);
-      look.set(fit(goal, foes.length || near.length ? [...foes, ...near] : tracks));
+      const near = tracks.filter((t) => t.flight || (t.friendly && t.kind === 'Ship' && t.range < 100_000));
+      return fit(goal, foes.length || near.length ? [...foes, ...near] : tracks, look.screen, along);
+    },
+    fit() {
+      look.set(look.whole());
+      look.framing = true;
+    },
+    /** The next of our flights, or of their groups, and the one before. */
+    flight(step: number) {
+      const { flights } = air();
+      const at = flights.findIndex((f) => f.id === flightId());
+      const next = flights[(at + step + flights.length + Number(at < 0 && step < 0)) % flights.length];
+      if (!next) return;
+      chooseId(next.id);
+      say('');
+      look.follow(next.lead.id);
+    },
+    group(step: number) {
+      const groups = air().groups.filter((g) => g.kind !== 'Ordnance');
+      const at = groups.findIndex((g) => g.id === track()?.group);
+      const next = groups[(at + step + groups.length + Number(at < 0 && step < 0)) % groups.length];
+      if (!next) return;
+      markId(next.members[0].id);
+      setMission('Attack');
+      say('');
+      changed();
     },
     onChange(listener: () => void) {
       changed = listener;
     },
+    /** A layer that puts a handle on the plot hears here how it is dragged. */
+    onHandle(listener: (grip: PlotGrip) => void) {
+      grip = listener;
+    },
+    drag: (held: PlotGrip) => grip?.(held),
   };
 
   return {
