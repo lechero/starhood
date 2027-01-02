@@ -5,6 +5,9 @@ import { batteryFor, type Fits } from './battle-loadout';
 import { AdmiralOrbit } from './admiral-orbit';
 import type { OrbitField } from './orbit-field';
 import { AdmiralDeck } from './admiral-deck';
+import { AirWeapons, burst, motorOf, type Leash } from './cac/weapons';
+import { rearm, restock, type Shot, type Store } from './cac/stores';
+import { turretFire } from './cac/turrets';
 import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
 import { BattleTracks, Forecasts, type GroundWatch } from './battle-tracks';
@@ -75,6 +78,9 @@ const away = 120_000_000;
 // It is over too when she has given up without the fuel to leave, and nobody
 // has fired for this many seconds. She would circle the world for ever.
 const calmAfter = 6 * 3600;
+// A craft with a torpedo does not stop short of a ship. She aims for a point
+// this far beyond, in metres, and so has all her speed when she lets go.
+const runIn = -60_000;
 
 export interface Rack {
   ammo: Record<Order, number>;
@@ -145,6 +151,16 @@ export interface Unit {
   // What is left of a capital's thrust and of her rate of fire, from 1.
   drive?: number;
   battery?: number;
+  /** What is in the bays of a small craft: see cac/stores.ts. */
+  stores?: Store[];
+  /** How much farther she sees with a sensor pod, as a share. */
+  keen?: number;
+  /** Release of weapons, where her flight departs from the wing. */
+  leash?: Leash;
+  /** When the turrets of a gunship can fire again. */
+  turrets?: number;
+  /** A round that came out of a bay. */
+  shot?: Shot;
 }
 export type Weapon = 'Missile' | 'Torpedo' | 'Guns';
 // The bearing a hit came from, as a unit vector in the battle frame.
@@ -216,7 +232,7 @@ export interface BattleScenario {
   hostiles?: readonly BattleShip[];
   allies?: readonly BattleShip[];
   pickets?: number;
-  picketModel?: 'falcon';
+  picketModel?: 'falcon' | 'cobra';
   /** The ally aimed at by the first volley of a scramble. */
   openingTarget?: string;
   message?: string;
@@ -427,6 +443,8 @@ export class VesselBattle {
    * `led` ones were fired under an order to attack. */
   queue: { at: number; by: number; target: number; shell: Shell; led?: boolean; hold?: number }[] = [];
   readonly defense = new CloseDefense();
+  /** What the small craft do with the modules in their bays. */
+  readonly air = new AirWeapons(this);
   /** Missiles left at each battery on the ground. */
   readonly stock: Record<string, number> = {};
   private sitesAt = -Infinity;
@@ -645,7 +663,7 @@ export class VesselBattle {
     this.muster();
     picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((slot, i) => {
       const picket = this.fighter(true, i + 1, add(this.flag.position, slot));
-      picket.name = (cast?.picketModel === 'falcon' ? 'Falcon ' : 'Picket ') + (i + 1);
+      picket.name = (cast?.picketModel ? cast.picketModel[0].toUpperCase() + cast.picketModel.slice(1) : 'Picket') + ' ' + (i + 1);
     });
     for (const unit of this.units) if (unit.friendly && unit.mind) unit.mind.think = this.time;
     const { space, origin } = this;
@@ -737,6 +755,7 @@ export class VesselBattle {
       queue: this.queue,
       stock: this.stock,
       defense: this.defense.checkpoint(),
+      air: this.air.checkpoint(),
       units: this.units.map((unit) => ({ ...unit, deck: undefined })),
       tracks: this.tracks.checkpoint(),
       selected: [...commands.selected],
@@ -796,6 +815,7 @@ export class VesselBattle {
       // Existing Story checkpoints predate the picket seat field.
       if (unit.friendly && unit.kind === 'Fighter' && /^Picket [1-4]$/.test(unit.name))
         unit.wingNumber ??= Number(unit.name.at(-1));
+      if (unit.kind === 'Fighter') restock(unit, unit.friendly ? this.fits : undefined);
       ids.add(unit.id);
     }
     const recovery = s.recovery;
@@ -867,6 +887,7 @@ export class VesselBattle {
     this.queue = s.queue;
     Object.assign(this.stock, s.stock);
     this.defense.restore(s.defense);
+    this.air.restore(s.air);
     this.tracks.restore(s.tracks);
     this.commands.select(s.selected);
     this.commands.formation = s.formation;
@@ -978,7 +999,8 @@ export class VesselBattle {
     }
     return list;
   }
-  private fixOn(unit: Unit, target: Unit) {
+  /** Where the side of a unit has a contact. */
+  fixOn(unit: Unit, target: Unit) {
     return unit.friendly ? this.tracks.estimate(target) : this.tracks.theirEstimate(target, ratedG(target));
   }
   /** Sustained thrust in g that is left to a ship. */
@@ -1107,7 +1129,7 @@ export class VesselBattle {
     if (wait && ready[shell] > this.time + 1e-6) return 'Ready in ' + Math.ceil(ready[shell] - this.time) + ' s';
     return '';
   }
-  private pull(unit: { position: Vec3 }, at: Vec3): Vec3 {
+  pull(unit: { position: Vec3 }, at: Vec3): Vec3 {
     return subtract(this.space.tide(at, this.origin), this.space.tide(unit.position, this.origin));
   }
   private flight(unit: Unit, fix: { position: Vec3; velocity: Vec3 }, shell: Shell) {
@@ -1205,6 +1227,7 @@ export class VesselBattle {
     const thrust = kind === 'Ship' && hull !== 'aurora' ? classThrust[hull] : undefined;
     if (thrust !== undefined) unit.driveG = thrust;
     if (thrust === 0) unit.deltaV = 0;
+    if (kind === 'Fighter') rearm(unit, friendly ? this.fits : undefined);
     if (model === 'vigil' && friendly && this.orbit) {
       this.orbit.restoreEscort(unit, this.origin);
       // A detached escort should not spend its reserve trying to rejoin a
@@ -1216,9 +1239,13 @@ export class VesselBattle {
   }
   private fighter(friendly: boolean, index: number, position: Vec3, parent = this.flag) {
     const jung = !friendly && parent.model.startsWith('jung');
-    const model = friendly ? (this.scenario?.picketModel ?? this.wing) : parent.wingModel ? bomber : jung ? jungFighter : 'takaran';
+    const picket = this.scenario?.picketModel;
+    const ours = picket ? fighters.find((craft) => craft.hull === picket)! : this.wing;
+    const model = friendly ? ours : parent.wingModel ? bomber : jung ? jungFighter : 'takaran';
     const name = (friendly ? wingName[this.wing] : fightersOf(parent)) + ' ' + index;
-    const unit = this.create(name, model, 'Fighter', friendly, position, [...parent.velocity], 24);
+    // A gunship is a small warship, and takes more than a fighter does.
+    const hp = friendly && picket === 'cobra' ? 72 : 24;
+    const unit = this.create(name, model, 'Fighter', friendly, position, [...parent.velocity], hp);
     if (friendly) unit.wingNumber = index;
     return unit;
   }
@@ -1513,6 +1540,8 @@ export class VesselBattle {
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
     const push = (a: Vec3): [Vec3, number] => [add(u.velocity, scaled(a, seconds)), Math.hypot(...a) / gravity];
     if (isRound(u)) return push(this.guide(u, seconds));
+    const away = this.air.evade(u);
+    if (away) return push(away);
     const burn = thrustAt(u.course, this.ticks);
     if (burn) return push(burn);
     if (u.jink) {
@@ -1529,10 +1558,10 @@ export class VesselBattle {
   // at the end. With no track it coasts on.
   private guide(u: Unit, seconds: number): Vec3 {
     const target = this.get(u.target);
-    if (!target || u.kind === 'Slug') return [0, 0, 0];
+    if (!target || u.kind === 'Slug' || u.shot?.lured) return [0, 0, 0];
     const aim = this.tracks.aim(target, rangeTo(u, target));
     if (!aim) return [0, 0, 0];
-    return steer(u, shellOf(u.kind as RoundKind), aim, this.pull(u, aim.position), seconds);
+    return steer(u, u.shot ? motorOf(u) : arms[shellOf(u.kind as RoundKind)], aim, this.pull(u, aim.position), seconds);
   }
 
   // Ten seconds of thrust in every forty, across the line to whoever is
@@ -1562,18 +1591,20 @@ export class VesselBattle {
     const reach = 1000 * SORTIE_RANGE;
     const target =
       (called?.hp && !called.friendly ? called : undefined) ??
+      // Whoever still has a torpedo takes it to a ship.
+      (this.air.bombs(u) ? this.nearest(u, 'Ship', reach) : undefined) ??
       this.nearest(u, 'Fighter', reach) ??
       this.nearest(u, 'Scout', reach) ??
       this.nearest(u, 'Sensor', reach) ??
       this.nearest(u, 'Ship', reach);
     if (!target) return [u.velocity, 0];
     u.target = target.id;
-    return pursue(u, target);
+    return pursue(u, target, this.air.bombs(u) ? runIn : undefined);
   }
 
   // ── What a hit does ───────────────────────────────────────────────────
 
-  private hit(target: Unit, damage: number, source: Unit, miss = 0) {
+  hit(target: Unit, damage: number, source: Unit, miss = 0) {
     if (!target.hp) return;
     this.lastShot = this.time;
     const weapon: Weapon =
@@ -1649,20 +1680,25 @@ export class VesselBattle {
       if (!unit.hp) continue;
       if (isRound(unit)) this.arrive(unit);
       else if (unit.kind === 'Fighter' && !unit.deck?.mechanical && !this.deck?.returning(unit)) {
-        const target = this.get(unit.target);
+        // On a torpedo run her guns keep the fighters off.
+        const target =
+          (this.air.bombs(unit) ? this.nearest(unit, 'Fighter', 1000 * FIGHTER_RANGE) : undefined) ?? this.get(unit.target);
         if (
           target &&
           unit.age >= unit.ignition &&
           // Her guns take rounds as part of the point defense.
           !isRound(target) &&
           time >= unit.nextFire &&
-          this.gunSolution(unit, target)
+          this.gunSolution(unit, target) &&
+          !this.air.breaking(unit)
         ) {
           unit.nextFire = time + 2.8;
-          if (this.roll(unit.id * 5 + target.id) < 0.5) this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
+          this.air.shotAt(unit, target);
+          if (this.roll(unit.id * 5 + target.id) < burst(unit, target)) this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
         }
       }
     }
+    this.air.step();
     this.gunnery();
     // Point defense answers to the flagship's circuits and to the damage a
     // ship has taken.
@@ -1676,6 +1712,7 @@ export class VesselBattle {
       },
       (ship, round) => this.tracks.held(round) && !this.space.occluded(ship.position, round.position, this.origin),
     );
+    shots.push(...turretFire(this.units, time, (salt) => this.roll(salt), (round) => this.tracks.held(round)));
     for (const { by, round, layer, hit } of shots) {
       if (layer !== 'belt' || hit)
         this.effects.push({
@@ -1700,12 +1737,13 @@ export class VesselBattle {
     this.effects = this.effects.filter((e) => time - e.time < 0.8);
   }
   // The same throw always comes out the same way: the battle keeps no dice.
-  private roll(salt: number) {
+  roll(salt: number) {
     return spread(this.ticks, salt);
   }
 
   // A round against its target: a direct hit, a near miss or gone past.
   private arrive(round: Unit) {
+    if (round.shot) return this.air.arrive(round);
     const target = this.get(round.target);
     const { life } = arms[shellOf(round.kind as RoundKind)];
     if (!target?.hp || round.age > round.ignition + life) {
@@ -1813,6 +1851,7 @@ export class VesselBattle {
     };
     for (const { at } of this.queue) until(Math.ceil(at / battleStep - 1e-6));
     if (Number.isFinite(this.defense.next)) until(Math.ceil(this.defense.next / battleStep));
+    if (Number.isFinite(this.air.due)) until(Math.ceil(this.air.due / battleStep - 1e-6));
     for (const unit of units) {
       until(nextEdge(unit.course, this.ticks));
       if (unit.jink) {
@@ -1838,7 +1877,9 @@ export class VesselBattle {
       const round = isRound(a);
       if (!round && !a.friendly) continue;
       for (const b of units) {
-        if (b.friendly === a.friendly || !b.hp || isRound(b)) continue;
+        if (b.friendly === a.friendly || !b.hp) continue;
+        // A round counts as a target only for the missile that was sent to meet it.
+        if (isRound(b) && !(round && b.id === a.target)) continue;
         const r = subtract(b.position, a.position);
         const range = Math.hypot(...r);
         const closing = -dot(r, subtract(b.velocity, a.velocity)) / Math.max(1, range);

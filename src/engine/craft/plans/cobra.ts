@@ -34,6 +34,8 @@ export const cobra: CraftPlan = {
     size: 1.7,
   },
   gun: { name: 'Torpedo cannon', part: 'plasma-xs' },
+  // Two quad turrets and eight twin mounts.
+  turrets: 10,
   pylon: [-30, 0, -26.5],
   bays: [
     {

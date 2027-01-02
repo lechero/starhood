@@ -8,10 +8,11 @@ import { DeckRail } from './DeckRail';
 import { FlightRail } from './FlightRail';
 import { PlotStage } from './PlotStage';
 import { TrackCard } from './TrackCard';
+import { WeaponsCard } from './WeaponsCard';
 import { createDesk } from './desk';
 
 type Controls = ReturnType<typeof createBattleControls>;
-const tabs = ['Flights', 'Contacts', 'Deck'] as const;
+const tabs = ['Flights', 'Weapons', 'Contacts', 'Deck'] as const;
 
 /** Combat air control: the battle as the air wing flies it. The plot fills
  * the screen and the panels lie on it. On a phone one panel is open at a
@@ -57,6 +58,7 @@ export function CacView(props: {
         </div>
         <div class="cac-side" data-side="ours">
           <FlightRail desk={desk} />
+          <WeaponsCard desk={desk} />
         </div>
         <div class="cac-side" data-side="theirs">
           <TrackCard desk={desk} />

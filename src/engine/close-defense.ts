@@ -1,5 +1,5 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE } from '../lib/flight/ranges';
+import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, UMBRELLA_RANGE } from '../lib/flight/ranges';
 import { arms, covered, cruise, shellOf, type RoundKind } from './battle-weapons';
 import type { Unit } from './vessel-battle';
 
@@ -10,7 +10,7 @@ import type { Unit } from './vessel-battle';
 // that arrives together can be more than the channels can take.
 export const channelsOf = (length: number) => Math.min(8, Math.max(1, Math.round(length / 700)));
 // What an interceptor flies at, in m/s, and the chance each shot has.
-const interceptor = 20_000;
+export const interceptor = 20_000;
 export const stops: Record<RoundKind, { belt: number; guns: number; fighter: number }> = {
   Missile: { belt: 0.6, guns: 0.28, fighter: 0.16 },
   Torpedo: { belt: 0.7, guns: 0.36, fighter: 0.2 },
@@ -18,7 +18,7 @@ export const stops: Record<RoundKind, { belt: number; guns: number; fighter: num
   // Nothing turns a slug.
   Slug: { belt: 0, guns: 0, fighter: 0 },
 };
-const gunCycle = 1.5;
+export const gunCycle = 1.5;
 const fighterCycle = 2.8;
 
 interface Engagement {
@@ -185,6 +185,13 @@ export class CloseDefense {
     const shots: Interception[] = [];
     const rounds = units.filter((u) => u.hp && (u.recon || (u.kind in stops && stops[u.kind as RoundKind].belt)));
     const oddsFor = (u: Unit) => u.recon ? stops.Drone : stops[u.kind as RoundKind];
+    // A cold torpedo is seen late, and a dart is small.
+    const chance = (u: Unit, layer: keyof (typeof stops)['Missile']) => oddsFor(u)[layer] * (u.shot?.seen ?? 1);
+    // Darts fly together as one round, and every hit takes one of them.
+    const stop = (round: Unit) => {
+      if (round.shot && round.shot.count > 1) round.shot.count--;
+      else round.hp = 0;
+    };
     if (!rounds.length) {
       this.busy = [];
       return shots;
@@ -196,9 +203,9 @@ export class CloseDefense {
       const round = get(e.round);
       if (time >= e.until && e.round) {
         if (round) {
-          const hit = roll(e.by * 7 + e.round) < oddsFor(round).belt;
+          const hit = roll(e.by * 7 + e.round) < chance(round, 'belt');
           shots.push({ by, round, layer: 'belt', hit });
-          if (hit) round.hp = 0;
+          if (hit) stop(round);
         }
         e.round = 0;
       }
@@ -209,26 +216,36 @@ export class CloseDefense {
       if (!allowed(ship)) continue;
       const fighter = ship.kind === 'Fighter';
       const reach = 1000 * (fighter ? FIGHTER_RANGE : PD_RANGE);
+      // The missiles of a dogfight are too quick for the guns of a craft, which
+      // has flares and her drive against them. A ship leaves them to the
+      // fighters too, unless they come in under her own guns.
+      const covers = (round: Unit) => {
+        const prey = round.shot && get(round.target);
+        return prey && prey.kind !== 'Ship' && !(prey.kind in stops) ? (fighter ? 0 : 1000 * UMBRELLA_RANGE) : reach;
+      };
       const near = rounds
         .filter((r) => r.hp && r.friendly !== ship.friendly && r.age >= r.ignition)
         .map((round) => ({ round, away: range(round.position, ship.position) }))
-        .filter(({ round, away }) => away < reach && sees(ship, round))
+        .filter(({ round, away }) => away < covers(round) && sees(ship, round))
         .sort((a, b) => a.away - b.away);
       if (!near.length) continue;
       // A fighter fires at the round she was sent for first.
       const gun = near.find(({ round }) => round.id === ship.target) ?? near[0];
       if (time >= (ship.defenseReady ?? 0) && gun.away < 1000 * (fighter ? FIGHTER_RANGE : GUN_RANGE)) {
-        const odds = oddsFor(gun.round)[fighter ? 'fighter' : 'guns'];
+        const odds = chance(gun.round, fighter ? 'fighter' : 'guns');
         const hit = roll(ship.id * 13 + gun.round.id * 3) < odds;
         shots.push({ by: ship, round: gun.round, layer: fighter ? 'fighter' : 'guns', hit });
         ship.defenseReady = time + (fighter ? fighterCycle : gunCycle);
-        if (hit) gun.round.hp = 0;
+        if (hit) stop(gun.round);
       }
       if (fighter) continue;
       let free = channelsOf(ship.length) - this.engaged(ship);
       for (const { round, away } of near) {
         if (free <= 0) break;
-        if (!round.hp || this.busy.some((e) => e.round === round.id && e.by === ship.id)) continue;
+        // An interceptor flies at the plume it saw from afar, and a cold torpedo shows none.
+        if (!round.hp || (round.shot && round.kind === 'Torpedo')) continue;
+        const met = this.busy.filter((e) => e.round === round.id && e.by === ship.id).length;
+        if (met >= (round.shot?.count ?? 1)) continue;
         const line = [0, 1, 2].map((i) => round.position[i] - ship.position[i]);
         const closing = -line.reduce((sum, x, i) => sum + x * (round.velocity[i] - ship.velocity[i]), 0) / away;
         // Only what is coming this way is worth an interceptor.

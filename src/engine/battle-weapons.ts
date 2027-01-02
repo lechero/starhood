@@ -31,6 +31,9 @@ export const arms: Record<Shell, ReturnType<typeof arm>> = {
   Drones: arm('Drone', 'drone', 'D', 12, 1.5),
 };
 export const shells = Object.keys(arms) as Shell[];
+/** What a round flies on. Most have the motor of their shell. */
+export type Motor = { g: number; speed: number; life: number };
+export const dartMotor: Motor = { g: ENGINES.dart.g, speed: 1000 * ENGINES.dart.speed, life: ENGINES.dart.life };
 export const shellOf = (kind: RoundKind) => shells.find((s) => arms[s].kind === kind)!;
 // Kept back from the boost for the end of the flight.
 const reserve = 0.12;
@@ -79,7 +82,8 @@ export function meeting(r: Vec3, v: Vec3, pull: Vec3, g: number, speed: number, 
 }
 
 /** What a round coasts at after its boost, in m/s. */
-export const cruise = (shell: Shell) => arms[shell].speed * (arms[shell].g ? 1 - reserve : 1);
+export const cruise = (shell: Shell) => coasts(arms[shell]);
+export const coasts = ({ g, speed }: Motor) => speed * (g ? 1 - reserve : 1);
 /** Seconds a round takes to reach a contact, or nothing if it cannot. */
 export function flightSeconds(shell: Shell, r: Vec3, v: Vec3, pull: Vec3 = [0, 0, 0], speed = cruise(shell)) {
   const { g, life } = arms[shell];
@@ -90,12 +94,12 @@ export function flightSeconds(shell: Shell, r: Vec3, v: Vec3, pull: Vec3 = [0, 0
  * coast with small corrections, and a hard turn at the end. */
 export function steer(
   round: { deltaV: number; velocity: Vec3; position: Vec3 },
-  shell: Shell,
+  motor: Motor,
   aim: { position: Vec3; velocity: Vec3 },
   pull: Vec3,
   seconds: number,
 ): Vec3 {
-  const { g, speed, life } = arms[shell];
+  const { g, speed, life } = motor;
   const most = g * gravity;
   if (!most || round.deltaV <= 0) return [0, 0, 0];
   const r = add(aim.position, scale(round.position, -1));

@@ -155,6 +155,7 @@ import '../cac/plot.css';
 import '../cac/flights.css';
 import '../cac/deck.css';
 import '../cac/calls.css';
+import '../cac/weapons.css';
 import '../cac/cac.css';
 import './admiral-orders.css';
 import './battle-bridge.css';

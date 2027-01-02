@@ -9,6 +9,7 @@ import {
   fighterGroups,
   fighterViews,
   flightTargets,
+  pursue,
   selectedFlight,
   sortieView,
   stationDistance,
@@ -215,6 +216,19 @@ it('does not send a fighter to a round that will pass out of her reach', () => {
   expect(fleet.warning).toBe('Select only fighters to intercept a round');
 });
 
+it('turns back for a contact that drifts away while her fuel allows it, and lets go of what is too fast', () => {
+  const { game, pilot } = quiet();
+  const [raider] = game.hostiles;
+  const burn = (drift: number) => {
+    park(game, pilot, [1000, 0, 0]);
+    park(game, raider, [300 * km, 0, 0], [drift, 0, 0]);
+    pilot.deltaV = 1800 + 1000;
+    return pursue(pilot, raider)[1];
+  };
+  // Half of what she can spare catches one that comes closer, and most of it one that goes.
+  expect([burn(700), burn(-700)].map((g) => g > 0)).toEqual([true, false]);
+  expect(burn(950)).toBe(0);
+});
 it('circles inside the reach of its guns for hours on little Δv, and a screen keeps to the hull', () => {
   const game = carrier();
   game.engage('High orbit');

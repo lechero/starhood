@@ -5,6 +5,7 @@ import type { Instruction } from '~/engine/fleet-orders';
 import { airPicture } from '~/engine/cac/picture';
 import type { AirFlight, AirPlan, AirTrack } from '~/engine/cac/types';
 import { fit, keepUp, openingView, zoom, type PlotView } from '~/engine/cac/view';
+import { createWeaponHand } from './weapon-hand';
 
 type Controls = ReturnType<typeof createBattleControls>;
 export type Mission = 'Attack' | 'Defend' | 'Patrol';
@@ -26,6 +27,7 @@ export function createDesk(controls: () => Controls, watch: (pilot: number) => v
   const [receipt, say] = createSignal('');
   const flight = createMemo(() => air().flights.find((f) => f.id === flightId()));
   const track = createMemo(() => air().tracks.find((t) => t.id === trackId()));
+  const weapon = createWeaponHand(game, air, flight, track, () => controls().publish());
   // Members on the catapult or on the way home take no orders.
   const able = (f: AirFlight) => f.members.filter((t) => !t.returning).map((t) => t.id);
 
@@ -109,6 +111,7 @@ export function createDesk(controls: () => Controls, watch: (pilot: number) => v
     air,
     flight,
     track,
+    weapon,
     mission,
     setMission,
     priority,

@@ -135,19 +135,22 @@ export function crossing(u: Fix, contact: Fix) {
 
 // Fighters have little Δv. They match what is slow, and get in line with what
 // goes by too fast to follow, such as a round.
-export function pursue(u: Unit, contact: Fix): [Vec3, number] {
+export function pursue(u: Unit, contact: Fix, standOff = 60_000): [Vec3, number] {
   const { g } = craftDrive.eagles;
   const spare = spareOf(u);
   if (spare <= 0) return [u.velocity, 0];
   const { offset, drift, seconds, miss } = crossing(u, contact);
   const range = Math.max(1, Math.hypot(...offset));
-  if (Math.hypot(...drift) > spare / 2) {
+  // What goes past too fast is let go. Once the two move apart she turns back
+  // if her fuel allows it at all, or she would coast out of the fight for good.
+  const apart = seconds <= 1 && range > standOff;
+  if (Math.hypot(...drift) > spare * (apart ? 0.85 : 0.5)) {
     const wide = Math.hypot(...miss);
     if (seconds <= 1 || wide < 80_000) return [u.velocity, 0];
     return [along(u.velocity, miss, Math.min(spare / 3, (wide - 50_000) / seconds)), g];
   }
   // Stand off a little and circle, inside the reach of her guns.
-  const gap = range - 60_000;
+  const gap = range - standOff;
   const closing = Math.sign(gap) * Math.min(spare / 3, Math.sqrt(1.2 * g * gravity * Math.abs(gap)));
   return [along(contact.velocity, offset, closing), g];
 }

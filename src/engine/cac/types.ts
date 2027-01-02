@@ -5,7 +5,9 @@ import type { TrackSource } from '../battle-tracks';
 import type { SquadronStatus } from '../admiral-deck';
 import type { Priority } from '../fighter-command';
 import type { BattleKind } from '../vessel-battle';
+import type { Store } from './stores';
 import type { PlotFrame, PlotView } from './view';
+import type { Release } from './weapons';
 
 // What combat air control sees and what its plot is made of. Every part of
 // the view reads the picture below and none of them reads the battle itself,
@@ -47,6 +49,10 @@ export interface AirTrack {
   returning?: boolean;
   /** On the catapult or the lift, and not to be steered. */
   held?: boolean;
+  /** Ours only. What is in her bays, and when each last opened. */
+  stores?: readonly Store[];
+  /** Ours only. A round on its way: whose it is, its chance, and the seconds it has to go. */
+  shot?: { by: string; chance: number; due: number; count: number; lured: boolean };
   /** Where she has been, oldest first, at most this many points. */
   trail(most?: number): Vec3[];
 }
@@ -67,6 +73,55 @@ export interface AirFlight {
   /** What she is doing, in the words of the bridge. */
   action: string;
   order?: { kind: 'Attack' | 'Patrol' | 'Defend' | 'Move'; target?: number };
+  /** What her bays hold between them, one entry for each kind of module. */
+  stores: AirStore[];
+  /** How freely her pilots shoot, whether that is a word of her own, and whether they keep half back. */
+  release: Release;
+  apart: boolean;
+  keep: boolean;
+}
+
+/** One kind of module in a flight. */
+export interface AirStore {
+  module: string;
+  name: string;
+  /** Rounds, darts or packs left, and how many there were. A gun has none to count. */
+  left: number;
+  holds: number;
+  endless: boolean;
+  /** It can be sent at somebody. Decoys and sensors work on their own. */
+  shoots: boolean;
+  /** Seconds until one of them can let go. */
+  wait: number;
+}
+/** The best shot a flight has at a contact with one module. */
+export interface AirShot {
+  by?: string;
+  seconds: number;
+  chance: number;
+  /** Darts in the wave. */
+  darts: number;
+  /** What speaks against it. */
+  why?: string;
+}
+/** All our rounds on the way to one contact. */
+export interface AirSalvo {
+  target: number;
+  name: string;
+  missiles: number;
+  darts: number;
+  /** Darts that should hit. */
+  hits: number;
+  /** That at least one of them hits. */
+  chance: number;
+  /** Seconds until the first gets there. */
+  due: number;
+}
+/** The weapon in hand, as the plot draws it. */
+export interface AirWeapon {
+  /** Who would fire it. */
+  at: Vec3;
+  rings: { metres: number; name: string }[];
 }
 
 /** Hostiles near one another and going the same way. A salvo of rounds is a group too. */
@@ -97,6 +152,9 @@ export interface AirPicture {
   squadrons: SquadronStatus[];
   /** Metres at which her close weapons stop a round. */
   screen: number;
+  /** What the whole wing was told about its weapons. */
+  release: Release;
+  keep: boolean;
 }
 
 /** What the controller is about to order. Nothing flies before it is sent. */
@@ -139,6 +197,7 @@ export interface PlotScene {
   chosen?: AirFlight;
   marked?: AirTrack;
   plan?: AirPlan;
+  weapon?: AirWeapon;
   /** Wall-clock seconds, for what pulses or turns. It stands still when `still` is set. */
   now: number;
   still: boolean;

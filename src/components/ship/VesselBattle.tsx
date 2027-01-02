@@ -1166,6 +1166,8 @@ export function createBattleControls(
       }
       return game.commands.quote({ kind: 'Attack', target: id }, ids).blocked;
     },
+    /** Read the battle again, after a word that did not go through an order. */
+    publish,
     refusal: (ids: number[], order: Instruction) => game?.commands.quote(order, ids).blocked ?? '',
     assignFlight(ids: number[], order?: Instruction, follow = false) {
       const lead = flight()?.solo[0];

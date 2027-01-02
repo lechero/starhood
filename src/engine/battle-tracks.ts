@@ -39,6 +39,8 @@ export interface Emitter {
   ignition: number;
   posture?: Posture;
   hp?: number;
+  /** How much farther she sees with a sensor pod out, as a share. */
+  keen?: number;
 }
 // A radar on the ground: where it stands, and which way is up.
 export interface GroundWatch {
@@ -199,9 +201,9 @@ export interface Sight {
 export class BattleTracks {
   // The plot uses the very same gain and line of sight as acquisition.
   readonly linkedEyes = new Set<number>();
-  coverage(eye: Pick<Emitter, 'kind' | 'friendly' | 'posture'>, length = frigateMetres) {
+  coverage(eye: Pick<Emitter, 'kind' | 'friendly' | 'posture' | 'keen'>, length = frigateMetres) {
     const { kind } = eye;
-    const gain = kind === 'Ship' ? (eye.friendly ? this.reach : 1) : 0.3;
+    const gain = kind === 'Ship' ? (eye.friendly ? this.reach : 1) : 0.3 * (1 + (eye.keen ?? 0));
     const sensor = kind === 'Scout' || kind === 'Sensor' ? reconCraft[kind] : undefined;
     const active = eye.posture === 'radar' || kind === 'Fighter';
     const radar = sensor ? sensor.radar * Math.sqrt(length / frigateMetres) : radarReach(length) * gain;

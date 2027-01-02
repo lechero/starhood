@@ -6,7 +6,8 @@ import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
 import { spareOf, threatClass } from '../fighter-command';
 import { facing, isRound, type Unit, type VesselBattle } from '../vessel-battle';
-import type { AirFlight, AirGroup, AirPicture, AirTrack } from './types';
+import { moduleOf, runsOut, shoots } from './stores';
+import type { AirFlight, AirGroup, AirPicture, AirSalvo, AirShot, AirStore, AirTrack } from './types';
 
 const length = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const unitOf = (v: Vec3): Vec3 | undefined => {
@@ -74,6 +75,17 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
     action: flies ? doing(game, u) : undefined,
     returning: flies ? !!game.deck?.returning(u) : undefined,
     held: deck?.mechanical,
+    stores: u.friendly ? u.stores : undefined,
+    shot:
+      u.friendly && u.shot
+        ? {
+            by: game.get(u.launcher)?.name ?? '',
+            chance: u.shot.odds,
+            due: dueOf(game, u),
+            count: u.shot.count,
+            lured: !!u.shot.lured,
+          }
+        : undefined,
     trail(most = 24) {
       const { points } = tracks.history(u);
       const path = points.length || !u.friendly ? points : u.trail;
@@ -84,6 +96,71 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
       return kept.reverse();
     },
   };
+}
+
+// Seconds a round of ours has to go. It was worked out when it left, and once
+// it is close how fast it comes nearer says it better.
+function dueOf(game: VesselBattle, round: Unit) {
+  const target = game.get(round.target);
+  const planned = Math.max(0, (round.due ?? game.now) - game.now);
+  if (!target || planned > 8) return planned;
+  return Math.min(planned + 4, game.air.left(round, target));
+}
+
+/** What is in the bays of these craft, one entry for each kind of module. */
+function storesOf(game: VesselBattle, units: Unit[]): AirStore[] {
+  const list: AirStore[] = [];
+  for (const unit of units)
+    for (const { module, left, ready } of unit.stores ?? []) {
+      const m = moduleOf(module);
+      if (!m) continue;
+      let entry = list.find((s) => s.module === module);
+      if (!entry) {
+        entry = { module, name: m.name, left: 0, holds: 0, endless: !runsOut(m), shoots: shoots(m), wait: Infinity };
+        list.push(entry);
+      }
+      entry.left += left;
+      entry.holds += m.holds;
+      if (left) entry.wait = Math.min(entry.wait, Math.max(0, ready - game.now));
+    }
+  return list;
+}
+
+/** The best shot these craft have at a contact with a module. */
+export function airShot(game: VesselBattle, ids: readonly number[], target: number, module: string): AirShot {
+  const prey = game.get(target);
+  if (!prey?.hp || prey.friendly || !game.tracks.known(prey))
+    return { seconds: 0, chance: 0, darts: 0, why: 'No contact' };
+  const { by, aim } = game.air.best(ids, prey, module);
+  const m = moduleOf(module);
+  return { ...aim, by: by?.name, darts: m?.work === 'dart' ? m.each : 0 };
+}
+
+/** Our rounds on the way, by what they were sent after, the soonest first. */
+export function outbound(air: AirPicture): AirSalvo[] {
+  const list = new Map<number, AirSalvo & { miss: number }>();
+  for (const { shot, target } of air.tracks) {
+    if (!shot || shot.lured || target === undefined) continue;
+    const entry = list.get(target) ?? {
+      target,
+      name: air.tracks.find((t) => t.id === target)?.name ?? '',
+      missiles: 0,
+      darts: 0,
+      hits: 0,
+      chance: 0,
+      due: Infinity,
+      miss: 1,
+    };
+    if (shot.count > 1) {
+      entry.darts += shot.count;
+      entry.hits += shot.count * shot.chance;
+    } else entry.missiles++;
+    entry.miss *= (1 - shot.chance) ** shot.count;
+    entry.chance = 1 - entry.miss;
+    entry.due = Math.min(entry.due, shot.due);
+    list.set(target, entry);
+  }
+  return [...list.values()].sort((a, b) => a.due - b.due);
 }
 
 function flightsOf(game: VesselBattle, tracks: AirTrack[]): AirFlight[] {
@@ -118,6 +195,10 @@ function flightsOf(game: VesselBattle, tracks: AirTrack[]): AirFlight[] {
       berth: !!pilot(lead).deck,
       action: lead.action ?? '',
       order,
+      stores: storesOf(game, list.map(pilot)),
+      release: game.air.ruleOf(pilot(lead)),
+      apart: !!pilot(lead).leash?.rule,
+      keep: game.air.keeps(pilot(lead)),
     };
   });
 }
@@ -206,5 +287,7 @@ export function airPicture(game: VesselBattle): AirPicture {
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
     screen: 1000 * PD_RANGE,
+    release: game.air.rule,
+    keep: game.air.keep,
   };
 }

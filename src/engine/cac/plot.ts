@@ -5,9 +5,10 @@ import { names } from './layers/names';
 import { orders } from './layers/orders';
 import { reach } from './layers/reach';
 import { tracks } from './layers/tracks';
+import { weapons } from './layers/weapons';
 
 /** What the plot is painted from, the farthest first. */
-export const layers: PlotLayer[] = [floor, reach, orders, tracks, names];
+export const layers: PlotLayer[] = [floor, reach, weapons, orders, tracks, names];
 
 /** Paint the plot on a canvas and say what on it answers a tap. */
 export function paintPlot(

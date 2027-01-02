@@ -38,14 +38,17 @@ export function PlotStage(props: { desk: CacDesk }) {
       view = look.jump || still ? look.goal : ease(view, look.goal, seconds);
       look.jump = false;
       const plan = d.plan();
+      const chosen = air.flights.find((f) => f.id === d.flight()?.id);
+      const marked = air.tracks.find((t) => t.id === d.track()?.id);
       hits = paintPlot(canvas, {
         width: size[0],
         height: size[1],
         air,
         view,
-        chosen: air.flights.find((f) => f.id === d.flight()?.id),
-        marked: air.tracks.find((t) => t.id === d.track()?.id),
+        chosen,
+        marked,
         plan,
+        weapon: d.weapon.drawn(chosen, marked),
         now: now / 1000,
         still,
         units: d.controls().units(),
@@ -71,7 +74,14 @@ export function PlotStage(props: { desk: CacDesk }) {
     };
   });
   createEffect(
-    () => [desk().air(), desk().flight(), desk().track(), desk().plan(), desk().controls().running()],
+    () => [
+      desk().air(),
+      desk().flight(),
+      desk().track(),
+      desk().plan(),
+      desk().weapon.store(),
+      desk().controls().running(),
+    ],
     () => wake(),
   );
 

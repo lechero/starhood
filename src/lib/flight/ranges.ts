@@ -83,6 +83,17 @@ export const PD_RANGE = 3500;
 // Guns and lasers of the point defense, and what a fighter shoots with.
 export const GUN_RANGE = 500;
 export const FIGHTER_RANGE = 300;
+// Against another fighter those guns only tell fully inside this. Farther out
+// she has time to step aside, and the chance falls with the square of range.
+export const KNIFE_RANGE = 60;
+// How well a fighter must hold a small craft or a round, in km, before she lets
+// a missile go at it.
+export const CRAFT_TRACK = 25;
+// The guns of a warship cover her own craft against missiles this close to her.
+// Farther out the small rounds of a dogfight fly among friends, and she holds.
+export const UMBRELLA_RANGE = 40;
+// The turrets of a gunship, which shoot at rounds near her.
+export const TURRET_RANGE = 60;
 // Inner chart radii in km, shared by the tactical ruler and fighter scope.
 export const FORMATION_RADIUS = 4;
 export const FLIGHT_RADIUS = 32;
@@ -97,6 +108,8 @@ export const ENGINES = {
   rail: { g: 0, speed: 360, life: 115, fuel: 0 },
   torpedo: { g: 15, speed: 54, life: 4600, fuel: 160 },
   drone: { g: 46, speed: 92, life: 1800, fuel: 240 },
+  // Out of the swarm pod of a small craft. Quick off the rail and soon spent.
+  dart: { g: 60, speed: 12, life: 200, fuel: 12 },
 };
 
 // Parts that go on a hardpoint, in km: guns, point defense, and how far a
@@ -135,6 +148,9 @@ export const partReach = {
   scanner: 60_000,
 };
 export type Reach = keyof typeof partReach;
+// How near to a ship a small craft goes before she lets each round go, in km. A
+// missile needs this much room to be at full speed when it meets point defense.
+export const strikeReach = { missile: 12_000, torpedo: partReach.coldDrop, dart: partReach.dart };
 // How fast a shot crosses it, in km/s. A beam arrives as it is fired.
 export const partSpeed: Partial<Record<Reach, number>> = {
   autocannon: 12,
