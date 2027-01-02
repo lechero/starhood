@@ -15,7 +15,7 @@ import { visitorStanding } from './partners';
 import { stations } from './stations';
 import { towns } from './towns';
 import { isFarTown } from './far-ports';
-import { DAY, HOUR, townIds, type Game, type TownId } from './types';
+import { DAY, farTownIds, HOUR, townIds, type Game, type TownId } from './types';
 import { stationNamed, townAt, visitorOf } from './visitors';
 
 const days = Array.from({ length: 24 }, (_, n) => n * 3 * DAY);
@@ -116,6 +116,15 @@ describe('work between the ships and stations of an orbit', () => {
       expect(points).toBe(run.trust + 1);
       expect(home.shuttle!.receipts[0]).toContain(run.client.name + ' +1 trust');
     }
+  });
+
+  it.each(farTownIds)('has work for a Wren at %s, where no captain lives', (town) => {
+    const game = { ...lying(town), at: days[0] };
+    const [run] = localRuns(game);
+    const out = restore(ok(launchShuttle(game, run.id, game.at)));
+    const home = tick(out, facts(runsOf(out)[0].until, game.world!, 'parked'));
+    expect(home.purse).toBe(game.purse + run.net);
+    expect(run.net).toBeGreaterThan(20);
   });
 
   it('flies a big lot in parts and is thanked for the last of them', () => {

@@ -37,8 +37,9 @@ export const isFar = (body: Pick<Body, 'id'>) => byId.has(body.id);
 export const withFarWorlds = (bodies: Body[]): Body[] =>
   bodies.map((body) => {
     const row = rows.find((r) => r.id === body.id);
-    // Uranus lies on its side. Its rings, from the sixth to the epsilon, show which way.
-    if (body.id === 'uranus') return { ...body, rings: { innerKm: 41_837, outerKm: 51_149, line: 0.984 } };
+    // Uranus lies on its side. Its rings, from the sixth to the epsilon, show which way. Its stations circle 3,400 km
+    // outside them, where every other page has them too.
+    if (body.id === 'uranus') return { ...body, rings: { innerKm: 41_837, outerKm: 51_149, line: 0.984, inside: true } };
     // Titan goes round in the plane of the rings, as Titania does.
     if (body.id === 'saturn' && body.rings) return { ...body, rings: { ...body.rings, line: 0.45 } };
     return row ? { ...body, ...row.body } : body;

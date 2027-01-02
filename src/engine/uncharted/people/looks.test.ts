@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { faces } from '~/lib/uncharted/faces';
+import { towns } from '~/lib/uncharted/towns';
+import { farTownIds } from '~/lib/uncharted/types';
 import { looks } from './looks';
 
 describe('the looks the portraits are taken from', () => {
   it('cover everybody in the table of faces, and nobody else', () => {
-    expect(Object.keys(looks).sort()).toEqual(Object.keys(faces).sort());
+    // The keepers beyond the belt are made from painted ones: scripts/uncharted-far-people.ts.
+    const far = new Set<string>(farTownIds.flatMap((id) => Object.values(towns[id].keepers).filter((who) => who !== undefined)));
+    expect(Object.keys(looks).sort()).toEqual(Object.keys(faces).filter((id) => !far.has(id) || id in looks).sort());
+    expect(Object.keys(faces).filter((id) => !(id in looks))).toHaveLength(13);
   });
 
   it('are all different people', () => {

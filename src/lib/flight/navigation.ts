@@ -146,7 +146,7 @@ const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const copy = (s: Waypoint): State => ({ ...s, position: [...s.position], velocity: [...s.velocity], impact: null });
 export const stationRadius = (body: Body) =>
-  body.haloKm ?? Math.max(2.15 * body.radiusKm, (body.rings?.outerKm ?? 0) * 1.2);
+  body.haloKm ?? Math.max(2.15 * body.radiusKm, body.rings && !body.rings.inside ? body.rings.outerKm * 1.2 : 0);
 
 export function holdAt(course: Pick<Course, 'arrival' | 'intercept'>, elapsed: number, centre: Vec3, velocity: Vec3): State {
   const { radial, tangent, rate } = course.intercept!;
