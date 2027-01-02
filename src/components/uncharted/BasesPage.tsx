@@ -12,6 +12,7 @@ import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
+import { BaseTrade, Chains } from './Chains';
 import { bringUp, Sure } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
 import { Icon, type IconName } from './icons';
@@ -51,6 +52,7 @@ export function BasesPage(props: PageProps) {
           </BoardBlank>
         }>
           <For each={ids()}>{(id) => <BaseCard {...props} id={id} open={open() === id} turn={() => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); }} go={props.open} />}</For>
+          <Chains game={game()} />
           <Show when={bare()}>
             <button class="uc-counter-action" data-quiet onClick={() => props.open('belt')}><Icon name="claim" size={17} />{many(bare(), 'claim')} without a rig</button>
           </Show>
@@ -105,6 +107,7 @@ function BaseCard(props: CardProps) {
                 </div>
               }>
                 <Vitals game={game} deed={deed()} />
+                <BaseTrade game={game()} deed={deed()} />
                 <Wanted game={game} deed={deed()} lines={() => props.go('lines')} />
                 <BayRows {...props} game={game} deed={deed()} />
                 <Slip {...props} game={game} deed={deed()} />

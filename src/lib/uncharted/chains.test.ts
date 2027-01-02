@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { bays, deedAt, feeds, flows, makes, needs, orderBay, shelf } from './bays';
+import { baseName, bays, deedAt, feeds, flows, makes, needs, orderBay, shelf } from './bays';
 import { alerts, buyVi, register, startLine, transfer, VI } from './company';
+import { chainFor, chains, finished, tradeOf } from './company-chains';
 import { settleCompany } from './company-clock';
 import { ideas, suggestLines } from './company-plans';
 import { bayIds, type BayId, type Stop } from './company-types';
@@ -164,4 +165,42 @@ test('a far ship brings what the near one cannot, and food half a year off feeds
   }
   expect(hungry).toBe(0);
   expect(drones).toBeGreaterThan(0.5);
+});
+
+describe('the chain at a glance', () => {
+  test('goes from an ore to each finished good, by a plant at every step', () => {
+    const { game } = company('basalt');
+    for (const chain of chains(game)) {
+      expect(ores).toContain(chain.steps[0].goods);
+      expect(chain.steps.at(-1)!.goods).toBe(chain.goods);
+      for (const step of chain.steps.slice(1)) expect(step.plant, step.goods).toBeDefined();
+      expect(chain.word, chain.goods).not.toBe('');
+      expect(chain.word, chain.goods).not.toMatch(/undefined|\.\./);
+    }
+    expect(chains(game).map((c) => c.goods).sort()).toEqual([...finished].sort());
+    // What we are nearest to stands in front.
+    expect(chains(game)[0].goods).toBe('sheet');
+  });
+  test('says the next step, what it will want, and is quiet once it runs', () => {
+    const { game, sites: [stone, wet] } = company('basalt', 'ice');
+    expect(chainFor(game, 'bits').word).toMatch(/begins with a rock of iron-nickel/);
+    expect(chainFor(built(game, stone, light, food), 'sheet').word).toMatch(/Next comes a glassworks/);
+    const some = built(built(game, stone, [...light, 'glassworks'], food), wet, [...light, 'greenhouse', 'vats'], { ...food, glass: 40 });
+    const run1 = run(some, 3), chain = chainFor(run1, 'medicine');
+    expect(chain.done).toBe(true);
+    expect(chain.aDay).toBeGreaterThan(0.3);
+    expect(chain.steps.map((step) => step.state)).toEqual(['ours', 'ours', 'ours']);
+    const dry = run(built(some, wet, [...light, 'greenhouse', 'vats'], food), 3);
+    expect(chainFor(dry, 'medicine').word).toMatch(/vat house at .* waits for glass/);
+  });
+  test('tells for a base what is over and for whom, and what it lacks and who has it', () => {
+    const { game, sites: [stone, wet] } = company('basalt', 'ice');
+    const some = built(built(game, stone, [...light, 'glassworks'], food), wet, [...light, 'greenhouse', 'vats'], { food: 60, cells: 20 });
+    const glass = tradeOf(some, deedAt(some, stone)!).makes.find((m) => m.goods === 'glass')!;
+    expect(glass.to).toBe(baseName(deedAt(some, wet)!));
+    const lacks = tradeOf(some, deedAt(some, wet)!).lacks;
+    expect(lacks.find((l) => l.goods === 'glass')).toMatchObject({ days: 0, from: baseName(deedAt(some, stone)!) });
+    expect(lacks.find((l) => l.goods === 'filters')).toMatchObject({ days: 0, from: 'Occator Exchange' });
+    expect(tradeOf(some, deedAt(some, wet)!).makes.find((m) => m.goods === 'medicine')?.best?.price).toBeGreaterThan(1_000);
+  });
 });
