@@ -196,7 +196,8 @@ export type Mover = (seconds: number, places: Places, n: number) => void;
 const sight: Sight = { at: new Vector3(), turn: new Quaternion(), size: 1, burn: 1 },
   // From the frame of the harbor to that of the band: a quarter turn about x.
   hung = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
-const moves =
+/** A craft on a way of the harbor, so many seconds ahead of the clock. */
+export const moves =
   (way: Route, behind: number): Mover =>
   (seconds, { spot, turn, burn }, n) => {
     const { at, turn: turned, size, burn: flame } = follow(way, seconds + behind, sight);

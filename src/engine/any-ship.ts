@@ -14,6 +14,7 @@ import { classLengths } from '../data/starhood/classes';
 import { displayDesign, registry } from '../lib/flight/registry';
 import { shipModel } from '../lib/flight/ship-model';
 import { navy, type NavyId } from '../lib/world/navy';
+import { spaceNavy, type SpaceNavyId } from '../lib/world/space-navy';
 import { petrelMetres } from './aurora/airframes';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
@@ -33,6 +34,7 @@ import { hullGeometry } from './hull-material';
 import { libraryHull } from './library-hulls';
 import { coatOf } from './station-view';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
+import { spaceNavyGeometry } from './space-navy/hulls';
 import { navyGeometry } from './uncharted/navy-ships';
 
 // Any ship of any universe, ready to stand beside another or to dock with her.
@@ -94,6 +96,7 @@ function ours(model: Specimen): { mesh: BufferGeometry; metres: number } | undef
   }
   // The Navy's are in metres already.
   if (model in navy) return { mesh: navyGeometry(model as NavyId), metres: 400 };
+  if (model in spaceNavy) return { mesh: spaceNavyGeometry(model as SpaceNavyId), metres: 400 };
   const mesh =
     model === 'Cutter'
       ? kestrelGeometry()

@@ -12,8 +12,10 @@ import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
 import { navy, type NavyId } from '../lib/world/navy';
 import { pointShipIds, pointShips, type PointShipId } from '../lib/world/point-ships';
+import { everySpaceNavyId, spaceNavy, type SpaceNavyId } from '../lib/world/space-navy';
 import { larkMetres, makeLark } from './uncharted/lark';
 import { pointShip } from './point-ships';
+import { spaceNavyGeometry } from './space-navy/hulls';
 import { navyGeometry } from './uncharted/navy-ships';
 import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
@@ -87,6 +89,20 @@ const grey = (id: NavyId): Finish & { unit: number } => ({
   gloss: id === 'barracuda' ? 0.6 : 0,
 });
 const isNavy = (model: Specimen): model is NavyId => model in navy;
+/**
+ * Her second flight has more to show: plates, a little wear, and the lamps that her builder
+ * put on. Relief is a share of a ship, and these are drawn in metres: as deep as on the
+ * small models, each seam would be a ditch and a carrier a wall of bricks. The black boat
+ * has tiles of rubber over her plates, and on black any wear is confetti.
+ */
+const space = (id: SpaceNavyId): Finish & { unit: number } => {
+  const { metres } = spaceNavy[id],
+    size = { metres, unit: 1 };
+  return id === 'barracuda-ii'
+    ? { ...size, grown: true, open: 0, worn: 0.1, relief: 0.4 / metres, lamps: 0, gloss: 0.6 }
+    : { ...size, plated: 0.4, open: 0.08, worn: 0.15, relief: 1 / metres, lamps: 0.15, gloss: 0 };
+};
+const isSpaceNavy = (model: Specimen): model is SpaceNavyId => model in spaceNavy;
 /** So are those of the balance points, and they have worked for a living: all but the ones with sashes. */
 const working = (id: PointShipId): Finish & { unit: number } => ({
   metres: pointShips[id].metres,
@@ -110,6 +126,7 @@ const sizes: Record<Exclude<Specimen, 'aurora'>, Finish & { unit: number }> = {
   decatur: grey('decatur'),
   barracuda: grey('barracuda'),
   yellowjacket: grey('yellowjacket'),
+  ...(Object.fromEntries(everySpaceNavyId.map((id) => [id, space(id)])) as Record<SpaceNavyId, Finish & { unit: number }>),
   ...(Object.fromEntries(pointShipIds.map((id) => [id, working(id)])) as Record<PointShipId, Finish & { unit: number }>),
   Cutter: boat(60),
   Hauler: boat(150),
@@ -139,6 +156,8 @@ function specimen(model: Specimen) {
     root.add(makeLark(skin).root);
   } else if (isNavy(model)) {
     root.add(new Mesh(navyGeometry(model), skin));
+  } else if (isSpaceNavy(model)) {
+    root.add(new Mesh(spaceNavyGeometry(model), skin));
   } else if (isPointShip(model)) {
     root.add(new Mesh(pointShip(model, 'display').geometry, skin));
   } else {
