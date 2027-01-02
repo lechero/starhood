@@ -317,8 +317,16 @@ const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [0, 0, 0, 0, 0.03, 2840],
+  Scale: [0, 0, 0, 0, 0.03, Math.max(2840, (1.3 * rowOfCraft) / lineupMetresPerUnit)],
 });
+// The row of all small craft in meters, with 4 m between them: their beams from their
+// plans, and 92 m for the Jung craft, the Seiiki and the Petrel. The camera stands
+// back for it, so that the whole row fits across a phone as well.
+const rowOfCraft = craft.reduce((row, { hull }) => {
+  if (!isCraftId(hull)) return row;
+  const { outline, metres } = craftPlans[hull];
+  return row + 4 + (metres * 2 * Math.max(...outline.filter((_, i) => i % 2))) / 100;
+}, 92 + 4 * 4);
 // Aurora stands abeam of the inspected ship, so the wide view is centred between the
 // two and stands back far enough for the longer of them.
 const jungBeam = (hull: (typeof jungShips)[number]) => {
