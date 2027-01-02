@@ -4,9 +4,11 @@ import { subtract } from '../../lib/flight/propagator';
 import { craftDrive } from '../aurora/flight-physics';
 import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
+import { exerciseOf } from '../battle-scenarios';
 import { spareOf, threatClass } from '../fighter-command';
 import { facing, isRound, type Unit, type VesselBattle } from '../vessel-battle';
-import type { AirFlight, AirGroup, AirPicture, AirTrack } from './types';
+import { callsigns } from './names';
+import type { AirFlight, AirGroup, AirPicture, AirReport, AirTrack } from './types';
 
 const length = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const unitOf = (v: Vec3): Vec3 | undefined => {
@@ -50,6 +52,8 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
   const nose = u.kind === 'Ship' && told ? facing(u) : (unitOf(velocity) ?? (u.friendly ? [1, 0, 0] : [-1, 0, 0]));
   const flies = u.friendly && craft(u);
   const deck = flies ? u.deck : undefined;
+  const prey = isRound(u) && !fix.lost ? game.get(u.target) : undefined;
+  const due = prey && game.outlook.due(u, prey);
   return {
     id: u.id,
     name: u.name,
@@ -66,6 +70,7 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
     source: u.friendly ? 'Link' : (held?.source ?? 'Unseen'),
     lost: fix.lost,
     masked: game.space.occluded(flag.position, fix.position, game.origin),
+    due: due === undefined ? undefined : due - game.now,
     hull: isRound(u) || !told ? undefined : Math.ceil((100 * u.hp) / u.maxHp),
     target: (u.friendly || isRound(u)) && u.target ? u.target : undefined,
     flight: flies ? flightOf(u).id : undefined,
@@ -122,7 +127,6 @@ function flightsOf(game: VesselBattle, tracks: AirTrack[]): AirFlight[] {
   });
 }
 
-const sizes = ['Lead group', 'Second group', 'Third group', 'Fourth group', 'Fifth group'];
 function summed(id: string, name: string, kind: AirGroup['kind'], members: AirTrack[]): AirGroup {
   const middle = (key: 'at' | 'velocity') =>
     [0, 1, 2].map((i) => members.reduce((sum, t) => sum + t[key][i], 0) / members.length) as Vec3;
@@ -172,14 +176,19 @@ function groupsOf(game: VesselBattle, tracks: AirTrack[]): AirGroup[] {
       }
       found.push(members.sort((a, b) => a.range - b.range));
     }
-    found
-      .sort((a, b) => a[0].range - b[0].range)
-      .forEach((members, i) => {
-        const id = (kind === 'Craft' ? 'C' : 'V') + Math.min(...members.map((t) => t.id));
-        const alone = kind === 'Ships' && members.length === 1;
-        const name = alone ? members[0].name : kind === 'Ships' ? members.length + ' ships' : (sizes[i] ?? 'Far group');
-        groups.push(summed(id, name, kind, members));
-      });
+    found.sort((a, b) => a[0].range - b[0].range);
+    if (kind === 'Craft') {
+      const names = callsigns(
+        game,
+        found.map((members) => members.map((t) => t.id)),
+      );
+      found.forEach((members, i) => groups.push(summed(names[i].id, names[i].name, kind, members)));
+      continue;
+    }
+    for (const members of found) {
+      const name = members.length === 1 ? members[0].name : members.length + ' ships';
+      groups.push(summed('V' + Math.min(...members.map((t) => t.id)), name, kind, members));
+    }
   }
   for (const group of groups) for (const t of group.members) t.group = group.id;
   return groups;
@@ -205,6 +214,26 @@ export function airPicture(game: VesselBattle): AirPicture {
     flights: flightsOf(game, tracks),
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
+    deeds: game.ledger.deeds,
     screen: 1000 * PD_RANGE,
+  };
+}
+
+/** What a fight came to, once it is over. */
+export function airReport(game: VesselBattle): AirReport {
+  const { flag, ledger, raid, allied } = game;
+  const drill = exerciseOf(game.cast);
+  return {
+    exercise: drill && { id: drill.id, name: drill.name },
+    goal: raid?.plan.goal ?? 'Defend ' + flag.name + '.',
+    won: raid ? raid.won : flag.hp > 0,
+    seconds: game.battleTime,
+    raiders: ledger.raiders,
+    allowed: raid?.plan.leaks,
+    sums: ledger.sums,
+    ships: [
+      { name: flag.name, left: Math.max(0, flag.hp / flag.maxHp) },
+      ...allied.map((name) => ({ name, left: game.standing(name) ?? 0 })),
+    ],
   };
 }

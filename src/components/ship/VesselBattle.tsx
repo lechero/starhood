@@ -353,7 +353,7 @@ export function createBattleControls(
   const running = () => (enabled() || sharedClock()) && playing() && !flight();
   const status = () => {
     const { result, time, health } = hud();
-    if (result) return health ? 'Won' : 'Lost';
+    if (result) return health && hud().report.won ? 'Won' : 'Lost';
     return running() ? clock(time) : 'Paused';
   };
   const [speed, setSpeed] = createSignal(1);
@@ -373,11 +373,29 @@ export function createBattleControls(
     publish();
     frame(true, true);
   }
+  // The air wing's controller hears of a contact on the radio. The clock comes
+  // down to real time there and goes on, and the plot stays as it is.
+  const [airDesk, setAirDesk] = createSignal(false);
+  const [slowed, setSlowed] = createSignal(false);
+  function callContacts(ids: number[]) {
+    setAdvancing(false);
+    // A fight still waits for a word from her before it begins.
+    if (game!.battleTime < 1) run(false);
+    const fresh = (u?: Unit) => !!u && !ids.includes(u.id);
+    const more = game!.contacts.some(u => !u.friendly && isRound(u) && fresh(u));
+    const news = !more || ids.some(id => !isRound(game!.get(id)!));
+    if (news && speed() > 1) {
+      setSpeed(1);
+      setSlowed(true);
+    }
+    publish();
+  }
   const framed = new WeakSet<VesselBattle>();
   function reportContacts(ids: number[]) {
     if (!game) return;
     ids = ids.filter(id => game?.get(id));
     if (!ids.length) return;
+    if (airDesk()) return callContacts(ids);
     run(false);
     setAdvancing(false);
     // Warn of a launch without discarding the captain's plot or station.
@@ -1066,6 +1084,8 @@ export function createBattleControls(
     },
     careful,
     setCareful,
+    slowed,
+    setAirDesk,
     notice,
     draft,
     quote,
@@ -1221,6 +1241,7 @@ export function createBattleControls(
     toggle,
     setSpeed(value: number) {
       setAdvancing(false);
+      setSlowed(false);
       setSpeed(value);
     },
     speed,
@@ -1587,10 +1608,11 @@ export function NextRaid(props: { controls: Controls }) {
 function BattleScenarios(props: { controls: Controls }) {
   const actions = () => props.controls;
   const held = () => actions().noChoice();
-  const filters = ['All', 'Locations', 'Dogfights', 'Easy', 'Even', 'Hard'] as const;
+  const filters = ['All', 'Air wing', 'Locations', 'Dogfights', 'Easy', 'Even', 'Hard'] as const;
   const [filter, setFilter] = createSignal<(typeof filters)[number]>('All');
   const choices = () => exercises.filter((item) => {
     const key = filter();
+    if (key === 'Air wing') return !!item.raid;
     if (key === 'Locations') return !!item.location;
     if (key === 'Dogfights') return item.start === 'Scramble';
     return key === 'All' || item.level === key;

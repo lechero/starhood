@@ -10,6 +10,7 @@ export function huntWorld(tag: string) {
 }
 
 export function battleMission(game: VesselBattle) {
+  const { raid, ledger } = game;
   const drill = exerciseOf(game.cast);
   const challenge = drill?.openingTarget;
   const objective = game.intercept
@@ -19,16 +20,30 @@ export function battleMission(game: VesselBattle) {
       : game.cast.startsWith('raid:')
         ? 'Defend Aurora & claim · Live damage'
         : drill
-          ? 'Defend Aurora · ' + (challenge ? challenge + ' unscored' : 'Practice')
+          ? (raid?.plan.goal ?? 'Defend Aurora · ' + (challenge ? challenge + ' unscored' : 'Practice'))
           : 'Defend Aurora';
-  const after = game.result && challenge
-    ? challenge + (game.standing(challenge) ? ' survived' : ' was lost') + ' · Unscored'
-    : undefined;
-  const losses = game.result ? game.allied.filter(name => game.standing(name) === 0) : [];
+  const after = !game.result
+    ? undefined
+    : raid
+      ? ledger.raiders.through + ' of ' + ledger.raiders.all + ' raiders got through'
+      : challenge
+        ? challenge + (game.standing(challenge) ? ' survived' : ' was lost') + ' · Unscored'
+        : undefined;
+  const losses = game.result ? game.allied.filter((name) => game.standing(name) === 0) : [];
   return {
-    objective, after, losses,
-    missiles: game.ammo.Missiles, torpedoes: game.ammo.Torpedoes,
-    destination: game.intercept ? 'threats' : huntWorld(game.cast) ? 'contracts'
-      : game.cast.startsWith('raid:') ? 'story' : 'operations',
+    objective,
+    after,
+    losses,
+    /** A raid by craft alone is lost when too many get through, with the flagship still whole. */
+    won: raid ? raid.won : game.flag.hp > 0,
+    missiles: game.ammo.Missiles,
+    torpedoes: game.ammo.Torpedoes,
+    destination: game.intercept
+      ? 'threats'
+      : huntWorld(game.cast)
+        ? 'contracts'
+        : game.cast.startsWith('raid:')
+          ? 'story'
+          : 'operations',
   } as const;
 }
