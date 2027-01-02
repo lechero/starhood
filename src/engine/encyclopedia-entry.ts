@@ -7,6 +7,7 @@ import type { Body } from '../lib/astro/types';
 import type { Class } from '../lib/flight/registry';
 import type { NavyId } from '../lib/world/navy';
 import type { PointShipId } from '../lib/world/point-ships';
+import type { SpaceNavyId } from '../lib/world/space-navy';
 import type { Round } from './aurora/ordnance-flight';
 import type { Capital } from './capital-table';
 import type { ExforceShip } from './exforce-fleet';
@@ -34,7 +35,7 @@ export const categories = [
   'Overviews',
 ] as const;
 export type Category = (typeof categories)[number];
-export type Specimen = 'aurora' | 'petrel' | 'wren' | 'lark' | keyof typeof workboats | Round | NavyId | PointShipId;
+export type Specimen = 'aurora' | 'petrel' | 'wren' | 'lark' | keyof typeof workboats | Round | NavyId | SpaceNavyId | PointShipId;
 export type Chart = 'sizes' | 'patrons' | 'heights';
 /** Drawings that explain something, and which one of them. */
 export type Drawing = 'technology' | 'battle' | 'place' | 'line-up' | 'houses' | 'animals' | 'people';

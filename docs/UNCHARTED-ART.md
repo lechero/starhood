@@ -284,6 +284,7 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 | Flying | Four Yellowjackets from the Yorktown, one every 58 seconds: up on a lift, off the bow over the quay, round by the great tower, back over the stern into the lane and down on another lift. Two landers fly between the Tarawa and the quay |
 | At work | Seven harbour boats in the channels, 14 carts on the quay and the piers, two cranes that go to and fro over the dock, and somebody who welds on the 88 |
 | Lamps | `blink(when)` is a lamp that flashes in its turn, down the landing lane one after the other. `weld(n)` is a welder. Both grow with the distance, so they stay a dot of light from the berth. With reduced motion everything keeps still |
+| The Roads | One level below the piers, three booms hold the second flight of the Navy, which is made for space. Each new ship lies beside the old one of her class: [norfolk.md](navy/norfolk.md). A ship is only there when her sheet says `ready`. Until then her arms wait with red lamps |
 | Look | The US Navy of the sea: haze grey, red under the waterline, white numbers with a black shadow, yellow and white lines on dark decks, and the star on a blue disc |
 | Paint | Painted lines lie in coats (`coat(n)`), and the shader lifts each coat by just more than the depth buffer can tell apart at that distance. Without it the letters flicker into the deck |
 
@@ -308,7 +309,10 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | The elevator and its cars | `src/engine/uncharted/ring-lift.ts`. The cable itself is `cableShader` in `earth-ring.ts` |
 | The carrier that is being built at Norfolk | `src/engine/uncharted/navy-slip.ts` |
 | The ships of the Navy | `src/engine/uncharted/navy-ships.ts`, their sizes in `src/lib/world/navy.ts`, their pages in `src/data/starhood/navy.ts` |
+| The second flight of the Navy, made for space | `docs/navy/README.md` |
 | The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
+| The Roads, and which ship of the second flight lies where | `booms` and `holds` in `src/engine/uncharted/navy-roads.ts` |
+| What moves about the Roads | `src/engine/uncharted/navy-roads-work.ts`. `navy-roads.test.ts` checks both |
 | Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
 | What moves about the harbour, and its ways | `src/engine/uncharted/navy-work.ts`: a list of stops for each, checked by `navy-work.test.ts` against everything that stands there. `navy-routes.ts` turns the list into a way |
 | What no flight may pass through | `ringWorks` in `src/lib/flight/clear-of-ring.ts` |

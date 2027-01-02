@@ -693,7 +693,7 @@ export function container(c: Ctx, s0: number, s1: number, y: number, w: number, 
 
 // The class code in block letters on a deck, facing up. The marks are
 // plating, so they travel with the exported models and need no font.
-const font: Record<string, string> = {
+export const font: Record<string, string> = {
   A: '010101111101101',
   B: '110101110101110',
   C: '111100100100111',

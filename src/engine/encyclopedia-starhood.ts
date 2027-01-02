@@ -4,6 +4,7 @@ import { classArticles, classLengths, larkArticle, wrenArticle } from '~/data/st
 import { forces } from '~/data/starhood/forces';
 import { navyArticles } from '~/data/starhood/navy';
 import { pointArticles, stillWatch } from '~/data/starhood/points';
+import { spaceNavyArticles } from '~/data/starhood/space-navy';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
 import type { Body } from '../lib/astro/types';
@@ -18,6 +19,7 @@ import { navy, navyIds } from '../lib/world/navy';
 import { pointNames, pointShipIds, pointShips } from '../lib/world/point-ships';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
+import { spaceNavy, spaceNavyIds } from '../lib/world/space-navy';
 import { livingSol } from '../lib/world/system';
 import { lark as larkSheet, wren as wrenSheet } from '../lib/uncharted/ship';
 import { entry, fromArticle, hex, sized, type Entry } from './encyclopedia-entry';
@@ -330,6 +332,39 @@ const navyShips = navyIds.map((id) => {
   });
 });
 
+// Her second flight: the same ships, as they are when nobody has put them in water.
+const carriers = { 'yellowjacket-ii': 'yorktown-ii', mudskipper: 'tarawa-ii' } as const;
+const spaceNavyShips = spaceNavyIds.map((id) => {
+  const ship = spaceNavy[id],
+    small = id in carriers,
+    carrier = carriers[id as keyof typeof carriers];
+  const length: Fact = { label: 'Length', value: ship.metres, unit: 'm' };
+  return fromArticle(spaceNavyArticles[id], {
+    id,
+    name: ship.class,
+    category: small ? 'Small craft' : 'Ships',
+    type: ship.role,
+    origin: 'Earth Navy',
+    universe: 'starhood',
+    color: '#9fb0bd',
+    ...sized(length),
+    metres: ship.metres,
+    facts: [
+      length,
+      { label: 'Crew', value: ship.crew },
+      { label: 'Carries', value: ship.carries },
+      { label: 'Weapons', value: ship.armament },
+      ...(ship.ship ? [{ label: 'At Norfolk', value: `${ship.ship}, number ${ship.number}` }] : []),
+    ],
+    links: [
+      { to: 'org/earth-navy', as: 'operated by' },
+      ...(ship.before ? [{ to: ship.before, as: 'sister of', note: 'The first flight, as long as she is' } as Link] : []),
+      ...(small && spaceNavyIds.includes(carrier) ? [{ to: carrier, as: 'carried by' } as Link] : []),
+    ],
+    source: { model: id },
+  });
+});
+
 // The ships of the balance points: the Still Watch, those who trade there, and those who should not.
 const fleets = {
   watch: { origin: stillWatch.name, page: stillWatch.id },
@@ -416,6 +451,7 @@ export const starhoodEntries: Entry[] = [
   wren,
   lark,
   ...navyShips,
+  ...spaceNavyShips,
   ...pointEntries,
   ...stations,
   ...outposts,
