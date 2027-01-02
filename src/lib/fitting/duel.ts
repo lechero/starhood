@@ -13,7 +13,7 @@ import type { Ship } from './locker';
 // reads it a few hundred thousand times. Nothing in live play is settled here.
 // The figures of a part come from battle.ts and its ranges from
 // lib/flight/ranges.ts. The constants below are the rest, and all are ours.
-// The reach of sensors and baffles do not count here: a head start of a minute
+// The reach of a sensor and a baffle on a drive do not count here: a head start of a minute
 // changed nothing. A sensor pod that lays the guns does.
 
 /** Points of hull in a ship of 300 m. It goes with the root of the length, so two slugs in one hole end a battleship. */

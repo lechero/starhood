@@ -1,3 +1,5 @@
+import type { WeaponBay } from '../types';
+import { DEEP, leafPose, leafWidth, leavesOf, onLeaf } from './doors';
 import type { Room } from './frame';
 
 // The trapeze that brings a module out: two pairs of crossed legs between the
@@ -33,4 +35,19 @@ export function legsAt(room: Room, out: number): Leg[] {
       { from: [x + half, roof], to: [x - half, top] },
     ];
   });
+}
+
+/** A rod between two points in the cross section of the bay, at one place along it. */
+export type Ram = { x: number; from: [y: number, z: number]; to: [y: number, z: number] };
+/** What moves the doors: a ram from the wall to a leaf, near each end of it. */
+export function ramsAt(doors: WeaponBay['doors'], room: Room, open: number): Ram[] {
+  const wide = leafWidth(doors, room),
+    // A sliding leaf is held near its free edge, which never leaves the opening.
+    hold = doors === 'slide' ? wide - 0.03 : doors === 'fold' ? 0.45 * wide : 0.2 * wide;
+  return leavesOf(doors)
+    .filter((leaf) => !leaf.panel)
+    .flatMap((leaf) => {
+      const to = onLeaf(leafPose(doors, room, leaf, open), hold, -DEEP + 0.01);
+      return [-0.36, 0.36].map((x): Ram => ({ x: x * room.l, from: [leaf.side * (room.w / 2 - 0.06), -0.3], to }));
+    });
 }
