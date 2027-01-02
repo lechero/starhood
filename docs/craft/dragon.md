@@ -28,7 +28,7 @@ Nothing that we found. On 2 January 2027 we looked for a craft called Dragon or 
 
 We could not read the two Fandom wikis, which refuse automated readers, or a page of the books that no longer exists. We did not look through the book covers or search the text of the books. A Dragon may be in one of them.
 
-The two names came from Miguel. **Everything else here is ours:** the shapes, the sizes, the crews, the guns, the bays, the numbers on the fins and the place in the Alliance. No page of the author’s calls them EDF craft, and we do not either. If a source turns up, it goes first.
+The two names came from Miguel. **Everything else here is ours:** the shapes, the sizes, the crews, the guns, the bays, the numbers on the fins and the place in the Alliance. No page that we read calls them EDF craft, and we do not either. If a source turns up, it goes first.
 
 ## Why the id is `strike-dragon`
 
@@ -67,24 +67,24 @@ One unit of her builder is 2 m.
 
 ## Weapons bays
 
-A size S station is 8 by 2.4 by 1.6 m, and an XS one is 4.5 by 1.2 by 1 m. Every station in both hulls is that large, so a module keeps its true size. `module` is not set in either plan: the modules come from another branch. The last column is what we would load.
+A size S station is 8 by 2.4 by 1.6 m, and an XS one is 4.5 by 1.2 by 1 m. Every station in both hulls is that large, so a module keeps its true size. `module` is not set in either plan: the modules come from the weapons-bays branch, and the last column has the ids they have there. It is what we would load.
 
 **Dragon**
 
 | Id | Where | Doors | Size, modules | Load |
 | --- | --- | --- | --- | --- |
-| `belly` | Floor of the trunk | Split | S, 2 side by side | Two torpedo cradles. This is her reason to fly. |
-| `flank-port`, `flank-starboard` | Walls of the trunk under the wings | Fold | XS, 1 each | A missile rack to port, decoys and a jammer to starboard |
+| `belly` | Floor of the trunk | Split | S, 2 side by side | Two torpedo cradles (`bay-torpedo`). This is her reason to fly. |
+| `flank-port`, `flank-starboard` | Walls of the trunk under the wings | Fold | XS, 1 each | A missile rack (`bay-rack`) to port, decoys and a jammer (`bay-decoy`) to starboard |
 
 **Super Dragon**
 
 | Id | Where | Doors | Size, modules | Load |
 | --- | --- | --- | --- | --- |
-| `keel-fore` | Keel trunk, forward | Split | S, 1 | Plasma lance |
-| `keel-aft` | Keel trunk, aft | Split | S, 1 | Torpedo cradle |
-| `flank-port`, `flank-starboard` | Outer walls of the throats | Fold | S, 1 each | A rotary launcher in each |
-| `shoulder-port`, `shoulder-starboard` | Crowns of the gun horns | Slide | XS, 1 each | A swarm pod in each. The darts leave upward and clear the wings. |
-| `tail` | Under the tail | Slide | XS, 1 | Decoys and a jammer, for whoever follows her |
+| `keel-fore` | Keel trunk, forward | Split | S, 1 | Plasma lance (`bay-lance`) |
+| `keel-aft` | Keel trunk, aft | Split | S, 1 | Torpedo cradle (`bay-torpedo`) |
+| `flank-port`, `flank-starboard` | Outer walls of the throats | Fold | S, 1 each | A rotary launcher (`bay-rotary`) in each |
+| `shoulder-port`, `shoulder-starboard` | Crowns of the gun horns | Slide | XS, 1 each | A swarm pod (`bay-swarm`) in each. The darts leave upward and clear the wings. |
+| `tail` | Under the tail | Slide | XS, 1 | Decoys and a jammer (`bay-decoy`), for whoever follows her |
 
 With `openBays` both hulls leave the doors off and cut a real hole in the skin. The tests look straight into every bay: the shut door is flush, the skin round it is flat, no part of the hull is in the room, and no two rooms meet.
 
