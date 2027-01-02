@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { goodsNames } from '~/lib/uncharted/goods';
-import { hullClasses, hullPicture, uses } from '~/lib/uncharted/old-hulls';
+import { hullClasses, hullPicture, madeInto } from '~/lib/uncharted/old-hulls';
 import { spoken } from '~/lib/uncharted/readings';
 import { layHull, planHull, slipAt, type Draft } from '~/lib/uncharted/slip';
 import { daysOf, type Deed, type Game } from '~/lib/uncharted/types';
@@ -33,7 +33,7 @@ export function Slip(props: { game: () => Game; deed: Deed } & Pick<PageProps, '
                 </button>
               }</For>
             </div>
-            <p><b>{kind().name}</b>, {kind().was}, {kind().metres} m. {kind().suits} She leaves the slip as {uses[draft().use].name.toLowerCase()} with nothing worn, {daysOf(draft().days)} after her keel is laid.</p>
+            <p><b>{kind().name}</b>, {kind().was}, {kind().metres} m. {kind().suits} She leaves the slip as {madeInto(draft().use)}, with nothing worn, {daysOf(draft().days)} after her keel is laid.</p>
             <ShipTrim ship={draft()} />
             <ul class="uc-co-kit">
               <For each={slip().parts} keyed={(part) => part.goods}>{(part) => <li data-done={part().have >= part().want}><span>{goodsNames[part().goods]}</span><b>{part().have} / {part().want}</b></li>}</For>

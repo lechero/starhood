@@ -166,7 +166,7 @@
 /* How far she is on the leg she flies. */
 .uc-co-leg {
   position:absolute;inset:auto 11px 3px;height:3px;overflow:hidden;border-radius:2px;background:#3a3d44;
-  > i {position:absolute;inset:0;left:-100%;display:block;border-radius:2px;background:#ffd27b}
+  > i {position:absolute;inset:0 auto 0 -100%;width:100%;display:block;border-radius:2px;background:#ffd27b}
 }
 .uc-co-body {
   display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:3px 12px 13px;transition:opacity var(--pace-open),transform var(--pace-open);
