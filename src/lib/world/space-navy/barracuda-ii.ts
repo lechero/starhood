@@ -12,5 +12,5 @@ export const barracudaII: SpaceNavySheet = {
   armament: 'Six torpedo tubes and 16 missile tubes',
   before: 'barracuda',
   room: { beam: 84, up: 52, down: 40 },
-  ready: false,
+  ready: true,
 };
