@@ -1,43 +1,68 @@
-import { cells, collar, driveBlock, figures, FORE_PORT, FORE_STARBOARD, house, lights, paint, radar, slabHull, thrusters, type Ctx } from '../kit';
+import { bay, cells, collar, figures, flat, lights, mounted, paint, ports, sides, thrusters, type Ctx } from '../kit';
 import type { Collar, SpaceHull } from '../types';
+import { boat, closeIn, drone, gun, gunCircle } from './decatur-ii-arms';
+import { alcove, eye, hulls, shoulder } from './decatur-ii-hull';
+import { drives, hangar, landing, landingDeck, radiators } from './decatur-ii-stern';
+import { lowerTower, tower } from './decatur-ii-tower';
 
-// The missile destroyer, Flight II. So far only her bulk: a stand-in until she is drawn.
+// The missile destroyer, Flight II. A destroyer down to where the water was. There she
+// has a dark waist, and under it hangs a second and smaller ship, upside down, with a
+// tower, a gun and missiles of its own. See docs/navy/decatur-ii.md.
 
-const collars: Collar[] = [
-  { s: 96, y: 18, z: -2, out: 'port' },
-  { s: 96, y: -18, z: -2, out: 'starboard' },
+/** Where the arms of a harbor take her: on armored shoulders across her waist. */
+const shoulders = [
+  { s: 103, y: 18.2, z: -1.3, w: 9, h: 9.4, r: 2.9 },
+  { s: 160, y: 14.4, z: -1.3, w: 7, h: 7.6, r: 2.2 },
 ];
+const collars: Collar[] = shoulders.flatMap(({ s, y, z }) => [
+  { s, y, z, out: 'port' as const },
+  { s, y: -y, z, out: 'starboard' as const },
+]);
 
 function build(c: Ctx, number: string) {
-  const hull = slabHull(
-    c,
-    [
-      [20, [7, -16], [17, -8], [18, 4], [14, 12]],
-      [110, [7, -17], [17, -9], [19, 3], [14, 12]],
-      [180, [5, -14], [12, -8], [14, 2], [10, 11]],
-      [238, [0.6, -5], [1.6, -3], [2.4, 1], [1.6, 9]],
-    ],
-    (face) => (face === 'deck' ? paint.deck : face === 0 || face === 'keel' ? paint.belt : paint.haze),
-  );
-  driveBlock(c, { s1: 26, z: -2, w: 36, h: 28, bells: [-9, 9].map((y) => [y, 0, 7]) });
-  const tower = house(
-    c,
-    [
-      { z: 12, s0: 96, s1: 136, w: 22, cut: 7 },
-      { z: 30, s0: 102, s1: 130, w: 15, cut: 5 },
-      { z: 40, s0: 108, s1: 122, w: 9, cut: 3 },
-    ],
-    paint.haze,
-  );
-  for (const face of [FORE_PORT, FORE_STARBOARD]) radar(c, (a, u, l) => tower.on(0, face, 0.5 + a / 9, 0.55 + u / 19, l), 7, 11);
-  cells(c, hull.deck(164), 14, 20, 8, 10);
-  cells(c, hull.deck(64), 14, 20, 8, 10);
-  for (const side of [-1, 1]) {
-    figures(c, number, 8, hull.on(1, side, 200));
-    collar(c, hull.on(1, side, 96), 2.6);
-    for (const s of [34, 184]) thrusters(c, hull.on(0, side, s), 2.8);
+  const { above, below } = hulls(c);
+  eye(c);
+  drives(c);
+  landingDeck(c);
+  const { roof, s: aftCells } = hangar(c);
+  radiators(c);
+
+  mounted(c, above.deck(126), tower);
+  mounted(c, below.keel(120), lowerTower);
+
+  // A gun and 64 cells on her back, and as much below.
+  mounted(c, above.deck(199), gun);
+  mounted(c, above.deck(199), (b) => gunCircle(b, 5.3));
+  mounted(c, below.keel(175), gun);
+  cells(c, above.deck(176), 8.8, 16, 4, 8);
+  cells(c, flat(aftCells, 0, roof, 'up'), 8.8, 16, 4, 8);
+  cells(c, below.keel(158.5), 8.8, 16, 4, 8);
+  cells(c, below.keel(80), 8.8, 16, 4, 8);
+  // Four close-in guns: no side of her is without one.
+  mounted(c, flat(151.5, 0, 15, 'up'), closeIn, 1.1);
+  mounted(c, flat(52.8, 0, roof, 'up'), (b) => closeIn(b, -1), 1.1);
+  mounted(c, below.keel(145.6), closeIn, 1);
+  mounted(c, below.keel(93), (b) => closeIn(b, -1), 1.1);
+
+  mounted(c, flat(25, 0, landing, 'up'), drone, 1);
+  mounted(c, flat(57, 4.5, landing + 0.25, 'up'), drone, 1);
+
+  for (const side of sides) {
+    figures(c, number, 7.4, above.on(2, side, 207, 0.52));
+    const middle = (alcove[0] + alcove[1]) / 2,
+      [lo, hi] = [above.frame(middle)[2], above.frame(middle)[3]];
+    bay(c, above.on(2, side, middle), alcove[1] - alcove[0], Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), 5);
+    mounted(c, flat(middle, side * 12.4, 3.7, 'up'), boat, 0.95);
+    for (const at of shoulders) {
+      shoulder(c, side, at);
+      collar(c, flat(at.s, side * at.y, at.z, side > 0 ? 'port' : 'starboard'), at.r);
+    }
+    thrusters(c, above.on(2, side, 190, 0.45), 2.6);
+    thrusters(c, below.on(1, side, 181, 0.5), 2.6);
+    ports(c, above.on(2, side, 146, 0.35), 34, 24, 0.5);
   }
-  lights(c, 116, 19.4, 3, 1.4);
+  lights(c, 103, 17.6, 3.8, 0.8);
+  void paint;
 }
 
 export const decaturII: SpaceHull = { build, collars };

@@ -1,0 +1,176 @@
+import type { Vec3 } from '../../../lib/astro/kepler';
+import * as kit from '../../classes/kit';
+import { at, coat, flat, moved, paint, patch, sides, slabHull, type Ctx, type Frame, type Hull } from '../kit';
+import { block } from './decatur-ii-parts';
+
+// Her hull: a ship above and a smaller one below it, upside down, with a dark waist
+// between them where the water would be. One straight stem cuts through both, and every
+// knuckle runs out into it.
+
+/** The stem, from her forefoot to the tip of her bow. */
+const forefoot = { s: 196, z: -9.5 },
+  tip = { s: 239.8, z: 10.9 };
+const rake = (tip.z - forefoot.z) / (tip.s - forefoot.s);
+const stem = (s: number) => forefoot.z + (s - forefoot.s) * rake;
+
+/** One long edge of her: how far out and how high it runs amidships, and where it comes to the stem. */
+type Line = { y: number; z: number; end: number; bow: number; from?: number; tip?: number };
+const along = ({ y, z, end, bow, from = 122, tip = 0.14 }: Line, s: number): [y: number, z: number] => {
+  if (s >= end) return [tip, Math.max(bow, stem(s))];
+  const t = Math.max(0, (s - from) / (end - from));
+  // Full amidships, a little finer to the stern, and nearly straight for the last third.
+  const fine = s < 110 ? 1 - 0.035 * ((110 - s) / 70) ** 2 : 1;
+  return [tip + (y - tip) * (1 - t ** 1.6) * fine, z + (bow - z) * t ** 2];
+};
+const onStem = (z: number) => forefoot.s + (z - forefoot.z) / rake;
+/** From the waist up: its edge, the knuckle, the top of the belt, the shoulder and the edge of the deck. */
+const upper: Line[] = [
+  { y: 12.3, z: 0.7, end: onStem(-1.5), bow: -1.5 },
+  { y: 16.2, z: 1.3, end: onStem(-1.2), bow: -1.2 },
+  { y: 16.4, z: 3.3, end: onStem(1.6), bow: 1.6 },
+  { y: 14.3, z: 7.9, end: tip.s, bow: 12.2, tip: 0.5 },
+  { y: 12.3, z: 9.7, end: tip.s, bow: 13, tip: 0.4 },
+];
+/** And from the keel up: the keel, the chine, the shoulder and the edge of the waist. */
+const lower: Line[] = [
+  { y: 7, z: -14.5, end: forefoot.s, bow: forefoot.z },
+  { y: 12.8, z: -10.2, end: onStem(-6.8), bow: -6.8 },
+  { y: 15.4, z: -4, end: onStem(-2.6), bow: -2.6 },
+  { y: 12.3, z: -3.3, end: onStem(-1.9), bow: -1.9 },
+];
+export const aftEnd = 40;
+const frames = (c: Ctx, lines: Line[], last: number): Frame[] => {
+  const ends = lines.map((l) => l.end).filter((s) => s < last);
+  const pace = c.fine ? 5 : 13,
+    n = Math.round((last - 120) / pace);
+  const stations = [aftEnd, 75, ...Array.from({ length: n + 1 }, (_, i) => 120 + ((last - 120) * i) / n), ...(c.fine ? ends : ends.slice(0, 1))].sort((a, b) => a - b);
+  return stations.filter((s, i) => !i || s - stations[i - 1] > 0.6).map((s): Frame => [s, ...lines.map((l) => along(l, s))]);
+};
+
+/** The alcoves of the boats, one in each flank. */
+export const alcove = [110, 124] as const;
+
+export function hulls(c: Ctx): { above: Hull; below: Hull } {
+  const above = slabHull(
+    c,
+    frames(c, upper, tip.s),
+    (face, s) => (face === 'keel' || (face === 2 && s > alcove[0] && s < alcove[1]) ? -1 : face === 'deck' ? paint.deck : paint.haze),
+    { marks: [...alcove], step: c.fine ? 5 : 20 },
+  );
+  const below = slabHull(c, frames(c, lower, lower[3].end), (face) => (face === 'deck' ? -1 : face === 0 || face === 'keel' ? paint.belt : paint.haze), { step: c.fine ? 5 : 20 });
+  waist(c);
+  return { above, below };
+}
+
+/** Half her beam at the foot of the waist. */
+const inner = (s: number) => Math.max(0.3, along(upper[0], s)[0] - 0.9 - 0.02 * Math.max(0, s - 150));
+/** Inside the waist: frames that hold the two ships together, pipes, and the lamps of who works there. */
+function waist(c: Ctx) {
+  const floor = (s: number) => along(lower[3], s)[1] - 0.3,
+    roof = (s: number) => along(upper[0], s)[1] + 0.3;
+  const stations = c.fine ? [40, 75, 110, 125, 140, 155, 170, 180, 190, 200, 208] : [40, 110, 140, 170, 190, 208];
+  for (const side of sides) {
+    c.b.shell(
+      stations.map((s): Vec3[] => [
+        [at(s), side * inner(s), floor(s)],
+        [at(s), side * inner(s), roof(s)],
+      ]),
+      paint.gap,
+      { open: true },
+    );
+    if (!c.fine) {
+      // From afar only the light in it.
+      for (let s = 108; s < 190; s += 9) {
+        const z = (floor(s) + roof(s)) / 2;
+        c.b.quad([at(s), side * (inner(s) + 0.1), z - 0.35], [at(s + 4), side * (inner(s + 4) + 0.1), z - 0.35], [at(s + 4), side * (inner(s + 4) + 0.1), z + 0.35], [at(s), side * (inner(s) + 0.1), z + 0.35], paint.warm, 1.1);
+      }
+      continue;
+    }
+    for (const [dz, r, hex] of [
+      [0.5, 0.34, paint.belt],
+      [1.15, 0.2, paint.shaded],
+    ])
+      for (let i = 0; i + 1 < stations.length - 1; i++) {
+        const [a, b] = [stations[i], stations[i + 1]];
+        kit.tube(c, [at(a), side * (inner(a) + 0.5), floor(a) + dz + 0.3], [at(b), side * (inner(b) + 0.5), floor(b) + dz + 0.3], r, hex, { seg: 6, open: true });
+      }
+    for (let s = 48; s < 196; s += 5.4) {
+      const deep = along(upper[0], s)[0] - inner(s) + 1.5,
+        tall = roof(s) - floor(s);
+      // A frame that is thicker at its head and its foot.
+      const y = (k: number) => side * (inner(s) - 0.1 + deep * k);
+      const at2 = (ds: number): Vec3[] => [
+        [at(s + ds), y(0), floor(s)],
+        [at(s + ds), y(1), floor(s)],
+        [at(s + ds), y(0.45), floor(s) + tall * 0.34],
+        [at(s + ds), y(0.45), floor(s) + tall * 0.66],
+        [at(s + ds), y(1), roof(s)],
+        [at(s + ds), y(0), roof(s)],
+      ];
+      const [fore, aft] = [at2(0.45), at2(-0.45)];
+      for (const r of [fore, aft]) {
+        c.b.quad(r[0], r[1], r[2], r[2], paint.belt);
+        c.b.quad(r[0], r[2], r[3], r[5], paint.belt);
+        c.b.quad(r[3], r[4], r[5], r[5], paint.belt);
+      }
+      for (let i = 1; i < 4; i++) c.b.quad(fore[i], fore[i + 1], aft[i + 1], aft[i], paint.shaded);
+      // A lit port in every other room, and none where the heat runs.
+      if (s < 96 || Math.round(s / 5.4) % 3 === 0) continue;
+      const m = s + 2.7,
+        z = (floor(m) + roof(m)) / 2 + 0.45;
+      for (const ds of [-0.9, 0.9]) {
+        const p = (x: number, h: number): Vec3 => [at(m + ds + x), side * (inner(m + ds + x) + 0.08), z + h];
+        c.b.quad(p(-0.55, -0.35), p(0.55, -0.35), p(0.55, 0.35), p(-0.55, 0.35), paint.warm, 1.3);
+      }
+    }
+  }
+}
+
+/** The eye under her forefoot. A ship of the sea has her sonar there, and she has a telescope for heat. */
+export function eye(c: Ctx) {
+  const ring = (s: number, w: number, lo: number, hi: number, cut: number): Vec3[] =>
+    (
+      [
+        [w - cut, lo],
+        [w, lo + cut],
+        [w, hi - cut],
+        [w - cut, hi],
+        [cut - w, hi],
+        [-w, hi - cut],
+        [-w, lo + cut],
+        [cut - w, lo],
+      ] as const
+    ).map(([y, z]): Vec3 => [at(s), y, z]);
+  const rings = [ring(166, 2, -14.1, -11, 0.5), ring(184, 3.1, -14.6, -8, 1.2), ring(202, 3.1, -13.9, -7.4, 1.3), ring(207, 2.5, -13, -7.9, 1.05)];
+  for (let i = 0; i < 8; i++) for (let j = 0; j + 1 < rings.length; j++) c.b.quad(rings[j][i], rings[j][(i + 1) % 8], rings[j + 1][(i + 1) % 8], rings[j + 1][i], j === 2 ? paint.shaded : paint.haze);
+  kit.cap(c, rings[3], paint.gap);
+  const z = -10.45,
+    seg = c.fine ? 28 : 10;
+  kit.turn(c, 0, z, [[206.9, 2.1], [207.7, 1.95], [207.6, 1.65], [206.4, 1.55]], paint.pale, { seg });
+  kit.turn(c, 0, z, [[206.6, 1.56], [207.1, 0.95], [207.25, 0]], paint.glass, { seg, glow: 0.45 });
+  if (!c.fine) return;
+  for (const side of sides) for (const s of [188, 194]) patch(c, flat(s, side * 3.1, -10.9, side > 0 ? 'port' : 'starboard'), 3.4, 1.6, paint.shaded, coat(1), 0.06);
+}
+
+/** Where an arm of the harbor takes her: an armored shoulder across the waist, with its ends drawn out along her. */
+export function shoulder(c: Ctx, side: number, { s, y, z, w, h }: { s: number; y: number; z: number; w: number; h: number }) {
+  const ring = (long: number, tall: number, out: number): Vec3[] => [
+    [at(s - long / 2), side * out, z - tall / 2],
+    [at(s + long / 2), side * out, z - tall / 2],
+    [at(s + long / 2), side * out, z + tall / 2],
+    [at(s - long / 2), side * out, z + tall / 2],
+  ];
+  const rings = [ring(w * 2, h * 1.12, y - 4.6), ring(w * 1.18, h, y - 0.5), ring(w * 1.08, h * 0.9, y)];
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) c.b.quad(rings[j][i], rings[j][(i + 1) % 4], rings[j + 1][(i + 1) % 4], rings[j + 1][i], paint.haze);
+  const [a, b, d, e] = rings[2];
+  c.b.quad(a, b, d, e, paint.pale);
+  if (!c.fine) return;
+  const face = flat(s, side * y, z, side > 0 ? 'port' : 'starboard');
+  for (const [dx, dz] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ])
+    block(c, moved(face, dx * w * 0.44, dz * h * 0.34), 0.9, 0.9, 0.3, paint.shaded, { bevel: 0.15 });
+}
