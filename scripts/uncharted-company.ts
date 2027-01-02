@@ -3,7 +3,7 @@
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `classes`: the same for every class, on her best
-// line near by, farther off and to Jupiter, and the days until she is paid for;
+// line near by, farther off and past the belt, and the days until she is paid for;
 // `--each=1` names the line. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
 // what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
@@ -35,7 +35,7 @@ import { powersOf, withPowers } from '../src/lib/uncharted/powers-standing';
 import { rivalsOf } from '../src/lib/uncharted/rivals';
 import { orderRefit, refitOffer } from '../src/lib/uncharted/refit-orders';
 import { slotIds, withStep } from '../src/lib/uncharted/refits';
-import { prices, storePrice } from '../src/lib/uncharted/goods';
+import { storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
@@ -89,17 +89,11 @@ if (!only || only.includes('lines')) {
   }
 }
 if (!only || only.includes('classes')) {
-  // The far port is the one at Jupiter, once it is charted. Until then Pallas Freehold is moved there for this run, with the shelves such a place would have.
-  const jupiter = (townIds as readonly string[]).includes('callisto') ? ('callisto' as TownId) : 'pallas-freehold';
-  if (jupiter === 'pallas-freehold') {
-    Object.assign(towns[jupiter], { world: 'callisto', au: 5.2, sells: ['ice', 'ammonia', 'hydrate'], wants: ['food', 'machinery', 'propellant', 'metals', 'electronics', 'cells', 'filters', 'ceramics', 'optics', 'medicine', 'glass', 'plastics', 'alloy', 'sheet', 'iron-nickel', 'basalt', 'tar', 'cobalt'] });
-    for (const goods of Object.keys(prices[jupiter]) as GoodsId[]) prices[jupiter][goods]![0] *= towns[jupiter].sells.includes(goods) ? 0.6 : 1.8;
-  }
   const trade = (at: string): Stop => ({ at, loads: ['needs', 'trade'] }), own = (at: string): Stop => ({ at, loads: ['makes'] });
   const ways: [string, ((site: string) => Stop[])[]][] = [
     ['near', [(s) => [trade('occator'), own(s)], () => [trade('highport'), trade('shackleton')]]],
     ['middle', [(s) => [trade('highport'), own(s)], () => [trade('highport'), trade('occator')], () => [trade('highport'), trade('phobos-yard')], () => [trade('occator'), trade('rheasilvia')]]],
-    ['far', [(s) => [trade(jupiter), own(s)], () => [trade('highport'), trade(jupiter)], () => [trade('occator'), trade(jupiter)], (s) => [trade('highport'), own(s), trade(jupiter)]]],
+    ['far', [(s) => [trade('callisto'), own(s)], ...(['callisto', 'titan', 'titania', 'triton'] as const).map((port) => () => [trade('highport'), trade(port)]), () => [trade('occator'), trade('callisto')], (s) => [trade('highport'), own(s), trade('callisto')]]],
   ];
   const games = (['iron-nickel', 'ice'] as GoodsId[]).map((ore) => [ore, Array.from({ length: Math.min(SEEDS, 5) }, (_, i) => begin(i + 1, ore, 90_000, 60_000))] as const);
   const stops = (list: Stop[], site: string) => list.map((s) => (s.at === site ? 'rock' : s.at)).join('–');
@@ -112,7 +106,7 @@ if (!only || only.includes('classes')) {
       // A line without the rock is the same line with the other rock.
       if (ore === 'ice' && !stopsOf('rock').some((s) => s.at === 'rock')) return [];
       const rows = saves.map(({ game, site }) => {
-        const known: Game = { ...game, tally: { ...game.tally, visited: [...new Set([...game.tally.visited, 'rheasilvia' as TownId, jupiter])] }, oldShips: game.oldShips!.map((s) => (s.id === VI.id ? { ...s, hull: id, use } : s)) };
+        const known: Game = { ...game, tally: { ...game.tally, visited: [...townIds] }, oldShips: game.oldShips!.map((s) => (s.id === VI.id ? { ...s, hull: id, use } : s)) };
         const begun = startLine(known, VI.id, stopsOf(site));
         return 'no' in begun ? -Infinity : (total(run(begun.game, name === 'far' ? 3 * DAYS : DAYS)) - total(known)) / (name === 'far' ? 3 * DAYS : DAYS);
       });

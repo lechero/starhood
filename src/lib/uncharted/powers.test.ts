@@ -248,6 +248,11 @@ describe('the other companies', () => {
     for (let day = 0; day < 200; day++) for (const s of rivalsAt({ ...game, at: game.at + day * DAY }, 'occator')) { here++; expect(hullClasses[s.ship.hull].trim).toBeTruthy(); if (s.left) expect(s.left).toBeGreaterThan(game.at + (day - 1) * DAY); else expect(s.due).toBeGreaterThan(game.at + day * DAY); }
     expect(here).toBeGreaterThan(10);
   });
+  test('have ships with a The of their own, and the news says it once', () => {
+    const news = [1, 2, 3, 4].flatMap((seed) => { let game: Game = { ...busy, seed }; const said: string[] = []; for (let i = 0; i < 12; i++) { game = run(game, 100); said.push(...game.company!.news.map((n) => n.text)); } return said; });
+    expect(news.some((text) => / The Son-in-Law/.test(text))).toBe(true);
+    expect(news.filter((text) => /\bthe The\b/.test(text))).toEqual([]);
+  });
   test('can be bought by a large company, with their ships', () => {
     const game = run(plain, 30), [r] = rivalsOf(game);
     expect(buyoutHold(game, r)).toMatch(/concern/);

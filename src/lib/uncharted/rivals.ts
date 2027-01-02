@@ -146,6 +146,8 @@ function month(game: Game, house: House, s: RivalShip, t: number): { game: Game;
 const put = (game: Game, r: Rival): Game => withPowers(game, { rivals: rivalsOf(game).map((o) => (o.id === r.id ? r : o)) });
 const Cap = (text: string) => text[0].toUpperCase() + text.slice(1);
 const says = (house: House) => Cap(house.called);
+/** Some of the Roke ships have a The of their own. */
+const theShip = (name: string) => (name.startsWith('The ') ? name : 'the ' + name);
 const many = (house: House) => house.id === 'corncrake';
 
 /** The books of one of them, for the four weeks that end now. */
@@ -163,14 +165,14 @@ function books(game: Game, id: RivalId, t: number): Game {
   const told = (text: string) => { next = tell(next, text, t, 'rival/' + id); };
   if (r.account < 0) {
     const last = r.ships.at(-1);
-    if (r.ships.length > 1) { r = { ...r, account: r.account + Math.round(hullPrice(last!.hull) * 0.55), ships: r.ships.slice(0, -1), thin: (r.thin ?? 0) + 1 }; told(says(house) + (many(house) ? ' have' : ' has') + ' sold the ' + last!.name + ' to pay the crews.'); }
+    if (r.ships.length > 1) { r = { ...r, account: r.account + Math.round(hullPrice(last!.hull) * 0.55), ships: r.ships.slice(0, -1), thin: (r.thin ?? 0) + 1 }; told(says(house) + (many(house) ? ' have' : ' has') + ' sold ' + theShip(last!.name) + ' to pay the crews.'); }
     else if (r.rocks.length) { r = { ...r, account: r.account + Math.round((siteOf(r.rocks.at(-1)!)?.price ?? 0) * 0.5), rocks: r.rocks.slice(0, -1), thin: (r.thin ?? 0) + 1 }; }
     else { r = { ...r, ships: [], rocks: [], gone: { at: t, how: 'failed' } }; told(house.name + (many(house) ? ' are' : ' is') + ' gone. The ships went to the breakers, and the lanes are free.'); }
   } else {
     r = { ...r, thin: undefined };
     const fresh = ship(house, r.named), price = hullPrice(fresh.hull), rock = r.rocks.length < ROCKS_MOST && house.ground.length ? claimFor(next, house, turn) : undefined;
     if (rock && r.account > rock.price * nerve.spare && roll(game.seed, 'files', id, turn) < 0.35) { r = { ...r, account: r.account - rock.price, rocks: [...r.rocks, rock.id] }; told(says(house) + (many(house) ? ' have' : ' has') + ' filed ' + rock.name + '. It is off the lists.'); }
-    else if (r.ships.length < nerve.most && r.account > price * nerve.spare) { r = { ...r, account: r.account - price, ships: [...r.ships, fresh], named: r.named + 1 }; if (r.ships.length % 3 === 0) told(says(house) + (many(house) ? ' fly ' : ' flies ') + r.ships.length + ' ships now. The newest is the ' + fresh.name + '.'); }
+    else if (r.ships.length < nerve.most && r.account > price * nerve.spare) { r = { ...r, account: r.account - price, ships: [...r.ships, fresh], named: r.named + 1 }; if (r.ships.length % 3 === 0) told(says(house) + (many(house) ? ' fly ' : ' flies ') + r.ships.length + ' ships now. The newest is ' + theShip(fresh.name) + '.'); }
   }
   // What a large company does not need goes to whoever owns it.
   if (r.ships.length >= nerve.most && r.account > nerve.bank) r = { ...r, account: nerve.bank };

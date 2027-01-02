@@ -70,26 +70,26 @@ To Jupiter and back takes a Mule most of a year, and to Neptune and back more th
 - **Samovar** makes propellant of the ice aboard, 5 pods a day, and 95 come out of 100. She does it where the port she calls at pays more for propellant. Her own engine runs on the ice too: with enough of it aboard she buys no fuel.
 - **Dormouse** puts her passengers to sleep on a way of 40 Mule days or more. They pay four fifths of a ticket, and wait up to 300 days for a berth where others give up after 60. On a shorter way nobody lies down, and she has room for 16.
 
-What each class brings in a day on the best line for her, near by, farther off and to Jupiter, and the days until ship and works are paid for. All have the same rock near Ceres and the same purse. The table comes from `scripts/uncharted-company.ts --only=classes`.
+What each class brings in a day on the best line for her, near by, farther off and past the belt, and the days until ship and works are paid for. All have the same rock near Ceres and the same purse. The table comes from `scripts/uncharted-company.ts --only=classes`.
 
 | Class | Ship and works | Near | Paid after | Middle | Paid after | Far | Paid after | Hired out |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mule | 7,400 cr | 303 cr | 24 days | 132 cr | 56 days | 214 cr | 35 days | 80 cr |
-| Pelican | 9,770 cr | 41 cr | 241 days | 98 cr | 100 days | 43 cr | 226 days | 81 cr |
-| Starling | 10,260 cr | 67 cr | 152 days | 179 cr | 57 days | 131 cr | 78 days | 99 cr |
-| Ox | 15,900 cr | 287 cr | 55 days | 182 cr | 87 days | 284 cr | 56 days | 160 cr |
-| Whippet | 5,840 cr | 256 cr | 23 days | 174 cr | 34 days | 313 cr | 19 days | 56 cr |
-| Whippet, liner | 6,680 cr | 79 cr | 84 days | 113 cr | 59 days | 104 cr | 64 days | 60 cr |
-| Parasol | 16,180 cr | 24 cr | 680 days | 70 cr | 233 days | 31 cr | 523 days | 136 cr |
-| Centipede | 19,820 cr | 102 cr | 195 days | 102 cr | 194 days | 107 cr | 186 days | 208 cr |
-| Abacus | 29,320 cr | 275 cr | 106 days | 242 cr | 121 days | 375 cr | 78 days | 208 cr |
-| Windjammer | 74,000 cr | 97 cr | 765 days | 205 cr | 361 days | 487 cr | 152 days | 400 cr |
-| Albatross | 43,520 cr | 201 cr | 217 days | 212 cr | 205 days | 531 cr | 82 days | 288 cr |
-| Scarab | 25,180 cr | 241 cr | 104 days | 346 cr | 73 days | 201 cr | 126 days | 192 cr |
-| Samovar | 25,330 cr | 29 cr | 862 days | 178 cr | 142 days | 93 cr | 271 days | 167 cr |
-| Dormouse | 39,200 cr | 10 cr | never | 315 cr | 125 days | 294 cr | 133 days | 258 cr |
+| Mule | 7,400 cr | 305 cr | 24 days | 132 cr | 56 days | 189 cr | 39 days | 80 cr |
+| Pelican | 9,770 cr | 41 cr | 241 days | 90 cr | 108 days | 126 cr | 78 days | 81 cr |
+| Starling | 10,260 cr | 67 cr | 152 days | 179 cr | 57 days | 172 cr | 60 days | 99 cr |
+| Ox | 15,900 cr | 291 cr | 55 days | 172 cr | 93 days | 212 cr | 75 days | 160 cr |
+| Whippet | 5,840 cr | 260 cr | 22 days | 174 cr | 34 days | 325 cr | 18 days | 56 cr |
+| Whippet, liner | 6,680 cr | 79 cr | 84 days | 113 cr | 59 days | 105 cr | 64 days | 60 cr |
+| Parasol | 16,180 cr | 24 cr | 680 days | 68 cr | 239 days | 111 cr | 145 days | 136 cr |
+| Centipede | 19,820 cr | 102 cr | 195 days | 102 cr | 194 days | 87 cr | 227 days | 208 cr |
+| Abacus | 29,320 cr | 284 cr | 103 days | 226 cr | 130 days | 382 cr | 77 days | 208 cr |
+| Windjammer | 74,000 cr | 97 cr | 765 days | 205 cr | 361 days | 780 cr | 95 days | 400 cr |
+| Albatross | 43,520 cr | 205 cr | 213 days | 190 cr | 229 days | 633 cr | 69 days | 288 cr |
+| Scarab | 25,180 cr | 245 cr | 103 days | 344 cr | 73 days | 195 cr | 129 days | 192 cr |
+| Samovar | 25,330 cr | 29 cr | 862 days | 173 cr | 146 days | 124 cr | 205 days | 167 cr |
+| Dormouse | 39,200 cr | 10 cr | 3,763 days | 315 cr | 125 days | 321 cr | 122 days | 258 cr |
 
-Near is Ceres to a rock beside it, or Highport to the Moon. Middle is Highport to Mars, Ceres or the rock, or Ceres to Vesta. Far is a port at Jupiter that pays 1.8 times what Pallas does: a stand-in, until the script finds a real one. A cheap ship is paid for first wherever she flies, but there are papers for only so many ships. So a small company wants a Whippet and a Mule, and a large one wants what brings in most on each paper: near by a Mule, in the middle a Scarab with ice or a Dormouse, far out an Albatross.
+Near is Ceres to a rock beside it, or Highport to the Moon. Middle is Highport to Mars, Ceres or the rock, or Ceres to Vesta. Far is Highport to Jupiter, Saturn, Uranus or Neptune, or Jupiter by way of the rock. The markets out there are small, so a large ship does best on the longest ways, where every pod is dearest. A cheap ship is paid for first wherever she flies, but there are papers for only so many ships. So a small company wants a Whippet and a Mule, and a large one wants what brings in most on each paper: near by a Mule, in the middle a Scarab with ice or a Dormouse, past the belt a Windjammer or an Albatross.
 
 ## Passengers
 
