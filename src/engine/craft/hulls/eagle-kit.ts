@@ -596,7 +596,7 @@ export function letters(on: Pen, text: string, [s, v]: Flat, height: number, way
         ]),
         0.52 * k,
         paint,
-        { lift: 1.2 },
+        { lift: 1.9, step: 5 },
       );
   });
 }

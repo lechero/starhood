@@ -11,7 +11,7 @@ export const eagle: CraftPlan = {
   name: 'Eagle',
   faction: 'EDF',
   kind: 'Carrier fighter',
-  role: 'Her outer wings lie inside the inner ones in space and swing out to fly in air. Two fans with ducts lift her off the ground.',
+  role: 'Her outer wings lie inside the inner ones in space and swing out to fly in air. Fans in ducts lift her off the ground.',
   color: 0x74d5ff,
   metres: lengthM.eagle,
   basis: 'ours',
@@ -50,5 +50,6 @@ export const eagle: CraftPlan = {
   ],
   outline: [50, 0, 36, 4, 33, 8, 11, 14, -23, 23, -28, 24, -32, 9, -38, 11, -45, 16, -50, 8, -43, 8, -38, 4, -38, 0],
   wide: true,
+  views: { Battery: [130, 0, 28, 0.62, 0.95, 190], muzzle: [165, -16, 4, 0.78, 1.12, 170] },
   ready: true,
 };
