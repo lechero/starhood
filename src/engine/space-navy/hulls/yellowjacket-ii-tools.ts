@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { HullBuilder, type Tone } from '../../aurora/mesh';
+import { body } from '../../aurora/surfaces';
 import { font, sides, strokes } from '../../classes/kit';
 import { coat, paint, raised, turned, type Ctx, type Place } from '../kit';
 
@@ -24,16 +25,16 @@ class Moved extends HullBuilder {
     return this.flip ? moved.reverse() : moved;
   }
   override patch(rows: Vec3[][], hex: number, glow = 0) {
-    this.onto.patch(
-      rows.map((r) => this.row(r)),
-      hex,
-      glow,
-    );
+    const moved = rows.map((r) => r.map(this.way));
+    // Rows for columns turns the faces round and still cuts every four corners along the same line.
+    this.onto.patch(this.flip ? moved[0].map((_, i) => moved.map((r) => r[i])) : moved, hex, glow);
   }
   override shell(rings: Vec3[][], hex: number | Tone, o: { open?: boolean; glow?: number | Tone } = {}) {
     const n = rings[0].length,
       turn = <T extends number | Tone | undefined>(tone: T) =>
-        typeof tone === 'function' && this.flip ? (j: number, i: number) => tone(j, o.open ? n - 2 - i : (2 * n - 2 - i) % n) : tone;
+        typeof tone === 'function' && this.flip
+          ? (j: number, i: number) => tone(j, o.open ? n - 2 - i : (2 * n - 2 - i) % n)
+          : tone;
     this.onto.shell(
       rings.map((r) => this.row(r)),
       turn(hex),
@@ -48,7 +49,10 @@ export function both(c: Ctx, build: (c: Ctx, side: number) => void) {
 /** The same builder with everything turned about a line along the keel: the outer wing about its hinge. */
 export function swung(c: Ctx, y: number, z: number, angle: number): Ctx {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  return { ...c, b: new Moved(c.b, ([x, v, w]) => [x, y + (v - y) * cos - (w - z) * sin, z + (v - y) * sin + (w - z) * cos], false) };
+  return {
+    ...c,
+    b: new Moved(c.b, ([x, v, w]) => [x, y + (v - y) * cos - (w - z) * sin, z + (v - y) * sin + (w - z) * cos], false),
+  };
 }
 
 const vec = (p: Vec3) => new Vector3(...p);
@@ -85,16 +89,23 @@ export function lathe(
         .toArray() as Vec3;
     });
   // A crease ends one shell and starts the next, so that there are no faces without a size.
-  const tone = (t: typeof hex | typeof o.glow, run: number[]) => (typeof t === 'function' ? (j: number, i: number) => t(run[j], i) : t);
+  const tone = (t: typeof hex | typeof o.glow, run: number[]) =>
+    typeof t === 'function' ? (j: number, i: number) => t(run[j], i) : t;
   let run = [0];
   for (let k = 1; k <= profile.length; k++) {
-    const same = k < profile.length && Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]) < 1e-6;
+    const same =
+      k < profile.length && Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]) < 1e-6;
     if (k < profile.length && !same) {
       run.push(k);
       continue;
     }
     const kept = c.fine ? run : corners(profile, run, 0.45);
-    if (kept.length > 1) c.b.shell(kept.map((j) => ring(profile[j])), tone(hex, kept)!, { glow: tone(o.glow, kept) });
+    if (kept.length > 1)
+      c.b.shell(
+        kept.map((j) => ring(profile[j])),
+        tone(hex, kept)!,
+        { glow: tone(o.glow, kept) },
+      );
     run = [k];
   }
 }
@@ -110,12 +121,26 @@ function corners(line: number[][], run: number[], slack: number): number[] {
       off = Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / d;
     if (off > most) [far, most] = [i, off];
   }
-  return far ? [...corners(line, run.slice(0, far + 1), slack), ...corners(line, run.slice(far), slack).slice(1)] : [run[0], run[run.length - 1]];
+  return far
+    ? [...corners(line, run.slice(0, far + 1), slack), ...corners(line, run.slice(far), slack).slice(1)]
+    : [run[0], run[run.length - 1]];
 }
 /** A pipe through points, with closed ends. */
-export function pipe(c: Ctx, points: Vec3[], r: number | number[], hex: number | ((k: number) => number), n = c.fine ? 8 : 4, glow = 0) {
+export function pipe(
+  c: Ctx,
+  points: Vec3[],
+  r: number | number[],
+  hex: number | ((k: number) => number),
+  n = c.fine ? 8 : 4,
+  glow = 0,
+) {
   const p = points.map(vec),
-    way = p.map((_, i) => p[Math.min(p.length - 1, i + 1)].clone().sub(p[Math.max(0, i - 1)]).normalize());
+    way = p.map((_, i) =>
+      p[Math.min(p.length - 1, i + 1)]
+        .clone()
+        .sub(p[Math.max(0, i - 1)])
+        .normalize(),
+    );
   let { u } = frame(way[0].toArray() as Vec3);
   const rings = p.map((q, i) => {
     // Carried along, so that the pipe does not twist.
@@ -124,13 +149,19 @@ export function pipe(c: Ctx, points: Vec3[], r: number | number[], hex: number |
       size = Array.isArray(r) ? r[i] : r;
     return Array.from({ length: n }, (_, k): Vec3 => {
       const t = (k * 2 * Math.PI) / n;
-      return q.clone().addScaledVector(u, size * Math.cos(t)).addScaledVector(v, size * Math.sin(t)).toArray() as Vec3;
+      return q
+        .clone()
+        .addScaledVector(u, size * Math.cos(t))
+        .addScaledVector(v, size * Math.sin(t))
+        .toArray() as Vec3;
     });
   });
   const end = (i: number) => rings[i].map(() => points[i]);
   c.b.shell([end(0), rings[0]], typeof hex === 'number' ? hex : hex(0), { glow });
   c.b.shell(rings, typeof hex === 'number' ? hex : (j) => hex(j), { glow });
-  c.b.shell([rings[rings.length - 1], end(points.length - 1)], typeof hex === 'number' ? hex : hex(points.length - 2), { glow });
+  c.b.shell([rings[rings.length - 1], end(points.length - 1)], typeof hex === 'number' ? hex : hex(points.length - 2), {
+    glow,
+  });
 }
 
 /** A sheet of points, turned so that its face looks the way that is given. */
@@ -138,8 +169,15 @@ export function sheet(c: Ctx, rows: Vec3[][], out: Vec3, hex: number, glow = 0) 
   const j = (rows.length - 1) >> 1,
     i = (rows[0].length - 1) >> 1,
     a = vec(rows[j][i]);
-  const n = vec(rows[j][i + 1]).sub(a).cross(vec(rows[j + 1][i]).sub(a));
-  if (n.lengthSq() < 1e-12) n.copy(vec(rows[j + 1][i + 1]).sub(a).cross(vec(rows[j + 1][i]).sub(a)));
+  const n = vec(rows[j][i + 1])
+    .sub(a)
+    .cross(vec(rows[j + 1][i]).sub(a));
+  if (n.lengthSq() < 1e-12)
+    n.copy(
+      vec(rows[j + 1][i + 1])
+        .sub(a)
+        .cross(vec(rows[j + 1][i]).sub(a)),
+    );
   c.b.patch(n.dot(vec(out)) < 0 ? rows.map((r) => [...r].reverse()) : rows, hex, glow);
 }
 
@@ -147,19 +185,47 @@ export function sheet(c: Ctx, rows: Vec3[][], out: Vec3, hex: number, glow = 0) 
 export function lid(c: Ctx, ring: Vec3[], out: Vec3, hex: number, glow = 0) {
   const a = vec(ring[0]),
     n = new Vector3();
-  for (let i = 1; i + 1 < ring.length; i++) n.add(vec(ring[i]).sub(a).cross(vec(ring[i + 1]).sub(a)));
+  for (let i = 1; i + 1 < ring.length; i++)
+    n.add(
+      vec(ring[i])
+        .sub(a)
+        .cross(vec(ring[i + 1]).sub(a)),
+    );
   const r = n.dot(vec(out)) < 0 ? [...ring].reverse() : ring;
   for (let i = 1; i < r.length - 1; i += 2) c.b.quad(r[0], r[i], r[i + 1], r[(i + 2) % r.length], hex, glow);
 }
-/** The same builder with up and down changed about a height, for a block that hangs: its good side is the one below. */
-export const hung = (c: Ctx, z: number): Ctx => ({ ...c, b: new Moved(c.b, ([x, y, w]) => [x, y, 2 * z - w], true) });
+/** A block along the keel with every edge rounded, and closed at both ends. That of `surfaces` is open astern. */
+export function rounded(
+  c: Ctx,
+  x: number,
+  y: number,
+  z: number,
+  l: number,
+  w: number,
+  h: number,
+  hex: number,
+  o: { n?: number; bevel?: number } = {},
+) {
+  const e = Math.min(o.bevel ?? Math.min(w, h) * 0.3, l * 0.4),
+    knot = (at: number, inset: number) => [at, w / 2 - inset, h / 2 - inset, inset - h / 2, 4.5];
+  const { rings } = body(
+    c.b,
+    [knot(x - l / 2, e), knot(x - l / 2 + e, 0), knot(x + l / 2 - e, 0), knot(x + l / 2, e)],
+    hex,
+    { y, z, n: o.n ?? 12, step: 99, capFore: hex },
+  );
+  lid(c, rings[0], [-1, 0, 0], hex);
+}
 /** Four small bells on a foot, one to each side: what turns her. */
 export function jets(c: Ctx, place: Place, size: number) {
   raised(c, place, size * 1.5, size * 1.5, size * 0.5, paint.pale, { bevel: size * 0.3, rim: paint.shaded });
   const n = c.fine ? 8 : 5;
   for (let q = 0; q < 4; q++) {
     const way = turned(place, q),
-      ring = (r: number, out: number): Vec3[] => Array.from({ length: n + 1 }, (_, i) => way(r * Math.cos((i * 2 * Math.PI) / n), out, size * 0.42 - r * Math.sin((i * 2 * Math.PI) / n)));
+      ring = (r: number, out: number): Vec3[] =>
+        Array.from({ length: n + 1 }, (_, i) =>
+          way(r * Math.cos((i * 2 * Math.PI) / n), out, size * 0.42 - r * Math.sin((i * 2 * Math.PI) / n)),
+        );
     c.b.patch([ring(size * 0.16, size * 0.55), ring(size * 0.3, size * 1.02)], paint.belt);
     c.b.patch([ring(size * 0.27, size), ring(0.01, size * 0.7)], paint.tar);
   }
@@ -169,7 +235,13 @@ export function jets(c: Ctx, place: Place, size: number) {
 export type Spot = [a: number, u: number];
 const steps = (long: number, cell: number) => Math.max(1, Math.ceil(Math.abs(long) / cell - 1e-6));
 /** Paint between four corners of a place, in cells that are small enough to follow the skin. */
-export function decal(c: Ctx, place: Place, [p, q, r, s]: [Spot, Spot, Spot, Spot], hex: number, o: { n?: number; glow?: number; lift?: number; cell?: number } = {}) {
+export function decal(
+  c: Ctx,
+  place: Place,
+  [p, q, r, s]: [Spot, Spot, Spot, Spot],
+  hex: number,
+  o: { n?: number; glow?: number; lift?: number; cell?: number } = {},
+) {
   const cell = (o.cell ?? 2.6) * (c.fine ? 1 : 3),
     long = (a: Spot, b: Spot) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const nu = steps(Math.max(long(p, q), long(s, r)), cell),
@@ -189,9 +261,27 @@ export function decal(c: Ctx, place: Place, [p, q, r, s]: [Spot, Spot, Spot, Spo
 }
 /** The same as an upright patch about the middle of a place. */
 export const block = (c: Ctx, place: Place, w: number, h: number, hex: number, o: Parameters<typeof decal>[4] = {}) =>
-  decal(c, place, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], hex, o);
+  decal(
+    c,
+    place,
+    [
+      [-w / 2, -h / 2],
+      [w / 2, -h / 2],
+      [w / 2, h / 2],
+      [-w / 2, h / 2],
+    ],
+    hex,
+    o,
+  );
 /** A line of paint through spots, so wide. A closed one comes back to its start. */
-export function scribe(c: Ctx, place: Place, spots: Spot[], wide: number, hex: number, o: { n?: number; glow?: number; lift?: number; closed?: boolean; cell?: number } = {}) {
+export function scribe(
+  c: Ctx,
+  place: Place,
+  spots: Spot[],
+  wide: number,
+  hex: number,
+  o: { n?: number; glow?: number; lift?: number; closed?: boolean; cell?: number } = {},
+) {
   const n = spots.length,
     way = (i: number, j: number): Spot => {
       const [a, b] = [spots[(i + n) % n], spots[(j + n) % n]],
@@ -229,20 +319,35 @@ export const door = (w: number, h: number, cut = Math.min(w, h) * 0.18): Spot[] 
   [-w / 2, -h / 2 + cut],
 ];
 /** A seam between two plates. */
-export const seam = (c: Ctx, place: Place, spots: Spot[], closed = true, wide = 0.34) => c.fine && scribe(c, place, spots, wide, paint.belt, { closed });
+export const seam = (c: Ctx, place: Place, spots: Spot[], closed = true, wide = 0.34) =>
+  c.fine && scribe(c, place, spots, wide, paint.belt, { closed });
 /** A word in the Navy's square capitals that bends with the skin under it. The kit has one for flat sides. */
 export function word(c: Ctx, text: string, size: number, place: Place, hex: number, n = 3, lift?: number) {
   const cell = size / 5;
   [...text].forEach((letter, i) => {
     const x0 = ((i - (text.length - 1) / 2) * 4 - 1.5) * cell;
     for (const [col, row, w, h] of font[letter] ? strokes(font[letter]) : [])
-      decal(c, place, [[x0 + col * cell, (2.5 - row - h) * cell], [x0 + (col + w) * cell, (2.5 - row - h) * cell], [x0 + (col + w) * cell, (2.5 - row) * cell], [x0 + col * cell, (2.5 - row) * cell]], hex, { n, lift, cell: 2 });
+      decal(
+        c,
+        place,
+        [
+          [x0 + col * cell, (2.5 - row - h) * cell],
+          [x0 + (col + w) * cell, (2.5 - row - h) * cell],
+          [x0 + (col + w) * cell, (2.5 - row) * cell],
+          [x0 + col * cell, (2.5 - row) * cell],
+        ],
+        hex,
+        { n, lift, cell: 2 },
+      );
   });
 }
 /** A small bell that stands in the skin: a rim, and a dark throat. */
 export function nostril(c: Ctx, place: Place, r: number) {
   const n = c.fine ? 10 : 6,
-    ring = (k: number, l: number): Vec3[] => Array.from({ length: n + 1 }, (_, i) => place(r * k * Math.cos((i * 2 * Math.PI) / n), r * k * Math.sin((i * 2 * Math.PI) / n), l));
+    ring = (k: number, l: number): Vec3[] =>
+      Array.from({ length: n + 1 }, (_, i) =>
+        place(r * k * Math.cos((i * 2 * Math.PI) / n), r * k * Math.sin((i * 2 * Math.PI) / n), l),
+      );
   c.b.patch([ring(1.5, 0), ring(1.12, 0.34 * r), ring(0.94, 0.34 * r)], paint.shaded);
   c.b.patch([ring(0.94, 0.34 * r), ring(0.5, 0.12), ring(0.01, 0.1)], paint.tar);
 }

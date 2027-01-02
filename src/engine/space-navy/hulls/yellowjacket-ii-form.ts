@@ -30,21 +30,71 @@ export const AFT = 52,
 export const ENGINE = { y: 19.6, z: -0.4, pivot: 47 };
 
 /** Half of her plan: nose, strakes, and the flat of her back between the wings. */
-export const half = curve([AFT, 33.4], [110, 33.6], [128, 32.4], [138, 27.6], [148, 20.6], [160, 16], [174, 13.8], [192, 12], [208, 10], [221, 7.4], [231, 4.6], [237, 2.3], [TIP, 0.3]);
+export const half = curve(
+  [AFT, 33.4],
+  [110, 33.6],
+  [128, 32.4],
+  [138, 27.6],
+  [148, 20.6],
+  [160, 16],
+  [174, 13.8],
+  [192, 12],
+  [208, 10],
+  [221, 7.4],
+  [231, 4.6],
+  [237, 2.3],
+  [TIP, 0.3],
+);
 /** The level of her edge, where the upper and the lower side meet. */
 export const edge = curve([AFT, 0.8], [110, 1.8], [140, 2.8], [170, 2.8], [200, 1.4], [TIP, -0.9]);
 /** How square she is at that edge: a sharp strake ahead, and a flank behind. */
 const square = curve([AFT, 9], [112, 9], [132, 4], [146, 2.3], [180, 2], [TIP, 2]);
 const lean = curve([AFT, 0.5], [120, 0.5], [140, 0.72], [176, 0.74], [206, 0.62], [TIP, 0.5]);
 
-const back = curve([AFT, 6.2], [90, 7.4], [120, 6.6], [140, 4.6], [156, 5.4], [174, 7.2], [192, 6.8], [208, 5.6], [221, 4.1], [231, 2.6], [237, 1.35], [TIP, 0.2]);
+const back = curve(
+  [AFT, 6.2],
+  [90, 7.4],
+  [120, 6.6],
+  [140, 4.6],
+  [156, 5.4],
+  [174, 7.2],
+  [192, 6.8],
+  [208, 5.6],
+  [221, 4.1],
+  [231, 2.6],
+  [237, 1.35],
+  [TIP, 0.2],
+);
 const spine = {
-  top: curve([AFT, 10.6], [76, 12.4], [100, 15.4], [122, 18.4], [136, 19.9], [146, 20], [154, 12], [172, 10.2], [196, 7], [TIP, -2]),
+  top: curve(
+    [AFT, 10.6],
+    [76, 12.4],
+    [100, 15.4],
+    [122, 18.4],
+    [136, 19.9],
+    [146, 20],
+    [154, 12],
+    [172, 10.2],
+    [196, 7],
+    [TIP, -2],
+  ),
   half: curve([AFT, 7], [90, 8.4], [140, 7.8], [160, 10], [200, 9], [TIP, 2]),
 };
 /** The backs of her engines, which stand out of the flat of her back and die away towards the strakes. */
 const hump = curve([AFT, 12.9], [96, 12.6], [122, 10.4], [140, 6], [152, 2]);
-const belly = curve([AFT, 4.4], [118, 4.6], [136, 4.2], [150, 5], [166, 8], [184, 8.4], [202, 7.2], [218, 5.5], [231, 3.2], [237, 1.6], [TIP, 0.2]);
+const belly = curve(
+  [AFT, 4.4],
+  [118, 4.6],
+  [136, 4.2],
+  [150, 5],
+  [166, 8],
+  [184, 8.4],
+  [202, 7.2],
+  [218, 5.5],
+  [231, 3.2],
+  [237, 1.6],
+  [TIP, 0.2],
+);
 const chin = {
   low: curve([AFT, 3], [104, 3], [112, -1.6], [122, -6.6], [136, -9.4], [164, -9.6], [186, -8.5], [TIP, 2]),
   half: curve([AFT, 7.2], [120, 7], [140, 9], [170, 11.4], [TIP, 8]),
@@ -83,7 +133,9 @@ export function shell(c: Ctx, paint: Coat, marks: number[] = []) {
     n = cut.length - 1,
     knots = [AFT, 96, 112, 122, 132, 140, 148, 160, 174, 192, 208, 221, 231, 235, 237.4, 238.8, 239.3, TIP];
   const stations = stops(
-    (c.fine ? [...new Set([...knots, ...marks])] : [AFT, 96, 122, 138, 150, 174, 192, 208, 222, 233, 238, TIP]).sort((a, b) => a - b).map((s) => [s]),
+    (c.fine ? [...new Set([...knots, ...marks])] : [AFT, 96, 122, 138, 150, 174, 192, 208, 222, 233, 238, TIP])
+      .sort((a, b) => a - b)
+      .map((s) => [s]),
     c.fine ? 5 : 18,
   );
   const rings = stations.map((s) => {
@@ -95,7 +147,13 @@ export function shell(c: Ctx, paint: Coat, marks: number[] = []) {
           .reverse()
           .map((t): Vec3 => [at(s), h * t, top(s, h * t)]),
       ];
-    return [...port, ...port.slice(1, -1).reverse().map(([x, y, z]): Vec3 => [x, -y, z])];
+    return [
+      ...port,
+      ...port
+        .slice(1, -1)
+        .reverse()
+        .map(([x, y, z]): Vec3 => [x, -y, z]),
+    ];
   });
   const count = rings[0].length;
   c.b.shell(rings, (j, i) => {
@@ -124,7 +182,8 @@ function laid(point: (a: number, u: number) => Vec3, out: Vec3): Place {
 /** On her back, read from astern. */
 export const onBack = (s: number, y = 0): Place => laid((a, u) => [at(s + u), y - a, top(s + u, y - a)], [0, 0, 1]);
 /** Under her, read from astern and from below. */
-export const onBelly = (s: number, y = 0): Place => laid((a, u) => [at(s + u), y + a, bottom(s + u, y + a)], [0, 0, -1]);
+export const onBelly = (s: number, y = 0): Place =>
+  laid((a, u) => [at(s + u), y + a, bottom(s + u, y + a)], [0, 0, -1]);
 /** On her side, read from abreast: so far along the skin up from her edge, or down from it. */
 export function onFlank(s0: number, along: number, side: number): Place {
   const walk = (s: number, l: number): Vec3 => {
@@ -163,7 +222,9 @@ const reach = (s: number, v: number, down: boolean) => {
   const [, w, hi, lo, p] = ease(nacelle, s),
     mid = (hi + lo) / 2,
     h = (hi - lo) / 2;
-  return down ? mid - h * (1 - Math.min(1, Math.abs(v / w)) ** p) ** (1 / p) : w * (1 - Math.min(1, Math.abs((v - mid) / h)) ** p) ** (1 / p);
+  return down
+    ? mid - h * (1 - Math.min(1, Math.abs(v / w)) ** p) ** (1 / p)
+    : w * (1 - Math.min(1, Math.abs((v - mid) / h)) ** p) ** (1 / p);
 };
 /** Under one of them, read from astern and from below, so far to port of its middle. */
 export const onNacelle = (s: number, v: number, side: number): Place =>
