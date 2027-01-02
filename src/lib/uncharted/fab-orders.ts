@@ -35,7 +35,7 @@ const kitWorth = (kit: Kit) => goodsIn(kit).reduce((n, goods) => n + kit[goods]!
 /** What a plant of the first size earns in a day when nobody orders anything. */
 export function dayOfPlant(id: BayId) {
   const k = bays[id];
-  return !k.to ? 0 : k.gives! * storePrice(k.to) + kitWorth(k.beside ?? {}) - k.takes! * storePrice(k.from![0]) - kitWorth(k.also ?? {});
+  return !k.to ? 0 : k.gives! * storePrice(k.to) + kitWorth(k.side ?? {}) - k.takes! * storePrice(k.from![0]) - kitWorth(k.also ?? {});
 }
 export const piecePrice = (id: PieceId) => { const p = pieces[id]; return (p.rare ?? 1) * (PARTS * kitWorth(p.kit) + p.days * (DAYWORK * dayOfPlant(p.plant) + FEE)); };
 /** Days one of the first size is busy with a piece in all: some are made of what the plant itself has to make first. */
@@ -50,7 +50,7 @@ export const pieceTitle = (id: PieceId, n: number, town: TownId) => (n === 1 ? '
 const round = (n: number, to: number) => Math.max(to, Math.round(n / to) * to);
 
 /** Whether we can lay hands on a good at all: a base of ours makes it, or a port we know sells it. */
-const canGet = (game: Game, goods: GoodsId) => sourcesOf(goods).some((s) => game.tally.visited.includes(s.town)) || game.deeds.some((d) => (d.gallery?.bays ?? []).some((b) => opened(b, game.at) && (bays[b.id].to === goods || !!bays[b.id].beside?.[goods])));
+const canGet = (game: Game, goods: GoodsId) => sourcesOf(goods).some((s) => game.tally.visited.includes(s.town)) || game.deeds.some((d) => (d.gallery?.bays ?? []).some((b) => opened(b, game.at) && (bays[b.id].to === goods || !!bays[b.id].side?.[goods])));
 /** What a power orders from us by the piece, if it wants a thing we have the plant for. */
 export function pieceOffer(game: Game, of: OwnerId, id: string, t: number): Contract | undefined {
   const r = (what: string) => roll(game.seed, 'contract', id, what), at = buysAt(of).filter((town) => game.tally.visited.includes(town));

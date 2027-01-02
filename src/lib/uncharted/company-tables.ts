@@ -22,7 +22,7 @@ import { cr, daysOf, type TownId } from './types';
 const low = (kit: Kit) => goodsIn(kit).map((g) => kit[g] + ' ' + goodsNames[g].toLowerCase()).join(', ');
 const signed = (n: number) => (n ? (n > 0 ? '+' : '−') + Math.abs(n) : '·');
 const flow = (k: BayKind) => k.from && k.to
-  ? k.takes + ' ' + k.from.map((g) => goodsNames[g].toLowerCase()).join(' or ') + goodsIn(k.also ?? {}).map((g) => ' and ' + k.also![g] + ' ' + goodsNames[g].toLowerCase()).join('') + ' → ' + k.gives + ' ' + goodsNames[k.to].toLowerCase() + goodsIn(k.beside ?? {}).map((g) => ', ' + k.beside![g] + ' ' + goodsNames[g].toLowerCase()).join('')
+  ? k.takes + ' ' + k.from.map((g) => goodsNames[g].toLowerCase()).join(' or ') + goodsIn(k.also ?? {}).map((g) => ' and ' + k.also![g] + ' ' + goodsNames[g].toLowerCase()).join('') + ' → ' + k.gives + ' ' + goodsNames[k.to].toLowerCase() + goodsIn(k.side ?? {}).map((g) => ', ' + k.side![g] + ' ' + goodsNames[g].toLowerCase()).join('')
   : k.uses ? 'uses ' + goodsIn(k.uses).map((g) => Math.round(k.uses![g]! * 100) / 100 + ' ' + goodsNames[g].toLowerCase()).join(', ') : '·';
 export const bayRows = () => bayList.map((k) => '| ' + [k.name, low(k.kit), daysOf(k.days), signed(k.power), signed(k.people), flow(k)].join(' | ') + ' |');
 export const growRows = () => bayList.flatMap((k) => (k.grow ? '| ' + [k.name, ...k.grow.flatMap((kit, n) => [low(kit), daysOf(growDays(k.id, n as 0 | 1))])].join(' | ') + ' |' : []));

@@ -13,7 +13,7 @@ import type { Game, GoodsId } from './types';
 /** What plants make last: nothing is made of these any more, but larger bays and what somebody orders. */
 export const finished: GoodsId[] = ['sheet', 'medicine', 'bits', 'sections', 'drones', 'titanium', 'electronics'];
 /** The plant that makes a good in a base. Food has a greenhouse, and an ore has a drill. */
-export const plantFor = (goods: GoodsId): BayId | undefined => bayIds.find((id) => bays[id].to === goods) ?? bayIds.find((id) => bays[id].beside?.[goods]);
+export const plantFor = (goods: GoodsId): BayId | undefined => bayIds.find((id) => bays[id].to === goods) ?? bayIds.find((id) => bays[id].side?.[goods]);
 /** What else than port plants can make of a good, in a base of ours. */
 export const madeInBase = (goods: GoodsId) => bayIds.filter((id) => bays[id].from?.includes(goods) || bays[id].also?.[goods]).map((id) => bays[id].to!);
 

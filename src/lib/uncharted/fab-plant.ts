@@ -85,7 +85,7 @@ function plantWay(game: Game, deed: Deed, id: BayId, rows: BayRow[]): Way {
   const per = open.reduce((n, b) => n + SIZES[levelOf(b, game.at)], 0), size = per || 1;
   const laid = g.cradle && pieces[g.cradle.piece].plant === id ? g.cradle.laid : undefined;
   const ran = per ? open.reduce((n, b) => n + (b.ran ?? 1) * SIZES[levelOf(b, game.at)], 0) / per : 0;
-  const ins = inputs(game, deed, id, size), outs = [output(game, deed, k.to!, k.gives! * (per ? size * (laid === undefined ? ran : 0) : 0)), ...goodsIn(k.beside ?? {}).map((goods) => output(game, deed, goods, k.beside![goods]! * per * ran))];
+  const ins = inputs(game, deed, id, size), outs = [output(game, deed, k.to!, k.gives! * (per ? size * (laid === undefined ? ran : 0) : 0)), ...goodsIn(k.side ?? {}).map((goods) => output(game, deed, goods, k.side![goods]! * per * ran))];
   const way: Way = { key: id, name: rows.length === 1 && rows[0].n === 1 ? sized(id, rows[0].level) : k.name + (all.length > 1 ? ' × ' + all.length : ''), word: '', state: 'runs', share: laid ?? ran, ins, outs, fixes: [], rows };
   const waiting = all.find((b) => b.ready === undefined), cutting = all.find((b) => b.ready !== undefined && !opened(b, game.at)), resting = all.filter((b) => b.rest && opened(b, game.at));
   if (laid !== undefined) return { ...way, state: 'order', word: 'On an order: ' + pieces[g.cradle!.piece].name + ', ' + Math.round(100 * laid) + '%' };
