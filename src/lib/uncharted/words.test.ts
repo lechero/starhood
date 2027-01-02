@@ -16,7 +16,7 @@ import {
 } from './words';
 
 /** Facts as long as the game can make them, so a filled line is as long as it gets. */
-const long: Facts = {
+const long: Facts = { engine: 'Builder’s pair',
   time: '12:59 PM', tier: 3,
   hull: 130, hold: '48 pods in the hold', owed: '12,480 cr', margin: '12,480 cr', mate: 'Marguerite',
   goods: 'Platinum group', cargo: 'platinum group', to: 'Occator Exchange', here: '2,400 cr', there: '1,100 cr',

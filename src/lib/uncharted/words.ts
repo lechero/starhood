@@ -1058,6 +1058,7 @@ export const bookingPatterns = {
   repair: ['Hull points mended at {town}: {points}'],
   tow: ['Tow into {town}'],
   refit: ['{part} to tier {tier} at {town}'],
+  engine: ['Engine fitted at {town}: {engine}'],
   craft: ['{craft} at {town}'],
   craftSold: ['Sold {craft} at {town}'],
   drill: ['Drill pack for {craft} at {town}'],

@@ -216,7 +216,7 @@ const settings = [...LOW_DRIVES, 1];
 export function waysBack(game: Game, from: string, jd: number, mass: MassProfile, fuelKg = mass.tankKg): WayBack[] {
   const then = game.at + (jd - (dateOf(game) ?? jd)) * DAY;
   return refuges(game, then).filter((to) => to !== from).map((to) => settings.map((drive): WayBack => {
-    const { days, deltaV } = leg(from, to, jd, drive);
+    const { days, deltaV } = leg(from, to, jd, drive, mass.pace);
     return { to, name: spotName(to), days, drive, fuelKg: Math.ceil(burnOf(deltaV, mass, fuelKg, drive) * 1.1) };
   }).sort((a, b) => a.fuelKg - b.fuelKg)[0]).sort((a, b) => a.days - b.days);
 }

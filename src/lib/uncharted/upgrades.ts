@@ -1,11 +1,14 @@
+import { burnerOf, engineIn, type Engine } from './engines';
 import { equipmentMass } from './equipment';
 import { magpie } from './ship';
+import type { Plume } from './thermal';
 import type { Game, LineId, Tier, TownId } from './types';
 import { towns } from './towns';
 
-// Twelve lines in four departments, three tiers each. A line grows at a yard
-// and nowhere else, so nothing can be bought twice. Parts on mounts (guns,
-// shield, plating, sensors) are not here: they are fitted on the bench.
+// Twelve lines in four departments, three tiers each. A line grows at a yard and nowhere else, so
+// nothing can be bought twice. Parts on mounts (guns, shield, plating,
+// sensors) are not here: they are fitted on the bench. Nor is the engine,
+// which is a choice and no step: `engines.ts`.
 
 export type Dept = 'Helm' | 'Tactical' | 'Operations' | 'Engineering';
 export interface Line {
@@ -123,13 +126,20 @@ export interface Sheet {
   lines: number;
   tooling: number;
   bunkerKg: number;
+  /** What stands on her drive mounts. */
+  engine: Engine;
+  /** What a raider may see of it: see `thermal.ts`. */
+  plume: Plume;
 }
-export function sheet(game: Pick<Game, 'upgrades' | 'equipment'>): Sheet {
-  const top = valueOf(game, 'drive');
+/** The highest rating a helm here can ask for, and the lowest a yard leaves her with. */
+const RATED = { least: 1, most: 3 };
+export function sheet(game: Pick<Game, 'upgrades' | 'equipment'> & Partial<Pick<Game, 'engines' | 'hold'>>): Sheet {
+  const engine = engineIn(game);
+  const top = Math.max(RATED.least, Math.min(RATED.most, valueOf(game, 'drive') + engine.g));
   const drives: number[] = [];
   for (let g = 1; g <= top + 1e-9; g += 0.5) drives.push(g);
-  let dryKg: number = magpie.dryKg + equipmentMass(game);
-  for (const line of Object.values(lines)) for (let t = 0; t < tierOf(game, line.id); t++) dryKg += line.mass[t];
+  let dryKg: number = magpie.dryKg + engine.mass + equipmentMass(game);
+  for (const line of Object.values(lines)) for (let t = 1; t <= tierOf(game, line.id); t++) dryKg += line.mass[t - 1];
   return {
     dryKg,
     tankKg: valueOf(game, 'tanks') * 1000,
@@ -145,6 +155,8 @@ export function sheet(game: Pick<Game, 'upgrades' | 'equipment'>): Sheet {
     lines: valueOf(game, 'lines'),
     tooling: valueOf(game, 'tooling'),
     bunkerKg: valueOf(game, 'bunker'),
+    engine,
+    plume: { rating: top, heat: burnerOf(game).heat },
   };
 }
 

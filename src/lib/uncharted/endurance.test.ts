@@ -41,8 +41,8 @@ it('uses less fuel and less coast with longer, detectable burns and matches the 
   const end = low.samples.at(-1)!, station = berth('mars', low.arrival);
   expect(norm(subtract(end.velocity, station.velocity))).toBeLessThan(1e-8);
   expect(norm(subtract(end.position, station.position))).toBeLessThan(.001);
-  const hot = thermalProfile(low, 1.5);
-  expect(hot.visibleSeconds).toBeGreaterThan(thermalProfile(standard, 1.5).visibleSeconds);
+  const hot = thermalProfile(low, { rating: 1.5 });
+  expect(hot.visibleSeconds).toBeGreaterThan(thermalProfile(standard, { rating: 1.5 }).visibleSeconds);
   expect(hot.coast).toBeLessThan(.001);
   expect(exposedSeconds(low, hot.visible, PATROLLED_AU)).toBe(0);
   const screenBurn = (c: Course) => secondsAt(c, c.cutoff) - secondsAt(c, c.departure);
@@ -107,8 +107,8 @@ it('adds infrared risk only for the hot time beyond patrols and respects the cro
     departure: 0, cutoff: DAY, brake: 2 * DAY, arrival: 3 * DAY, outbound: [.05 * G, 0, 0], inbound: [-.05 * G, 0, 0],
     samples: [1.8, 2, 2, 2].map((r, i) => ({ elapsed: i * DAY, position: [r * AU_KM, 0, 0] })),
   } as Course;
-  expect(thermalDistance(hot, 1, DAY)).toBeCloseTo(.02);
-  expect(thermalDistance(hot, 1, 2 * DAY)).toBeLessThan(.002);
+  expect(thermalDistance(hot, { rating: 1 }, DAY)).toBeCloseTo(.02);
+  expect(thermalDistance(hot, { rating: 1 }, 2 * DAY)).toBeLessThan(.002);
   const base = { ...newGame(1), at: DAY, inPort: false, raids: { day: 0, met: 0, au: 2 } };
   let seen = false;
   for (let seed = 0; seed < 1000; seed++) {

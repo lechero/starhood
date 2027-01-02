@@ -51,7 +51,7 @@ it('leaves the selected side of the orbit and joins both halves across a powered
     const dv = subtract(sampleCourse(c, burn.end).velocity, sampleCourse(c, burn.start).velocity);
     expect(norm(subtract(dv, burn.thrust.map(x => x * nodes[i].seconds) as typeof dv))).toBeLessThan(0.005);
     expect(burnDeltaV(c, burn.end) - burnDeltaV(c, burn.start)).toBeCloseTo(nodes[i].g * G * nodes[i].seconds, 7);
-    expect(thermalProfile(c, 1, burn.end).heat).toBeGreaterThan(thermalProfile(c, 1, burn.start).heat);
+    expect(thermalProfile(c, { rating: 1 }, burn.end).heat).toBeGreaterThan(thermalProfile(c, { rating: 1 }, burn.start).heat);
     expect(elapsedAt(c, playhead(c, t) * playback(c).total)).toBeCloseTo(t, 5);
     const bow = new Vector3(1, 0, 0).applyQuaternion(coursePose(c, t, new Quaternion()));
     expect(bow.dot(new Vector3(...burn.thrust).normalize())).toBeCloseTo(1, 6);

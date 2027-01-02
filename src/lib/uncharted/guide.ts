@@ -3,6 +3,8 @@ import { DRIVE_SETTINGS } from '../flight/controls';
 import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { systems, works as aftWorks } from './engine-room';
+import { engineList, type Needs } from './engines';
+import { ranks } from './company';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
 import { beltReaches } from '../flight/belt-reaches';
@@ -15,7 +17,7 @@ import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
 import { classes, homeIds, nearName, regions, regionsOf } from './rocks';
 import { kitPrice, kitWords } from './bases';
-import { RIG, RIG_HOURS, rooms } from './rooms';
+import { goodsIn, RIG, RIG_HOURS, rooms } from './rooms';
 import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, systemIds, townIds, workIds, type GoodsId, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
@@ -111,6 +113,20 @@ export const lineRows = () =>
       'a yard',
     );
   });
+
+/** What a yard asks beside money. */
+const needWords = (needs?: Needs) => [
+  needs?.rank ? 'the rank “' + ranks[needs.rank].name + '”' : '',
+  needs?.slip ? 'a slip of our own' : '',
+  ...goodsIn(needs?.goods ?? {}).map((goods) => needs!.goods![goods] + (needs!.goods![goods] === 1 ? ' pod of ' : ' pods of ') + goodsNames[goods].toLowerCase()),
+].filter(Boolean).join(', ') || 'nothing more';
+/** The engines beside the pair she was built with, in parts of a hundred. */
+export const engineRows = () => {
+  const beside = (value: number) => Math.round(value * 100) + '%';
+  return engineList.map((e) => row(
+    e.name, e.kind, beside(e.gives), beside(e.pace), (e.g < 0 ? '−' + -e.g : '+' + e.g) + ' g', beside(e.heat), beside(e.wear),
+    '+' + n(e.mass) + ' kg', e.price ? n(e.price) + ' cr · ' + e.hours + ' h' : 'hers already', 'tier ' + e.yard, needWords(e.needs)));
+};
 
 export const benchRows = () =>
   Object.values(recipes).map((r) =>

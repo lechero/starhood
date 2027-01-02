@@ -440,6 +440,7 @@ The rail turret replaces the chin chain gun and can reach a raider before her gu
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
 - **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
+- **Engines**: another pair, or the one great bell, on her drive mounts (see [Engines](#engines)).
 - **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
 - **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 500 cr.
 - **Repair docks**: Terminator Foundry, Rheasilvia Works and Pallas Freehold have a dock and no yard. A dock mends a hull for 9 cr a point and fits a drill pack. It fits no upgrade and sells no craft. Ishtar Aerostat and Psyche Deep have nobody who mends a hull, so she is not held there at 10 points: she may limp on to a port that can.
@@ -771,6 +772,35 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
 
 Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
+
+### Engines
+
+Her two drive mounts take another engine than the one she was built with. That is no step up but a choice: each is better at one thing and worse at another. The pair she was built with is 100% in every column.
+
+| Engine | For | Out of a tonne | Cruise | Rating | Heat | Wear | Mass | Price | Yard | Asks for |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Builder’s pair | As built | 100% | 100% | +0 g | 100% | 100% | +0 kg | hers already | tier 2 | nothing more |
+| Lantern | Long burn | 134% | 92% | −0.5 g | 70% | 50% | +350 kg | 12,000 cr · 36 h | tier 2 | nothing more |
+| Hotfoot | Sprint | 108% | 135% | +0.5 g | 170% | 200% | +200 kg | 16,000 cr · 36 h | tier 2 | nothing more |
+| Hush | Cold | 94% | 100% | +0 g | 34% | 120% | +600 kg | 20,000 cr · 48 h | tier 3 | nothing more |
+| Torch | Heavy ice | 175% | 150% | +0.5 g | 220% | 150% | +1,400 kg | 68,000 cr · 120 h | tier 3 | the rank “A house”, 1 pod of heavy ice |
+
+An engine is fitted at a yard, under **Engines**. The yards keep the ones that are not on her mounts, and hang one back for 900 cr and a day on the slip. The rating comes on top of the Drive line, and never passes 3 g.
+
+The planner flies her on the engine she has, so the days and the fuel on the Plan page, Pip’s flight paths, the job board and the harbour office follow it. What raiders see follows the heat: at 1 g the **Hush** is never hot enough to show from far off. The same three trips on 1 March 2027, at 1 g with a full 12 t tank and 24 pods aboard:
+
+| Engine | Earth to Mars | Mars to Ceres | Ceres to Vesta |
+| --- | --- | --- | --- |
+| Builder’s pair | 18.7 days, 8.5 t, 3.8 h hot | 42.0 days, 8.7 t, 4.0 h hot | 77.4 days, 8.4 t, 3.8 h hot |
+| Lantern | 20.3 days, 6.4 t, 2.7 h hot | 45.7 days, 6.5 t, 2.8 h hot | 84.1 days, 6.4 t, 2.6 h hot |
+| Hotfoot | 13.9 days, 10.1 t, 6.1 h hot | 31.2 days, 10.2 t, 6.2 h hot | 57.4 days, 10.0 t, 6.1 h hot |
+| Hush | 18.7 days, 9.2 t, never seen | 42.0 days, 9.3 t, never seen | 77.4 days, 9.1 t, never seen |
+| Torch | 12.5 days, 7.9 t, 7.1 h hot | 28.1 days, 8.0 t, 7.1 h hot | 51.6 days, 7.9 t, 7.0 h hot |
+| Torch, plain | 18.7 days, 9.4 t, 4.2 h hot | 42.0 days, 9.6 t, 4.3 h hot | 77.4 days, 9.4 t, 4.2 h hot |
+
+The days a job allows stay those of a Magpie as built. So a quick engine has time to spare, and a Lantern takes care which postings it signs.
+
+The **Torch** burns heavy ice with its fuel: a pod of our own for every 16 t. It asks for them before she casts off, and never runs out on the way. A pod that was opened serves the next course too. Without heavy ice, or when you tell it to **run plain** in the engine room, it is an ordinary engine with a great deal of steel round it. To see the table for other dates, run `node --import tsx scripts/engine-trips.ts`.
 
 ## Engineering
 
@@ -1256,6 +1286,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |
 | Upgrade lines, prices and hours | `upgrades.ts` |
+| The engines: what each gives, costs and shows | `engines.ts`. `torch.ts` has the heavy ice, `yard.ts` the sale, `EngineShelf.tsx` the cards, `scripts/engine-trips.ts` the table of trips |
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
 | Engineering | `engine-room.ts` has the six systems, what wears them and the list to build. `engineering.ts` has the rounds, the services and the jobs, `engine-desk.ts` what the engineer and the keys say, `EngineeringDesk.tsx` shows it, and `src/engine/uncharted/engineering-view.ts` draws the glass ship with `engine-parts.ts` |

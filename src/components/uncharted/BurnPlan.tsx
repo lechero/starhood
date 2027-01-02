@@ -33,7 +33,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
     return phases.map(({ key }) => lines[key].map(({ fraction, speed }, i) =>
       (i ? 'L' : 'M') + (100 * fraction) + ' ' + (26 - 23 * speed / peak).toFixed(2)).join(''));
   });
-  const rating = createMemo(() => sheet(props.deck.played() as Game).drives.at(-1)!);
+  const rating = createMemo(() => sheet(props.deck.played() as Game).plume);
   const heat = createMemo(() => thermalProfile(course(), rating()));
   const exposed = createMemo(() => exposedSeconds(course(), heat().visible, PATROLLED_AU));
   const timing = createMemo(() => status().tuning?.timing ?? transferTimes(course()));
@@ -70,7 +70,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
           body={gravity().layout.nodes[target()].body} mu={gravity().mu[target()]}
           approach={status().tuning ? status().tuning?.approach : course().approach}
           arrive={a => nav().tune(drive(), manual() ? timing() : undefined, plan(), a ?? null)}
-          origin={props.origin} target={props.target} station={props.station} rating={rating()} inspect={props.deck.inspectMoment}
+          origin={props.origin} target={props.target} station={props.station} rating={rating().rating} inspect={props.deck.inspectMoment}
           compare={(leg, plans, publish) => nav().compare(leg, plans, publish)}
           blocked={invalid() || status().solvingBurns} tune={(g, times, next) => nav().tune(g, times, next === empty ? undefined : next)} />
       }</Show>
@@ -115,7 +115,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
             onClick={() => change(interval() + increment())}><Glyph name="plus" /></button>
         </div>
       </Show>
-      <DriveLever drive={drive()} rating={rating()} limited={!!manual()}
+      <DriveLever drive={drive()} rating={rating().rating} limited={!!manual()}
         change={g => nav().tune(g, manual() ? timing() : undefined)} />
       </Show>
       <Show when={!status().solvingBurns && !invalid()}>

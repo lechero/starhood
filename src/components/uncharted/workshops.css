@@ -54,6 +54,10 @@
 .uc-refit .uc-counter-action {flex-direction:column;padding:8px;gap:3px}
 .uc-refit .uc-counter-action span {display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}
 .uc-refit .uc-counter-action small {color:#ffcca0}
+.uc-engine header em {margin-left:auto;font:560 12px/1.2 var(--font-mono);color:#d0cdc7}
+.uc-engine[data-fitted] {box-shadow:inset 0 0 0 1px #77edbd80}
+.uc-trade {display:grid;gap:3px;margin:0;padding:0;list-style:none;font:600 13px/1.35 var(--font-sans);color:#ffcca0}
+.uc-trade [data-good] {color:#84efc3}
 .uc-refit .uc-fit-limit {min-height:44px;color:#cbc8c3;border-top:1px solid var(--rim);padding-top:6px}
 @container (max-width:629px) {
   .uc-office-grid.uc-refits {grid-template-columns:minmax(0,1fr)}

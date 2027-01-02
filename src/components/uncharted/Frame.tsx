@@ -1153,7 +1153,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   );
   // Her radiators glow with what she gives off, and go dark when she seals them.
   createEffect(
-    () => radiatorLook(game(), engineHeat(props.deck.status().course ?? undefined, sheet(game()).drives.at(-1)!, now())),
+    () => radiatorLook(game(), engineHeat(props.deck.status().course ?? undefined, sheet(game()).plume, now())),
     (look) => {
       showHeat(look);
     },

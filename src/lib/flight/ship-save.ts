@@ -14,7 +14,7 @@ import { miningSchema, type Mining } from './ship-mining';
 import { industrySchema, type Industry } from './ship-industry';
 import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, TRANSFER_DRIVES, G } from './controls';
-import { TANK_CAPACITY, type MassProfile } from './fuel';
+import type { MassProfile } from './fuel';
 import { FLIP_SECONDS, MAX_DELAY, norm, resumeTransfer, type Course } from './navigation';
 import { MAX_NODES, clearTurns, companion } from './maneuvers';
 import { terminalTime } from './terminal';
@@ -30,6 +30,8 @@ const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
 const site = v.picklist(voyageSol.bodies.filter(shipSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(TRANSFER_DRIVES), longCoast: v.boolean() };
+/** More than any tank a ship of ours carries. A save is read before anybody knows whose tank it was. */
+const TANK_MOST = 40_000;
 const point = v.object({ elapsed: seconds, position: vector, velocity: vector });
 // What another ship than Aurora weighed when a course was laid. Hers has none.
 const kg = v.pipe(finite, v.minValue(0), v.maxValue(1e9));
@@ -37,7 +39,8 @@ const mass = v.object({
   dryKg: kg,
   tankKg: kg,
   cargoKg: kg,
-  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
+  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2.5))),
+  pace: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
 });
 function validApproach(id: string, a: { kind: 'orbit' | 'sling'; altitude: number; speed: number }) {
   const body = voyageSol.bodies.find(b => b.id === id);
@@ -56,7 +59,7 @@ const transfer = v.pipe(
     // Older flights used collinear port thrust. Replay their original arcs.
     lateral: v.optional(v.boolean()),
     origin: site,
-    startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+    startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST)),
     slot: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)),
     wait: v.pipe(v.array(point), v.minLength(1), v.maxLength(256)),
     delay: v.optional(v.pipe(seconds, v.maxValue(MAX_DELAY))),
@@ -109,7 +112,7 @@ const passage = v.pipe(
       v.array(
         v.object({
           from: point,
-          startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+          startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST)),
           departure: seconds,
           end: point,
         }),
@@ -164,9 +167,9 @@ const schema = v.pipe(
     cinematic: v.optional(v.boolean()),
     orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
-    parkedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY))),
+    parkedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST))),
     // A ship that pays for her fuel takes on part of a tank at a berth.
-    dockedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY))),
+    dockedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST))),
     // Forty interceptors or forty-eight Eagles, then the two Petrels.
     deckReserves: v.optional(
       v.pipe(
@@ -187,8 +190,8 @@ const schema = v.pipe(
         waypoint: v.optional(v.custom<Waypoint>((w) => validWaypoint(w) && w.hull === 'aurora' && w.host === 'earth')),
         position: vector,
         velocity: vector,
-        fuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
-        startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+        fuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST)),
+        startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_MOST)),
         attitude: v.tuple([finite, finite, finite, finite]),
         fromSlot: v.optional(v.nullable(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)))),
         impact: v.nullable(v.string()),

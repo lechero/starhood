@@ -7,20 +7,28 @@ import { PORT_ACCEL, terminalTime } from '../flight/terminal';
  * the main drive tends to one unit. Above the fitted rating, the cooling
  * plant has to work harder. Cold jets contribute very little engine heat. */
 export type Propulsion = 'main' | 'coast' | 'cold';
-function thermalLoad(mode: Propulsion, g: number, rating: number) {
+/** What decides how hot an engine runs: its rating, and for one that is not the builder's how hot it is beside that and how fast she cools. */
+export interface Plume {
+  rating: number;
+  heat?: number;
+  cooling?: number;
+}
+function thermalLoad(mode: Propulsion, g: number, { rating, heat = 1 }: Plume) {
   // The hot plant and radiators remain online even with a small plume.
-  if (mode === 'main' && g > 0) return g < 1 ? .6 + .4 * g * g : g * g * Math.max(1, g / rating);
+  if (mode === 'main' && g > 0) return heat * (g < 1 ? .6 + .4 * g * g : g * g * Math.max(1, g / rating));
   return mode === 'cold' ? g * g : 0;
 }
+/** Seconds in which two thirds of the way to a new heat is gone. Better coolers shed it sooner, and take it up as before. */
+const settling = (cooler: boolean, cooling = 1) => 3600 / (cooler ? cooling : 1);
 
-export function thermalStep(initial: number, seconds: number, mode: Propulsion, g: number, rating: number) {
-  const load = thermalLoad(mode, g, rating);
-  return load + (initial - load) * Math.exp(-seconds / 3600);
+export function thermalStep(initial: number, seconds: number, mode: Propulsion, g: number, plume: Plume) {
+  const load = thermalLoad(mode, g, plume);
+  return load + (initial - load) * Math.exp(-seconds / settling(load < initial, plume.cooling));
 }
 
 /** Evaluate on the actual maneuver boundaries, independent of warp speed.
  * The last part of coast is the unpowered turn. */
-export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
+export function thermalProfile(c: Course, plume: Plume, elapsed = c.arrival) {
   const release = c.departure + terminalTime(c.portArcs, true);
   const capture = c.arrival - terminalTime(c.portArcs, false);
   const out = norm(c.outbound) / G, into = norm(c.inbound) / G;
@@ -31,14 +39,14 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
     const dt = Math.max(0, Math.min(end, elapsed) - at);
     if (dt) {
       const before = heat;
-      heat = thermalStep(heat, dt, mode, g, rating);
+      heat = thermalStep(heat, dt, mode, g, plume);
       // The exponential is monotone within a stage. Solve the threshold
       // crossing analytically, including the cooling tail into coast.
       if (before > threshold || heat > threshold) {
         let start = at, until = at + dt;
         if (before <= threshold || heat <= threshold) {
-          const load = thermalLoad(mode, g, rating);
-          const crossing = at - 3600 * Math.log((threshold - load) / (before - load));
+          const load = thermalLoad(mode, g, plume);
+          const crossing = at - settling(load < before, plume.cooling) * Math.log((threshold - load) / (before - load));
           if (before <= threshold) start = crossing;
           else until = crossing;
         }
@@ -64,7 +72,7 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
   return {
     out, into, cutoff, coast, peak, heat, visible,
     visibleSeconds: visible.reduce((n, span) => n + span.end - span.start, 0),
-    boost: max > rating + 1e-8,
+    boost: max > plume.rating + 1e-8,
     signature: peak < 0.5 ? 'Low' : peak <= 1.05 ? 'Medium' : peak < 4 ? 'High' : 'Very high',
   };
 }
@@ -72,8 +80,16 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
 /** Above this the engines alone show from far off, and the radiators have to stay open. */
 export const HOT = .35;
 /** What the engines still give off at a moment of a flight. */
-export const engineHeat = (course: Course | undefined, rating: number, at: number) =>
-  !course || at <= course.departure ? 0 : thermalProfile(course, rating, Math.min(at, course.arrival)).heat;
+export const engineHeat = (course: Course | undefined, plume: Plume, at: number) =>
+  !course || at <= course.departure ? 0 : thermalProfile(course, plume, Math.min(at, course.arrival)).heat;
+/** Seconds one burn at so many g shows from far off, its cooling after it included. A figure for the yard, before there is a course. */
+export function glowOf(seconds: number, g: number, plume: Plume) {
+  const load = thermalLoad('main', g, plume);
+  if (load <= HOT || seconds <= 0) return 0;
+  const first = -3600 * Math.log(1 - HOT / load);
+  const end = load * (1 - Math.exp(-seconds / 3600));
+  return end <= HOT ? 0 : seconds - first + settling(true, plume.cooling) * Math.log(end / HOT);
+}
 
 /** Clip hot intervals to the parts of the actual flight outside patrols.
  * Interpolate crossings between neighbouring heliocentric route fixes. */

@@ -7,12 +7,13 @@ import { craftKinds } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
 import { equipment, fitEquipment, fitHold, instruments, km } from '~/lib/uncharted/equipment';
-import { HOUR, cr, equipmentIds, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
+import { HOUR, cr, engineIds, equipmentIds, type EngineId, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, offerOf, sheet, type Line } from '~/lib/uncharted/upgrades';
-import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { DeckPlan } from './DeckPlan';
+import { EngineShelf } from './EngineShelf';
 import { PartsCounter } from './PartsCounter';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
@@ -20,6 +21,7 @@ import { span } from '~/lib/uncharted/readings';
 
 const tabs = [
   { id: 'repairs', label: 'Repairs', icon: 'hull' },
+  { id: 'engines', label: 'Engines', icon: 'drive' },
   { id: 'upgrades', label: 'Upgrades', icon: 'yard' },
   { id: 'systems', label: 'Systems', icon: 'raider' },
   { id: 'craft', label: 'Craft', icon: 'wren' },
@@ -44,6 +46,7 @@ export function Shipyard(props: YardProps) {
     aim => {
       if (aim === 'craft' || aim === 'repairs') setView(aim);
       else if (aim?.startsWith('parts')) setView('parts');
+      else if (aim === 'engines' || engineIds.some(id => id === aim)) setView('engines');
       else if (aim && aim in lines) setView('upgrades');
     },
   );
@@ -56,9 +59,13 @@ export function Shipyard(props: YardProps) {
     const town = props.town;
     act(g => upgrade(g, town, id));
   }
+  function hang(id: EngineId) {
+    const town = props.town;
+    act(g => fitEngine(g, town, id));
+  }
   return (
     <div class="uc-office uc-counter uc-shipyard">
-      <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' ? yard().yard >= 2 : t.id === 'parts' ? sellsParts(props.town) : t.id !== 'upgrades' || yard().yard > 0)}
+      <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' || t.id === 'engines' ? yard().yard >= 2 : t.id === 'parts' ? sellsParts(props.town) : t.id !== 'upgrades' || yard().yard > 0)}
         active={view()} onTab={setView} ui={props.ui} />
       <Show when={view() === 'repairs'}>
         <section class="uc-supply uc-repairs" data-pick={props.pick === 'repairs'}>
@@ -84,6 +91,10 @@ export function Shipyard(props: YardProps) {
           <p class="uc-counter-note">This dock repairs hulls and fits drill packs. Visit a shipyard for upgrades and new craft.</p>
         </Show>
         <OfficeDrawing title="Deck plan"><DeckPlan game={game()} /></OfficeDrawing>
+      </Show>
+      <Show when={view() === 'engines'}>
+        <p class="uc-counter-note">One engine at a time. The yards keep the others for us.</p>
+        <EngineShelf game={game()} town={props.town} pick={props.pick} onFit={hang} />
       </Show>
       <Show when={view() === 'upgrades'}>
         <Show when={yard().yard === 1} fallback={<p class="uc-counter-note">Tier {yard().yard} shipyard</p>}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>

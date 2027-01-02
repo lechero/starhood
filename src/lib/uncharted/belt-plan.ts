@@ -31,7 +31,7 @@ export function beltPlan(game: Game, to: string, fuel: number): BeltPlan | undef
   if (!from || from === to) return;
   const jd = dateOf(game) ?? USUAL_JD, mass = massOf(game);
   const best = settings.map((drive) => {
-    const { days, deltaV } = leg(from, to, jd, drive);
+    const { days, deltaV } = leg(from, to, jd, drive, mass.pace);
     return { days, drive, fuelKg: Math.ceil(burnOf(deltaV, mass, fuel, drive)) };
   }).sort((a, b) => a.fuelKg - b.fuelKg)[0];
   const there = jd + best.days;
