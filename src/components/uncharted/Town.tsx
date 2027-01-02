@@ -35,6 +35,7 @@ import { workWaiting } from './station-pods';
 import { StationMap } from './StationMap';
 import { StationRing } from './StationRing';
 import { showPart } from './RingMenu';
+import { openAt } from './company-open';
 import { atPart, isDesk } from './ring-options';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { ClaimsOffice } from './ClaimsOffice';
@@ -302,7 +303,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       props.ui.goAboard();
       if (tip?.board === 'navigation') return props.ui.boardThen(props.deck.destinations);
       // What is left to do from the ship is on the Belt board, except the course itself.
-      props.ui.setBoard(tip?.board ?? (ceresStep(game()) ? 'belt' : undefined));
+      const step = ceresStep(game());
+      if (!tip?.board && step?.company) return openAt(props.ui, step.company.page, step.company.about);
+      props.ui.setBoard(tip?.board ?? (step ? 'belt' : undefined));
       return;
     }
     if (door) {

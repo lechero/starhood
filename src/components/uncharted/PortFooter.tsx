@@ -246,9 +246,9 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
             <span>{next().label}</span><b>{left(next().until - now())}</b><Glyph name="faster" />
           </button>
         )}</Show>
-        <p>{stop() ? 'I’ll pause at the next event, even if you choose a longer time.' : 'The clock will pause after this much time passes.'}</p>
+        <p>{stop() && !stop()!.soft ? 'I’ll pause at the next event, even if you choose a longer time.' : 'The clock will pause after this much time passes.'}</p>
         <div class="uc-intervals">
-          <For each={[15, 60, 360]}>{n => <button onClick={() => start(n * 60)}>{left(n * 60)}</button>}</For>
+          <For each={game().company ? [60, 1_440, 10_080] : [15, 60, 360]}>{n => <button onClick={() => start(n * 60)}>{left(n * 60)}</button>}</For>
         </div>
         <form onSubmit={event => { event.preventDefault(); start(duration()); }}>
           <label>Hours<input type="number" inputmode="numeric" min="0" max="99" value="1" onInput={e => setHours(e.currentTarget.valueAsNumber || 0)} /></label>

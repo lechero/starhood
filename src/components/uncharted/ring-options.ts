@@ -4,6 +4,8 @@ import { metalKg } from '~/lib/uncharted/bench';
 import { engineWord, roundsWord } from '~/lib/uncharted/engine-desk';
 import { humCard } from '~/lib/uncharted/hum';
 import { captainOf } from '~/lib/uncharted/captains';
+import { alerts, COMPANY_TOWN } from '~/lib/uncharted/company';
+import { companyShown, pressing } from '~/lib/uncharted/company-views';
 import { listing } from '~/lib/uncharted/claims';
 import { looking, stationNames } from '~/lib/uncharted/crew';
 import { cutOut, faces, pipPortrait } from '~/lib/uncharted/faces';
@@ -37,10 +39,10 @@ import { tank, tonnes } from '~/lib/uncharted/readings';
 // one figure that tells whether it is worth the walk. A key is the tab or the
 // section it opens, so a pod and its counter can not drift apart.
 
-/** The crew's desks, and the ships in the same orbit. */
-export type DeskKey = DeskId;
+/** The crew's desks, and the ships in the same orbit. The company has no ring of its own: it is a pod of Operations. */
+export type DeskKey = Exclude<DeskId, 'company'>;
 export type RingKey = Door | DeskKey;
-export const isDesk = (key: string | undefined): key is DeskKey => key !== undefined && Object.hasOwn(pagesOf, key);
+export const isDesk = (key: string | undefined): key is DeskKey => key !== undefined && key !== 'company' && Object.hasOwn(pagesOf, key);
 
 export interface RingPage {
   page: RingKey;
@@ -126,6 +128,7 @@ const counters: Record<Door, (game: Game, port: Port) => RingItem[]> = {
       { key: 'finds', label: 'Finds', note: finds ? finds + ' on file' : 'None yet', title: 'Rocks we found · ' + finds, icon: 'bench', lamp: '#8ff0b4', thing: detailOf('pallas-freehold').small },
       { key: 'deeds', label: 'Deeds', note: count(game.deeds.length, 'deed'), title: 'Our deeds · ' + game.deeds.length, icon: 'deed', lamp: '#ffd974', thing: detailOf('psyche-deep').small },
       { key: 'map', label: 'Map', note: town.worldName.replace(/^the /, ''), title: 'The map of the claims', icon: 'decks', lamp: '#d8d5cd', globe: town.world },
+      ...(town.id === COMPANY_TOWN && !game.company ? [{ key: 'register', label: 'Register', note: 'A company', title: 'Enter a company of our own', icon: 'company', lamp: '#ffdc89', thing: detailOf('mail').small } as const] : []),
     ];
   },
   office(game, { town, owner }) {
@@ -223,13 +226,18 @@ const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
     officer(game, 'ship'), refits(game, 'bench', 'Engineering'),
   ],
   operations(game, { work, belt }) {
-    const { pods: room, cradles } = sheet(game), here = forHere(game).length, out = runsOf(game).length;
+    const { pods: room, cradles } = sheet(game), here = forHere(game).length, out = runsOf(game).length, calls = alerts(game), c = game.company;
+    const firm = companyShown(game);
     return [
       { key: 'ledger/', label: 'Purse', note: cr(game.purse), title: 'The purse · ' + cr(game.purse), icon: 'purse', lamp: '#ffe08a', thing: freightOf('pgm').small },
       { key: 'jobs/', label: 'Jobs', note: here ? here + ' to hand over' : game.jobs.length + ' of 3', title: 'Jobs in hand · ' + game.jobs.length + ' of 3' + (here ? ' · ' + here + ' to hand over here' : ''), icon: 'jobs', lamp: '#ffd277', thing: loadOf(game.jobs[0]), waits: here > 0 },
       { key: 'hold/hold', label: 'Hold', note: usedPods(game) + ' of ' + room, title: 'In the hold · ' + usedPods(game) + ' of ' + room + ' pods', icon: 'pod', lamp: '#6bffc1', thing: propOf('pods').small },
       ...(work ? [{ key: 'earn/', label: 'Shuttles', note: out ? out + ' out' : 'Local work', title: 'Shuttle runs' + (out ? ' · ' + out + ' out' : ''), icon: 'wren', lamp: '#87f0c4', thing: propOf('cart').small } as const] : []),
-      { key: 'hold/craft', label: 'Cradles', note: game.craft.length + ' of ' + cradles, title: 'Cradles · ' + game.craft.length + ' of ' + cradles + ' taken', icon: 'cradle', lamp: '#d8d5cd', thing: detailOf('shackleton').small },
+      // With a company the cradles give up their place: eight pods are one turn of the ring, and they are on the page of the hold.
+      ...(firm ? [{
+        key: 'company/', label: 'Company', note: !c ? 'Not yet' : calls.length ? count(calls.length, 'call') : cr(c.account), icon: 'company', lamp: '#ffdc89', scene: roomAt('company'), waits: pressing(calls).length > 0,
+        title: !c ? 'A company of our own' : c.name + ' · ' + cr(c.account) + ' in the account' + (calls.length ? ' · ' + count(calls.length, 'thing') + ' to look at' : ''),
+      } as const] : [{ key: 'hold/craft', label: 'Cradles', note: game.craft.length + ' of ' + cradles, title: 'Cradles · ' + game.craft.length + ' of ' + cradles + ' taken', icon: 'cradle', lamp: '#d8d5cd', thing: detailOf('shackleton').small } as const]),
       ...(belt ? [{ key: 'belt/', label: 'Belt', note: game.deeds.length ? count(game.deeds.length, 'claim') : 'Survey', title: 'Claims, rocks and bases' + (warnings(game).length ? ' · Jumpers are on their way' : ''), icon: 'claim', lamp: '#d3a2ff', thing: detailOf('psyche-deep').small, waits: warnings(game).length > 0 } as const] : []),
       officer(game, 'hold'), refits(game, 'hold', 'Operations'),
     ];

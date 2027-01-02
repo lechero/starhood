@@ -1,5 +1,6 @@
 import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
+import { papersFor } from './company';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
 import { dateOf, USUAL_JD } from './towns';
@@ -24,7 +25,7 @@ const RESALE = 0.55,
 const names = [
   'Marigold',
   'Second Breakfast',
-  'Auntie Vi',
+  'Uncle Ned',
   'Patience',
   'Grey Mare',
   'Loose Change',
@@ -102,8 +103,9 @@ export function buyShip(game: Game, stop: WayStation, fuelKg: number, id: string
   const offer = shipsFor(game, stop).find((o) => o.id === id);
   if (!offer) return no('She is sold, Captain.');
   const owned = game.oldShips ?? [];
-  if (owned.length >= SHIPS_MOST)
-    return no('You have papers for ' + SHIPS_MOST + ' ships, and nobody gets more. Sell one first.');
+  const papers = papersFor(game);
+  if (owned.length >= papers)
+    return no('You have papers for ' + papers + ' ships, and ' + (game.company ? 'more come as the company grows' : 'nobody gets more') + '. Sell one first.');
   const tow = tows(game, stop, offer.hull).find((t) => t.works === works);
   if (!tow) return no('Nobody tows her there.');
   const cost = offer.price + tow.fee;
@@ -198,7 +200,8 @@ export function scrap(game: Game, stop: WayStation, id: string): Did {
 /** What every one of them has earned and we have not collected. */
 export function fleetPay(game: Game) {
   const rows = (game.oldShips ?? []).flatMap((ship) => {
-    if (!working(game, ship)) return [];
+    // One that flies a line of ours earns by what she carries.
+    if (!working(game, ship) || game.company?.lines.some((l) => l.ship === ship.id)) return [];
     const from = ship.paid ?? ship.ready!;
     const amount = Math.floor((perDay(ship) * (game.at - from)) / DAY);
     return amount > 0
@@ -232,6 +235,7 @@ export function sellShip(game: Game, stop: WayStation, id: string): Did {
   const ship = game.oldShips?.find((s) => s.id === id);
   if (!stop.dealer) return no('Nobody at ' + stop.name + ' buys a ship.');
   if (!ship || !working(game, ship)) return no('They only take a ship that works.');
+  if (game.company?.lines.some((l) => l.ship === id)) return no(ship.name + ' flies a line for us. Take her off it first.');
   const owing = fleetPay(game).rows.find((row) => row.id === id)?.cr ?? 0;
   const next = book(without(game, id), 'Fleet', ship.name + ' sold to ' + stop.dealer.name, resale(ship) + owing);
   return did(next, stop.dealer.name + ' has ' + ship.name + ', and we have ' + cr(resale(ship) + owing) + '.');

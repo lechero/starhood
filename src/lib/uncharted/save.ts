@@ -4,7 +4,11 @@ import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
-import { SHIPS_MOST } from './old-ships';
+import { ranks } from './company';
+import { bayIds, loadKinds, sums, wants } from './company-types';
+import { galleryFor } from './bays';
+import { STOPS_MOST } from './lines';
+import { stages } from './ring-orders';
 import { hullIds, useIds } from './old-hulls';
 import { TRIALS_MOST } from './labs';
 import { wayStations } from './anchorages';
@@ -96,6 +100,22 @@ const meeting = v.object({
   })),
 });
 /** The shape of the slice. */
+/** As many old ships as the highest rank has papers for, and as many bays as the largest rock holds. */
+const PAPERS_MOST = ranks.at(-1)!.papers, BAYS_MOST = galleryFor(Infinity);
+const companySchema = v.object({
+  name: text, since: n, account: n, day: v.pipe(count, v.integer()), made: count,
+  lines: v.pipe(v.array(v.object({
+    ship: id,
+    stops: v.pipe(v.array(v.object({ at: id, loads: v.pipe(v.array(v.picklist([...loadKinds, ...goodsIds])), v.maxLength(4)), ring: v.optional(v.boolean()) })), v.minLength(2), v.maxLength(STOPS_MOST)),
+    next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
+    cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id) })), v.maxLength(60)),
+    bill: v.optional(v.object({ wages: count, fuel: count })),
+    since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
+    escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
+  })), v.maxLength(PAPERS_MOST)),
+  weeks: v.pipe(v.array(v.object({ n, ...partial(sums, n).entries })), v.maxLength(12)),
+  news: v.pipe(v.array(v.object({ at: n, text, about: v.optional(id) })), v.maxLength(40)),
+});
 export const gameSchema = v.object({
   v: v.literal(1),
   seed: n,
@@ -141,8 +161,10 @@ export const gameSchema = v.object({
   science: v.optional(v.object({ done: v.pipe(count, v.integer()), prize: v.optional(v.boolean()) })),
   oldShips: v.optional(v.pipe(v.array(v.object({
     id, hull: v.picklist(hullIds), name: text, sound: percent, cost: count, works: point, due: n,
-    use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n),
-  })), v.maxLength(SHIPS_MOST))),
+    use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n), berth: v.optional(id),
+  })), v.maxLength(PAPERS_MOST))),
+  company: v.optional(companySchema),
+  ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
     served: v.pipe(v.array(id), v.maxLength(townIds.length * 3)),
@@ -201,6 +223,13 @@ export const gameSchema = v.object({
       base: v.optional(v.object({
         rooms: v.pipe(v.array(v.object({ id: v.picklist(roomIds), since: n, ready: n })), v.maxLength(roomIds.length)),
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),
+      })),
+      gallery: v.optional(v.object({
+        bays: v.pipe(v.array(v.object({ id: v.picklist(bayIds), since: n, ready: v.optional(n), ran: v.optional(count), rest: v.optional(v.boolean()) })), v.maxLength(BAYS_MOST)),
+        store: partial(goodsIds, count),
+        short: v.optional(v.array(v.picklist(wants))),
+        hull: v.optional(v.object({ name: text, ready: n })),
+        name: v.optional(text),
       })),
     }),
   ),
@@ -261,7 +290,7 @@ export const gameSchema = v.object({
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),
   story: v.nullable(
-    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()), script: v.optional(count) }),
+    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()), whole: v.optional(v.boolean()), script: v.optional(count) }),
   ),
   rumours: v.array(
     v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), premium: v.optional(goods), text, town, heard: n, until: n }),

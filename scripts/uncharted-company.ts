@@ -1,0 +1,159 @@
+// The money of a company in Uncharted, played without a screen.
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,ships,plants]
+//
+// `lines`: what one ship brings in a day on the usual loops, beside what she
+// earns when she is hired out. `bases`: what a base adds once it has plants,
+// and when it has paid for itself. `ships` and `plants`: a captain who puts
+// every credit back into the company, the day each rank comes and the day each
+// stage of the Ring is closed. Every step goes through the rule functions the
+// pages call.
+import { bays, galleryFor, orderBay, deedAt, restBay } from '../src/lib/uncharted/bays';
+import { siteOf } from '../src/lib/uncharted/claims';
+import { buyVi, lineHold, rankOf, ranks, register, startLine, transfer, VI, worth } from '../src/lib/uncharted/company';
+import { settleCompany } from '../src/lib/uncharted/company-clock';
+import { suggestLines } from '../src/lib/uncharted/company-plans';
+import { BEST, type BayId, type Stop } from '../src/lib/uncharted/company-types';
+import { newGame } from '../src/lib/uncharted/game';
+import { canFly } from '../src/lib/uncharted/lines';
+import { hullClasses } from '../src/lib/uncharted/old-hulls';
+import { ringLeft } from '../src/lib/uncharted/ring-orders';
+import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
+import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
+
+const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
+const DAYS = Number(flag('days') ?? 1_000), SEEDS = Number(flag('seeds') ?? 7);
+const only = flag('only')?.split(',');
+const START = 250 * DAY;
+const ok = (d: Did) => { if ('no' in d) throw new Error(d.no); return d.game; };
+const mid = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+
+/** A captain with one rock of this ore near Ceres, a shaft in it, and a company. */
+function begin(seed: number, ore: GoodsId, purse = 30_000, paidIn = 10_000) {
+  for (let s = seed * 1_000; s < seed * 1_000 + 500; s++) {
+    const fresh = newGame(s, 2_461_400.5 + seed * 97);
+    for (const region of regionIds.slice(0, 3)) for (const id of rocksIn(fresh, region)) {
+      const rock = rockOf(id);
+      if (!rock?.solid || rock.site?.ore !== ore || rock.metres < 350) continue;
+      const deed: Deed = { site: id, day: 240, price: 2_500, taken: 0, state: 'held', outpost: { ready: START, pods: 0, at: START, works: ['drill'], seen: 99 }, base: { rooms: [{ id: 'shaft', since: 0, ready: 1 }], cut: 1 } };
+      const game: Game = { ...fresh, at: START, purse, inPort: true, world: 'ceres', deeds: [deed], call: { town: 'occator', since: START, berthPaid: true, rounds: 0 }, tally: { ...fresh.tally, visited: ['highport', 'shackleton', 'phobos-yard', 'occator'] } };
+      return { site: id, game: ok(transfer(ok(buyVi(ok(register(game, 'Test')))), paidIn)) };
+    }
+  }
+  throw new Error('No solid rock of ' + ore + ' over 350 m in 500 saves.');
+}
+const run = (game: Game, days: number) => { const at = game.at + days * DAY; return settleCompany({ ...game, at }); };
+const total = (game: Game) => game.purse + game.company!.account;
+
+if (!only || only.includes('lines')) {
+  console.log('\nOne Mule, credits a day over ' + DAYS + ' days, the middle of ' + SEEDS + ' saves. Hired out she earns 80.');
+  const loops: [string, (site: string) => Stop[]][] = [
+    ['rock – Occator', (s) => [{ at: 'occator', loads: ['needs', 'trade'] }, { at: s, loads: ['makes'] }]],
+    ['rock – Mars', (s) => [{ at: 'phobos-yard', loads: ['needs', 'trade'] }, { at: s, loads: ['makes'] }]],
+    ['rock – Highport', (s) => [{ at: 'highport', loads: ['needs', 'trade'] }, { at: s, loads: ['makes'] }]],
+    ['rock – best port', (s) => [{ at: BEST, loads: ['needs', 'trade'] }, { at: s, loads: ['makes'] }]],
+    ['rock – Vesta – Occator', (s) => [{ at: 'occator', loads: ['needs', 'trade'] }, { at: s, loads: ['makes'] }, { at: 'rheasilvia', loads: ['needs', 'trade'] }]],
+    ['Highport – Moon', () => [{ at: 'highport', loads: ['trade'] }, { at: 'shackleton', loads: ['trade'] }]],
+    ['Highport – Mars', () => [{ at: 'highport', loads: ['trade'] }, { at: 'phobos-yard', loads: ['trade'] }]],
+    ['Highport – Occator', () => [{ at: 'highport', loads: ['trade'] }, { at: 'occator', loads: ['trade'] }]],
+  ];
+  for (const ore of ['iron-nickel', 'ice', 'basalt'] as GoodsId[]) for (const [name, stops] of loops) {
+    if (ore !== 'iron-nickel' && !name.startsWith('rock')) continue;
+    const rows = Array.from({ length: SEEDS }, (_, i) => {
+      const { game, site } = begin(i + 1, ore);
+      const end = run(ok(startLine(game, VI.id, stops(site))), DAYS);
+      return { day: (total(end) - total(game)) / DAYS, loops: end.company!.lines[0].loops };
+    });
+    console.log('  ' + (ore + ', ').padEnd(13) + name.padEnd(24) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
+  }
+}
+/** One more Mule, paid for. */
+const mule = (game: Game, n: number): Game => ({ ...game, oldShips: [...game.oldShips!, { id: 'ship/new' + n, hull: 'mule', name: 'New ' + n, sound: 90, cost: MULE, works: game.oldShips![0].works, due: game.at, use: 'freighter', ready: game.at, paid: game.at }] });
+const MULE = hullClasses.mule.price + 3_200;
+if (!only || only.includes('bases')) {
+  console.log('\nA base with plants, a Mule to Occator and one to Highport, against the same two Mules and no plants.');
+  const plans: [GoodsId, BayId[]][] = [
+    ['ice', ['sun', 'habitat', 'greenhouse']],
+    ['ice', ['sun', 'habitat', 'greenhouse', 'sun', 'greenhouse', 'greenhouse', 'sun', 'still']],
+    ['basalt', ['sun', 'habitat', 'kiln']],
+    ['iron-nickel', ['sun', 'sun', 'habitat', 'smelter', 'workshop']],
+    ['iron-nickel', ['reactor', 'habitat', 'smelter', 'workshop', 'sun', 'drill', 'habitat', 'slip']],
+  ];
+  for (const [ore, plan] of plans) {
+    const rows = Array.from({ length: SEEDS }, (_, i) => {
+      const { game, site } = begin(i + 1, ore, 60_000, 40_000);
+      const near: Stop[] = [{ at: 'occator', loads: ['needs', 'trade'] }, { at: site, loads: ['makes'] }], far: Stop[] = [{ at: 'highport', loads: ['needs', 'trade'] }, { at: site, loads: ['makes'] }];
+      const fleet = ok(startLine(mule(ok(startLine(game, VI.id, near)), 0), 'ship/new0', far));
+      let now = fleet, plain = fleet, paid = Infinity, late = 0;
+      for (const id of plan) if (deedAt(now, site)!.gallery!.bays.length < galleryFor(rockOf(site)!.metres)) now = ok(orderBay(now, site, id));
+      for (let d = 20; d <= DAYS; d += 20) {
+        now = run(now, 20); plain = run(plain, 20);
+        if (total(now) < total(plain)) paid = Infinity; else if (paid === Infinity) paid = d;
+        if (d === DAYS - 400) late = total(now) - total(plain);
+      }
+      return { paid, more: (total(now) - total(plain) - late) / 400, all: (total(now) - total(fleet)) / DAYS, open: deedAt(now, site)!.gallery!.bays.filter((b) => b.ready).length };
+    });
+    console.log('  ' + (ore + ': ').padEnd(13) + plan.map((id) => bays[id].name).join(', ') + '\n      ' + mid(rows.map((r) => r.open)) + ' of ' + plan.length + ' open, paid for after ' + mid(rows.map((r) => r.paid)) + ' days, in the end ' + Math.round(mid(rows.map((r) => r.more))) + ' a day more than without; ' + Math.round(mid(rows.map((r) => r.all))) + ' a day in all');
+  }
+}
+/** A solid rock with this ore in the same save, with a drill and a shaft. */
+function rockOn(game: Game, ore: GoodsId): Deed | undefined {
+  for (const region of regionIds.slice(0, 4)) for (const id of rocksIn(game, region)) {
+    const rock = rockOf(id);
+    if (rock?.solid && rock.site?.ore === ore && rock.metres >= 180 && !game.deeds.some((d) => d.site === id))
+      return { site: id, day: Math.floor(game.at / DAY), price: 2_500, taken: 0, state: 'held', outpost: { ready: game.at, pods: 0, at: game.at, works: ['drill'], seen: 99 }, base: { rooms: [{ id: 'shaft', since: 0, ready: 1 }], cut: 1 } };
+  }
+}
+/** What a rock costs from nothing: the paper, a rig, a second drill and a shaft, at an outfitter's prices. */
+const GROUND = 9_000;
+for (const bot of ['ships', 'plants'] as const) {
+  if (!only || only.includes(bot)) {
+    console.log('\nA captain who puts everything back into ' + (bot === 'ships' ? 'ships' : 'ships, rocks and plants, and builds the Ring') + ': the day each rank comes.');
+    const plans: Partial<Record<GoodsId, BayId[]>> = {
+      'iron-nickel': ['sun', 'sun', 'habitat', 'smelter', 'workshop', 'sun', 'drill', 'slip'],
+      basalt: ['sun', 'habitat', 'kiln', 'drill', 'sun'],
+      ice: ['sun', 'habitat', 'greenhouse', 'still', 'sun', 'drill', 'greenhouse', 'sun'],
+    };
+    for (let i = 1; i <= Math.min(SEEDS, 5); i++) {
+      const { game } = begin(i, 'iron-nickel', 9_500, 5_000);
+      let now = game, rank = rankOf(now).n, stage = 0;
+      const got: string[] = [];
+      const spend = (cr: number) => { now = { ...now, company: { ...now.company!, account: now.company!.account - cr } }; };
+      for (let d = 0; d <= 2_500; d += 10) {
+        now = run(now, 10);
+        const funds = () => now.company!.account, r = rankOf(now);
+        if (bot === 'plants') {
+          // Electronics come with the captain: nobody near Ceres sells them.
+          for (const deed of now.deeds) {
+            const bay = plans[siteOf(deed.site)!.ore]?.[deed.gallery?.bays.length ?? 0];
+            if (!deed.gallery || !bay || funds() < 4_000 || deed.gallery.bays.some((b) => b.ready === undefined)) continue;
+            const next = orderBay(now, deed.site, bay);
+            if ('no' in next) continue;
+            now = next.game;
+            const e = bays[bay].kit.electronics;
+            if (e) { spend(e * 600); const at = deedAt(now, deed.site)!; now = { ...now, deeds: now.deeds.map((x) => (x === at ? { ...at, gallery: { ...at.gallery!, store: { ...at.gallery!.store, electronics: (at.gallery!.store.electronics ?? 0) + e } } } : x)) }; }
+          }
+          for (const ore of ['ice', 'basalt'] as GoodsId[]) {
+            const rock = !now.deeds.some((x) => siteOf(x.site)!.ore === ore) && funds() > GROUND * 1.3 && rockOn(now, ore);
+            if (rock) { spend(GROUND); now = { ...now, deeds: [...now.deeds, rock] }; }
+          }
+        }
+        if (funds() > MULE * 1.5 && now.oldShips!.length < r.papers) { now = mule(now, d); spend(MULE); }
+        for (const s of now.oldShips!) if (canFly(s) && !lineHold(now, s.id)) {
+          // Every base gets a ship before the best line gets a second one.
+          const bare = bot === 'plants' && now.deeds.find((x) => !now.company!.lines.some((l) => l.stops.some((p) => p.at === x.site)));
+          const stops: Stop[] | undefined = bare ? [{ at: 'highport', loads: ['needs', 'trade'] }, { at: 'occator', loads: ['needs', 'trade'] }, { at: bare.site, loads: ['ring', 'makes'] }] : suggestLines(now, s.id, 1)[0]?.stops;
+          if (stops) now = ok(startLine(now, s.id, stops));
+        }
+        if (r.n > rank) { rank = r.n; got.push(ranks[rank].name + ' day ' + d); }
+        // The workshop stands still while the Ring waits for metals.
+        if (bot === 'plants') for (const deed of now.deeds) for (const [n, b] of (deed.gallery?.bays ?? []).entries()) if (b.id === 'workshop' && b.ready && b.ready <= now.at && !!b.rest !== (ringLeft(now, 'metals') > 0 && ringLeft(now, 'machinery') === 0)) now = ok(restBay(now, deed.site, n, !b.rest));
+        if (process.argv.includes('--trace') && bot === 'plants' && d % 200 === 0) console.log(d, JSON.stringify(now.ring), now.deeds.map((x) => siteOf(x.site)!.ore + ' ' + JSON.stringify(x.gallery?.store) + ' ' + x.gallery?.bays.map((b) => b.id + (b.ready ? '' : '?') + (b.ran ?? '')).join(',')).join(' | '));
+        const open = now.ring?.stage ?? 0;
+        if (open > stage) { stage = open; got.push('Ring ' + stage + ' day ' + d); }
+      }
+      const at = new Map<string, number>();
+      for (const l of now.company!.lines) { const k = l.stops.map((p) => p.at.split('/')[0]).join('–'); at.set(k, (at.get(k) ?? 0) + 1); }
+      console.log('  ' + got.join(', ') + '\n      at the end ' + worth(now).toLocaleString('en') + ' cr, ' + now.oldShips!.length + ' ships: ' + [...at].map(([k, n]) => n + ' ' + k).join(', ') + (bot === 'plants' ? '; bays ' + now.deeds.map((x) => x.gallery?.bays.filter((b) => b.ready).length ?? 0).join('+') : ''));
+    }
+  }
+}

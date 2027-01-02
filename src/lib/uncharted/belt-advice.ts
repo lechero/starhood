@@ -1,5 +1,6 @@
 import type { Phase } from '../flight/simulation';
 import { baseOf, cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
+import { companyStep, doCompany, type CompanyStep } from './company-advice';
 import { claimBudget, dig, digHold, lastTrip, leftIn, listing, MAX_DEEDS, recall, rockUnder, siteOf } from './claims';
 import { wagesPerDay } from './crew';
 
@@ -14,6 +15,7 @@ import { isRock, regions, rockOf, surelySolid, type RegionId } from './rocks';
 import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './rooms';
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
+import { chapters } from './story-script';
 import { wares } from './straight-run';
 import { barren, bestSpots, dronesOut, groundMap, onVein, sound } from './soundings';
 import { signs } from './rock-veins';
@@ -40,11 +42,14 @@ export interface Step {
   pick?: string;
   /** On the Belt board: the thing to press. */
   move?: 'survey' | 'sound' | 'core' | 'dig' | 'rig' | 'fetch' | 'recall' | RoomId;
+  /** It is done on a page of the company. */
+  company?: CompanyStep;
 }
 const thingOf = (id: string) => siteOf(id)?.name ?? rockOf(id)?.name ?? 'the rock';
 /** The step on a button. */
 export function stepName(game: Game, step: Step): string {
   if (step.at !== 'aboard') return placeName(towns[game.call?.town ?? 'occator'], step.at);
+  if (step.company) return step.company.label;
   const id = step.pick ?? '';
   switch (step.move) {
     case undefined: return game.deeds.some((d) => d.site === id && d.outpost?.tug) ? 'Watch ' + tugName(id) : 'Skip ahead';
@@ -76,6 +81,7 @@ export const stepKit = (step: Step | undefined): Kit =>
   step?.move === 'rig' ? RIG : step?.move && step.move in rooms ? rooms[step.move as RoomId].kit : {};
 /** Do a step that is done from the ship. */
 export function doStep(game: Game, step: Step): Did {
+  if (step.company) return doCompany(game, step.company);
   const id = step.pick ?? '';
   switch (step.move) {
     case undefined: return no('Nothing to do but wait.');
@@ -282,7 +288,7 @@ export function pipStop(game: Game): PortStop | undefined {
   const past = game.busy?.until;
   if (!past || stop?.until !== past) return stop;
   const then = portStop(game, past);
-  const next = then && ceresStep(freed(game));
+  const next = then && !then.soft ? ceresStep(freed(game)) : undefined;
   return next?.at === 'aboard' && !next.move ? { ...then!, past } : stop;
 }
 /** While all hands are on one thing nothing else can start, and the Belt board says for how long. */
@@ -426,7 +432,9 @@ function develop(game: Game, deed: Deed, list: RoomId[]): Step | 'later' | undef
     return work(game, deed, RIG, 'rig', rigHold(game, deed.site), 'rig', 'Everything is aboard. Raise the rig on ' + name + (count ? ' and we have a ' + (nth[count] ?? 'new') + ' rock at work.' : ' and it digs by itself.'));
   }
   const { price } = works.tug;
-  const wantsTug = !deed.outpost.tug && tugPrice(site) > 0 && weekly(game, deed) > 0;
+  // A ship of ours that calls there brings the ore in, and no tug has to.
+  const called = !!game.company?.lines.some((l) => l.stops.some((s) => s.at === deed.site));
+  const wantsTug = !called && !deed.outpost.tug && tugPrice(site) > 0 && weekly(game, deed) > 0;
   if (deed.outpost.ready > game.at) {
     // Her tug can be ordered as soon as it stands, so that is worth staying for.
     if (!wantsTug || price > spare) return;
@@ -493,8 +501,11 @@ function keepStore(game: Game): Step | undefined {
 }
 /** The next step at Ceres, from the first claim to the first room, and what the base brings in after that. */
 export function ceresStep(game: Game): Step | undefined {
-  if (!told(game, 4, 8) || game.call?.town !== 'occator') return;
-  if (game.story!.chapter === 8) return keepStore(game) ?? grow(game);
+  if (!told(game, 4, chapters.length) || game.call?.town !== 'occator') return;
+  if (game.story!.chapter >= 8) {
+    const company = companyStep(game);
+    return keepStore(game) ?? (company ? { at: 'aboard', text: company.text, lead: company.text, company } : grow(game));
+  }
   const first = arrived(game) ?? (game.story!.chapter < 7 ? sale(game, tradeGoods, 'Everything is dear out here.') : undefined);
   if (first) return first;
   if (game.story!.chapter === 7) return settle(game);

@@ -32,7 +32,7 @@ export interface RingSide {
 /** As long as the pods take to come in, and the fan before the first of them. */
 const FOLD = 190, LEAD = 120;
 const MORE = 'ring/more';
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // A name hangs under its pod. On the way down the right side it lies over the next one, so those stack the other way round.
 const swing = ({ sweep, order }: Seat) => ({ '--sweep-to': sweep + 'deg', '--order': order, 'z-index': sweep > 0 && sweep < 179 ? 1 : 1 + Math.round(Math.abs(sweep) / 10) });
@@ -136,13 +136,20 @@ export function RingMenu<V extends RingView>(props: {
   );
 }
 
+/** Bring something to the top of the page it is on. Only that page scrolls: `scrollIntoView` moves the whole deck along, which has parts below the edge of a phone. */
+export function scrollUp(found: HTMLElement) {
+  let list = found.parentElement;
+  while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+  const gap = parseFloat(getComputedStyle(found).scrollMarginTop) || 0;
+  list?.scrollBy({ top: found.getBoundingClientRect().top - list.getBoundingClientRect().top - gap, behavior: still() ? 'auto' : 'smooth' });
+}
 /** A counter or a board opens at the thing its pod stood for: the section is brought up, and it lights for a moment. */
 export function showPart(root: () => ParentNode | null | undefined, part: string) {
   requestAnimationFrame(() => {
     const found = root()?.querySelector<HTMLElement>('[data-part="' + CSS.escape(part) + '"]');
     if (!found) return;
     if (found instanceof HTMLDetailsElement) found.open = true;
-    found.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
+    scrollUp(found);
     found.animate([{ boxShadow: 'inset 0 0 0 1.5px #f5bc57' }, { boxShadow: 'inset 0 0 0 1.5px #f5bc5700' }], { duration: 1500, easing: 'ease-in' });
   });
 }

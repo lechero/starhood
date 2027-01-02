@@ -117,3 +117,19 @@ it('lets a clock left running at the berth go on for one day after the last thin
   expect(restAt(mine(0), 0)).toBe(5 * DAY);
   expect(restAt(mine(24), 0)).toBe(DAY);
 });
+
+it('goes on to what the company has to show, and lets a longer time pass it', () => {
+  const game: Game = { ...lying('occator'), at: 100 * DAY + HOUR, company: { name: 'Norgate & Niece', since: 0, account: 0, day: 100, lines: [], weeks: [], news: [], made: 0 } };
+  expect(portStop(game)).toBeUndefined();
+  const line = { ship: 'vi', stops: [{ at: 'occator', loads: [] }, { at: 'highport', loads: [] }], next: 0, to: 'occator', from: 'ceres', due: 102 * DAY, left: 100 * DAY, cargo: [], since: 100 * DAY, loops: 0, sum: 0, began: 100 * DAY };
+  const vi = { id: 'vi', hull: 'mule' as const, name: 'Auntie Vi', sound: 80, cost: 3_600, works: 'ceres', due: 0, ready: 0, paid: 0, use: 'freighter' as const };
+  const flying = (loops: number): Game => ({ ...game, oldShips: [vi], company: { ...game.company!, lines: [{ ...line, loops }] } });
+  const call = portStop(flying(0))!;
+  expect(call).toEqual({ until: 102 * DAY, label: 'Auntie Vi calls at Occator Exchange', soft: true });
+  // Later on nobody waits for every call: the week is what counts.
+  expect(portStop(flying(1))).toEqual({ until: 105 * DAY, label: 'The week’s books', soft: true });
+  expect(portSkip(game.at, 7 * DAY, call)!.until).toBe(game.at + 7 * DAY);
+  // Work in port comes first, and the clock does not run on for the company while the page is closed.
+  expect(portStop({ ...flying(0), busy: { until: 110 * DAY, what: 'Refitting' } })!.label).toBe('Refitting');
+  expect(restAt(flying(0), game.at)).toBe(game.at + DAY);
+});

@@ -1,0 +1,121 @@
+import type { GoodsId } from './types';
+
+// What the save keeps of the company: its account, its ships on lines, the
+// galleries of its bases and the order book of the Ring. Only shapes here, so
+// that `types.ts` can name them without a circle. The rules are in
+// `company.ts`, `lines.ts`, `bays.ts` and `ring-orders.ts`.
+
+export type Stock = Partial<Record<GoodsId, number>>;
+
+// ── Lines ──────────────────────────────────────────────────────────────
+
+/** A stop that is chosen when she sails: the port that pays most for the days it takes. */
+export const BEST = 'best';
+/** What she loads at a stop, in this order, as far as it fits. */
+export const loadKinds = ['needs', 'ring', 'makes', 'trade'] as const;
+export type Load = (typeof loadKinds)[number] | GoodsId;
+export interface Stop {
+  /** A port, a claim of ours, or `BEST`. */
+  at: string;
+  loads: Load[];
+  /** Only at Highport: the Ring gets what it still wants before the exchange does. */
+  ring?: boolean;
+}
+export interface Cargo {
+  goods: GoodsId;
+  pods: number;
+  /** What the company paid for it. */
+  cost: number;
+  /** The base it is meant for. Nobody sells it on the way. */
+  for?: string;
+  /** The port it was bought at, which does not get it back. */
+  from?: string;
+}
+export interface Line {
+  /** The old ship that flies it. */
+  ship: string;
+  stops: Stop[];
+  /** The stop she is bound for, where that turned out to be, and when she gets there. */
+  next: number;
+  to: string;
+  due: number;
+  /** Where she came from, and when she cast off. */
+  from: string;
+  left: number;
+  cargo: Cargo[];
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. */
+  bill?: { wages: number; fuel: number };
+  since: number;
+  /** Times round the loop, what this one has brought in so far, and when it began. */
+  loops: number;
+  sum: number;
+  began: number;
+  /** The last whole loop. */
+  last?: { cr: number; days: number };
+  /** A cutter flies with her: nobody raids her. */
+  escort?: boolean;
+  /** She stays at the next stop until she is called. */
+  rest?: boolean;
+  /** She lies still because of that. */
+  laid?: boolean;
+}
+
+// ── Bases ──────────────────────────────────────────────────────────────
+
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip'] as const;
+export type BayId = (typeof bayIds)[number];
+export interface Bay {
+  id: BayId;
+  since: number;
+  /** When it is cut. Left out while its parts are still on their way. */
+  ready?: number;
+  /** The share of a full day it ran yesterday. */
+  ran?: number;
+  /** It stands still until it is told to go on. */
+  rest?: boolean;
+}
+/** What keeps a base from a full day's work. */
+export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;
+export type Want = (typeof wants)[number];
+export interface Gallery {
+  bays: Bay[];
+  store: Stock;
+  /** What was short yesterday. */
+  short?: Want[];
+  /** A ship on the slip, and when she is done. */
+  hull?: { name: string; ready: number };
+  name?: string;
+}
+
+// ── The company ────────────────────────────────────────────────────────
+
+export const sums = ['sold', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'lost'] as const;
+export type Sum = (typeof sums)[number];
+export interface Week extends Partial<Record<Sum, number>> {
+  n: number;
+}
+export interface News {
+  at: number;
+  text: string;
+  /** What to open for it: a ship or a base. */
+  about?: string;
+}
+export interface Company {
+  name: string;
+  since: number;
+  account: number;
+  /** Whole days of the clock that are reckoned. */
+  day: number;
+  lines: Line[];
+  /** The newest last, a dozen kept. */
+  weeks: Week[];
+  news: News[];
+  /** Pods of our own make that were sold, and people who moved in. */
+  made: number;
+}
+/** What the Ring has had of the stage that is open. */
+export interface RingBook {
+  stage: number;
+  given: Stock;
+  pods: number;
+}

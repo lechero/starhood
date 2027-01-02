@@ -1,6 +1,8 @@
 import { createRoot, flush } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DeckFrame } from '../ship/deck-frame';
+import type { Game } from '~/lib/uncharted/types';
+import { openAbout } from './company-open';
 import { createUi } from './play';
 import { useBack } from './step-back';
 
@@ -68,6 +70,24 @@ it('leads from a desk to the ring it was opened from, and from a shortcut to the
   flush();
   back();
   expect(where()).toBe('deck');
+});
+
+it('leads from the company, opened from Operations or from an alert on another of its pages, back to that ring', () => {
+  const { deck, ui, back, where } = aboard();
+  deck.fan = true;
+  ui.setRing('operations');
+  flush();
+  ui.through('operations', () => { deck.fan = false; ui.setBoard('company'); });
+  flush();
+  // An alert opens the ship or the base it is about: another page of the desk, and no step.
+  openAbout(ui, { oldShips: [{ id: 'ship/one' }], deeds: [{ site: 'rock/one' }] } as unknown as Game, 'ship/one');
+  flush();
+  expect([where(), ui.aim()]).toEqual(['lines', 'ship/one']);
+  openAbout(ui, { oldShips: [], deeds: [{ site: 'rock/one' }] } as unknown as Game, 'rock/one');
+  flush();
+  expect([where(), ui.aim()]).toEqual(['bases', 'rock/one']);
+  back();
+  expect(where()).toBe('ring operations, fan');
 });
 
 it('leads from a counter to the ring aboard, and books the trip', async () => {

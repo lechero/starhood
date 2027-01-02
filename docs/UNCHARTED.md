@@ -179,7 +179,7 @@ At the helm, **Orbit & approach** changes your orbit or brings you to a numbered
 
 ### From the Moon to your own rock
 
-Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he names the next step, and his button takes you there. Inside a department **Show me** opens the right tab and marks what he means. The story has eight chapters. The last one leaves the choice to you.
+Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he names the next step, and his button takes you there. Inside a department **Show me** opens the right tab and marks what he means. The story has thirteen chapters. These are the first eight, up to a rock that looks after itself. The other five are about [the company](#the-company).
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. At the Harbour office **Pay it all** settles fees and wages and fills the ship for **Phobos Yard**. **Plot course** opens the crossing and shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
 2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. The rest of the hold is yours: buy up to eight pods of food at the exchange to sell on your own account. Settle the one bill for Occator before spending the rest.
@@ -188,7 +188,21 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 5. **The Belt board.** Back aboard, open **Ops → Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
 6. **Off the paper.** On the Belt board send a shuttle to survey **The Shallows**. It needs no drill to look. Pip picks a rock that turns fast and opens the **prospecting desk** on it. Land the three drones on its signs, watch them listen, and send the drill to the vein they hear. When the core shows ore, file the rock under **Finds** at the claims office.
 7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
-8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The story leaves five suggestions: the tug, every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
+8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The next chapter opens with the tug. The other suggestions stay on the list until you get to them: every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
+
+### The company
+
+From chapter 9 you run a company. The rules are in [The company](COMPANY.md).
+
+9. **Letterhead.** The registrar at Occator Exchange enters a company for 500 cr. Auntie Vi, an old ore carrier, is for sale there. Give her a **line**: a loop of ports and rocks that she flies on her own, while you fly yours. The page says what a loop will bring in before you choose it.
+10. **The lights stay on.** Order the first **bays** in a rock: a sun field and a habitat. The parts come with the ships on her line, and so does what the people eat.
+11. **Made here.** A plant turns ore into something that sells for more. A rock of iron makes metals and machinery, a rock of ice makes food and propellant, and a rock of basalt makes ceramics.
+12. **Two addresses.** A second base, and a second ship on a line.
+13. **The Ring.** The Ring round the Earth has gaps. Highport buys what you made yourself to close them, in four stages. Each stage closes its gaps in the sky. After the last plate Pip adds up the whole flight, and the game goes on.
+
+Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**.
+
+In port, **Skip ahead** goes to the next thing the company has to show when nothing else is under way: a new ship that calls, a bay that opens, or the books of the week. Its menu offers a day and a week, and a longer time passes those by.
 
 ## Earning in orbit
 

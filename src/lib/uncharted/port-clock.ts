@@ -1,5 +1,6 @@
 
 import { looking, looks } from './belt-scout';
+import { companyStop } from './company-clock';
 import { convoyStop } from './convoys';
 import { flightPlan, planFor } from './shuttle-plan';
 import { jobName } from './engineering';
@@ -16,6 +17,8 @@ export interface PortStop {
   label: string;
   /** Work that ends on the way there, and is no reason to stop. */
   past?: number;
+  /** Something to see, and no reason to stop for who picks a longer time. */
+  soft?: boolean;
 }
 /** Work that is filmed while the clock runs. */
 export type SkipScene = 'cargo';
@@ -57,8 +60,12 @@ function portStops(g: Game, past?: number) {
   return stops.sort((a, b) => a.until - b.until);
 }
 
-/** Present the nearest event, even when work and a shuttle run overlap. The work that ends at `past` is passed over. */
-export const portStop = (g: Game, past?: number): PortStop | undefined => portStops(g, past)[0];
+/** Present the nearest event, even when work and a shuttle run overlap. The work that ends at `past` is passed over.
+ * With nothing under way here it is the next thing in the company. */
+export function portStop(g: Game, past?: number): PortStop | undefined {
+  const own = portStops(g, past)[0], company = own ? undefined : companyStop(g);
+  return own ?? (company && { ...company, soft: true });
+}
 
 /** The crew is paid by the day, and the clock runs on while the page is closed. Left running at a berth,
  * it stops a day after the last thing under way. A bunker that still fills from the seam is under way too. Deep ore is too slow to wait for. */
@@ -73,9 +80,9 @@ export function skipSeconds(hours: number, minutes: number) {
   return hours * HOUR + minutes * 60;
 }
 
-/** Bounded playback takes about three seconds. Never pass the promised stop. */
+/** Bounded playback takes about three seconds. Never pass the promised stop, unless it is a soft one. */
 export function portSkip(now: number, seconds: number, stop?: PortStop): Skip | undefined {
-  const until = Math.min(now + seconds, stop?.until ?? Infinity);
+  const until = Math.min(now + seconds, stop && !stop.soft ? stop.until : Infinity);
   if (!Number.isFinite(until) || !(until > now)) return;
   return { from: now, until, speed: (until - now) / 3, past: stop?.past };
 }

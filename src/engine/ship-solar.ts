@@ -21,6 +21,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import { alongBelt, beltReach } from '../lib/flight/belt-reaches';
 import { isLagrange, solarHome } from '../lib/flight/lagrange';
+import { FIELD_MARK, type LaneShip } from '../lib/flight/chart-field';
 import { beltSite } from '../lib/flight/ship-belt';
 import type { ProspectPicture } from '../lib/flight/ship-industry';
 import { subtract } from '../lib/flight/propagator';
@@ -28,6 +29,8 @@ import { norm } from '../lib/flight/navigation';
 import { formatDistance } from '../lib/astro/format';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { orbit } from './orbit-path';
+import { craftInk } from './field-chart';
+import { drawLanes, laneMarks } from './lanes-chart';
 import { drawProspects } from './prospect-chart';
 import { drawSecurity } from './security-chart';
 import { regionParticles } from './regions';
@@ -499,7 +502,7 @@ export function drawSolar(
   units: DistanceUnit = 'auto',
   // What the chart says of the player's own: her name where she is not Aurora, and the
   // worlds where a place is theirs with what to write under each.
-  own: { name?: string; flags?: ChartFlags } = {},
+  own: { name?: string; flags?: ChartFlags; lanes?: readonly LaneShip[] } = {},
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -553,6 +556,11 @@ export function drawSolar(
   // chart widens, so its marks shrink with it, as the worlds' do.
   const beltScale = Math.min(1, Math.max(0.5, (r * AU_KM) / frame.reach / 30));
   const prospecting = prospects && drawProspects(ctx, prospects, frame.project, onChart, beltScale);
+  // The player's own ships between the worlds, on a bow from one to the other.
+  const lanes = own.lanes?.length
+    ? laneMarks(own.lanes, (id) => worlds.find((p) => p.body.id === id) ?? (id === 'moon' ? worlds.find((p) => p.body.id === 'earth') : undefined), origin, s.state.elapsed)
+    : undefined;
+  if (lanes) drawLanes(ctx, lanes, onChart);
   // The cutters and raiders are counted from the traffic when the chart has
   // it. Without it, only the hulls that hold an orbit are known.
   const watched = watch
@@ -599,6 +607,7 @@ export function drawSolar(
     hits.push({ ...origin, id: 'host/sun', w: side, h: side });
   }
   if (prospecting) hits.push(...prospecting.hits);
+  for (const { ship: lane, p } of lanes?.marks ?? []) if (onChart(p)) hits.push({ ...p, id: FIELD_MARK + 'line/' + lane.id, w: 24, h: 24 });
 
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
@@ -782,6 +791,7 @@ export function drawSolar(
     if (frame.overview) {
       if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d', '', 'host/sun');
     } else if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
+    for (const { ship: lane, p } of small ? [] : (lanes?.marks ?? [])) if (onChart(p)) label(p, 8, lane.name, craftInk, '', FIELD_MARK + 'line/' + lane.id);
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.

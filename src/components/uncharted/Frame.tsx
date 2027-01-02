@@ -28,6 +28,8 @@ import { visitHold } from '~/lib/uncharted/rock-site';
 import { isStationDoor, stationAt, type Door } from '~/lib/uncharted/stations';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
+import { companyStep } from '~/lib/uncharted/company-advice';
+import { ringClosed } from '~/lib/uncharted/ring-orders';
 import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/uncharted/story';
 import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
@@ -72,6 +74,12 @@ import { showPart } from './RingMenu';
 import { atPart, isDesk, orders as ringOrders } from './ring-options';
 import { focusNext, lostFocus } from './focus';
 import { BeltBoard } from './BeltBoard';
+import { BasesPage } from './BasesPage';
+import { CompanyPage } from './CompanyPage';
+import { openAt } from './company-open';
+import { pressing } from '~/lib/uncharted/company-views';
+import { LinesPage } from './LinesPage';
+import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
 import { boardFaces } from './BoardHead';
 import { shipSeats } from './CrewPods';
@@ -144,6 +152,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       return target ? deck().course(target) : deck().change('course');
     }
     if (order.go === 'ship' || order.go === 'engine' || order.go === 'belt') return ui().setBoard(order.go);
+    if (order.go === 'company' || order.go === 'lines' || order.go === 'bases') return ui().setBoard(order.go);
     if (!order.go) return deck().tell(order.hint);
     if (order.at && order.at !== town()) return deck().tell(order.hint + ' That is at ' + towns[order.at].name + '.');
     ashore(order.go === 'town' ? undefined : order.go);
@@ -154,6 +163,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (order.go === 'ship') return 'Ship';
     if (order.go === 'engine') return 'Go aft';
     if (order.go === 'belt') return 'Belt';
+    if (order.go === 'company' || order.go === 'lines' || order.go === 'bases') return ({ company: 'Company', lines: 'Lines', bases: 'Bases' } as const)[order.go];
     const here = town();
     if (!order.go) return 'Hint';
     if (!here || (order.at && order.at !== here)) return 'Where';
@@ -314,14 +324,15 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       run: () => ashore('office'),
     };
     if (step) return {
-      label: step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : stepName(g, step)) : stepName(g, step),
+      label: step.company ? ({ company: 'Company', lines: 'Lines', bases: 'Bases' } as const)[step.company.page] : step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : stepName(g, step)) : stepName(g, step),
       title: step.at === 'aboard' ? stepName(g, step) : 'Go ashore: ' + stepName(g, step),
-      skip: step.at === 'aboard' && !step.move,
+      skip: step.at === 'aboard' && !step.move && !step.company,
       hint: step.at === 'aboard' ? step.text : step.lead,
       run: () => {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
+        if (ask.company) return openAt(ui(), ask.company.page, ask.company.about);
         // The drones are sent from the desk, and heard there.
         if (ask.move === 'sound') return void ui().setProspect(ask.pick);
         if (!ask.move && dronesOut(g)?.rock === ask.pick && listen()) return;
@@ -386,7 +397,9 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (lure) return scout(lure);
     const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
     // On her own account the next job comes first. The wishes in the log wait for a day with nothing else to do.
-    const order = g.story?.chapter === 8 && tip.board !== 'navigation' ? undefined : nextOrder(g);
+    const own = (g.story?.chapter ?? 0) >= 8, company = companyStep(g);
+    if (company) return { label: company.page === 'company' ? 'Company' : company.page === 'lines' ? 'Lines' : 'Bases', title: company.label, hint: company.text, run: () => openAt(ui(), company.page, company.about) };
+    const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
       if (tip.skip) { skipOn(); return; }
@@ -999,6 +1012,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     // A region, a rock or a craft picked on the chart opens the Belt board at its own row.
     props.deck.marks((id) => {
       ui().setAim(undefined);
+      // A ship of ours on her line: her page is the one about the lines.
+      if (id.startsWith('line/')) return openAt(ui(), 'lines', id.slice('line/'.length));
       ui().setBoard('belt');
       flush();
       ui().setAim(id.replace(/^region\//, ''));
@@ -1177,7 +1192,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
   createEffect(
-    () => (storyPage() && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')) || (humPage() && 'hum ' + humPage()!.part),
+    () => (storyPage() && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '') + (ringClosed(game()) ? ' whole' : '')) || (humPage() && 'hum ' + humPage()!.part),
     (page) => {
       if (!page || props.deck.session().ship.clock.paused) return;
       heldForCard = true;
@@ -1243,12 +1258,17 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const page = () => props.ui.board() as PageId;
   /** A page of a desk is open, and not the settings or the engine room. */
   const paged = () => !!props.ui.board() && props.ui.board() !== 'settings' && props.ui.board() !== 'engine';
+  /** What waits for an answer on each page of the company. */
+  const calls = createMemo((): Partial<Record<PageId, number>> => {
+    const list = pressing(companyCalls(game())), of = (kind: string) => list.filter((call) => call.kind === kind).length;
+    return { company: list.length, lines: of('ship'), bases: of('base') };
+  });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
     if (!paged()) return [];
     const there: Partial<Record<PageId, boolean>> = { earn: work(), belt: beltOpen(), near: near(), way: !!stop() };
     return pagesOf[deskOf(page())].filter((id) => there[id] !== false || id === page()).map((id) => ({
-      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : undefined, alarm: id === 'belt' && !!warnings(game()).length,
+      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : calls()[id], alarm: id === 'belt' && !!warnings(game()).length,
     }));
   });
   const word = createMemo(() => {
@@ -1284,8 +1304,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={!props.ui.watching() && props.ui.board() && props.ui.board() !== 'engine' && !props.ui.ashore() && !bridge()}>
         <Show when={props.ui.board() !== 'settings'} fallback={<Settings deck={props.deck} ui={props.ui} />}>
         <ShipDesk game={game()} page={page()} tabs={tabs()} word={word()} said={page() === 'way' ? props.ui.said() : told()}
-          title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : undefined}
-          place={page() === 'way' ? stop()?.point.designation : undefined}
+          title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : deskOf(page()) === 'company' ? game().company?.name : undefined}
+          place={page() === 'way' ? stop()?.point.designation : deskOf(page()) === 'company' && game().company ? rankOf(game()).name : undefined}
           room={page() === 'way' && stop() ? wayPicture(stop()!.id) : undefined}
           open={open} back={props.ui.from() && stepBack} close={() => props.ui.setBoard(undefined)}>
           <Switch>
@@ -1295,6 +1315,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Match when={page() === 'way' && stop()}>
               {stop => <div class="uc-scroll uc-own-page"><WayServices deck={props.deck} ui={props.ui} stop={stop()} /></div>}
             </Match>
+            <Match when={page() === 'company'}><CompanyPage {...desk} /></Match>
+            <Match when={page() === 'lines'}><LinesPage {...desk} /></Match>
+            <Match when={page() === 'bases'}><BasesPage {...desk} /></Match>
             <Match when={page() === 'helm'}><HelmPage {...desk} where={where()} /></Match>
             <Match when={page() === 'tactical'}><TacticalPage {...desk} /></Match>
             <Match when={page() === 'ship'}><ShipPage {...desk} /></Match>

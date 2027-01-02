@@ -1,13 +1,17 @@
+import { bays, hasBay, isTown, working } from './bays';
+import { OWN_HULL, rankOf } from './company';
 import { built } from './engine-room';
 import { listed } from './engineering';
+import { canFly } from './lines';
 import { PATROLLED_AU } from './raiders';
+import { ringBook, stages } from './ring-orders';
 import { isRock, rockOf } from './rocks';
 import { hasRoom, kitPods, missing, RIG, roomFor } from './rooms';
 import { magpie } from './ship';
 import { townOn, towns } from './towns';
-import { workIds, type Game, type Job, type PlaceId, type TownId } from './types';
+import { DAY, workIds, type Game, type Job, type PlaceId, type TownId } from './types';
 
-// The story "Uncharted": eight chapters, each a card to read and orders that
+// The story "Uncharted": thirteen chapters, each a card to read and orders that
 // tick themselves off from what the game shows. They can be met in any
 // order, and the story can be left without losing the flight.
 
@@ -16,10 +20,12 @@ export interface Order {
   text: string;
   hint: string;
   /** Where it is done: a place of a town, the town itself, the course sheet or a board aboard. */
-  go?: PlaceId | 'town' | 'course' | 'ship' | 'belt' | 'engine';
+  go?: PlaceId | 'town' | 'course' | 'ship' | 'belt' | 'engine' | 'company' | 'lines' | 'bases';
   at?: TownId;
   /** For the course sheet: the world to lay the course to. */
   to?: string;
+  /** The page turns without it. It stays on the list through the chapters after, until it is done. */
+  side?: boolean;
   /** True once the game shows it done. */
   met: (game: Game) => boolean;
   /** True when it can no longer be done: it is not asked for then. `bound` is the world she is under way to. */
@@ -190,13 +196,76 @@ export const chapters: Chapter[] = [
     card:
       `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has found you one of your own.\n\nA mine should earn while its owner is elsewhere, so put a tug on the ore run first. After that: fill every room your rock will hold, have three rocks at work, fit a faster drive and call at Rheasilvia Works on Vesta. Where to, Captain?`,
     orders: [
-      { id: 'tug', text: 'Put a tug on the ore run', hint: 'The claims office at Occator Exchange sends one. She sells our ore every week, and we are paid at the next berth.', go: 'claims', at: 'occator', met: (g) => g.deeds.some((d) => d.outpost?.tug) },
-      { id: 'full', text: 'Open every room a rock will hold', hint: 'The bigger the rock, the more rooms it takes. One is cut at a time, and the drill goes on while we fly.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => (d.base?.cut ?? 0) > roomFor(rockOf(d.site)?.metres ?? Infinity)) },
-      { id: 'three', text: 'Have three rocks at work', hint: 'Each wants a claim, a rig and a tug of its own. When we can pay for the next one, I’ll say so.', go: 'belt', at: 'occator', met: (g) => g.deeds.filter((d) => d.outpost?.tug).length >= 3 },
-      { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
-      { id: 'vesta', text: 'Reach Vesta', hint: 'Lay a course for Vesta. Rheasilvia Works sells fuel and stores for the way back.', go: 'course', to: 'vesta', met: (g) => been(g, 'rheasilvia') || g.tally.far.includes('vesta') },
-      { id: 'list', text: 'Finish the engineer’s list', hint: 'Everything on it is built from what is in the bunker, one thing at a time. Some of it asks for an engineer who has grown into the job.', go: 'engine',
+      { id: 'tug', text: 'Put a tug on the ore run', hint: 'The claims office at Occator Exchange sends one. She sells our ore every week, and we are paid at the next berth.', go: 'claims', at: 'occator', met: (g) => !!g.company || g.deeds.some((d) => d.outpost?.tug) },
+      { id: 'full', text: 'Open every room a rock will hold', hint: 'The bigger the rock, the more rooms it takes. One is cut at a time, and the drill goes on while we fly.', side: true, go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => (d.base?.cut ?? 0) > roomFor(rockOf(d.site)?.metres ?? Infinity)) },
+      { id: 'three', text: 'Have three rocks at work', hint: 'Each wants a claim, a rig and a tug of its own. When we can pay for the next one, I’ll say so.', side: true, go: 'belt', at: 'occator', met: (g) => g.deeds.filter((d) => d.outpost?.tug).length >= 3 },
+      { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', side: true, go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
+      { id: 'vesta', text: 'Reach Vesta', hint: 'Lay a course for Vesta. Rheasilvia Works sells fuel and stores for the way back.', side: true, go: 'course', to: 'vesta', met: (g) => been(g, 'rheasilvia') || g.tally.far.includes('vesta') },
+      { id: 'list', text: 'Finish the engineer’s list', hint: 'Everything on it is built from what is in the bunker, one thing at a time. Some of it asks for an engineer who has grown into the job.', side: true, go: 'engine',
         met: (g) => workIds.every((id) => built(g, id)) },
+    ],
+  },
+  {
+    n: 9,
+    title: 'Letterhead',
+    where: 'Occator Exchange',
+    card:
+      'Your aunt ran her mine from a kitchen table, Captain. The registrar would like something more official.\n\nA company has a name and an account of its own. Its ships fly without us, and what they earn goes where it’s needed. An old ore carrier called Auntie Vi is for sale at Occator. I asked how old. They asked how much I had.',
+    orders: [
+      { id: 'enter', text: 'Enter a company', hint: 'The registrar at Occator Exchange asks 500 cr. Open Company, choose a name and it is ours.', go: 'company', at: 'occator', met: (g) => !!g.company },
+      { id: 'vi', text: 'Get a ship that can fly a line', hint: 'Auntie Vi lies at Occator Exchange. Any old ship of ours that is a freighter or a fuel tender will do as well.', go: 'company', at: 'occator', met: (g) => !!g.oldShips?.some(canFly) },
+      { id: 'line', text: 'Give her a line', hint: 'Open Company, then Lines. The first loop on the list is the one that pays best today.', go: 'lines', met: (g) => !!g.company?.lines.length },
+      { id: 'payday', text: 'See her first cargo sold', hint: 'It goes into the company’s account. Skip ahead, or fly a job of our own in the meantime.', go: 'lines', met: (g) => !!g.company?.weeks.some((w) => (w.sold ?? 0) + (w.ring ?? 0) > 0) },
+    ],
+  },
+  {
+    n: 10,
+    title: 'The lights stay on',
+    where: 'A base of our own',
+    card:
+      'A mine is a hole with a purpose. A base is a hole with a kettle.\n\nWe cut a gallery off the shaft, hang mirrors outside for power and open a habitat. Six people move in. They’ll want food, clean air and something to do, and a ship of ours has to bring all three. I’ve put a kettle on the list. It counts as machinery.',
+    orders: [
+      { id: 'calls', text: 'Let a ship call at a base', hint: 'A loop with one of our bases as a stop. She brings what it needs and takes what it makes. The rock needs a shaft.', go: 'lines', met: (g) => !!g.company?.lines.some((l) => l.stops.some((s) => hasRoom(g.deeds.find((d) => d.site === s.at), 'shaft'))) },
+      { id: 'sun', text: 'Open a sun field', hint: 'Order it from the Bases page, from anywhere. The parts come with the next ship that calls.', go: 'bases', met: (g) => g.deeds.some((d) => hasBay(d, 'sun', g.at) || hasBay(d, 'reactor', g.at)) },
+      { id: 'habitat', text: 'Open a habitat', hint: 'It wants metals, air filters and food. Occator’s outfitter has all of it, and Highport sells food and filters for a third of his price.', go: 'bases', met: (g) => g.deeds.some((d) => hasBay(d, 'habitat', g.at)) },
+      { id: 'fed', text: 'Keep them well for a month', hint: 'Food and filters have to last until the next ship. The Bases page says what is short.', go: 'bases', met: (g) => g.deeds.some((d) => !d.gallery?.short && d.gallery?.bays.some((b) => b.id === 'habitat' && b.ready !== undefined && b.ready + 30 * DAY <= g.at)) },
+    ],
+  },
+  {
+    n: 11,
+    title: 'Made here',
+    where: 'A base of our own',
+    card:
+      'Everything we’ve sold so far was lying about in the sky. I’d like to sell something we made.\n\nA plant needs light, hands and the right ore: iron for a smelter, basalt for a kiln, ice for a greenhouse or a still. I’ve designed a label. It says Made Here. Mirela asked where “here” is, so there’s a second label with a map.',
+    orders: [
+      { id: 'plant', text: 'Open a plant', hint: 'Look at what the rock gives, then choose. A workshop wants a smelter beside it, and electronics from Highport.', go: 'bases', met: (g) => g.deeds.some((d) => working(d, g.at).some((b) => bays[b.id].to)) },
+      { id: 'made', text: 'Sell something we made', hint: 'What a plant makes goes home with the ship that calls there. Somebody on her loop has to want it: tiles sell near the Earth and not at Ceres.', go: 'lines', met: (g) => !!g.company?.made },
+      { id: 'second', text: 'Put a second ship on a line', hint: 'Old freighters are sold in Mothball Row and on the Dust Roads. Two ships on one short run get in each other’s way.', go: 'lines', met: (g) => (g.company?.lines.length ?? 0) > 1 },
+    ],
+  },
+  {
+    n: 12,
+    title: 'Two addresses',
+    where: 'More than one rock',
+    card:
+      'People write home from our rock now. One of them complained about the tea, so it’s a real place.\n\nOne base is a mine with manners. Two can feed each other: ice in one becomes dinner in the other. Find the ore the first one hasn’t got, let a place grow until it deserves a name, and have the bank spell ours correctly.',
+    orders: [
+      { id: 'two', text: 'Open a gallery in a second rock', hint: 'Basalt makes tiles, ice makes food and propellant, and iron-nickel makes metal. A company wants all three.', go: 'bases', met: (g) => g.deeds.filter((d) => d.gallery?.bays.some((b) => b.ready !== undefined)).length > 1 },
+      { id: 'town', text: 'Let twelve people live in one rock', hint: 'Two habitats and enough to eat. Then it is a town: give it a name, and ships that are not ours pay to dock.', go: 'bases', met: (g) => g.deeds.some((d) => isTown(d, g.at)) },
+      { id: 'house', text: 'Be worth 80,000 cr', hint: 'The purse, the account, the ships, the bases and what is in store all count. It brings more lines and papers for more ships.', go: 'company', met: (g) => rankOf(g).n >= 2 },
+      { id: 'hull', text: 'Build a ship of our own', hint: 'A slip, and then metals, machinery and electronics for the hull. It takes a big rock.', side: true, go: 'bases', met: (g) => !!g.oldShips?.some((s) => s.id.startsWith(OWN_HULL)) },
+    ],
+  },
+  {
+    n: 13,
+    title: 'The Ring',
+    where: 'Highport',
+    card:
+      'From our first berth you could see where the Ring stops. I’ve looked at that gap every time we came home.\n\nThe Accord will close it with metal, tiles, machines and food from the belt, as long as we made them ourselves. There are four stages. After the last one a person can walk round the world without going outside. I’ve picked out shoes. I know, Captain. It’s the thought.',
+    orders: [
+      { id: 'first', text: 'Bring the Ring its first pods', hint: 'Let a ship load “for the Ring” at a base, with Highport on her loop. Our own hold will do too.', go: 'lines', met: (g) => ringBook(g).pods > 0 },
+      ...stages.map((stage, i) => ({ id: 'stage-' + (i + 1), text: i < stages.length - 1 ? 'Close ' + stage.name[0].toLowerCase() + stage.name.slice(1) : 'Set the last plate', hint: stage.word + ' The Company page shows what is still to come.', go: 'company' as const, met: (g: Game) => ringBook(g).stage > i })),
+      { id: 'mogul', text: 'Be worth a million', hint: 'Nobody has to. It would look good on the letterhead.', side: true, go: 'company', met: (g) => rankOf(g).n >= 4 },
     ],
   },
 ];

@@ -1,5 +1,6 @@
-import type { FieldCraft, FieldPicture, FieldPlace, FieldRock, FieldState } from '../flight/chart-field';
+import type { FieldCraft, FieldPicture, FieldPlace, FieldRock, FieldState, LaneShip } from '../flight/chart-field';
 import { siteOf, type Site } from './claims';
+import { shipOf, worldAt } from './lines';
 import { findsAt, prospectsOf } from './prospecting';
 import { tugName } from './outposts';
 import { rockInks } from './rock-look';
@@ -63,6 +64,22 @@ function tugsOn(game: Game, world: string): FieldCraft[] {
   });
 }
 
+/** Our ships on a line between a rock and the port she lies in: on the leg they fly now, and not on a whole run. */
+function linesOn(game: Game, world: string): FieldCraft[] {
+  if (!game.call || game.world !== world) return [];
+  return (game.company?.lines ?? []).flatMap(({ ship, from, to, left, due, laid }): FieldCraft[] => {
+    if (laid || game.at < left || worldAt(from) !== world || worldAt(to) !== world) return [];
+    const out = placeOf(to), rock = out ?? placeOf(from), name = shipOf(game, ship)?.name;
+    return rock && name ? [{ name, ...rock, since: left, until: due, haul: 'line/' + ship, leg: out ? 'out' : 'in' }] : [];
+  });
+}
+/** Our ships between two worlds, for the solar chart. */
+export const lanesOf = (game: Game): LaneShip[] =>
+  (game.company?.lines ?? []).flatMap(({ ship, from, to, left, due, laid, cargo }) => {
+    const a = worldAt(from), b = worldAt(to), name = shipOf(game, ship)?.name;
+    return laid || a === b || !name ? [] : [{ id: ship, name, from: a, to: b, since: left, until: due, full: cargo.length > 0 }];
+  });
+
 /** What the chart draws round a world, or nothing where there is no loose rock and no claim. */
 export function beltField(game: Game, world: string): FieldPicture | undefined {
   const rocks: FieldRock[] = [];
@@ -89,5 +106,5 @@ export function beltField(game: Game, world: string): FieldPicture | undefined {
     tag: tag(game, region),
   }));
   if (!list.length && !rocks.length) return;
-  return { regions: list, rocks, craft: [...craftOn(game, world), ...tugsOn(game, world)] };
+  return { regions: list, rocks, craft: [...craftOn(game, world), ...tugsOn(game, world), ...linesOn(game, world)] };
 }
