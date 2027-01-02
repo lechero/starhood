@@ -21,8 +21,8 @@ import { reaperPod, podLatches, podSeat } from './hulls/reaper';
 import { craftPlans } from './plans';
 import type { WeaponBay } from './types';
 
-// The four craft of docs/craft/others.md. No drawing stands behind their hulls,
-// so these are the promises the designs make, and not a comparison with a sheet.
+// The four craft of docs/craft/others.md, and the promises their designs make.
+// A drawing stands behind the Corinari alone: corinari-sheet.test.ts compares her.
 const ids = ['corinari', 'takaran', 'reaper', 'cobra'] as const;
 const skin = new MeshBasicMaterial({ side: DoubleSide });
 
@@ -62,10 +62,15 @@ describe.each(ids)('%s', (id) => {
     }
   });
 
-  it('goes by her name in the books and says that the shape is ours', () => {
+  it('goes by her name in the books and says whose shape and size she has', () => {
     expect(plan.name.toLowerCase()).toBe(id);
+    // No source gives the size of any of them.
     expect(plan.basis).toBe('ours');
-    expect(plan.role).toContain('this shape is our own');
+    if (id === 'corinari') {
+      expect(plan.role).toContain('measured from the author’s drawing');
+      expect(plan.role).toContain('her length is ours');
+      expect(plan.sources.map((s) => s.url).join()).toContain('Corinari-Fighter');
+    } else expect(plan.role).toContain('this shape is our own');
   });
 });
 

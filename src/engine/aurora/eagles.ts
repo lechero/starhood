@@ -39,6 +39,7 @@ import {
 } from '../craft/hulls/eagle-kit';
 import { cockpit, rimOf, type Cockpit } from '../craft/hulls/eagle-cockpit';
 import { eagle as plan } from '../craft/plans/eagle';
+import { corinariGear, corinariJets } from './corinari';
 import { interceptorGeometry } from './interceptors';
 import { black, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel } from './mesh';
 import { sides } from './shell';
@@ -987,7 +988,7 @@ export const jets: Record<Wing, Record<'main' | 'lift' | 'down' | 'retro' | 'sid
     side: [-1.55, 2.98, 0.28],
   };
   return {
-    corinari: twin,
+    corinari: corinariJets,
     takaran: twin,
     eagle: {
       main: at(930, 0, -5),
@@ -1009,7 +1010,7 @@ function parts(detail: number) {
     loosePanel(b, i, pivot, false);
     return b.geometry();
   });
-  // Plain legs for the two fighters that stand in for her.
+  // Plain legs for the Takaran, which stands in for her. The Corinari brings her own.
   const struts = new HullBuilder();
   for (const { foot } of legs) {
     spin(
@@ -1043,6 +1044,7 @@ function parts(detail: number) {
     },
     wings,
     struts: struts.geometry(),
+    stilts: corinariGear(),
     gear: gear.geometry(),
     legs: loose,
   };
@@ -1067,12 +1069,14 @@ export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Materi
     return panel;
   });
   const out = new Quaternion();
+  // How far the plain legs draw up. The Corinari stands higher on hers.
+  let drawnUp = 1.1;
   // `spread` is how far out a stage of the flight lets her wings come. The
   // sheet has them in for space flight, so they only move where there is air.
   function rig(extension: number, spread: number, air = false) {
     for (const [i, panel] of panels.entries())
       panel.quaternion.slerpQuaternions(hinges[i].stowed, out, air ? spread : 0);
-    struts.position.z = (1 - extension) * 1.1;
+    struts.position.z = (1 - extension) * drawnUp;
     for (const [i, mesh] of own.entries()) {
       if (i < 2) mesh.rotation.y = folded * (1 - extension);
       else mesh.position.z = legs[i].top[2] + drawn * (1 - extension);
@@ -1083,6 +1087,8 @@ export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Materi
     frame.geometry = parts.bodies[type];
     for (const panel of [...panels, ...own]) panel.visible = type === 'eagle';
     struts.visible = type !== 'eagle';
+    struts.geometry = type === 'corinari' ? parts.stilts : parts.struts;
+    drawnUp = type === 'corinari' ? 1.5 : 1.1;
   }
   rig(1, 0);
   equip('eagle');

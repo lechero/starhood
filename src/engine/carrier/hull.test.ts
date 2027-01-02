@@ -82,7 +82,9 @@ describe('the hull of the Simurgh', () => {
             const x = u * m.length,
               y = v * m.span * Math.cos(bank),
               z = at[2] + v * m.span * Math.sin(bank) + x * Math.sin(pitch);
-            for (const up of [cell + 0.6 - m.height / 2, m.height / 2])
+            // The Corinari is lower than a cell, so her top is looked for a little over her.
+            const top = Math.max(m.height, cell - 0.6) - m.height / 2;
+            for (const up of [cell + 0.6 - m.height / 2, top])
               if (full.has(key(at[0] + c * x - s * y, at[1] + s * x + c * y, z + up)))
                 hits.push(`${id} at ${t.toFixed(1)} s, ${trip.phase(t)}, ${at.map(Math.round).join()}`);
           }

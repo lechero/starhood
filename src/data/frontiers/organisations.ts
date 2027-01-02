@@ -232,7 +232,7 @@ export const organisations: Organisation[] = [
     universe: 'frontiers',
     origin: 'Darvano system',
     color: 0xff946a,
-    // The forward-swept wings of its fighter, which also make a rising bird.
+    // A rising bird. Its wings are those of an older design of their fighter.
     emblem: [
       ['M32 3 L36.5 20 L36.5 50 L32 61 L27.5 50 L27.5 20Z'],
       ['M40 32 L54 6 L61 3 L61 24 L40 48Z'],
