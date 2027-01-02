@@ -1,5 +1,5 @@
-import { BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D } from 'three';
-import { describe, expect, it } from 'vitest';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { craftBays } from '../../../lib/fitting/components/craft-bays';
 import { capitals } from '../../capitals';
@@ -8,6 +8,7 @@ import type { WeaponBay } from '../types';
 import { actionOf, arrives, roundAt } from './actions';
 import { leafGeometry } from './doors';
 import { bayFrame, madeFor, roomOf } from './frame';
+import { galleryBays } from './gallery';
 import { bayPose } from './poses';
 import { bayRig, trueMeters } from './rig';
 import { skylineOf } from './skyline';
@@ -21,7 +22,7 @@ function picture(root: Object3D) {
   const look = (o: Object3D) => {
     if (!o.visible) return;
     o.updateMatrix();
-    const places = o instanceof InstancedMesh ? [...o.instanceMatrix.array.slice(0, 16 * o.count)] : [];
+    const places = o instanceof InstancedMesh ? Array.from(o.instanceMatrix.array.subarray(0, 16 * o.count)) : [];
     if (o instanceof Mesh) seen.push([...o.matrix.elements, ...places].map((v) => v.toFixed(4)).join());
     o.children.forEach(look);
   };
@@ -133,6 +134,42 @@ describe('a hull in the way of a shot', () => {
     }
     // And nothing changes where nothing is in the way.
     expect(actionOf(id, 'XS', [0], 1, () => -Infinity)).toEqual(actionOf(id, 'XS'));
+  });
+});
+
+describe('the bays of a craft on show', () => {
+  it('open, show a module and shut, and leave her as she was', () => {
+    const shut = bedGeometry(),
+      hull = new Mesh(shut, paint),
+      frame = new Group().add(hull),
+      wake = vi.fn();
+    const show = galleryBays({ id: 'falcon', plan: bedPlan, frame, hull, skin: paint, wake })!;
+    expect(show.modules).toHaveLength(craftBays.length);
+    expect(hull.geometry).not.toBe(shut);
+    const run = () => {
+      let steps = 0;
+      while (show.update(0.05, false)) steps++;
+      return steps;
+    };
+    const before = picture(frame);
+    show.doors(true);
+    expect(run()).toBeGreaterThan(20);
+    expect(picture(frame)).not.toEqual(before);
+    // A size S module goes to the bay that takes it.
+    show.choose('bay-lance');
+    run();
+    show.doors(false);
+    run();
+    show.doors(false);
+    expect(show.update(0.05, false)).toBe(false);
+    expect(picture(frame)).toEqual(before);
+    expect(wake).toHaveBeenCalledTimes(4);
+    show.dispose();
+    expect(hull.geometry).toBe(shut);
+    expect(frame.children).toEqual([hull]);
+    expect(
+      galleryBays({ id: 'falcon', plan: { ...bedPlan, bays: [] }, frame, hull, skin: paint, wake }),
+    ).toBeUndefined();
   });
 });
 
