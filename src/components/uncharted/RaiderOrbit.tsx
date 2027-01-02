@@ -8,6 +8,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { actionPlot, zoomTo } from '~/engine/uncharted/skirmish-chart';
 import { sourceInk } from '~/lib/flight/orbit-sensors';
 import { partReach, tacticalReach } from '~/lib/flight/ranges';
+import { ledWord } from '~/lib/uncharted/convoy-lead';
 import { distressRoutes, patrolRoutes } from '~/lib/uncharted/distress';
 import { km, rechargeIn } from '~/lib/uncharted/equipment';
 
@@ -242,7 +243,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
         <Show when={pic().done} fallback={<Show when={!briefing(pic())} fallback={
           <div class="ur-result uh-brief ur-ways">
             <header><Pip /><h3>They’ve found our track</h3></header>
-            <p>{stranger(pic()) ? 'An unknown courier' : pic().raider.name} reaches us in {Math.floor(pic().step.toContact / 60)} minutes and will ask for {cr(terms().toll)}. We have time to choose.</p>
+            <p>{stranger(pic()) ? 'An unknown courier' : pic().raider.name} reaches us in {Math.floor(pic().step.toContact / 60)} minutes and will ask for {cr(terms().toll)}. We have time to choose. {ledWord(game())}</p>
             <Show when={inTime(pic(), sky().routes)}>{route =>
               <button class="ur-primary" onClick={() => move(route().channel)}>
                 <Glyph name="signal" size={18} /><b>Call {route().ship}</b><small>Beside us in {Math.ceil(route().arrival / 60)} minutes. No toll, no salvage.</small>

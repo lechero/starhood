@@ -6,11 +6,11 @@ import { note } from './money';
 import type { HullId, UseId } from './old-hulls';
 import { ownerAt } from './owners';
 import { nameOf } from './powers';
-import { cargoWorth, convoyById, convoysOf, crowd, drawRaid, guardOn, lure, patrolOn, putConvoy, robbedOne, shipsIn } from './tanker-convoy';
+import { called, cargoWorth, convoyById, convoysOf, crowd, drawRaid, guardOn, lure, patrolOn, putConvoy, robbedOne, shipsIn } from './tanker-convoy';
 import { towns } from './towns';
 import { DAY, did, no, townIds, type Did, type Game, type TownId } from './types';
 
-// Windfall in front of a convoy of our own. They lie at the same port, they
+// our own ship in front of a convoy of our own. They lie at the same port, they
 // wait for her burn, and they fly her course beside her. From there on
 // whoever wants them has to ask her first: a raider on her trail is a raider
 // on theirs, and what she answers decides what becomes of them.
@@ -27,7 +27,7 @@ export const convoysHere = (game: Game, town: TownId) => convoysOf(game).filter(
 export function takeHold(game: Game, convoy: Convoy): string | undefined {
   const lane = convoy.lane, other = ledBy(game);
   if (!game.inPort || !lane || game.call?.town !== lane.from) return 'She has to lie at the same port as they do.';
-  if (!asPort(lane.to)) return 'They are bound for a base, and there is no berth for Windfall.';
+  if (!asPort(lane.to)) return 'They are bound for a base, and there is no berth for ' + game.name + '.';
   if (towns[asPort(lane.from)!].world === towns[asPort(lane.to)!].world) return 'They only go round the corner. Nobody is led there.';
   if (lane.left <= game.at) return 'They have cast off already.';
   if (other && other.id !== convoy.id) return 'She leads ' + other.name + ' already.';
@@ -37,13 +37,13 @@ export function takeLead(game: Game, id: string): Did {
   const convoy = convoyById(game, id), hold = convoy ? takeHold(game, convoy) : 'There is no such convoy.';
   if (!convoy || hold) return no(hold!);
   const to = towns[asPort(convoy.lane!.to)!].name;
-  return did(putConvoy(game, { ...convoy, ours: { until: game.at + WAITS * DAY }, raid: undefined }), convoy.name + ' waits for us. Set a course for ' + to + ', and they burn when we do.');
+  return did(putConvoy(game, { ...convoy, ours: { until: game.at + WAITS * DAY }, raid: undefined }), called(convoy) + ' waits for us. Set a course for ' + to + ', and they burn when we do.');
 }
 /** They go by themselves after all. */
 export function giveUpLead(game: Game, id: string): Did {
   const convoy = convoyById(game, id);
   if (!convoy?.ours || convoy.ours.arrival !== undefined) return no('We do not lead them.');
-  return did(alone(game, convoy, game.at), convoy.name + ' goes by herself.');
+  return did(alone(game, convoy, game.at), called(convoy) + ' goes by herself.');
 }
 /** From here on nobody is in front of them but their own. */
 function alone(game: Game, convoy: Convoy, t: number): Game {
@@ -62,7 +62,7 @@ function shift(game: Game, convoy: Convoy, left: number, due: number): Game {
 export function waitDay(game: Game, t: number): Game {
   const convoy = ledBy(game), lane = convoy?.lane;
   if (!convoy || !lane || convoy.ours!.arrival !== undefined) return game;
-  if (t >= convoy.ours!.until) return tell(alone(game, convoy, t), convoy.name + ' could not wait any longer, and went by herself.', t, 'convoy/' + convoy.id);
+  if (t >= convoy.ours!.until) return tell(alone(game, convoy, t), called(convoy) + ' could not wait any longer, and went by herself.', t, 'convoy/' + convoy.id);
   return lane.left > t + DAY ? game : shift(game, convoy, t + DAY + 1, lane.due + t + DAY + 1 - lane.left);
 }
 /** They keep up with her, and no better than this share of their own time. */
@@ -105,7 +105,7 @@ export function ledAfter(game: Game, id: string, held: boolean): Game {
   const after = putConvoy(next, { ...convoyById(next, convoy.id)!, lost: convoy.lost + lost });
   return lost ? note(after, 'They turned to ' + ship!.name + ', and took ' + lost + ' pods off her.', 'Pip') : after;
 }
-export const ledWord = (game: Game) => { const convoy = leading(game); return convoy ? convoy.name + ' is behind us with ' + shipsIn(game, convoy).length + ' ships. If we only get away ourselves, they turn to them.' : undefined; };
+export const ledWord = (game: Game) => { const convoy = leading(game); return convoy ? called(convoy) + ' is behind us with ' + shipsIn(game, convoy).length + ' ships. If we only get away ourselves, they turn to them.' : undefined; };
 
 /** Who flies beside them, and so beside her. */
 export function ledCover(game: Game) {

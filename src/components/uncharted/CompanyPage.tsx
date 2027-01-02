@@ -149,6 +149,7 @@ function Account(props: { game: Game; run: (move: (game: Game) => Did) => void }
             <ul aria-label="Went out"><For each={went()} keyed={(row) => row.sum} fallback={<li>Nothing went out</li>}>{(row) => <li>{row().name}<b data-sign="out">{signed(row().cr)}</b></li>}</For></ul>
           </div>
         </Show>
+        <Show when={week().spared}><small>Our own fuel spared our ships {cr(week().spared)} at the hose.</small></Show>
         <Show when={week().lost}><small data-warn>Raiders took cargo worth {cr(week().lost)}.</small></Show>
       </div>
       <Show when={props.game.call} fallback={<p class="uc-hint">In any port we can pay in from the purse, or draw out.</p>}>

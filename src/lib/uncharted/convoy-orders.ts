@@ -3,7 +3,7 @@ import { lineOf, putLine, tell } from './company-books';
 import type { Convoy, Guard, Standing, Stop } from './company-types';
 import { convoyRisk, freeShips, hauls, leaveConvoy, legRisk, placeName, sail, shipOf } from './lines';
 import { nameOf } from './powers';
-import { CONVOY_MOST, convoyById, convoyOf, convoysOf, guards, patrolOn, putConvoy, shipsIn, withConvoys } from './tanker-convoy';
+import { called, CONVOY_MOST, convoyById, convoyOf, convoysOf, guards, patrolOn, putConvoy, shipsIn, withConvoys } from './tanker-convoy';
 import { did, no, type Did, type Game } from './types';
 
 // What we tell a convoy: who flies in it, who flies beside it, and what it is
@@ -52,7 +52,7 @@ export function leaveTheConvoy(game: Game, id: string): Did {
   if (!convoy) return no('She flies in no convoy.');
   if (convoy.raid?.asked) return no('Somebody is alongside. They want an answer first.');
   const next = leaveConvoy(game, id), left = convoyById(next, convoy.id);
-  return did(next, left ? shipOf(game, id)!.name + ' flies by herself again.' : convoy.name[0].toUpperCase() + convoy.name.slice(1) + ' is no more. Each of them flies by herself.');
+  return did(next, left ? shipOf(game, id)!.name + ' flies by herself again.' : called(convoy) + ' is no more. Each of them flies by herself.');
 }
 const change = (game: Game, id: string, to: Partial<Convoy>, say: string): Did => { const convoy = convoyById(game, id); return convoy ? did(putConvoy(game, { ...convoy, ...to }), say) : no('There is no such convoy.'); };
 /** Why nobody of that kind comes along, or nothing. */

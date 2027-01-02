@@ -140,7 +140,7 @@ The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart
 
 ### What changes between calls
 
-The 120 paintings in 240 files above form the base kit. Another 49 cutouts, 32 kinds of freight and 17 details, bring the total to 169 paintings in 338 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+The 120 paintings in 240 files above form the base kit. Another 52 cutouts, 35 kinds of freight and 17 details, bring the total to 172 paintings in 344 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
 
 | Folder | Pictures | What chooses them |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ The 120 paintings in 240 files above form the base kit. Another 49 cutouts, 32 k
 | `details` | One per port | A coat trolley at Highport, welding cylinders at Shackleton, tomatoes at Phobos, a crucible at Terminator, a bucket wheel at Rheasilvia, an ore skip at Psyche, a water tank at Occator, a hanging garden at Ishtar and a dish at Pallas. Beyond the belt: a block of ice on its sledge at Valhalla, the harbour bell at Kraken, a valve of the line at Messina, a bollard at Cipango, and the kettle at Tombaugh. |
 | `details` | `rations`, `repairs`, `mail` | Equipment appears for less than a day of food, a badly damaged hull at a port with a yard, or a signal or job awaiting attention, in that order. |
 
-The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`. The four goods of the far ports and the thing on each far quay (`--details`) are made the same way, in `uncharted-far-pieces.js`.
+The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`. The four goods of the far ports and the thing on each far quay (`--details`) are made the same way, in `uncharted-far-pieces.js`, and liquid oxygen, fuel pellets and methane in `uncharted-fuel-pieces.js`.
 
 ### The far ports are made from the painted ones
 

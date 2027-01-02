@@ -42,6 +42,7 @@ import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
 import { Jumpers } from './Jumpers';
+import { TankerRaid } from './TankerConvoy';
 import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
@@ -54,6 +55,7 @@ import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { leading, ledHulls } from '~/lib/uncharted/convoy-lead';
+import { raidAsked } from '~/lib/uncharted/tanker-convoy';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, type Game, type LookKind, type TownId } from '~/lib/uncharted/types';
@@ -1283,6 +1285,27 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
 
+  // Somebody is alongside a convoy of ours, somewhere else. The clock waits for the answer, or for her to say that it can wait.
+  const [putOff, setPutOff] = createSignal('');
+  const raided = createMemo(() => {
+    const raid = raidAsked(game())?.raid;
+    return !raid || raid.id === putOff() || props.ui.board() === 'lines' || storyPage() || humPage() || unread(game()) || game().meeting || hunted(game()) || game().signal || props.ui.skip() || props.ui.paid() || !quiet(game(), props.deck.status().phase) ? undefined : raid.id;
+  });
+  let heldForRaid = false;
+  createEffect(
+    () => raided(),
+    (id) => {
+      if (id) {
+        if (props.deck.session().ship.clock.paused) return;
+        heldForRaid = true;
+        props.deck.pause(true);
+      } else if (heldForRaid) {
+        heldForRaid = false;
+        props.deck.pause(false);
+      }
+    },
+  );
+
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
@@ -1424,6 +1447,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <Show when={!!game().meeting?.site}>
         <Jumpers game={game()} answer={answerRaider} />
+      </Show>
+
+      <Show when={raided()}>
+        <TankerRaid game={game()} answer={(move) => { act(move); props.deck.tell(last()); }} later={() => setPutOff(raidAsked(game())?.raid?.id ?? '')} />
       </Show>
 
       <Show when={props.ui.restarting()}>

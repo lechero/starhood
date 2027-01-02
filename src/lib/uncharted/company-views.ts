@@ -29,7 +29,7 @@ export const companyShown = (game: Pick<Game, 'company' | 'deeds'>) => !!game.co
 export type CompanyPageId = 'company' | 'lines' | 'bases' | 'powers';
 /** The page an alert or a line of news opens: a ship lies on the lines, a claim among the bases. */
 export function pageAbout(game: Pick<Game, 'oldShips' | 'deeds'>, about?: string): CompanyPageId {
-  if (about && shipOf(game, about)) return 'lines';
+  if (about && (shipOf(game, about) || /^(supply|tank|convoy)\//.test(about))) return 'lines';
   if (about && /^(power|rival|contract)\//.test(about)) return 'powers';
   return about && deedAt(game, about) ? 'bases' : 'company';
 }

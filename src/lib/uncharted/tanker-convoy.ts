@@ -21,6 +21,8 @@ import { cr, DAY, did, no, pick, roll, townIds, type Did, type Game, type GoodsI
 
 export const convoysOf = (game: Pick<Game, 'company'>): Convoy[] => game.company?.convoys ?? [];
 export const convoyOf = (game: Pick<Game, 'company'>, ship: string) => convoysOf(game).find((c) => c.ships.includes(ship));
+/** What they are called, at the head of a sentence. */
+export const called = (convoy: Pick<Convoy, 'name'>) => convoy.name[0].toUpperCase() + convoy.name.slice(1);
 export const convoyById = (game: Pick<Game, 'company'>, id: string) => convoysOf(game).find((c) => c.id === id);
 export const withConvoys = (game: Game, convoys: Convoy[]): Game => ({ ...game, company: { ...game.company!, convoys: convoys.length ? convoys : undefined } });
 export const putConvoy = (game: Game, convoy: Convoy): Game => withConvoys(game, convoysOf(game).map((c) => (c.id === convoy.id ? convoy : c)));
@@ -71,13 +73,15 @@ export function convoyShare(game: Game, convoy: Convoy, from: string, to: string
 /** Days there are to answer, before the captain in front does what the standing order says. */
 const ANSWER = 3;
 export const cargoWorth = (game: Game, convoy: Convoy) => convoy.ships.reduce((n, id) => n + (lineOf(game, id)?.cargo ?? []).reduce((m, c) => m + c.pods * storePrice(c.goods), 0), 0);
+/** Cargo worth so much more brings one raider more. Somebody at the berth always talks. */
+const RICH = 25_000;
 /** Whether raiders come on a leg that begins now, and on which day of it. */
 export function drawRaid(game: Game, convoy: Convoy, chance: number, left: number, due: number): Convoy {
   const id = convoy.id + '/' + Math.round(left), dice = (what: string) => roll(game.seed, 'convoy', id, what);
   if (chance <= 0 || due - left < 2 * DAY || dice('is') >= chance) return { ...convoy, raid: undefined };
   const at = Math.ceil((left + (due - left) * (0.25 + 0.5 * dice('at'))) / DAY) * DAY;
-  const ships = 1 + Math.floor(dice('ships') * (convoy.ships.length > 3 ? 4 : 3));
-  const raid: ConvoyRaid = { id, crew: pick(raiders, game.seed, 'convoy', id, 'who').name, ships, at, until: Math.min(due, at + ANSWER * DAY), toll: Math.round((150 + 0.07 * cargoWorth(game, convoy)) * (1 + 0.15 * (ships - 1)) / 10) * 10 };
+  const worth = cargoWorth(game, convoy), ships = 1 + Math.floor(dice('ships') * (convoy.ships.length > 3 ? 4 : 3)) + Math.min(3, Math.floor(worth / RICH));
+  const raid: ConvoyRaid = { id, crew: pick(raiders, game.seed, 'convoy', id, 'who').name, ships, at, until: Math.min(due, at + ANSWER * DAY), toll: Math.round((150 + 0.07 * worth) * (1 + 0.15 * (ships - 1)) / 10) * 10 };
   return { ...convoy, raid };
 }
 /** The raid that waits for an answer. */
@@ -138,12 +142,12 @@ export function answerRaid(game: Game, id: string, answer: Standing, t = game.at
   if (!convoy || !o) return no('Nobody is alongside.');
   const { raid } = o, who = fleet(raid), about = 'convoy/' + convoy.id;
   const end = (next: Game, change: Partial<Convoy>, text: string) => did(tell(putConvoy(next, closed(convoyById(next, id)!, change)), text, t, about), text);
-  if (answer === 'pay' && o.canPay) return end(enter(game, 'tolls', -raid.toll, t), { held: convoy.held + 1 }, convoy.name + ' paid ' + cr(raid.toll) + ' to ' + who + ', and flies on with everything aboard.');
+  if (answer === 'pay' && o.canPay) return end(enter(game, 'tolls', -raid.toll, t), { held: convoy.held + 1 }, called(convoy) + ' paid ' + cr(raid.toll) + ' to ' + who + ', and flies on with everything aboard.');
   if (answer === 'fight' && roll(game.seed, raid.id, 'fight') < o.fight) {
     const salvage = 200 + Math.round(roll(game.seed, raid.id, 'salvage') * 6) * 50;
-    return end(enter(game, 'tolls', salvage, t), { held: convoy.held + 1, shy: t + SHY }, convoy.name + ' beat off ' + who + '. What they left behind sold for ' + cr(salvage) + ', and they will keep away for a while.');
+    return end(enter(game, 'tolls', salvage, t), { held: convoy.held + 1, shy: t + SHY }, called(convoy) + ' beat off ' + who + '. What they left behind sold for ' + cr(salvage) + ', and they will keep away for a while.');
   }
-  if (answer !== 'fight' && roll(game.seed, raid.id, 'run') < o.run) return end(game, { held: convoy.held + 1 }, convoy.name + ' ran from ' + who + ', and got clear.');
+  if (answer !== 'fight' && roll(game.seed, raid.id, 'run') < o.run) return end(game, { held: convoy.held + 1 }, called(convoy) + ' ran from ' + who + ', and got clear.');
   const { game: next, lost, ship } = robbedOne(game, convoy, raid, t);
   const hurt = answer === 'fight' && ship ? { ...next, oldShips: next.oldShips!.map((s) => (s.id === ship.id ? { ...s, sound: Math.max(30, s.sound - HURT) } : s)) } : next;
   return end(hurt, { lost: convoy.lost + lost }, lost ? who + ' caught ' + convoy.name + ', and took ' + lost + ' pods off ' + ship!.name + '. The others got away.' : who + ' caught ' + convoy.name + '. There was nothing aboard to take.');
