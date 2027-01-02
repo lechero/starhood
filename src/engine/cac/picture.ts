@@ -6,7 +6,7 @@ import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
 import { spareOf, threatClass } from '../fighter-command';
 import { facing, isRound, type Unit, type VesselBattle } from '../vessel-battle';
-import type { AirFlight, AirGroup, AirPicture, AirTrack } from './types';
+import type { AirFlight, AirGroup, AirHit, AirKill, AirPicture, AirTrack } from './types';
 
 const length = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const unitOf = (v: Vec3): Vec3 | undefined => {
@@ -39,8 +39,12 @@ function doing(game: VesselBattle, u: Unit) {
   return prey?.hp && !prey.friendly ? 'After ' + prey.name : 'Free to engage';
 }
 
+// Who has ever been on the plot. The loss of one who never was is not told.
+const plotted = new WeakSet<Unit>();
+
 function trackOf(game: VesselBattle, u: Unit): AirTrack {
   const { tracks, flag } = game;
+  plotted.add(u);
   const fix = tracks.estimate(u);
   const seen = bearing(flag, fix);
   const held = tracks.of(u);
@@ -50,6 +54,8 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
   const nose = u.kind === 'Ship' && told ? facing(u) : (unitOf(velocity) ?? (u.friendly ? [1, 0, 0] : [-1, 0, 0]));
   const flies = u.friendly && craft(u);
   const deck = flies ? u.deck : undefined;
+  const prey = isRound(u) && !fix.lost ? game.get(u.target) : undefined;
+  const due = prey && game.outlook.due(u, prey);
   return {
     id: u.id,
     name: u.name,
@@ -66,6 +72,9 @@ function trackOf(game: VesselBattle, u: Unit): AirTrack {
     source: u.friendly ? 'Link' : (held?.source ?? 'Unseen'),
     lost: fix.lost,
     masked: game.space.occluded(flag.position, fix.position, game.origin),
+    age: fix.age,
+    burn: fix.lost ? 0 : Math.min(1, held?.heat ?? 0),
+    due: due === undefined ? undefined : due - game.now,
     hull: isRound(u) || !told ? undefined : Math.ceil((100 * u.hp) / u.maxHp),
     target: (u.friendly || isRound(u)) && u.target ? u.target : undefined,
     flight: flies ? flightOf(u).id : undefined,
@@ -185,6 +194,39 @@ function groupsOf(game: VesselBattle, tracks: AirTrack[]): AirGroup[] {
   return groups;
 }
 
+function hitsOf(game: VesselBattle): AirHit[] {
+  const { flag, wrecks } = game;
+  const foes = game.contacts.filter((u) => !u.friendly && !isRound(u) && game.tracks.holds(u));
+  return game.effects
+    .filter((e) => e.struck !== undefined)
+    .map((e) => {
+      // Cannon fire out of nowhere comes from nowhere on the plot as well.
+      const shooter =
+        e.from && !e.friendly ? foes.find((u) => length(subtract(u.position, e.from!)) < 3000) : undefined;
+      const from = e.friendly ? e.from : shooter && game.tracks.estimate(shooter).position;
+      const round = e.weapon === 'Guns' && e.kill && !wrecks.some((w) => w.unit.id === e.struck);
+      return {
+        key: [e.time, e.struck, e.weapon].join(),
+        how: round ? 'Stopped' : e.weapon === 'Guns' ? 'Guns' : 'Warhead',
+        at: subtract(e.position, flag.position),
+        from: from && subtract(from, flag.position),
+        friendly: e.friendly,
+      };
+    });
+}
+function killsOf(game: VesselBattle): AirKill[] {
+  return game.wrecks
+    .filter(({ unit }) => unit.friendly || plotted.has(unit))
+    .map(({ unit, time }) => ({
+      id: unit.id,
+      name: unit.name,
+      kind: unit.kind,
+      friendly: unit.friendly,
+      at: subtract(unit.position, game.flag.position),
+      time,
+    }));
+}
+
 /** The battle as combat air control may know it, about the ship that carries the wing. */
 export function airPicture(game: VesselBattle): AirPicture {
   const { flag } = game;
@@ -200,11 +242,14 @@ export function airPicture(game: VesselBattle): AirPicture {
       length: flag.length,
       hull: Math.ceil((100 * flag.hp) / flag.maxHp),
       nose: facing(flag),
+      posture: flag.posture ?? 'link',
     },
     tracks,
     flights: flightsOf(game, tracks),
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
+    hits: hitsOf(game),
+    kills: killsOf(game),
     screen: 1000 * PD_RANGE,
   };
 }

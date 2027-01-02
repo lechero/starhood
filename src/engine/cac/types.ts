@@ -2,9 +2,11 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import type { DistanceUnit } from '../../lib/astro/admiral-distance';
 import type { Mark } from '../battle-art';
 import type { TrackSource } from '../battle-tracks';
+import type { Posture } from '../../lib/vessel/signature';
 import type { SquadronStatus } from '../admiral-deck';
 import type { Priority } from '../fighter-command';
 import type { BattleKind } from '../vessel-battle';
+import type { PlotMark, PlotMemory } from './layout';
 import type { PlotFrame, PlotView } from './view';
 
 // What combat air control sees and what its plot is made of. Every part of
@@ -33,6 +35,12 @@ export interface AirTrack {
   lost: boolean;
   /** A world stands between her and the carrier. */
   masked: boolean;
+  /** Seconds since a sensor last had her. */
+  age: number;
+  /** How hard she burns, from 0 to 1. Of a hostile it is the glow our sensors read. */
+  burn: number;
+  /** Seconds until a round reaches whom it is after. */
+  due?: number;
   /** Percent of her hull, once she is held well enough to be told. */
   hull?: number;
   /** Whom she is after: always known for ours and for rounds, never for their craft. */
@@ -84,17 +92,41 @@ export interface AirGroup {
   closing: number;
 }
 
+/** Something that struck in the last second. One of the two in it is always ours. */
+export interface AirHit {
+  key: string;
+  /** A warhead on a hull, a burst of cannon fire, or a round that was shot down. */
+  how: 'Warhead' | 'Guns' | 'Stopped';
+  at: Vec3;
+  /** Who fired, if our sensors have her. */
+  from?: Vec3;
+  /** Ours fired. */
+  friendly: boolean;
+}
+/** Somebody on our plot who was lost in the last few seconds. */
+export interface AirKill {
+  id: number;
+  name: string;
+  kind: BattleKind;
+  friendly: boolean;
+  at: Vec3;
+  /** The clock of the battle when it happened. */
+  time: number;
+}
+
 export interface AirPicture {
   /** Seconds on the clock of the battle. */
   time: number;
   fighting: boolean;
   result: string;
   /** The ship that carries the wing. She is the origin. */
-  carrier: { id: number; name: string; model: Mark; length: number; hull: number; nose: Vec3 };
+  carrier: { id: number; name: string; model: Mark; length: number; hull: number; nose: Vec3; posture: Posture };
   tracks: AirTrack[];
   flights: AirFlight[];
   groups: AirGroup[];
   squadrons: SquadronStatus[];
+  hits: AirHit[];
+  kills: AirKill[];
   /** Metres at which her close weapons stop a round. */
   screen: number;
 }
@@ -125,6 +157,8 @@ export interface PlotHit {
   flight?: string;
   /** Another layer's own handle, for its own tool. */
   handle?: string;
+  /** It answers only where nothing else does. */
+  behind?: boolean;
 }
 export type Box = { x: number; y: number; w: number; h: number };
 
@@ -142,7 +176,28 @@ export interface PlotScene {
   /** Wall-clock seconds, for what pulses or turns. It stands still when `still` is set. */
   now: number;
   still: boolean;
+  /** Seconds since the last drawing. None when this is the first. */
+  seconds: number;
+  /** This is the close-up, which has room for little more than the marks. */
+  close: boolean;
+  /** Height of the plane that stems stand on: the carrier's, or that of the
+   * middle once the carrier's is out of sight. */
+  plane: number;
+  /** A finger points here and needs more room than a mouse. */
+  coarse: boolean;
   units?: DistanceUnit;
+  /** What the plot remembers from one drawing to the next, so that nothing on it jumps. */
+  memory: PlotMemory;
+  /** Who is drawn, those who would hide one another as one mark, and where. */
+  marks: PlotMark[];
+  /** The lasting name of each group on the picture, by its id. */
+  known: Map<string, string>;
+  /** Where the mark of a track stands. It can be pulled aside from her true place. */
+  spots: Map<number, { x: number; y: number }>;
+  /** The part that no panel lies on. Labels stay inside it. */
+  free: Box;
+  /** What lies on the plot: panels, buttons and the close-up. */
+  covered: Box[];
   hits: PlotHit[];
   /** Space that is taken. A label goes where nothing else is. */
   taken: Box[];

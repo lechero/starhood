@@ -17,8 +17,20 @@ export const ink = {
   text: '#dfe9ee',
   quiet: '#8fa6b5',
   plate: '#0b1017e6',
+  flame: '#ffd9a0',
+  flash: '#fff4d6',
 } as const;
-export const font = (size: number, weight = 500) => weight + ' ' + size + 'px "Geist Mono Variable",monospace';
+const fonts = new Map<number, string>();
+export function font(size: number, weight = 500) {
+  const key = size * 1000 + weight;
+  let text = fonts.get(key);
+  if (!text) fonts.set(key, (text = weight + ' ' + size + 'px "Geist Mono Variable",monospace'));
+  return text;
+}
+/** Two hex digits for a share from 0 to 1, to put behind a colour. */
+const shades = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+export const shade = (color: string, alpha: number) =>
+  color.slice(0, 7) + shades[Math.round(255 * Math.max(0, Math.min(1, alpha)))];
 
 export const isRound = (t: Pick<AirTrack, 'kind'>) =>
   t.kind === 'Missile' || t.kind === 'Torpedo' || t.kind === 'Drone' || t.kind === 'Slug';

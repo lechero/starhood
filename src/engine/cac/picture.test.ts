@@ -118,3 +118,47 @@ it('gives the deck one answer about the fuel for the way home', () => {
   expect(track.fuel).toBeGreaterThan(0);
   expect(track.fuel).toBeLessThanOrEqual(1);
 });
+
+it('says how long ago a contact was seen, and when a round is there', () => {
+  const game = fight('scramble');
+  const inbound = () => airPicture(game).tracks.find((t) => !t.friendly && t.kind === 'Missile' && t.target);
+  for (let i = 0; i < 200 && !inbound(); i++) game.advance(0.1);
+  const round = inbound()!;
+  expect(round.due).toBeGreaterThan(0);
+  expect(round.due).toBeLessThan(120);
+  const { tracks } = airPicture(game);
+  for (const t of tracks) {
+    expect(t.age).toBeGreaterThanOrEqual(0);
+    expect(t.burn).toBeGreaterThanOrEqual(0);
+    expect(t.burn).toBeLessThanOrEqual(1);
+    if (t.friendly && !t.target) expect(t.due).toBeUndefined();
+  }
+});
+it('tells the loss of ours and of those who were on the plot, and of nobody else', () => {
+  const lose = (seen: boolean) => {
+    const { game, rook } = duel(openSpace(), [900_000, 0, 0]);
+    if (!seen) game.tracks.known = (u) => u.friendly;
+    airPicture(game);
+    game.wrecks.push({ unit: rook, time: game.now } as (typeof game.wrecks)[number]);
+    return airPicture(game).kills.map((k) => k.name);
+  };
+  expect(lose(true)).toHaveLength(1);
+  expect(lose(false)).toHaveLength(0);
+});
+it('does not say where cannon fire comes from when nobody holds the one who fires', () => {
+  const { game, rook } = duel(openSpace(), [900_000, 0, 0]);
+  const fire = () => {
+    game.effects.push({
+      time: game.now,
+      struck: game.flag.id,
+      weapon: 'Guns',
+      friendly: false,
+      position: [...game.flag.position],
+      from: [...rook.position],
+    } as unknown as (typeof game.effects)[number]);
+    return airPicture(game).hits.at(-1)!;
+  };
+  expect(fire().from).toBeDefined();
+  game.tracks.holds = () => false;
+  expect(fire().from).toBeUndefined();
+});
