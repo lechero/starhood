@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAU } from '../astro/constants';
-import { burns, fix, lapsOf, locate, phasing, phasingWait, transfer, transferTime, turnRate, type Circle } from './track';
+import { burns, fix, lapsOf, locate, phasing, phasingWait, soonestPhasing, transfer, transferTime, turnRate, type Circle } from './track';
 
 // Earth's station ring: about 13,700 km out, one turn in 4.43 hours.
 const ring = 15_950;
@@ -137,5 +137,22 @@ describe('phasing orbits', () => {
 
   it('counts no laps on the half ellipse between two orbits', () => {
     expect(lapsOf([circle(1.13), ...transfer(circle(1.13), 1.55, 0, ring)], ring)).toBe(0);
+  });
+});
+
+describe('the soonest phasing ellipse', () => {
+  const limits = { min: 0.62, max: 2.2, laps: 3 };
+  it('is the first back of all that keep within the limits', () => {
+    for (const radius of [0.8, 1, 1.44])
+      for (let step = 1; step < 40; step++) {
+        const gap = (step * TAU) / 40, from = circle(radius, 0.3, 5_000);
+        const all = [gap, gap - TAU]
+          .flatMap((shift) => [1, 2, 3].map((laps) => phasing(from, shift, laps, 5_000, ring)[0]))
+          .filter((leg) => leg.r2 >= limits.min && leg.r2 <= limits.max)
+          .sort((a, b) => a.until - b.until);
+        const best = soonestPhasing(from, [gap, gap - TAU], limits, 5_000, turnRate(radius, ring));
+        expect(best && phasing(from, best.shift, best.laps, 5_000, ring)[0]).toEqual(all[0]);
+        expect(best?.until).toBe(all[0]?.until);
+      }
   });
 });

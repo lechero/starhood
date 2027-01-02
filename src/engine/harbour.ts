@@ -237,11 +237,9 @@ class World implements TrafficWorld {
   }
 
   centre(host: string, time: number): Vec3 {
-    const jd = this.epoch + time / SECONDS_PER_DAY;
-    if (this.layout.jd !== jd) this.layout.updatePositions(jd);
-    const i = this.layout.indexOf(host) * 3;
-    const abs = this.layout.abs;
-    return [abs[i] * AU_KM, abs[i + 1] * AU_KM, abs[i + 2] * AU_KM];
+    // Only this world: a run is planned from two of them, and there are forty bodies.
+    const at = this.layout.positionOf(this.layout.indexOf(host), this.epoch + time / SECONDS_PER_DAY);
+    return [at[0] * AU_KM, at[1] * AU_KM, at[2] * AU_KM];
   }
 
   ringPoint(host: string, angle: number, radius: number): Vec3 {
@@ -877,3 +875,9 @@ export function harbour(s: HarbourClock) {
   if (!open || Math.abs(open.epoch - epoch) > 1e-6) open = new Harbour(epoch, s);
   return open.update(s);
 }
+
+/**
+ * While no chart asks for them, work out where the other ships have got to, a little in every frame.
+ * Opening the chart of Sol in a long game used to do all of it at once, and the page stood still.
+ */
+export const harbourAhead = (s: HarbourClock, ms = 2) => harbour(s).schedule.ahead(s.state.elapsed, ms);

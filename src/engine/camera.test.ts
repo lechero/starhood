@@ -141,3 +141,19 @@ it('reserves the Local selection drag for Shift or an armed box, including touch
   expect(zoom).toHaveBeenCalledOnce();
   expect(input.rotationGeneration).toBe(1);
 });
+
+it('hands over at the far end only when one goes on outwards from there', () => {
+  const { input } = fixture(), past = vi.fn();
+  input.maxDistance = 20;
+  input.onFarZoom = past;
+  input.setDistance(10);
+  input.zoomBy(4);
+  for (let i = 0; i < 300; i++) input.update(1 / 60);
+  expect(input.distance).toBeCloseTo(20, 1);
+  expect(past).not.toHaveBeenCalled();
+  input.zoomBy(0.9);
+  expect(past).not.toHaveBeenCalled();
+  input.setDistance(20);
+  input.zoomBy(1.1);
+  expect(past).toHaveBeenCalledOnce();
+});

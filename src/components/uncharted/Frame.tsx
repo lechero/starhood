@@ -14,7 +14,8 @@ import { accepting, convoyReminder, escort, inFormation, launching } from '~/lib
 import { mooredAt, spotName, wayPicture, type WayStation } from '~/lib/uncharted/anchorages';
 import { offers, readyHere, trialAt } from '~/lib/uncharted/labs';
 import { collectFleet, fleetPay, shipsFor, waitingAt } from '~/lib/uncharted/old-ships';
-import { isBeltPlace, seenKm, standAt } from '~/lib/uncharted/belt-chart';
+import { isBeltPlace, isFarPort, seenKm, standAt } from '~/lib/uncharted/belt-chart';
+import { farShown } from '~/lib/uncharted/far-ground';
 import { clustersAt, looking, lookHold, reachHere, startLook } from '~/lib/uncharted/belt-scout';
 import { reachStep, scoutLure, type ScoutStep } from '~/lib/uncharted/scout-advice';
 import type { RailStop } from '~/engine/admiral-zoom';
@@ -429,15 +430,15 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     ui().setBoard(undefined);
     ui().visit(undefined);
     const { course } = deck().status(), bound = course && course.arrival > now() ? course.target : game().world;
-    ui().showBelt(place ?? (isBeltPlace(bound) ? bound : 'ceres'), close);
+    ui().showBelt(place ?? (isBeltPlace(bound) || isFarPort(bound) ? bound : 'ceres'), close);
   }
   return { ashore, go, goWord, where, plot, action, turn, buyer, far, openBelt };
 }
 
-/** In the belt, or on the way to a place in it. */
-const alongBelt = (game: Game, deck: DeckFrame, now: number) => {
+/** At such a place, or on the way to one. */
+const along = (is: (id: string | undefined) => boolean, game: Game, deck: DeckFrame, now: number) => {
   const { course } = deck.status();
-  return isBeltPlace(game.world) || (!!course && !course.passage && course.arrival > now && isBeltPlace(course.target));
+  return is(game.world) || (!!course && !course.passage && course.arrival > now && is(course.target));
 };
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
@@ -909,7 +910,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             fuel: fuel(), stick: props.deck.helm.ready(), ships: nearby().map(c => c.to), calling: calling()?.captain.to,
             bound: !game().inPort ? props.deck.status().course?.target : undefined,
             work: !!berth() || runsOf(game()).length > 0 || !!game().plan?.length || !!outlook.ahead(),
-            belt: alongBelt(game(), props.deck, now()) || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length,
+            belt: along(isBeltPlace, game(), props.deck, now()) || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length,
           }}
           port={berth() ? {
             town: towns[berth() as TownId], station: portStation(), owner: portStation()?.owner ?? ownerAt(berth() as TownId),
@@ -1108,11 +1109,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
   // In the belt, and on the way along it, the zoom rail has a stop for the whole of it.
-  const inBelt = createMemo(() => alongBelt(game(), props.deck, now()));
+  const inBelt = createMemo(() => along(isBeltPlace, game(), props.deck, now()));
+  // At the ports past it, one for everything that goes round out there.
+  const farOut = createMemo(() => !inBelt() && farShown(game()) && along(isFarPort, game(), props.deck, now()));
   const beltStop: RailStop = { name: 'Belt', km: seenKm(standAt('belt', [])), title: 'The long belt, both ways round from Ceres', press: () => openBelt() };
-  const starRail = createMemo(() => farStops(game(), inBelt()));
-  createEffect(() => [inBelt(), starRail()] as const, ([on, far]) => {
-    props.deck.railStops([...(on ? [beltStop] : []), ...far.map(({ name, title, au }): RailStop => ({ name, title, km: au * AU_KM, press: () => props.deck.lookOut(au * AU_KM) }))]);
+  const farStop: RailStop = { name: 'Far', km: seenKm(standAt('far', [])), title: 'The far ports, the Kuiper belt and the comets', press: () => openBelt() };
+  const starRail = createMemo(() => farStops(game(), inBelt() || farOut()));
+  createEffect(() => [inBelt() ? beltStop : farOut() ? farStop : undefined, starRail()] as const, ([own, far]) => {
+    props.deck.railStops([...(own ? [own] : []), ...far.map(({ name, title, au }): RailStop => ({ name, title, km: au * AU_KM, press: () => props.deck.lookOut(au * AU_KM) }))]);
   });
   // A way station has no town: its services open by themselves where there is room, and close as she leaves.
   createEffect(

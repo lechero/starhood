@@ -55,6 +55,8 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   const desk = createMemo(() => engineDesk(game(), about(), now()));
   const s = () => sheet(game());
   const skip = () => props.ui.skip();
+  /** What is left of a part before it has to be taken apart, out of a hundred. */
+  const sound = (id: SystemId) => 100 - Math.round(Math.min(100, wearOf(game(), id)));
   const isOn = (kind: EnginePick['kind'], id: string) => about()?.kind === kind && about()?.id === id;
 
   function choose(next?: EnginePick, toTab = true) {
@@ -171,7 +173,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
                     <span>
                       <b>{systems[id].name}<em>{conditionWord(game(), id)}</em></b>
                       <Show when={id === 'drive'}><small class="uc-aft-engine">{driveWords(game()).name}</small></Show>
-                      <span class="uc-wear" role="img" aria-label={'Wear ' + Math.round(wearOf(game(), id)) + ' of 100'}><i style={{ width: Math.max(1.5, Math.min(100, wearOf(game(), id))) + '%' }} /></span>
+                      <span class="uc-wear" role="img" aria-label={'Sound for ' + sound(id) + ' of 100'}><i style={{ width: Math.max(1.5, sound(id)) + '%' }} /></span>
                       <Show when={isOn('system', id)}><small>{id === 'drive' ? driveWords(game()).does : systems[id].does}</small><small>{id === 'drive' ? driveWords(game()).wears : systems[id].wears}.</small></Show>
                     </span>
                   </button>

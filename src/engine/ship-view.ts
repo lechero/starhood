@@ -134,7 +134,7 @@ import { hullInSight, stationInSight } from './ship-company';
 import { formationInSight } from './task-force';
 import { fleetCallout, fleetCompass, fleetMarkers } from './admiral-fleet';
 import { capitalMarkers, DETAIL_BUDGET } from './capital-markers';
-import { harbour } from './harbour';
+import { harbour, harbourAhead } from './harbour';
 import { dialHarbour } from './harbour-chart';
 import { harbourCraft } from './harbour-craft';
 import { fleetKey, unitOf } from './capitals';
@@ -1951,6 +1951,7 @@ export function shipView(
       // A battle and a drill have the charts to themselves. A followed ship's chart
       // is the Admiral's own about another middle, and the worlds keep working on it.
       const working = admiral && !battle && !watch && !layers.exercise && !layers.strike ? harbour(s) : undefined;
+      if (!battle && !layers.exercise && !layers.strike) harbourAhead(s);
       const previousFit = dockFit;
       // In an untimed formation the berth stays in place until Aurora actually burns away.
       dockFit = s.motion.dockFit;
