@@ -16,6 +16,7 @@ import { goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { answerHum, heardHum, humCard, humNews, humState, type HumAsk, type HumCard as Tale, type HumChoice } from '~/lib/uncharted/hum';
 import { HOUR, did, systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { onBench } from '~/lib/uncharted/fab-bench';
 import { Portrait } from './art';
 import { BenchAsk, Drawings } from './FabBench';
 import { holdDialog } from './held-dialog';
@@ -56,6 +57,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   const desk = createMemo(() => engineDesk(game(), about(), now()));
   const s = () => sheet(game());
   const skip = () => props.ui.skip();
+  const making = () => game().bench.queue.filter((w) => w.until > now());
   /** What is left of a part before it has to be taken apart, out of a hundred. */
   const sound = (id: SystemId) => 100 - Math.round(Math.min(100, wearOf(game(), id)));
   const isOn = (kind: EnginePick['kind'], id: string) => about()?.kind === kind && about()?.id === id;
@@ -101,7 +103,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         const g = game(), at = pick(), work = at?.kind === 'work' ? works[at.id].at : undefined, place = at?.kind === 'system' ? at.id : work;
         return {
           states: Object.fromEntries(systemIds.map((id) => [id, conditionOf(g, id)])) as Record<SystemId, ReturnType<typeof conditionOf>>,
-          chosen: place, system: systemIds.find((id) => id === place), look: look(), built: engineOf(g).built, manned: !!engineer(g), job: desk().job?.at,
+          chosen: tab() === 'bench' ? 'bench' : place, system: tab() === 'bench' ? undefined : systemIds.find((id) => id === place), look: look(), bench: onBench(g, now()), built: engineOf(g).built, manned: !!engineer(g), job: desk().job?.at,
           hums: hums(), dress: dressOf(g), engine: engineIn(g).id, mark: markOf(g),
         };
       });
@@ -126,7 +128,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         <p class="uc-aft-stock"><small>In the bunker</small><b>{bunkerWord(game())}</b></p>
       </header>
 
-      <div class="uc-desk-stage" ref={stage} tabindex="0" role="group" aria-label="The ship, seen through her hull. Drag or use the arrow keys to turn her.">
+      <div class="uc-desk-stage" data-bench={tab() === 'bench'} ref={stage} tabindex="0" role="group" aria-label="The ship, seen through her hull. Drag or use the arrow keys to turn her.">
         <canvas ref={canvas} aria-hidden="true" />
         <Show when={failed()}><p class="uc-desk-blank">The picture did not load. Everything on the right still works.</p></Show>
         <For each={systemIds}>{(id) =>
@@ -142,7 +144,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         <Show when={mate() && faces[mate()!.id]}>
           <div class="uc-aft-who" ref={(el) => { marks.set('who', el); }} data-busy={!!desk().job} aria-hidden="true"><img src={faces[mate()!.id]!.round} alt="" width="34" height="34" /></div>
         </Show>
-        <Show when={pick()}><button class="uc-aft-whole" onClick={() => choose(undefined)}><Icon name="expand" size={16} />All of her</button></Show>
+        <Show when={pick() || tab() === 'bench'}><button class="uc-aft-whole" onClick={() => { if (tab() === 'bench') setTab('systems'); choose(undefined); }}><Icon name="expand" size={16} />All of her</button></Show>
       </div>
 
       <section class="uc-desk-panel" aria-label="What is to be done">
@@ -162,7 +164,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
           }</Show>
           <Show when={humState(game())}>{(line) => <p class="uc-aft-sent"><Icon name="deed" size={17} />{line()}</p>}</Show>
           <div class="uc-aft-tabs" role="group" aria-label="Show">
-            <For each={tabs}>{({ id, name }) => <button aria-pressed={tab() === id ? 'true' : 'false'} onClick={() => setTab(id)}>{name}</button>}</For>
+            <For each={tabs}>{({ id, name }) => <button aria-pressed={tab() === id ? 'true' : 'false'} onClick={() => { if (id === 'bench' || tab() === 'bench') setLook({}); setTab(id); }}>{name}</button>}</For>
           </div>
 
           <Show when={tab() === 'systems'}>
@@ -220,8 +222,9 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
               }</For>
               <Show when={game().bench.patches > 0 && game().hull < s().hullPoints}><button onClick={() => run(patch)}>Fit a patch plate</button></Show>
             </div>
-            <Show when={game().bench.queue.length}>
-              <p class="uc-aft-sent"><Icon name="clock" size={17} />On the bench: {game().bench.queue.map((w) => benchItem(game(), w.item) + ', ' + left(w.until - now())).join(' · ')}</p>
+            <Show when={making().length}>
+              <p class="uc-aft-sent"><Icon name="clock" size={17} /><span>On the bench: {making().map((w) => benchItem(game(), w.item) + ', ' + left(w.until - now())).join(' · ')}</span>
+                <button onClick={() => { if (skip()) props.ui.setSkip(undefined); else passTime(making()[0].until - now() + 1); }}>{skip() ? 'Pause' : 'Wait for it'}</button></p>
             </Show>
             <ul>
               <For each={knownItems(game())}>{(id) =>

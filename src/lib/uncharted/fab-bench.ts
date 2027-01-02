@@ -1,4 +1,5 @@
-import { benchPace, metalKg, take } from './bench';
+import { seePrices } from './goods';
+import { benchPace, hoursFor, metalKg, take, type ItemId } from './bench';
 import { callers, captainOf } from './captains';
 import { rankOf } from './company';
 import { fabOf, withFab } from './fab-prints';
@@ -88,5 +89,15 @@ export function leaveEye(game: Game): Did {
 }
 /** The ports an eye of ours looks down on. */
 export const watched = (game: Game) => townIds.filter((id) => game.fab?.eyes?.some((w) => townOn(w)?.id === id));
+/** An eye reads the board of its port every day, as if we stood in the hall. */
+export const readEyes = (game: Game) => watched(game).reduce(seePrices, game);
 /** "a pump seal", "an airlock dog". */
 export const aPart = (part: number) => (/^[aeiou]/i.test(parts[part].name) ? 'an ' : 'a ') + parts[part].name.toLowerCase();
+/** What the bench works on, and how much of it is there. A part for somebody else is a part, whatever they call it. */
+export function onBench(game: Game, now = game.at): { item: string; share: number } | undefined {
+  // What is done stays on the list until the game is next asked something.
+  const work = game.bench.queue.find((w) => w.until > now);
+  if (!work) return;
+  const ask = game.fab?.ask, hours = work.item === 'part' ? (ask ? askHours(game, ask) : 4) : hoursFor(game, work.item as ItemId);
+  return { item: work.item, share: Math.max(0, Math.min(1, 1 - (work.until - now) / (hours * HOUR))) };
+}

@@ -15,6 +15,7 @@ import { doseAt } from './deep-space';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
 import { burnerOf } from './engines';
 import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
+import { readEyes } from './fab-bench';
 import { seePrices, usedPods } from './goods';
 import { fleetNews } from './fleet-news';
 import { hailEnd, receiveHail } from './hails';
@@ -428,7 +429,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleShuttle(next);
   next = settleLook(settleDrones(settleErrands(settleDigs(next))));
   // The company first: it reckons its own bunkers, ship by ship and day by day.
-  next = settleCompany(next);
+  next = readEyes(settleCompany(next));
   next = settleComets(next, game.at);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);

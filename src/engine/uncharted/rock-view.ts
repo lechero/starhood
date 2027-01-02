@@ -21,6 +21,7 @@ import type { Caller } from '~/lib/uncharted/company-callers';
 import type { HullId } from '~/lib/uncharted/old-hulls';
 import { mapHit, type MapHit } from '../ship-rendezvous';
 import { makeBase } from './base-works';
+import { cradleShot, DOCK_AT } from './fab-dock';
 import { companyCraft, type CompanyCraft } from './company-craft';
 import { roadsOff } from './company-places';
 import { makePlume } from './comet-tail';
@@ -299,6 +300,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     if (to === 'base') return { at: target.set(0, -9, s.form.top - 1), az: -0.34, polar: 1.04, range: 132 + 48 * s.scale };
     if (to === 'slip' && s.slip) return { at: target.set(0, s.slip.place.y, s.slip.place.floor + s.slip.place.height * 0.46), az: -0.62, polar: 1.28, range: s.slip.place.height * 1.62 };
     if (to === 'slip') to = 'works';
+    if (to === 'cradle') return { ...cradleShot, at: target.set(DOCK_AT[0], DOCK_AT[1], s.form.top + DOCK_AT[2] + 4.4) };
     // Beside a scout and a little behind her, with the ground she scans beyond.
     if (to === 'scouts') return { at: target.copy(s.scouts.first), az: bearing(s.scouts.first) + 0.62, polar: 1.16, range: 21 };
     if (to === 'drones') {

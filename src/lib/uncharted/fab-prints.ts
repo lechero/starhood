@@ -37,7 +37,7 @@ export const prints: Record<PrintId, Print> = {
   crates: { id: 'crates', name: 'Rig in crates', of: 'occator', price: 6_000, days: 12, part: 'a rig of ours that stands', owns: (g) => g.deeds.some((d) => d.outpost && d.outpost.ready <= g.at),
     opens: 'A whole rig from the bench, for metal and a little stone. It stands in four hours. A base with a workshop sends one to any claim of ours, by radio.', where: 'On the bench, and with every claim that has no rig.' },
   eyes: { id: 'eyes', name: 'Watch eye', of: 'meridian', price: 9_000, days: 16, part: 'a beacon or a watch room of ours', owns: (g) => g.deeds.some((d) => !!d.outpost?.works.includes('beacon') || hasRoom(d, 'watch')),
-    opens: 'A small eye to leave over a world. Raiders come half as often to our ships on any lane that ends there, and its prices reach us every week.', where: 'On the bench. Leave it from there, at any world past Mars.' },
+    opens: 'A small eye to leave over a world. Raiders come half as often to our ships on any lane that ends there, and its prices reach us every day.', where: 'On the bench. Leave it from there, at any world past Mars.' },
   boat: { id: 'boat', name: 'A boat of our own', of: 'selene', price: 4_000, days: 8, part: 'a Wren in a cradle', owns: (g) => g.craft.some((c) => c.kind === 'wren' && !c.away),
     opens: 'A Wren from our own bench, with the drill pack fitted. No yard needed.', where: 'On the bench.' },
   light: { id: 'light', name: 'Light frames', of: 'mars-commonwealth', price: 28_000, days: 40, part: 'a ship off our own slip', owns: (g) => (g.oldShips ?? []).some((s) => s.id.startsWith(OWN_HULL)),

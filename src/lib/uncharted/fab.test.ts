@@ -5,14 +5,14 @@ import { buyVi, register, transfer, VI } from './company';
 import { settleCompany } from './company-clock';
 import { trimFacts } from './old-ships';
 import type { BayId, Stock } from './company-types';
-import { askHere, leaveEye, takeAsk, watched } from './fab-bench';
-import { cratesDay, offersFor, rigFrom, sendFor, sendRig, setCrates } from './fab-crates';
+import { askHere, leaveEye, readEyes, takeAsk, watched } from './fab-bench';
+import { basketFor, comingPods, cratesDay, offersFor, rigFrom, sendAll, sendFor, sendRig, setCrates } from './fab-crates';
 import { forDrawings, haulOf, lackOf, lengthOf, makersFor, orderFor, pieceHow, pieceStuck, piecePrice, plantsFor, setMaker } from './fab-orders';
 import { pieces } from './fab-pieces';
 import { askPrint, buyPrint, studied, studyHold, studyPrint } from './fab-prints';
 import { pieceIds, printIds, type PieceId } from './fab-types';
 import { newGame } from './game';
-import { storePrice } from './goods';
+import { seePrices, storePrice } from './goods';
 import { legRisk } from './lines';
 import { contractHow, contractTerms, sign } from './powers-contracts';
 import { powersOf, standingWith, withPowers } from './powers-standing';
@@ -157,6 +157,36 @@ describe('a courier', () => {
   });
 });
 
+describe('everything at once', () => {
+  test('comes from a base of ours first, costs what it said, and is then on its way', () => {
+    const { game, sites: [here, there] } = works(['workshop'], ['smelter']);
+    const bare: Game = { ...game, deeds: game.deeds.map((d) => (d.site === here ? { ...d, gallery: { ...d.gallery!, store: { food: 30 } } } : d)) };
+    const kit = { metals: 8, cells: 4 }, basket = basketFor(bare, here, kit);
+    expect(basket.missing).toEqual([]);
+    expect(basket.parts.find((p) => p.goods === 'metals')!.from).toBe(there);
+    // Glass is sold on Vesta alone, and we were never there.
+    expect(basketFor(bare, here, { glass: 4 }).missing).toEqual(['glass']);
+    const sent = ok(sendAll(bare, here, kit));
+    expect(bare.company!.account - sent.company!.account).toBe(basket.cr);
+    expect([comingPods(sent, here, 'metals'), comingPods(sent, here, 'cells')]).toEqual([8, 4]);
+    // What is on its way is not sent for again.
+    expect(basketFor(sent, here, kit).parts).toEqual([]);
+    expect(why(sendAll({ ...bare, company: { ...bare.company!, account: 0 } }, here, { cells: 4 }))).toMatch(/short/);
+  });
+});
+
+describe('a save from before', () => {
+  test('opens as it was, with nothing learned and nothing on the cradle', () => {
+    const { game } = works(['workshop', 'smelter'], ['droneshop']);
+    const old = JSON.parse(JSON.stringify(game));
+    for (const key of ['fab', 'cradle', 'light']) expect(JSON.stringify(old)).not.toContain('"' + key + '":');
+    const read = readGame(old)!;
+    expect(read.fab).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(read))).toEqual(old);
+    expect(run(read, 30).company).toBeTruthy();
+  });
+});
+
 describe('drawings', () => {
   const learnt = (game: Game, ...ids: (typeof printIds)[number][]): Game => ({ ...game, fab: { prints: ids } });
   test('are bought, asked for as a favour, or worked out on the bench', () => {
@@ -196,6 +226,9 @@ describe('drawings', () => {
     expect(left.fab!.kits!.eyes).toBe(0);
     expect(why(leaveEye({ ...left, fab: { ...left.fab!, kits: { eyes: 1 } } }))).toMatch(/already/);
     expect(legRisk(left, { ship: VI.id }, 'occator', 'phobos-yard')).toBe(legRisk(game, { ship: VI.id }, 'occator', 'phobos-yard') / 2);
+    const later = { ...left, at: left.at + 9 * DAY };
+    expect(readEyes(later).seen.occator).toEqual(seePrices(later, 'occator').seen.occator);
+    expect(readEyes({ ...game, at: later.at })).toEqual({ ...game, at: later.at });
   });
   test('a hull with frames of titanium takes longer, flies faster and drinks less', () => {
     const { game, sites: [site] } = works(['slip']);

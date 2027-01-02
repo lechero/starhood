@@ -8,6 +8,7 @@ import type { BaseLook, BayLook } from '~/lib/uncharted/rock-site';
 import { Parts, sides, tank, type XYZ } from '../outposts/parts';
 import { beats, liveLamps, type Beat } from './live-lamps';
 import { nameBars } from './name-board';
+import { makeDock, type Dock } from './fab-dock';
 import { fabs } from './fab-works';
 import { annex, plants } from './plant-works';
 import { amber, brick, cold, copper, dark, door, floor, hull, kit, lamp, leaf, mint, pale, panes, pipe, post, red, slate, steel, warm, white, yellow, type Kit } from './works-kit';
@@ -455,7 +456,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
   const plateModel = plate.build('Mirror'), plateMesh = plateModel.children[0] as Mesh;
   (plateMesh.material as MeshStandardMaterial).dispose();
   let meshes: Mesh[] = [], movers: { mesh: Mesh; axis: 'x' | 'y' | 'z'; speed: number; runs: boolean }[] = [], mirrors: InstancedMesh | undefined, mirrorsAt: { at: Vector3; up: Vector3; head: Vector3 }[] = [], key = '';
-  let crowd: InstancedMesh[] = [];
+  let crowd: InstancedMesh[] = [], dock: Dock | undefined;
   const facing = new Vector3(2, 0, 0), q = new Quaternion(), m = new Matrix4(), one = new Vector3(), v = new Vector3(), w = new Vector3(), Z = new Vector3(0, 0, 1), box = new Object3D();
   const clear = () => {
     for (const mesh of meshes) mesh.removeFromParent(), mesh.geometry.dispose();
@@ -573,6 +574,10 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
     /** What can be tapped. */
     get solid(): Mesh[] { return mirrors ? [meshes[0], mirrors] : meshes.slice(0, 1); },
     set(look: BaseLook) {
+      if (look.order) {
+        if (!dock) root.add((dock = makeDock(form.top, skin, lamps.material)).root);
+        dock.set(look.order);
+      } else if (dock) dock = void dock.dispose();
       const next = keyOf(look);
       if (next === key) return false;
       key = next;
@@ -584,6 +589,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
       lamps.uniforms.clock.value = seconds;
       lamps.uniforms.calm.value = calm ? 1 : 0;
       lamps.uniforms.day.value = day;
+      dock?.turn(seconds);
       for (const mover of movers) if (mover.runs) mover.mesh.rotation[mover.axis] = seconds * mover.speed;
       if (mirrors && facing.distanceToSquared(sun) > 2e-5) {
         facing.copy(sun);
@@ -613,6 +619,7 @@ export function makeBase(form: RockForm, on: readonly Plot[], scale: number) {
     lamps, skin,
     dispose() {
       clear();
+      dock?.dispose();
       root.removeFromParent();
       plateMesh.geometry.dispose();
       for (const thing of [lamps.material, skin, glass]) thing.dispose();
