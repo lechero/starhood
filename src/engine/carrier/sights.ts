@@ -20,7 +20,7 @@ export const sights: readonly Sight[] = [
     text: 'The catapult throws the larger craft out of here. The gallery lies behind it, lit from end to end.',
     at: [946, 0, -10],
     out: [1, 0, 0],
-    view: [1.18, 1.42, 330],
+    view: [1.33, 1.45, 235],
   },
   {
     id: 'tubes',

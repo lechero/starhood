@@ -221,12 +221,20 @@ export function carrierShow(
     wake,
   );
   home.pole.scale.setScalar(60);
-  home.pole.position.set(28, 52, -74);
+  home.pole.position.set(-20, -26, -68);
   far.add(home.pole);
-  const sunward = new Vector3(0.62, -0.62, 0.48).normalize(),
+  // Her orbit crosses the middle latitudes, so the pole lies off to one side.
+  home.pole.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(0.45, -0.78, 0.42).normalize());
+  // Where the planet lies, seen from the sun: the light comes over the starboard bow, from high up.
+  const fromSun = new Vector3(-0.5, 0.45, -0.74).normalize(),
     now = jdFromUnixMs(Date.now());
   const day = daylight(renderer, outside);
   const sun = outside.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow)!;
+  // A craft low over the deck needs a finer shadow than a whole ship does.
+  if (phone) {
+    sun.shadow.mapSize.setScalar(2048);
+    sun.shadow.radius = 1.1;
+  }
 
   const around = lamps(renderer);
   hall.environment = around.texture;
@@ -275,7 +283,7 @@ export function carrierShow(
     geometry.scale(ship.metres / 400, ship.metres / 400, ship.metres / 400);
     yield;
     const skin = (hullSkin = keep(
-      finishMaterial({ metres: ship.metres, unit: 1, lamps: 0.2, open: 0.3, worn: 0.1, plated: 0.7 }),
+      finishMaterial({ metres: ship.metres, unit: 1, lamps: 0.2, open: 0.3, worn: 0, plated: 0.7 }),
     ));
     shell = new Mesh(geometry, skin);
     shell.castShadow = shell.receiveShadow = true;
@@ -294,10 +302,11 @@ export function carrierShow(
       }
   }
   function* inside(): Generator<void> {
+    const detail = phone ? 0.5 : craft.length > 6 ? 0.8 : 1;
     // Measure first: the hall is laid out round what she carries.
     const built: { id: CraftId; m: Measure; geometry: BufferGeometry }[] = [];
     for (const id of craft) {
-      const geometry = keep(craftGeometry(id, { detail: phone ? 0.6 : 1 }));
+      const geometry = keep(craftGeometry(id, { detail }));
       built.push({ id, geometry, m: measured(id, geometry) });
       yield;
     }
@@ -490,14 +499,15 @@ export function carrierShow(
       if (sight) want.look.set(...sight.at);
       else want.look.set(0, 0, 8);
       want.fov = 38;
-      const reach = (sight ? sight.view[2] : 2300) * (tall ? 1.75 : 1) * input.distance;
+      const reach = (sight ? sight.view[2] : 2300) * (tall ? 1.6 : 1) * input.distance;
       want.eye.copy(want.look).add(away(input.azimuth, input.polar, reach, ray));
       return;
     }
     want.fov = tall ? 62 : 48;
     if (news.place === 'gallery') {
+      if (tall) want.fov = 74;
       want.look.set(parts.gallery.fore - 74, 0, floor + 6);
-      want.eye.copy(want.look).add(away(input.azimuth, input.polar, (tall ? 150 : 138) * input.distance, ray));
+      want.eye.copy(want.look).add(away(input.azimuth, input.polar, (tall ? 236 : 138) * input.distance, ray));
       indoors(want.look, want.eye);
       return;
     }
@@ -666,6 +676,8 @@ export function carrierShow(
     [input.minDistance, input.maxDistance] = limits;
   }
 
+  const frameGallery = () => frameUp(Math.PI / 2 - (upright() ? 0.05 : 0.16), upright() ? 1.36 : 1.33, [0.45, 1.15]);
+
   // ── What may be asked of it ───────────────────────────────────────────
   let demo: { of: CraftId; it: BayDemo; bench?: Object3D } | undefined;
   const endDemo = () => {
@@ -686,13 +698,15 @@ export function carrierShow(
     say({ place: 'ship', craft: undefined, sight, raised: false, playing: false, demo: undefined });
     const s = sights.find(({ id }) => id === sight);
     if (s) frameUp(s.view[0], s.view[1], [0.35, 2.4]);
+    // On a phone held upright she points at the reader, so that all of her fits.
+    else if (upright()) frameUp(1.86, 0.84, [0.3, 2.2]);
     else frameUp(2.3, 1.1, [0.3, 2.2]);
     travel();
   }
   function toGallery() {
     leave();
     say({ place: 'gallery', craft: undefined, sight: undefined, raised: false, playing: false, demo: undefined });
-    frameUp(Math.PI / 2 - 0.16, 1.33, [0.45, 1.15]);
+    frameGallery();
     travel();
   }
   function toCraft(id: CraftId) {
@@ -914,11 +928,13 @@ export function carrierShow(
     eyeOfSky.quaternion.copy(camera.quaternion);
     eyeOfSky.updateProjectionMatrix();
     eyeOfSky.updateMatrixWorld();
-    home.rotate(now, true, sunward.toArray(), [0, 0, 0], eyeOfSky, 0);
+    home.rotate(now, true, fromSun.toArray(), [0, 0, 0], eyeOfSky, 0);
 
     for (const e of exhibits) e.skin.follow(e.root);
     renderer.clear();
     renderer.render(far, eyeOfSky);
+    // The sky has a depth of its own, and nothing in it may hide a wall.
+    renderer.clearDepth();
     const inner = () => {
       if (!exhibits.length) return;
       // Seen from far off the hall is a few lit windows, and its shadows can wait.
@@ -929,7 +945,7 @@ export function carrierShow(
       if (!shell) return;
       const flying = one && one.root.parent === outside ? one : undefined;
       sun.shadow.autoUpdate = !deep;
-      if (flying && !deep) day.render(camera, flying.root.position, MathUtils.clamp(gap * 5, 190, 1000));
+      if (flying && !deep) day.render(camera, flying.root.position, MathUtils.clamp(gap * 5, phone ? 150 : 190, 1000));
       else if (news.sight && !deep) day.render(camera, look, MathUtils.clamp(gap * 1.5, 300, 1000));
       else day.render(camera, point.set(0, 0, 10), 1030);
     };
@@ -962,7 +978,7 @@ export function carrierShow(
       if (place === 'ship') toShip();
       else {
         news = { ...news, place: 'gallery' };
-        frameUp(Math.PI / 2 - 0.16, 1.33, [0.45, 1.15]);
+        frameGallery();
       }
       move = undefined;
       return build(place).then(() => {

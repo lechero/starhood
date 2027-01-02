@@ -77,8 +77,8 @@ body:has(.cv) .sh-header { display: none; }
 /* Nobody chosen yet: all of them along the foot of the picture. */
 @media (min-width: 721px) {
   .cv[data-deck='gallery'][data-craft='no'] .cv-panel { right: auto; left: 50%; width: max-content; max-width: calc(100% - 36px); translate: -50% 0; }
-  .cv[data-deck='gallery'][data-craft='no'] .cv-pick { display: flex; flex-wrap: wrap; justify-content: center; }
-  .cv[data-deck='gallery'][data-craft='no'] .cv-pick button { flex: 0 0 124px; }
+  .cv[data-deck='gallery'][data-craft='no'] .cv-pick { display: flex; }
+  .cv[data-deck='gallery'][data-craft='no'] .cv-pick button { flex: 0 1 124px; min-width: 94px; }
 }
 
 /* ---- A launch. */

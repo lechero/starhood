@@ -74,10 +74,17 @@ export function Carrier() {
     if (!show) return;
     const busy = show.render(dt);
     const marks = show.markers();
-    for (const pin of layer.children as Iterable<HTMLElement> & HTMLCollection) {
-      const at = marks[pin.dataset.id as SightId];
-      pin.style.visibility = at ? 'visible' : 'hidden';
-      if (at) pin.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    // The nearest stand lowest in the picture. A name that would lie over another waits behind it.
+    const pins = ([...layer.children] as HTMLElement[])
+      .map((pin) => ({ pin, at: marks[pin.dataset.id as SightId] }))
+      .sort((a, b) => (b.at?.y ?? 0) - (a.at?.y ?? 0));
+    const shown: { x: number; y: number }[] = [];
+    for (const { pin, at } of pins) {
+      const free = at && !shown.some(({ x, y }) => Math.abs(x - at.x) < 104 && Math.abs(y - at.y) < 30);
+      pin.style.visibility = free ? 'visible' : 'hidden';
+      if (!free) continue;
+      shown.push(at);
+      pin.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     }
     if (busy) wake();
   }

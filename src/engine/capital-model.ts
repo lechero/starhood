@@ -417,7 +417,7 @@ const views: Record<Hull, Views> = {
   simurgh: {
     Hull: [0, 0, 2, 0.66, 0.98, 640],
     Battery: [104, 0, 2, 0.62, 1.02, 150],
-    Bays: [22, -56, 2, -0.42, 1.2, 190],
+    Bays: [24, -52, 2, 1.04, 1.3, 150],
     Scale: scalePose(92, simurghMetres / 400),
   },
   ...jungViews,

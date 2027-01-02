@@ -1,7 +1,10 @@
 import { For, Loading, Show, createEffect, createMemo, createSignal, lazy, onSettled, useContext } from 'solid-js';
+import { useNavigate } from '@solidjs/router';
+import { spotLink } from '~/components/carrier/place';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { craft, isCraft } from '~/engine/capital-table';
 import { mates, ships, usualMate } from '~/engine/company';
+import { isCraftId, readyCraft } from '~/engine/craft/plans';
 import { dockingOptions } from '~/engine/docking';
 import { entryOf, type Entry } from '~/engine/encyclopedia';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
@@ -78,6 +81,13 @@ export function Stage(props: { entry: Entry }) {
       .sort((a, b) => a.metres! - b.metres!);
     return (kin[0] ?? open[0])?.id ?? '';
   }
+  // The carrier and every craft aboard her stand in her gallery too.
+  const navigate = useNavigate();
+  const aboard = createMemo(() => {
+    const { id } = props.entry;
+    if (isCraftId(id) && readyCraft.includes(id)) return spotLink({ deck: 'gallery', craft: id });
+    return id === 'simurgh' ? spotLink({ deck: 'gallery' }) : undefined;
+  });
   // What the fitting screen opens with from this page.
   const trial = createMemo((): { ship?: string; part?: string } | undefined => {
     const s = props.entry.source;
@@ -322,6 +332,15 @@ export function Stage(props: { entry: Entry }) {
             <div class="en-views" role="group" aria-label="Parts">
               <button type="button" onClick={() => tryOn(ask())}>
                 {ask().part ? 'Try it on a ship' : 'Try parts'}
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={aboard()}>
+          {(link) => (
+            <div class="en-views" role="group" aria-label="Carrier">
+              <button type="button" onClick={() => navigate(link())}>
+                {props.entry.id === 'simurgh' ? 'Enter her gallery' : 'See her in the gallery'}
               </button>
             </div>
           )}
