@@ -18,7 +18,7 @@ const builders: Record<CraftId, (options: HullOptions) => BufferGeometry> = {
   takaran: ({ detail }) => interceptorGeometry('takaran', detail),
   falcon: ({ detail }) => interceptorGeometry('falcon', detail),
   'super-falcon': superFalconGeometry,
-  dragon: dragonGeometry,
+  'strike-dragon': dragonGeometry,
   'super-dragon': superDragonGeometry,
   reaper: reaperGeometry,
   cobra: cobraGeometry,
