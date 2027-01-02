@@ -1,4 +1,4 @@
-import { baseName, deedAt, hasBay, inStore, put, swap } from './bays';
+import { deedAt, hasBay, inStore, put, swap } from './bays';
 import { kitWords } from './bases';
 import { papersFor } from './company';
 import { goodsIn, type Kit } from './rooms';

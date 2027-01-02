@@ -22,6 +22,8 @@ import { daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type Tow
 /** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
 export const HAUL = hullClasses.mule.trim!.pods;
 export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium'];
+/** What an ore train takes: whatever can lie in an open barge. */
+export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'ammonia', 'tar', 'cobalt', 'pallasite'];
 export const STOPS_MOST = 4;
 /** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;
@@ -42,7 +44,8 @@ export const asTown = (place: string): TownId | undefined => (isTownId(place) ? 
 export const trimOf = (ship: Pick<OldShip, 'hull'>): Trim => hullClasses[ship.hull].trim ?? hullClasses.mule.trim!;
 export const carries = (ship: Pick<OldShip, 'hull'>) => trimOf(ship).pods;
 export const canFly = (ship: Pick<OldShip, 'use'>) => ship.use === 'freighter' || ship.use === 'tanker';
-export const takesGoods = (ship: Pick<OldShip, 'hull' | 'use'>, goods: GoodsId) => ship.use !== 'tanker' || tankGoods.includes(goods);
+export const takesGoods = (ship: Pick<OldShip, 'hull' | 'use'>, goods: GoodsId) =>
+  (ship.use !== 'tanker' || tankGoods.includes(goods)) && (!hullClasses[ship.hull].bulk || bulkGoods.includes(goods));
 export const aboard = (line: Pick<Line, 'cargo'>) => line.cargo.reduce((n, c) => n + c.pods, 0);
 const aboardOf = (line: Pick<Line, 'cargo'>, goods: GoodsId) => line.cargo.reduce((n, c) => n + (c.goods === goods && !c.for ? c.pods : 0), 0);
 export const shipOf = (game: Pick<Game, 'oldShips'>, id: string) => game.oldShips?.find((s) => s.id === id);

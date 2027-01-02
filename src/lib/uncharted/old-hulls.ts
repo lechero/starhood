@@ -4,7 +4,7 @@ import type { Game } from './types';
 // works make of them. Plain tables: old-ships.ts has the rules, and
 // src/engine/old-hulls.ts draws them.
 
-export const hullIds = ['mule', 'pelican', 'starling', 'ox', 'cathedral'] as const;
+export const hullIds = ['mule', 'pelican', 'starling', 'ox', 'cathedral', 'whippet', 'parasol', 'centipede', 'abacus', 'windjammer'] as const;
 export type HullId = (typeof hullIds)[number];
 export const useIds = ['freighter', 'tanker', 'liner', 'greenhouse', 'laboratory', 'drydock', 'habitat'] as const;
 export type UseId = (typeof useIds)[number];
@@ -35,6 +35,8 @@ export interface HullClass {
   uses: UseId[];
   /** How she flies a line. Left out: she stays where she is put. */
   trim?: Trim;
+  /** Only what can lie in the open. */
+  bulk?: boolean;
   /** What she is good for, in a line. */
   suits?: string;
   /** What the dealer says. One of them is true. */
@@ -112,6 +114,82 @@ export const hullClasses: Record<HullId, HullClass> = {
       'She took nine hundred people to Mars and brought back their piano.',
       'Nobody builds them like this any more. Nobody can afford to.',
       'The echo in the main hall is included.',
+    ],
+  },
+  whippet: {
+    name: 'Whippet',
+    was: 'mail courier',
+    metres: 74,
+    size: 0.7,
+    price: 3_600,
+    uses: ['freighter', 'liner'],
+    trim: { pods: 50, pace: 2.2, wage: 13, fuel: 1.2, turn: 0.5 },
+    suits: 'Little of it, dear, and there by Tuesday.',
+    lore: [
+      'She outran every customs boat but one. That one had a better lunch.',
+      'Mostly engine. The pilot sits where there was room.',
+      'She still has a letter aboard. I never looked. It is for a Mrs Odell.',
+    ],
+  },
+  parasol: {
+    name: 'Parasol',
+    was: 'gas carrier',
+    metres: 190,
+    size: 2.2,
+    price: 9_800,
+    uses: ['tanker', 'habitat'],
+    trim: { pods: 380, pace: 0.85, wage: 20, fuel: 1.6, turn: 1 },
+    suits: 'A whole rock’s ice at a time.',
+    lore: [
+      'The parasol is original. So is the hole in it.',
+      'Keep her in the shade and she boils off nothing. Keep the crew in the shade and they complain.',
+      'She carried hydrogen for the torch ships. You can still hear her being careful.',
+    ],
+  },
+  centipede: {
+    name: 'Centipede',
+    was: 'ore train',
+    metres: 330,
+    size: 2.6,
+    price: 11_500,
+    uses: ['freighter', 'greenhouse'],
+    trim: { pods: 520, pace: 0.7, wage: 20, fuel: 1.9, turn: 0.5 },
+    bulk: true,
+    suits: 'Ore, by the hill. Nothing that minds the cold.',
+    lore: [
+      'Eight barges and a pusher. They sold her as nine ships, twice.',
+      'She does not stop. She is given notice.',
+      'Barge five leaks. It is ore, so nobody knows how.',
+    ],
+  },
+  abacus: {
+    name: 'Abacus',
+    was: 'container ship',
+    metres: 250,
+    size: 2.6,
+    price: 21_000,
+    uses: ['freighter'],
+    trim: { pods: 270, pace: 1.25, wage: 18, fuel: 2.8, turn: 0.5 },
+    suits: 'Long loops with many stops. She counts, and never rounds.',
+    lore: [
+      'Four people fly her, and one of them is only there to sign.',
+      'The boxes slide along the rods. Nobody has found out who moves them at night.',
+      'She loads herself. The dockers sent flowers.',
+    ],
+  },
+  windjammer: {
+    name: 'Windjammer',
+    was: 'flagship',
+    metres: 520,
+    size: 5,
+    price: 58_000,
+    uses: ['freighter'],
+    trim: { pods: 640, pace: 1.15, wage: 60, fuel: 1.2, turn: 1.5 },
+    suits: 'Everything at once, and everybody looking.',
+    lore: [
+      'The sails do a tenth of the work and are in all of the photographs.',
+      'She has a brass band. It was cheaper than a horn.',
+      'Nobody needs a ship like this. That is what she is for.',
     ],
   },
 };

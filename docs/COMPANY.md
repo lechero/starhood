@@ -47,6 +47,13 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 | Pelican | 195 pods | × 0.95 | 14 cr | × 0.9 | × 1 | Ice and propellant, and little else. |
 | Starling | 60 berths | × 1.4 | 34 cr | × 1.5 | × 1 | People, between two ports that like each other. |
 | Ox | 200 pods | × 1 | 24 cr | × 2 | × 1 | Twice what a Mule does, and twice the bill. |
+| Whippet | 50 pods | × 2.2 | 13 cr | × 1.2 | × 0.5 | Little of it, dear, and there by Tuesday. |
+| Parasol | 380 pods | × 0.85 | 20 cr | × 1.6 | × 1 | A whole rock’s ice at a time. |
+| Centipede | 520 pods | × 0.7 | 20 cr | × 1.9 | × 0.5 | Ore, by the hill. Nothing that minds the cold. |
+| Abacus | 270 pods | × 1.25 | 18 cr | × 2.8 | × 0.5 | Long loops with many stops. She counts, and never rounds. |
+| Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
+
+A Centipede carries ore, metals, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
 
 ## Bays
 

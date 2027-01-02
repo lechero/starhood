@@ -48,6 +48,21 @@ const names = [
   'Good Intentions',
   'Mind the Gap',
 ];
+/** The names of those that only a company is shown. A list of its own, so that the other ships keep theirs. */
+const namesBehind = [
+  'Two Hats',
+  'Sunday Best',
+  'Long Story',
+  'Paid in Full',
+  'Nobody’s Fault',
+  'Small Print',
+  'Second Mortgage',
+  'Tall Order',
+  'Plan B',
+  'Early Bird',
+  'Wet Paint',
+  'Quiet Word',
+];
 
 export interface ShipOffer {
   id: string;
@@ -57,30 +72,34 @@ export interface ShipOffer {
   lore: string;
   price: number;
 }
-/** What lies for sale here this month. */
+/** What lies for sale here this month. The bigger and the faster ones are shown to a captain with a company. */
 export function shipsFor(game: Game, stop: WayStation): ShipOffer[] {
   const { dealer } = stop;
   if (!dealer) return [];
   const month = Math.floor(game.at / MONTH);
-  const from = Math.floor(roll(game.seed, 'dealer', stop.id) * names.length);
-  return Array.from({ length: dealer.ships }, (_, i) => {
-    const r = (what: string) => roll(game.seed, 'ship', stop.id, month, i, what);
-    const hull =
-      dealer.hulls[
-        (i + Math.floor(roll(game.seed, 'row', stop.id, month) * dealer.hulls.length)) % dealer.hulls.length
-      ];
-    const { price, lore } = hullClasses[hull];
-    const sound = 35 + Math.round(r('sound') * 55);
-    return {
-      id: 'ship/' + stop.id + '/' + month + '/' + i,
-      hull,
-      // No two in a row, or in two months that follow, have the same name.
-      name: names[(from + month * dealer.ships + i) % names.length],
-      sound,
-      lore: lore[Math.floor(r('lore') * lore.length)],
-      price: Math.round((price * (0.55 + 0.006 * sound) * dealer.asks) / 10) * 10,
-    };
-  }).filter((offer) => !game.taken.includes(offer.id));
+  const row = (ships: number, hulls: readonly HullId[], called: string[], key: string): ShipOffer[] => {
+    const from = Math.floor(roll(game.seed, 'dealer' + key, stop.id) * called.length);
+    const turn = Math.floor(roll(game.seed, 'row' + key, stop.id, month) * hulls.length);
+    return Array.from({ length: ships }, (_, i) => {
+      const r = (what: string) => roll(game.seed, 'ship' + key, stop.id, month, i, what);
+      const hull = hulls[(i + turn) % hulls.length];
+      const { price, lore } = hullClasses[hull];
+      const sound = 35 + Math.round(r('sound') * 55);
+      return {
+        id: 'ship/' + stop.id + '/' + month + '/' + key + i,
+        hull,
+        // No two in a row, or in two months that follow, have the same name.
+        name: called[(from + month * ships + i) % called.length],
+        sound,
+        lore: lore[Math.floor(r('lore') * lore.length)],
+        price: Math.round((price * (0.55 + 0.006 * sound) * dealer.asks) / 10) * 10,
+      };
+    });
+  };
+  return [
+    ...row(dealer.ships, dealer.hulls, names, ''),
+    ...(game.company && dealer.also ? row(dealer.also.ships, dealer.also.hulls, namesBehind, 'x') : []),
+  ].filter((offer) => !game.taken.includes(offer.id));
 }
 
 /** The hull works, and how long a tow to each takes from here. */

@@ -674,6 +674,8 @@ Carousel is one machine. Its eight halls stand 45 degrees apart round the balanc
 
 Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has three at a time. The Receivers at Mothball Row have five, and ask a fifth less. There are others every 30 days.
 
+To a captain with a [company](COMPANY.md) they also show what stands at the back: Ozan one more, a Whippet or a Parasol, and The Receivers two, a Centipede among them as a rule. Nobody sells an Abacus or a Windjammer. Those come off a slip of your own.
+
 | Class | What she was | Length | As good as new | What can be made of her |
 | --- | --- | --- | --- | --- |
 | Mule | short-haul freighter | 90 m | 4,200 cr | freighter, laboratory |
@@ -681,6 +683,11 @@ Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has th
 | Starling | liner | 110 m | 5,200 cr | excursion liner, laboratory |
 | Ox | ore carrier | 210 m | 9,500 cr | freighter, greenhouse, floating dock |
 | Cathedral | colony transport | 420 m | 16,000 cr | habitat, floating dock, greenhouse |
+| Whippet | mail courier | 74 m | 3,600 cr | freighter, excursion liner |
+| Parasol | gas carrier | 190 m | 9,800 cr | fuel tender, habitat |
+| Centipede | ore train | 330 m | 11,500 cr | freighter, greenhouse |
+| Abacus | container ship | 250 m | 21,000 cr | freighter |
+| Windjammer | flagship | 520 m | 58,000 cr | freighter |
 
 None is as good as new. **Sound** says how much of her is. A low number makes her cheaper to buy and dearer to rebuild.
 
@@ -1242,7 +1249,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules for fuel, stores and the slip, `WayStation.tsx` the board, `WayTrades.tsx` its other pages |
 | What a way station trades in, and the experiments | `anchorages.ts` has the goods with their prices. `way-trade.ts` has the rules of the counter, `labs.ts` the laboratories |
 | The old ships: classes, prices, what they can become and earn | `old-hulls.ts` has both tables. `old-ships.ts` has the rules, `fleet-news.ts` what the log says |
-| How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models |
+| How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships and `company-hulls.ts` for those of the company, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models: `node --import tsx scripts/uncharted-hulls.ts` draws the ships that have none yet, and with `--review=<folder>` a sheet of each from five sides |
 | The ships of the balance points | `src/lib/world/point-ships.ts` for their sizes, crews and names, `src/engine/point-ships` for the models, `src/data/starhood/points.ts` for their pages. After a change to a model run `node --import tsx scripts/silhouettes.ts` with her id |
 | Who flies round a way station, and where | `src/engine/uncharted/point-rounds.ts`: a list of stops for each, in meters round the station. `point-rounds.test.ts` checks that nobody hits the station, a berth or another lane. `point-traffic.ts` draws them, `src/engine/moored-ships.ts` those at their moorings |
 | The runs between the worlds | `roster` in `src/engine/harbour.ts`. A new ship goes last, or the others get another berth and another hour |

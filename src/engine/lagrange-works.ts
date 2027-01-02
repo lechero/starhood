@@ -1,6 +1,6 @@
 import { TAU } from '../lib/astro/constants';
 import { hasModule, type Port } from '../lib/flight/ship-stations';
-import { hullIds, type HullId } from '../lib/uncharted/old-hulls';
+import type { HullId } from '../lib/uncharted/old-hulls';
 import { oldHull, setDown, type HullLook } from './old-hulls';
 import { strobe, torch, type P, type StationKit } from './station-kit';
 
@@ -374,7 +374,7 @@ function forecourt(port: Port, k: StationKit) {
   const s0 = port.slot ?? 0;
   k.truss([0, 296, 0], [0, 606, 0], 20, steel, { bays: 15 });
   k.tube([0, 296, 0], [0, 610, 0], 6, alloy, { sides: k.seg(12), caps: true });
-  const lots: HullId[] = ['mule', 'starling', 'pelican', 'mule', 'ox', 'starling', 'pelican', 'mule'];
+  const lots = ['mule', 'starling', 'pelican', 'mule', 'ox', 'starling', 'pelican', 'mule'] as const;
   const coats = [0xc23b32, 0x3f7d68, 0xd8a53b, 0x7f8a92, 0x8a5a9a, 0xb7643c];
   for (let row = 0; row < 3; row++) {
     const y = 362 + row * 104;
@@ -385,7 +385,7 @@ function forecourt(port: Port, k: StationKit) {
         const n = row * 6 + j + (s > 0 ? 3 : 0) + s0 * 5;
         const x = s * (48 + j * 62);
         const hull = lots[Math.floor(scatter(n * 1.7) * lots.length)];
-        const size = { mule: 0.72, pelican: 0.56, starling: 0.6, ox: 0.34, cathedral: 0.18 }[hull];
+        const size = { mule: 0.72, pelican: 0.56, starling: 0.6, ox: 0.34 }[hull];
         const face = (row + j) % 2 ? 1 : -1;
         const look: HullLook = { sound: 38 + 50 * scatter(n * 3.3), seed: n + 1, paint: coats[Math.floor(scatter(n * 2.9) * 6)], fine: 0.5 };
         setDown(k, [x, y, face * 24], size, { z: Math.PI - 0.3 * s }, () => oldHull(k, hull, look), 0.5);
@@ -431,8 +431,8 @@ function rows(port: Port, k: StationKit) {
         // Here and there one is gone: sold, or the chain was not what it used to be.
         if (scatter(n * 2.1) < 0.24) continue;
         const big = scatter(n * 4.7) > 0.72;
-        const hull = big ? 'ox' : hullIds[Math.floor(scatter(n * 3.1) * 3)];
-        const size = { mule: 0.74, pelican: 0.58, starling: 0.62, ox: 0.35, cathedral: 0.17 }[hull];
+        const hull = big ? 'ox' : (['mule', 'pelican', 'starling'] as const)[Math.floor(scatter(n * 3.1) * 3)];
+        const size = { mule: 0.74, pelican: 0.58, starling: 0.62, ox: 0.35 }[hull];
         setDown(k, [-175 + j * 70, y + (scatter(n) - 0.5) * 8, z + Math.sign(z) * 15], size, { y: z > 0 ? 0 : Math.PI, z: (scatter(n * 9) - 0.5) * 0.05 }, () =>
           oldHull(k, hull, { sound: 40, seed: n, sheeted: scatter(n * 5.3) < 0.7, fine: 0.4 }), 0.34);
         k.box(-175 + j * 70 + 15, y - 6, z + Math.sign(z) * 4.6, 7, 4, 0.8, white);

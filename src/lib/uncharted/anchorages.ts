@@ -24,6 +24,8 @@ export interface Dealer {
   ships: number;
   hulls: readonly HullId[];
   asks: number;
+  /** What is brought out from the back for a captain with a company: ships a month, and the classes among them. */
+  also?: { ships: number; hulls: readonly HullId[] };
 }
 
 export interface Anchorage {
@@ -102,6 +104,7 @@ const table: Record<string, Anchorage> = {
       ships: 3,
       hulls: ['mule', 'pelican', 'starling', 'mule', 'ox'],
       asks: 1.1,
+      also: { ships: 1, hulls: ['whippet', 'parasol', 'whippet'] },
     },
   },
   'earth-moon-l5': {
@@ -149,6 +152,7 @@ const table: Record<string, Anchorage> = {
       ships: 5,
       hulls: ['cathedral', 'ox', 'pelican', 'starling', 'mule', 'ox', 'cathedral'],
       asks: 0.8,
+      also: { ships: 2, hulls: ['centipede', 'parasol', 'whippet', 'centipede'] },
     },
   },
   'sun-earth-l5': {
