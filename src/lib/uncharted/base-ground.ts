@@ -113,7 +113,7 @@ const plot0 = (on: readonly Plot[]) => on[0].r / PLOT;
 /** What each kind of bay likes: so much the left, where the sun stands, and so much the front, where one comes from. One that is not named here takes what is left. */
 const likes: Record<string, readonly [left: number, front: number]> = {
   sun: [1, 0.1], habitat: [-0.3, 1], greenhouse: [0.4, 1], reactor: [-0.5, -1], smelter: [-1, -0.2], kiln: [0.5, -0.5], still: [-1, -0.6], workshop: [-0.8, 0.1], drill: [0.6, -0.8],
-  glassworks: [0.3, 0.7], cracker: [0.5, -0.8], furnace: [-0.9, -0.4], sheetmill: [0.1, 0.8], toolshop: [-0.6, 0.5], vats: [-0.1, 0.9], frameshop: [0.9, -0.3], droneshop: [0.6, 0.6],
+  glassworks: [0.3, 0.7], cracker: [0.5, -0.8], furnace: [-0.9, -0.4], sheetmill: [0.1, 0.8], toolshop: [-0.6, 0.5], vats: [-0.1, 0.9], frameshop: [0.9, -0.3], droneshop: [0.6, 0.6], deepbore: [0.2, -0.9],
 };
 /**
  * The place of every bay, by its number in the gallery. Bays that are cut come first, in the order they were cut, so

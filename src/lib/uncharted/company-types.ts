@@ -68,7 +68,7 @@ export interface Line {
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'deepbore'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;

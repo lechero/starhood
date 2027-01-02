@@ -1,6 +1,7 @@
 import type { CometId, SkyPart } from '../flight/comets';
 import type { Company, Gallery, RingBook, StarBook } from './company-types';
 import type { Reservation } from './convoys';
+import type { Drill, Side } from './drill-types';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
 import type { OwnerId } from './owners';
@@ -333,6 +334,10 @@ export interface Outpost {
   /** The last window jumpers were drawn for. */
   seen: number;
   tug?: Tug;
+  /** What the captain has told the drill, and what came of it. Left out: it digs as it always did. */
+  drill?: Drill;
+  /** Ore of another kind, in a rack beside the bunker. */
+  side?: Side;
 }
 /** A tug on the ore run of an outpost, and what she sold that is not paid out yet. */
 export interface Tug {
