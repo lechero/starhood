@@ -1,10 +1,22 @@
-import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3, type BufferGeometry } from 'three';
+import {
+  Box3,
+  Color,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Texture,
+  Vector3,
+  type BufferAttribute,
+  type BufferGeometry,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { canonFleet } from '../canon-fleet';
 import { HullBuilder } from '../aurora/mesh';
 import { makeCapital } from '../capital-model';
 import { craft } from '../capital-table';
 import { craftGeometry } from './hulls';
+import { pale } from './hulls/cobra';
 import { reaperPod, podLatches, podSeat } from './hulls/reaper';
 import { craftPlans } from './plans';
 import type { WeaponBay } from './types';
@@ -100,6 +112,33 @@ it('keeps the Cobra between the fighters and the scout', () => {
   expect(cobra).toBeGreaterThan(Math.max(...Object.values(rest)) * 2);
   // The author puts a gunship under a scout.
   expect(cobra).toBeLessThan(canonFleet.scout.metres * 0.8);
+});
+
+it('leaves every stroke of the number on the Cobra in the open', () => {
+  const hull = craftGeometry('cobra'),
+    mesh = new Mesh(hull, skin),
+    { position, color } = hull.attributes,
+    ray = new Raycaster(),
+    down = new Vector3(0, 0, -1),
+    paint = (i: number) => new Color().fromBufferAttribute(color as BufferAttribute, i).getHex();
+  let seen = 0;
+  for (let i = 0; i < hull.index!.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => hull.index!.getX(i + k));
+    const middle = corners
+      .reduce((sum, c) => sum.add(new Vector3().fromBufferAttribute(position as BufferAttribute, c)), new Vector3())
+      .divideScalar(3);
+    if (paint(corners[0]) !== pale || Math.abs(middle.x - 13) > 1.6 || Math.abs(middle.y) < 3 || middle.z < 0) continue;
+    ray.set(new Vector3(middle.x, middle.y, 20), down);
+    expect(
+      paint(ray.intersectObject(mesh)[0].face!.a),
+      middle
+        .toArray()
+        .map((v) => v.toFixed(2))
+        .join(),
+    ).toBe(pale);
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(100);
 });
 
 it('stands far enough back to show the whole lineup on a phone', () => {

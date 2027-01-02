@@ -11,8 +11,7 @@ import { bayFrame, roomOf } from './frame';
 import { trueMeters } from './rig';
 import { skylineOf } from './skyline';
 
-// Every craft that is ready and has weapons bays. There is none yet on the
-// branch that made the modules, and this needs no change when they come.
+// Every craft that is ready and has weapons bays.
 
 const bays = craftIds.flatMap((id) =>
   craftPlans[id].ready ? craftPlans[id].bays.map((bay) => ({ id, bay, name: `${id} · ${bay.id}` })) : [],

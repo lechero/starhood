@@ -20,7 +20,7 @@ Ryk Brown owns these names and designs. Link to his drawings. Never copy one int
 | --- | --- | --- |
 | Falcon | [An isometric development drawing](https://frontierssaga.com/wp-content/uploads/2014/01/Development-Drawing-FalconIsometric-01-15-14.jpg) and [an action shot](https://frontierssaga.com/wp-content/uploads/2014/01/Falcon-Action-Shot-1-29-14.jpg), and [a size reference with people](https://frontierssaga.com/wp-content/uploads/2015/09/Ships-Size-Reference.jpg). 23 m long: see [her own page](falcon.md) | The author. The length is our measurement |
 | Eagle | [The development drawing of the EDF fighter](https://frontierssaga.com/wp-content/uploads/2014/01/Development-Drawing-for-EDF-Fighter.jpg). Its title block says “EDF FIGHTER (EAGLE)”. See [eagle.md](eagle.md). A lifting body, with retracting wings, intakes, and fans for vertical flight | The author. The lifting body is a reader’s word |
-| Corinari | [A development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). Her wings do not fold | The author |
+| Corinari | [A development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Corinari-Fighter-03-15-14.jpg). Her wings do not fold. [Our hull](others.md) is not measured from it | The author |
 | Takaran | No drawing found. Her wings do not fold | The author |
 | Super Eagle | No drawing found. She takes the floor space of an Eagle. A jump drive would cost her the fans and room for weapons, and nobody says she has one | [The author](https://frontierssaga.com/community/frontiers-saga-ship-designs/jump-drive-equipped-super-eagle/) |
 | Super Falcon | No drawing found. She takes the floor space of a Falcon. [Our design](falcon.md) | [The author](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) |
@@ -36,7 +36,7 @@ Where no drawing exists the design is ours, and her page and her notes say so. N
 
 1. Read the drawing in the browser, if there is one, and measure it. `docs/CANON-FLEET.md` shows how the Jung fighter was done.
 2. Build the hull with `src/engine/aurora/surfaces.ts` and `mesh.ts`. +X is forward, +Y port and +Z up. Stay under 60,000 triangles, and honor `detail` for parked rows.
-3. Declare her bays in the plan, and shut them with `shutDoors` from `bay-kit.ts`. With `openBays` leave the doors off and the skin open.
+3. Declare her bays in the plan with a `module` and the `paint` of their doors, and shut them with `shutDoors` from `bay-kit.ts`. With `openBays` leave the doors off and the skin open.
 4. Look at her: `node --import tsx scripts/craft-views.ts <output directory> <id>` takes about two seconds.
 5. Bring `mesh`, `guns`, `outline`, `views` and `pylon` up to date. `src/engine/craft/craft.test.ts` holds the plan to the mesh.
 6. Set `ready: true`. Then draw her outline with `node --import tsx scripts/silhouettes.ts <id>`, and take her small picture as `docs/SHIP-FINISH.md` says.

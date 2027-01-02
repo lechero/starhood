@@ -346,7 +346,7 @@ export function carrierShow(
       const plan = craftPlans[id],
         stand = gallery.stands.find((s) => s.id === id)!,
         unit = plan.metres / (geometry.boundingBox!.max.x - geometry.boundingBox!.min.x);
-      const coat = keep(finishMaterial({ metres: plan.metres, unit: 1 }));
+      const coat = keep(finishMaterial({ metres: plan.metres, unit: 1, loose: true }));
       const root = new Group(),
         frame = new Group(),
         hull = new Mesh(geometry, coat);

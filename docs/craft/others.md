@@ -76,7 +76,7 @@ The ids stay as they were, because saves hold them. On their own branch the four
 
 ## Weapons bays
 
-The rooms are as large as the modules are made for: 4.5 by 1.2 by 1 m for XS, 8 by 2.4 by 1.6 m for S. Each takes one module. `module` is not set in any of the four plans. The last two columns are what we would load, by the ids of the weapons bays branch.
+The rooms are as large as the modules are made for: 4.5 by 1.2 by 1 m for XS, 8 by 2.4 by 1.6 m for S. Each takes one module. The plans load the first choice.
 
 | Craft | Bay | Size | Doors | First choice | Second choice |
 | --- | --- | --- | --- | --- | --- |

@@ -97,11 +97,11 @@ All of them face down. `openBays` leaves the doors off and the skin open. The si
 | Bay | Size | Length, width, depth | Modules that would suit it |
 | --- | --- | --- | --- |
 | Falcon, `belly-port` and `belly-starboard` | XS | 7.3 × 1.5 × 1.05 | A rail with two slim anti-ship missiles in line, or a rack of four small interceptors. A jump decoy on one side |
-| Super Falcon, `strike-port` and `strike-starboard` | S, two stations | 8 × 2.2 × 1.5 | A rotary launcher, or two heavy torpedoes side by side on ejector arms |
+| Super Falcon, `strike-port` and `strike-starboard` | S | 8 × 2.2 × 1.5 | A rotary launcher, or a heavy torpedo |
 | Super Falcon, `cheek-port` and `cheek-starboard` | XS | 4.4 × 1.2 × 1 | Interceptor missiles on a swing-out rail, or a sensor and decoy pallet |
 
-No bay has a module by default. The ids are in saves, so they must not change.
+As built the Falcon carries a missile rack to port and a decoy pod to starboard. The Super Falcon has a rotary launcher in each strike bay, a rack in her port cheek and a decoy pod in the other. The ids are in saves, so they must not change.
 
 ## Her finish
 
-Both plans carry a `coat`, which goes to `finishMaterial`: no lamps, no open armor, no dirt and very low `relief`. The stage shows a craft far smaller than one unit to the unit of her hull, and `docs/SHIP-FINISH.md` warns that every seam gets deeper by as much. Without this coat each plate tilts enough to catch another part of the sky, and the smooth shell of the author's render turns into a patchwork of light and dark tiles.
+Every small craft wears `craftCoat` of `src/engine/station-view.ts`: no lamps, no open armor, a little dirt and very low `relief`. The `coat` of both Falcons takes the dirt away. The stage shows a craft far smaller than one unit to the unit of her hull, and `docs/SHIP-FINISH.md` warns that every seam gets deeper by as much. Without this coat each plate tilts enough to catch another part of the sky, and the smooth shell of the author's render turns into a patchwork of light and dark tiles.

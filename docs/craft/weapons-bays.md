@@ -38,12 +38,12 @@ A rail pod and a lance shoot straight. Put them where nothing of her own stands 
 
 ### What each craft was designed to carry
 
-The four sessions that built the hulls wrote this down. No plan has it yet.
+This is what the plans load, in the order of the bays. Another module of the same size can go in on the fitting screen.
 
 | Craft | Bay | Module |
 | --- | --- | --- |
-| Falcon | `belly-port`, `belly-starboard` | `bay-rack`, `bay-swarm` or `bay-decoy` |
-| Super Falcon | `strike-port`, `strike-starboard` | `bay-rotary` or `bay-torpedo`. Set `stations: 1`: they are 2.2 m wide |
+| Falcon | `belly-port`, `belly-starboard` | `bay-rack`, `bay-decoy` |
+| Super Falcon | `strike-port`, `strike-starboard` | `bay-rotary`. They are 2.2 m wide, so they have one station |
 | | `cheek-port`, `cheek-starboard` | `bay-rack`, `bay-decoy` |
 | Eagle | `belly` | `bay-rack` |
 | Super Eagle | `belly-port`, `belly-starboard` | `bay-rack`, `bay-railpod` |
@@ -59,8 +59,6 @@ The four sessions that built the hulls wrote this down. No plan has it yet.
 | Reaper | `bay-starboard`, `bay-port` | `bay-rotary` |
 | Cobra | `bay-keel-fore`, `bay-keel-aft` | `bay-rotary` |
 | | `bay-deck` | `bay-lance` |
-
-On 2027-01-02 all ten were loaded like this on a trial copy of the six branches together. Every module fitted, and every craft test passed.
 
 ## The eight modules
 
@@ -110,7 +108,7 @@ The Tactical inspector has the view *Bays*, and the page in the encyclopedia has
 - On the picture the space bar fires and holds.
 - In the inspector a button beside the module opens its page in the encyclopedia.
 
-The gallery of the carrier, on a branch of its own until the six meet, keeps a place for the bays. `galleryBays` in `bays/gallery.ts` fills it: in `src/engine/carrier/bay-demo.ts` set `make: galleryBays`. The doors open there and modules come out, and nobody fires in a hangar.
+The gallery of the carrier shows the bays too, with `galleryBays` in `bays/gallery.ts`. The doors open there and modules come out, and nobody fires in a hangar.
 
 ## Add a module
 

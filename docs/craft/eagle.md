@@ -90,12 +90,12 @@ She is not one of the wings in `wingTypes`. That would take:
 
 ## Weapons bays
 
-Every bay is size XS, 4.5 by 1.2 by 1 m, with one station. `module` is unset in both plans. This is what we would load:
+Every bay is size XS, 4.5 by 1.2 by 1 m, with one station. This is what the plans load. The Super Eagle has the rack to port and the rail pod to starboard:
 
-| Craft | Bay | Where | Module we would load |
+| Craft | Bay | Where | Module |
 | --- | --- | --- | --- |
 | Eagle | `belly` | Under the spine, behind the lift fan | Missile rack |
-| Super Eagle | `belly-port`, `belly-starboard` | Side by side in the flat belly | Missile racks, or one rack and a rail pod |
+| Super Eagle | `belly-port`, `belly-starboard` | Side by side in the flat belly | One missile rack and one rail pod |
 | Super Eagle | `cheek-port`, `cheek-starboard` | In the side wall of each cheek, and open sideways | Swarm pod on one side, decoy and jammer pod on the other |
 
 The test looks straight through every door: shut it lies flush, and open there is nothing in the room.

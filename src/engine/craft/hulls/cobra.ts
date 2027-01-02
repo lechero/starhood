@@ -29,11 +29,12 @@ import type { HullOptions } from '../types';
 // gives the two beam turrets their field of fire, and the haunches are four
 // engines. She is a small warship, so she has a bridge with a watch on it, a
 // docking collar, ports along her decks and turrets on real mounts.
+/** The paint of her numbers. */
+export const pale = 0xc4ccd2;
 const storm = 0x76838f,
   lead = 0x4b5661,
   pitch = 0x262d35,
   mustard = 0xe2ae33,
-  pale = 0xc4ccd2,
   lit = 0xffd797;
 
 /** Her skin: the keel body, the cheeks, the haunches, the bridge deck and the belt. */
@@ -483,7 +484,8 @@ function ship(b: HullBuilder, openBays: boolean) {
       hatch(b, top, x, s * y, 0.9, 0.7);
     hatch(b, keel, -6.4, s * 4.2, 2, 1.4);
     hatch(b, keel, 12.4, s * 3.4, 1.6, 1);
-    numerals(b, { z }, '58', [13, s * 4.5], 1.3, s, pale, 0.05);
+    // Clear of the crease at 3.2, where the armor spans it and would cover them.
+    numerals(b, { z }, '58', [13, s * 4.72], 1.15, s, pale, 0.05);
     numerals(b, { z, face: -1 }, '58', [-9.6, s * 2.1], 1.2, -s, pale, 0.06);
   }
 

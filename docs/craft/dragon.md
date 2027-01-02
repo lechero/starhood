@@ -67,7 +67,7 @@ One unit of her builder is 2 m.
 
 ## Weapons bays
 
-A size S station is 8 by 2.4 by 1.6 m, and an XS one is 4.5 by 1.2 by 1 m. Every station in both hulls is that large, so a module keeps its true size. `module` is not set in either plan: the modules come from the weapons-bays branch, and the last column has the ids they have there. It is what we would load.
+A size S station is 8 by 2.4 by 1.6 m, and an XS one is 4.5 by 1.2 by 1 m. Every station in both hulls is that large, so a module keeps its true size. The last column is what the plans load.
 
 **Dragon**
 

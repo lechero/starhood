@@ -56,9 +56,8 @@ export const falcon: CraftPlan = {
   pylon: [-34, 106, -3.1],
   bays: [bellyBay(1), bellyBay(-1)],
   outline: [50, 0, 48, 2, 34, 9, -13, 45, -15, 47, -33, 47, -35, 35, -48, 13, -50, 0],
-  // A smooth shell, as the author draws her. The stage shows a craft at a few
-  // hundred-thousandths of her size, and a seam gets deeper by as much.
-  coat: { lamps: 0, open: 0, worn: 0, plated: 1, relief: 0.0001 },
+  // A clean shell, as the author draws her.
+  coat: { worn: 0 },
   wide: true,
   views: { muzzle: [132, 0, -10, 0.86, 1.68, 150] },
   ready: true,

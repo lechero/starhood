@@ -75,9 +75,21 @@ const shadeOwn = (coat: ReturnType<typeof finishMaterial> | undefined, root: Obj
   coat?.shade(hollows(root, coat));
 /** The Jung keep their ships dark, and light nothing that need not be lit. */
 const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
+/**
+ * A small craft is a pressed shell without lamps or open armor. The stage shows
+ * her at a few hundred-thousandths of her size, and a seam gets deeper by as
+ * much: at its full relief every plate would catch another part of the sky.
+ */
+const craftCoat = { lamps: 0, open: 0, worn: 0.25, relief: 0.0001, loose: true };
 /** What a hull wears that differs from the common finish: the coat of her fleet, or her own. */
 export const coatOf = (hull: Hull): Coat | undefined =>
-  isJungShip(hull) ? jungCoat : isCraftId(hull) ? craftPlans[hull].coat : undefined;
+  isJungShip(hull)
+    ? jungCoat
+    : isCraftId(hull)
+      ? { ...craftCoat, ...craftPlans[hull].coat }
+      : hull === 'simurgh'
+        ? { loose: true }
+        : undefined;
 
 /** The rooms behind bay doors: painted machinery, with no windows and no wear of their own. */
 export const roomCoat = { lamps: 0, open: 0, worn: 0.2, plated: 0.3, relief: 0.5 };

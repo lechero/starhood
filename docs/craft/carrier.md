@@ -100,7 +100,7 @@ The tests hold these for the ten craft on this branch, the ten as the other bran
 | `show.ts` | The scene: sky, ship in the sun, hall under its lamps, with one camera |
 | `sights.ts` | The places on the outside with a closer view |
 | `page.ts` | What the encyclopedia says. No 3D code |
-| `bay-demo.ts` | The place kept for the weapons bays |
+| `bay-demo.ts` | The weapons bays of the craft on the raised post |
 
 The page is in `src/components/carrier`. It loads the scene only when it is opened. On a phone it builds the craft at half detail. With reduced motion the camera cuts instead of flying, the tables stand still, and a launch plays as a row of stills.
 
@@ -111,9 +111,9 @@ The page is in `src/components/carrier`. It loads the scene only when it is open
 | Space | Pause and go on |
 | Escape | One step back |
 
-## To fill the place for the weapons bays
+## The weapons bays in the gallery
 
-`bay-demo.ts` holds one empty hook, and the page works without it. Set `bayDemo.make` to a function. It gets the chosen craft on her raised post: her frame in builder units, her hull, her paint, and an empty bench beside her for loose modules. It returns the modules to choose from, and what opens the doors. The page then shows the buttons by itself. Give the craft a hull without doors with `craftGeometry(id, { openBays: true })`.
+`bayDemo.make` in `bay-demo.ts` is `galleryBays` of [the weapons bays](weapons-bays.md). The page works without it, and another function can take its place. It gets the chosen craft on her raised post: her frame in builder units, her hull, her paint, and an empty bench beside her for loose modules. It returns the modules to choose from, and what opens the doors. The page then shows the buttons by itself. Give the craft a hull without doors with `craftGeometry(id, { openBays: true })`.
 
 ## Where she keeps out of the way
 
