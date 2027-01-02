@@ -1,4 +1,4 @@
-import type { Greetings, Keeper } from './words';
+import type { Keeper } from './words';
 
 // The thirteen who keep the counters beyond the belt. The rules of a line are
 // those of `words.ts`: short, one habit of speech each, and nothing read out

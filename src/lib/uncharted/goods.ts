@@ -3,7 +3,7 @@ import { isFarTown, nearTownIds } from './far-ports';
 import { swingOn } from './market';
 import { book, short } from './money';
 import { sheet } from './upgrades';
-import { cr, did, no, dayOf, townIds, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
+import { cr, did, no, dayOf, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
 import { towns } from './towns';
 import { afterDeal, answer, say } from './words';
 

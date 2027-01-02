@@ -617,7 +617,7 @@ Crew sign on at the first four ports only. Nobody is looking for a berth further
 
 ### The five far ports
 
-Beyond the belt five moons and a small cold world have a harbour. Nobody locks the way there. What keeps you from it is food, fuel and the time it takes.
+Beyond the belt four moons and Pluto have a harbour. Nobody locks the way there. What keeps you from it is food, fuel and the time it takes.
 
 - **Valhalla Landing** is the harbour of the Jovian League, on Callisto. It stands there because Callisto is the only large moon of Jupiter outside the worst of the radiation. It makes propellant, and its board posts for Occator, Phobos Yard, Psyche Deep and Kraken Harbour.
 - **Kraken Harbour** hangs above the haze of Titan and belongs to the Titan Assembly. Ferries go down to Kraken Mare, a sea of methane. Helium-3 comes here from Saturn. Its board posts for Valhalla Landing, Highport, Phobos Yard and Messina Station.
@@ -627,10 +627,11 @@ Beyond the belt five moons and a small cold world have a harbour. Nobody locks t
 
 What is different out there:
 
-- **Food in the hold is food.** Her store room ends at 260 days. A pod of food of our own feeds one head for sixty days more, and the cook opens it when the store room is empty. Navigation counts it, and says how many pods are missing when a crossing is too long. Somebody else’s cargo is not ours to eat. Nobody grows food out there, so Pip says on the way out what the way back takes.
+- **Food in the hold is food.** Her store room ends at 260 days. A pod of food of our own feeds one head for sixty days more, and the cook opens it when the store room is empty. Navigation counts it, and says how many pods are missing when a crossing is too long. Somebody else’s cargo is not ours to eat. Nobody grows food out there, so Pip says on the way out what the way back takes. Once there he sells only what is over, and the exchange says how many pods to keep.
 - **Who hears of them.** The boards, the bars and the news talk of the far ports to a captain whose ship could go: a second store room and larger tanks, or one visit. Before that the first ports read as they always did.
 - **Deep postings.** Highport, Phobos Yard, Occator and Psyche Deep post for the far ports when your stores reach them. A job with one end beyond the belt pays twice what its days would pay elsewhere, and a fare half as much again.
 - **They let you go.** From a far port no crossing is refused for food, and the cook puts everybody on short rations. The job paid in advance is on those boards as well.
+- **Who you meet.** Captains go round each of these worlds and between them, on a timetable of their own. They drink, talk, pass on a run and sign for the big contracts as they do elsewhere. Their crossings take a year or two, so most of them only know their own sky.
 - **The first time you arrive** the clock stops, you read what the place is, and the view turns to the station, the world and its planet. **Esc** or the key ends it. It comes once for each port.
 - All but Tombaugh Halt have a repair dock. None has a yard, a claims office or anybody looking for a berth, and no captain there takes visitors on her bridge yet.
 
@@ -1401,7 +1402,7 @@ All 63 runs reached Ceres. The first site paid for its deed, drill and digging w
 
 The careful route took 65 days. Starting 400 days later it took 171. The median purse at that later arrival was 10,591 cr, with 10,509 cr available after docking fees and unpaid wages. The fleet route had 11,781 cr available.
 
-Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run, `--only=direct,careful` for some of the captains or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
+Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run, `--only=direct,careful` for some of the captains or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports, or `--far` for those beyond the belt. That one takes longer, and `--only=titan,pluto` keeps it short.
 
 ## Where to edit
 
@@ -1411,6 +1412,9 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | --- | --- |
 | Her mass, tank, hold, drive and stores | `ship.ts` |
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
+| The five far ports | Their rows are in `towns.ts` with the others. `far-ports.ts` says who hears of them and what their jobs and fares pay, `deep-jobs.ts` which boards post for them, `far-words.ts` what their keepers say, `far-arrivals.ts` with `FarArrival.tsx` the first time there |
+| Food in the hold, short rations, what to keep for the way back | `larder.ts` |
+| How a far port looks | `src/engine/far-stations.ts` for the five stations, `src/engine/far-sky.ts` for the planet, rings and moons behind them. `scripts/far-world-maps.ts` draws the surfaces, `uncharted-far-grounds.ts` the streets, `uncharted-far-people.ts` the keepers, `uncharted-far-stations.ts` the small picture of each station. See [the pictures](UNCHARTED-ART.md) |
 | The Lagrange points: where they are, their names and colours | `src/lib/flight/lagrange.ts`: one row a point. The other pages do not have them |
 | What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules for fuel, stores and the slip, `WayStation.tsx` the board, `WayTrades.tsx` its other pages |
 | What a way station trades in, and the experiments | `anchorages.ts` has the goods with their prices. `way-trade.ts` has the rules of the counter, `labs.ts` the laboratories |

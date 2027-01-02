@@ -6,7 +6,6 @@ import { burnOf, leg } from './legs';
 import { have, type HullId } from './old-hulls';
 import { towns, townOn } from './towns';
 import type { Game, GoodsId, TownId } from './types';
-import { sheet } from './upgrades';
 import { nearTownIds } from './far-ports';
 import { storesReach } from './larder';
 

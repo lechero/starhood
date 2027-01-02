@@ -1,11 +1,12 @@
 // The money of a company in Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,bases,chains,ships,refits,plants,makers]
+//   node --import tsx scripts/uncharted-company.ts [--days=n] [--seeds=n] [--only=lines,far,bases,chains,ships,refits,plants,makers]
 //
 // `lines`: what one ship brings in a day on the usual loops, beside what she
 // earns when she is hired out. `bases`: what a base adds once it has plants,
 // and when it has paid for itself. `chains`: bases that feed one another, with
 // what each plant runs at and what is left standing; `--grow=1` and `--grow=2`
-// enlarge every bay of theirs once and twice. `ships`, `plants` and `makers`: a
+// enlarge every bay of theirs once and twice. `far`: the same ship on loops to the
+// ports beyond the belt, over 3,000 days. `ships`, `plants` and `makers`: a
 // captain who puts every credit back into the company, the day each rank comes
 // and the day each stage of the Ring is closed. `refits`: the captain with the
 // ships, who has them refitted once there are no papers for more. Every step goes through the rule functions the
@@ -25,7 +26,8 @@ import { storePrice } from '../src/lib/uncharted/goods';
 import { ringLeft } from '../src/lib/uncharted/ring-orders';
 import { regionIds, rockOf, rocksIn } from '../src/lib/uncharted/rocks';
 import { goodsIn } from '../src/lib/uncharted/rooms';
-import { DAY, type Deed, type Did, type Game, type GoodsId } from '../src/lib/uncharted/types';
+import { towns } from '../src/lib/uncharted/towns';
+import { DAY, townIds, type Deed, type Did, type Game, type GoodsId, type TownId } from '../src/lib/uncharted/types';
 
 const flag = (name: string) => process.argv.find((a) => a.startsWith('--' + name + '='))?.split('=')[1];
 const DAYS = Number(flag('days') ?? 1_000), SEEDS = Number(flag('seeds') ?? 7);
@@ -71,6 +73,19 @@ if (!only || only.includes('lines')) {
       return { day: (total(end) - total(game)) / DAYS, loops: end.company!.lines[0].loops };
     });
     console.log('  ' + (ore + ', ').padEnd(13) + name.padEnd(24) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
+  }
+}
+if (!only || only.includes('far')) {
+  const days = 3_000, seeds = Math.min(3, SEEDS);
+  console.log('\nOne Mule to the ports beyond the belt, credits a day over ' + days + ' days, the middle of ' + seeds + ' saves.');
+  const loops: TownId[][] = [['highport', 'callisto'], ['occator', 'callisto'], ['highport', 'titan'], ['occator', 'titan'], ['callisto', 'titan'], ['highport', 'callisto', 'titan'], ['highport', 'titania'], ['highport', 'triton'], ['occator', 'pluto'], ['titania', 'triton', 'pluto']];
+  for (const stops of loops) {
+    const rows = Array.from({ length: seeds }, (_, i) => {
+      const { game } = begin(i + 1, 'iron-nickel'), known: Game = { ...game, tally: { ...game.tally, visited: [...townIds] } };
+      const end = run(ok(startLine(known, VI.id, stops.map((at): Stop => ({ at, loads: ['trade'] })))), days);
+      return { day: (total(end) - total(known)) / days, loops: end.company!.lines[0].loops };
+    });
+    console.log('  ' + stops.map((id) => towns[id].name.split(' ')[0]).join(' – ').padEnd(37) + Math.round(mid(rows.map((r) => r.day))).toString().padStart(6) + '   (' + Math.round(Math.min(...rows.map((r) => r.day))) + ' to ' + Math.round(Math.max(...rows.map((r) => r.day))) + '), ' + mid(rows.map((r) => r.loops)) + ' loops');
   }
 }
 /** One more Mule, paid for. */

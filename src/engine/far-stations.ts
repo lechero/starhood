@@ -19,7 +19,6 @@ const white = 0xe4edf6,
   red = 0xff5448,
   green = 0x6aeda1,
   rust = 0x9a5b41;
-const cells = [0x29508e, 0x244481];
 const sides = [-1, 1];
 const decks = { u: 1.6, v: 1.2 };
 /** The glow of ice: the shader of the stations knows it by this and leaves it smooth. */

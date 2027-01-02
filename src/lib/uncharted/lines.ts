@@ -3,7 +3,7 @@ import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
 import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
-import { depthOf, glut, listPrice, marketPrice, push, sellsHere, storePrice, wantsHere } from './goods';
+import { depthOf, glut, listPrice, marketPrice, push, sellsHere, storePrice, swingOf, wantsHere } from './goods';
 import { leg } from './legs';
 import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
 import { beginRefit, refitOf, yardDays, yardName } from './refit-orders';
@@ -96,12 +96,12 @@ export function laneSale(game: Game, town: TownId, goods: GoodsId, pods: number,
   const base = marketPrice(game, town, goods);
   if (!base || !wantsHere(town, goods)) return 0;
   const pushed = (glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
-  return Math.round(pods * base * (1 - Math.max(-1, Math.min(1, pushed)) / 3) * (1 - CLERK * clerk));
+  return Math.round(pods * base * (1 - swingOf(town) * Math.max(-1, Math.min(1, pushed))) * (1 - CLERK * clerk));
 }
 /** What so many pods cost a line at a port that sells them. Buying more brings the price up. */
 function laneCost(game: Game, town: TownId, goods: GoodsId, pods: number, clerk = 1) {
   const pushed = (-glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
-  return Math.round(pods * marketPrice(game, town, goods)! * (1 + Math.max(-1, Math.min(1, pushed)) / 3) * (1 + CLERK * clerk));
+  return Math.round(pods * marketPrice(game, town, goods)! * (1 + swingOf(town) * Math.max(-1, Math.min(1, pushed))) * (1 + CLERK * clerk));
 }
 /** What a pod costs a line at a port. For a base it takes what the outfitters have as well, at their price. */
 export function laneBuy(town: TownId, goods: GoodsId, forBase = false, game?: Game): number | undefined {

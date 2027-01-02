@@ -1,6 +1,6 @@
 import type { Class } from '../../../lib/flight/registry';
 import type { FactionId } from '../../../lib/world/factions';
-import type { NearTownId, TownId } from '../../../lib/uncharted/types';
+import type { NearTownId } from '../../../lib/uncharted/types';
 
 // How a port dresses its rooms: the world in the window, the owner's emblem,
 // the colour of the walls and of the light, and one thing of its own. The six

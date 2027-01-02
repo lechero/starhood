@@ -31,11 +31,12 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 | **Trade** | What this port sells and a later stop pays more for, with the price as far down as our own ships have pushed it. She never trades at a loss. |
 | One kind of goods | As much as fits |
 
-- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant and heavy ice.
+- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant, heavy ice, helium-3, nitrogen ice and first ice.
 - A stop takes a Mule two days at a port and at a base, and one at a base with a dock. Fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
 - Prices move with what goes on at the ports ([Uncharted](UNCHARTED.md#what-goes-on-at-the-ports)). The Company page lists it, with what is good for our own goods in front.
+- A line may call at [the far ports](UNCHARTED.md#the-five-far-ports) once you have been there. From Highport a Mule earns 130 to 180 cr a day on them, one loop in one to four years: more than on the way to Mars, less than on the way to the Moon. Between two far ports she finds little to carry.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
 
 ## Classes
@@ -243,7 +244,7 @@ Three days get a picture of their own: the first ship of the company casts off, 
 
 One plain object in the save, and functions from one game to the next, as everywhere in Uncharted. A save without a company stays valid. Bases are reckoned by whole days of the clock and ships by the second they arrive, in the order of time, so a long skip and many short ones end the same.
 
-`node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, a full iron base adds about 350, and the last rank comes after two to three years.
+`node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, also to a far port (`--only=far`), a full iron base adds about 350, and the last rank comes after two to three years.
 
 | What | File |
 | --- | --- |

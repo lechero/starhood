@@ -10,7 +10,7 @@ import { note } from './money';
 import { privatePremium, rememberTrade, standing } from './reputation';
 import { magpie } from './ship';
 import { townOn, towns, typicalBurn, typicalDays } from './towns';
-import { daysOf, cr, DAY, dayOf, did, no, pick, roll, townIds, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
+import { daysOf, cr, DAY, dayOf, did, no, pick, roll, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
 import { sheet } from './upgrades';
 import { hullQuote, mendHull } from './yard';
 import { talkedOf } from './far-ports';
