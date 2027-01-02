@@ -147,19 +147,20 @@ export function bulkhead(b: HullBuilder, ring: Vec3[], paint: number, glow = 0) 
 // ---- Markings ---------------------------------------------------------------
 
 type Spot = [x: number, y: number];
-export type On = { z: Level; face?: 1 | -1 };
+/** The skin a marking lies on. A coarser `grain` suits the broad, flat plates of a larger hull. */
+export type On = { z: Level; face?: 1 | -1; grain?: number };
 type Mark = { glow?: number; lift?: number; step?: number };
 const long = (a: Spot, c: Spot) => Math.hypot(a[0] - c[0], a[1] - c[1]);
 
 /** Paint four corners on a skin. The marking bends with the skin and stands just clear of it. */
 export function decal(
   b: HullBuilder,
-  { z, face = 1 }: On,
+  { z, face = 1, grain = 1 }: On,
   [p, q, r, s]: [Spot, Spot, Spot, Spot],
   paint: number,
   { glow, lift = 0.012, step = 0.16 }: Mark = {},
 ) {
-  const cell = step / level(),
+  const cell = (step * grain) / level(),
     nu = Math.max(1, Math.ceil(Math.max(long(p, q), long(s, r)) / cell)),
     nv = Math.max(1, Math.ceil(Math.max(long(p, s), long(q, r)) / cell));
   const rows = Array.from({ length: nu + 1 }, (_, j) =>
@@ -285,6 +286,7 @@ export function numerals(
   size: number,
   foot: number,
   paint: number,
+  lift = 0.014,
 ) {
   if (level() < 0.6) return;
   const w = size * 0.5,
@@ -299,7 +301,7 @@ export function numerals(
         [y0, y1] = [(v0 / 2) * size, (v1 / 2) * size],
         h = t / 2;
       const [l, r, lo, hi] = flat ? [x0 - h, x1 + h, y0 - h, y0 + h] : [x0 - h, x0 + h, y0 - h, y1 + h];
-      decal(b, on, [place(l, lo), place(r, lo), place(r, hi), place(l, hi)], paint, { lift: 0.014, step: 0.3 });
+      decal(b, on, [place(l, lo), place(r, lo), place(r, hi), place(l, hi)], paint, { lift, step: 0.3 });
     }
   });
 }

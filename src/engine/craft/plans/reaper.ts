@@ -44,5 +44,5 @@ export const reaper: CraftPlan = {
     0,
   ],
   wide: true,
-  ready: false,
+  ready: true,
 };
