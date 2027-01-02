@@ -191,7 +191,7 @@ export function bell(c: Ctx, y: number, z: number, r: number, o: { mouth?: numbe
   const mouth = o.mouth ?? kit.outlet,
     root = o.root ?? mouth + r * 2.1,
     hex = o.hex ?? paint.belt,
-    n = c.fine ? 32 : 10;
+    n = c.fine ? 32 : 8;
   const ring = ([t, k]: number[]): Vec3[] =>
     Array.from({ length: n }, (_, i) => {
       const a = (i * 2 * Math.PI) / n;

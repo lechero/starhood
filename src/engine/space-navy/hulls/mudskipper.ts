@@ -410,14 +410,16 @@ function build(c: Ctx, number: string) {
  * units long. Folded she has her engines behind her and close to her sides, and her
  * legs drawn in. With `c.fine` she has a bit more, for a ship that is looked at up close.
  */
-export function parkedMudskipper(c: Ctx, s: number, y: number, z: number, long: number, folded: boolean) {
+export function parkedMudskipper(c: Ctx, s: number, y: number, z: number, long: number, folded: boolean, level: Level = c.fine ? 2 : 1) {
   const b = new HullBuilder(),
     k = long / 240;
-  small({ ...c, b, fine: false }, folded, c.fine ? 2 : 1);
+  small({ ...c, b, fine: false }, folded, level);
   c.b.graft(b, new Matrix4().makeScale(k, k, k).setPosition(at(s), y, z));
 }
-/** The same in units of her own, with her feet at 0: 0 is for the air, 1 for the harbor and 2 for a close look. */
-function small(c: Ctx, folded: boolean, level: 0 | 1 | 2) {
+/** How much of a small one is drawn: 0 is for the air, 1 for the harbor and 2 for a close look. */
+type Level = 0 | 1 | 2;
+/** The same in units of her own, with her feet at 0. */
+function small(c: Ctx, folded: boolean, level: Level) {
   const up = folded ? 32 : -GROUND,
     fine = level === 2,
     z = (v: number) => v + up;
