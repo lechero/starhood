@@ -3,6 +3,7 @@ import { departures, sameSailing } from './convoys';
 import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
+import { powersSchema } from './powers-save';
 import { tradeCap } from './reputation';
 import { ranks } from './company';
 import { airs, bayIds, loadKinds, mirrorSites, probeKinds, sums, wants, waters } from './company-types';
@@ -186,6 +187,7 @@ export const gameSchema = v.object({
     refit: v.optional(v.object({ slot: v.picklist(slotIds), level: v.picklist([1, 2, 3]), cr: count, at: v.optional(id), until: v.optional(n) })),
   })), v.maxLength(PAPERS_MOST))),
   company: v.optional(companySchema),
+  powers: v.optional(powersSchema),
   ring: v.optional(v.object({ stage: v.pipe(count, v.integer(), v.maxValue(stages.length)), given: partial(goodsIds, count), pods: count })),
   // A star that is no longer on our list costs the work on the stars, and never the whole game.
   stars: v.optional(v.fallback(v.optional(starsSchema), undefined)),

@@ -375,6 +375,9 @@ export const bayList = bayIds.map((id) => bays[id]);
 /** What a plant makes, next to what is dug. */
 export const isMade = (goods: GoodsId) => bayIds.some((id) => bays[id].to === goods);
 /** What parts cost about, in the belt. */
-const kitCost = (kit: Kit) => cr(goodsIn(kit).reduce((n, goods) => n + kit[goods]! * (listPrice('occator', goods) ?? (plantGoods.includes(goods) ? storePrice(goods) : 260)), 0));
+const kitSum = (kit: Kit) => goodsIn(kit).reduce((n, goods) => n + kit[goods]! * (listPrice('occator', goods) ?? (plantGoods.includes(goods) ? storePrice(goods) : 260)), 0);
+const kitCost = (kit: Kit) => cr(kitSum(kit));
+/** The same as a number, for who pays for a bay with us. */
+export const bayCost = (id: BayId) => kitSum(bays[id].kit);
 export const bayPrice = (id: BayId) => kitCost(bays[id].kit);
 export const growPrice = (id: BayId, level: 0 | 1) => kitCost(bays[id].grow![level]);

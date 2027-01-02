@@ -269,6 +269,10 @@ It is on the chart from **Edge** outwards, with a card of its own. The Needle is
 
 The planets that are known are the real ones. Everything else the glass finds is made up, and the card says which is which: [Past Sol](STAR-VIEW.md#what-is-measured-and-what-is-made-up).
 
+## The powers
+
+Who runs the ports has an opinion of the company, gives out contracts, and has other companies to choose from. [The powers](POWERS.md) has all of it.
+
 ## Ranks
 
 By worth: the purse, the account, the ships, the bases and what is in store.

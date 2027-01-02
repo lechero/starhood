@@ -3,6 +3,7 @@ import type { Reservation } from './convoys';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
 import type { OwnerId } from './owners';
+import type { Powers } from './powers-types';
 import type { CraftKind } from './ship';
 
 // What the Uncharted game keeps beside the flight: one plain object, saved
@@ -648,6 +649,8 @@ export interface Game {
   oldShips?: OldShip[];
   /** The company, from the day it is registered. */
   company?: Company;
+  /** What the powers think of the company, what it signed, and the other companies. */
+  powers?: Powers;
   ring?: RingBook;
   /** What the company does about the stars. Left out: nothing yet. */
   stars?: StarBook;

@@ -6,6 +6,7 @@ import { BEST, type Stop } from './company-types';
 import { asTown, canFly, placeName, shipOf, worldAt } from './lines';
 import { hullClasses, working, type OldShip } from './old-hulls';
 import { fleetPay } from './old-ships';
+import { hasteShare, yardShare } from './powers-standing';
 import { nextIn, slots, stepDays, stepPrice, withStep, type Level, type Refit, type SlotId, type Step } from './refits';
 import { towns } from './towns';
 import { cr, DAY, daysOf, did, no, type Did, type Game } from './types';
@@ -20,10 +21,12 @@ export const SLIP_ASKS = 0.75;
 /** What a place can do: a port as far as its yard goes, a hull works and a slip of ours everything. */
 export function yardAt(game: Game, place: string, at = game.at): At | undefined {
   const town = asTown(place), stop = wayStation(place);
-  if (town) return towns[town].yard ? { place, level: towns[town].yard, asks: 1 } : undefined;
+  if (town) return towns[town].yard ? { place, level: towns[town].yard, asks: yardShare(game, town) } : undefined;
   if (stop) return stop.works ? { place, level: 3, asks: stop.works } : undefined;
   return hasBay(deedAt(game, place), 'slip', at) ? { place, level: 3, asks: SLIP_ASKS } : undefined;
 }
+/** Days in the yard there: one where we have a slot of our own begins at once. */
+const daysIn = (game: Game, ship: OldShip, step: Step, place = '') => Math.max(1, Math.round(stepDays(ship, step) * hasteShare(game, asTown(place))));
 const cheapest = (yards: (At | undefined)[], level: number) => yards.filter((y): y is At => !!y && y.level >= level).sort((a, b) => a.asks - b.asks)[0];
 /** The yards a ship can get to: those on her line, or round the world where she lies. */
 function yardsOf(game: Game, ship: OldShip, stops: readonly Stop[] | undefined) {
@@ -51,7 +54,7 @@ export function refitOffer(game: Game, ship: OldShip, slot: SlotId): Offer | und
     : !yard ? (line ? 'No yard on her line does this. ' : 'No yard where she lies does this. ') + NOBODY
     : c.account < price ? 'The account is ' + cr(price - Math.max(0, c.account)) + ' short.'
     : undefined;
-  return { slot, level, step, price, days: stepDays(ship, step), yard: yard?.place, asks: yard?.asks ?? 1, hold };
+  return { slot, level, step, price, days: daysIn(game, ship, step, yard?.place), yard: yard?.place, asks: yard?.asks ?? 1, hold };
 }
 const put = (game: Game, ship: OldShip): Game => ({ ...game, oldShips: game.oldShips!.map((s) => (s.id === ship.id ? ship : s)) });
 
@@ -80,7 +83,7 @@ export function beginRefit(game: Game, id: string, place: string, t: number): Ga
   if (!ship || !refit || refit.until !== undefined) return game;
   const yard = yardAt(game, place, t);
   if (!yard || yard.level < refit.level || (refit.at && refit.at !== place)) return game;
-  const step = slots[refit.slot].steps[refit.level - 1], days = stepDays(ship, step);
+  const step = slots[refit.slot].steps[refit.level - 1], days = daysIn(game, ship, step, place);
   return tell(put(game, { ...withStep(ship, refit.slot), refit: { ...refit, until: t + days * DAY } }), ship.name + ' is in the yard at ' + yardName(game, place) + ' for ' + daysOf(days) + ': ' + step.name.toLowerCase() + '.', t, id);
 }
 /** An order nobody has begun is paid back whole. */

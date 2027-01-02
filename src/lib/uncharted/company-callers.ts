@@ -22,6 +22,10 @@ export interface Caller {
   tow?: boolean;
   /** The yard is at work on her. */
   works?: boolean;
+  /** Another company’s, and then in its paint and with its colour round her name. Left out: ours. */
+  house?: string;
+  coat?: number;
+  ink?: string;
 }
 const lookOf = (ship: OldShip): Caller => ({ id: ship.id, name: ship.name, hull: ship.hull, use: ship.use, fit: (ship as { fit?: unknown }).fit, sound: ship.sound });
 

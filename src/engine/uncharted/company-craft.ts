@@ -159,17 +159,18 @@ export function companyCraft(paint: Material) {
       shapes.delete(one.key);
     }
   }
-  function placeFor(shape: Shape, roads: readonly Place[], free: (arm: Arm) => boolean) {
+  /** The first arm is for ours: another company’s ship takes one of the lower two, or stands off. */
+  function placeFor(shape: Shape, roads: readonly Place[], free: (arm: Arm) => boolean, house?: string) {
     const used = [...craft.values()].map((c) => c.place), open = (p: Place) => used.every((u) => apart(p, u));
     const size = [shape.fore - shape.aft, shape.wide, shape.deck + shape.keel] as const, large = isVast(...size);
-    return piers.find((p) => open(p) && free(p.arm!) && fitsArm(...size)) ?? roads.find((p) => !!p.vast === large && open(p));
+    return (house ? piers.slice(1) : piers).find((p) => open(p) && free(p.arm!) && fitsArm(...size)) ?? roads.find((p) => !!p.vast === large && open(p));
   }
   /** At an arm her middle is over the clamp and her side meets it. In the roads her stern is at the place. */
   function rest({ aft, fore, port, deck, keel }: Shape, { at: [x, y, z], arm }: Place, to: Vector3) {
     return to.set(arm ? x - (aft + fore) / 2 : x - aft, arm ? y - port : y, z - (deck - keel) / 2);
   }
   function bring(ship: Caller, roads: readonly Place[], free: (arm: Arm) => boolean) {
-    const key = hullKey(ship), shape = shapeOf(ship, key), place = craft.size < MOST ? placeFor(shape, roads, free) : undefined;
+    const key = hullKey(ship), shape = shapeOf(ship, key), place = craft.size < MOST ? placeFor(shape, roads, free, ship.house) : undefined;
     if (!place) {
       if (!shape.users) {
         shape.geometry.dispose();
@@ -194,7 +195,7 @@ export function companyCraft(paint: Material) {
     };
     gathered = false;
     const one: Craft = { ship, key, shape, body, place, now: new Vector3(), burn: 0, heat: 0, out: 0, beat: craft.size * 0.31, rest: rest(shape, place, new Vector3()) };
-    if (!ship.works) one.boards = nameBoards(ship.name, shape.geometry);
+    if (!ship.works) one.boards = nameBoards(ship.name, shape.geometry, ship.ink, ship.ink);
     if (ship.works) body.add((one.sparks = new Mesh(yardLights(shape), sparks.material)));
     root.add(body);
     craft.set(ship.id, one);

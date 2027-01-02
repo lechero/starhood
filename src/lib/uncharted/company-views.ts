@@ -12,6 +12,7 @@ import { working, type OldShip } from './old-hulls';
 import { isLiner } from './passengers';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
+import { powersWord } from './powers-views';
 import { market, NOTICE, type Swing } from './market';
 import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
@@ -24,18 +25,22 @@ import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId 
 
 /** There is something to say about a company: it is entered, or there is ground to enter one for. */
 export const companyShown = (game: Pick<Game, 'company' | 'deeds'>) => !!game.company || game.deeds.length > 0;
-export type CompanyPageId = 'company' | 'lines' | 'bases';
+export type CompanyPageId = 'company' | 'lines' | 'bases' | 'powers';
 /** The page an alert or a line of news opens: a ship lies on the lines, a claim among the bases. */
 export function pageAbout(game: Pick<Game, 'oldShips' | 'deeds'>, about?: string): CompanyPageId {
   if (about && shipOf(game, about)) return 'lines';
+  if (about && /^(power|rival|contract)\//.test(about)) return 'powers';
   return about && deedAt(game, about) ? 'bases' : 'company';
 }
-/** What will not wait. A ship that earns her hire could do better, and that is no alarm. */
-export const pressing = (list: readonly Alert[]) => list.filter((a) => !a.id.startsWith('free/'));
+/** A ship that earns her hire could do better, and a contract could be signed. That is no alarm. */
+export const isSoft = (a: Pick<Alert, 'id'>) => a.id.startsWith('free/') || a.id.startsWith('offer/');
+/** What will not wait. */
+export const pressing = (list: readonly Alert[]) => list.filter((a) => !isSoft(a));
 
 /** What the one at the desk says of each page. */
 export function companyWord(game: Game, page: CompanyPageId): string {
   const c = game.company;
+  if (page === 'powers') return powersWord(game);
   if (!c) {
     const hold = charterHold(game);
     if (page === 'lines') return 'A ship on a line of our own earns more than one that is hired out. The company comes first, Captain.';
@@ -44,7 +49,7 @@ export function companyWord(game: Game, page: CompanyPageId): string {
   }
   const list = alerts(game), bad = pressing(list);
   if (page === 'lines') {
-    const laid = c.lines.filter((l) => l.laid), loss = bad.find((a) => a.kind === 'ship'), free = list.find((a) => a.id.startsWith('free/'));
+    const laid = c.lines.filter((l) => l.laid), loss = bad.find((a) => a.kind === 'ship'), free = list.find((a) => a.kind === 'ship' && a.id.startsWith('free/'));
     if (laid.length) return laid.length === 1 ? shipOf(game, laid[0].ship)?.name + ' waits for orders at ' + placeName(game, laid[0].to) + '.' : laid.length + ' of our ships wait for orders.';
     // What needs an answer comes before what could be better.
     if (loss) return loss.text;
@@ -79,7 +84,7 @@ export const charterSteps = (game: Game) => [
 // ── The account ────────────────────────────────────────────────────────
 
 export const sumNames: Record<Sum, string> = {
-  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
+  sold: 'Cargo sold', fares: 'Fares', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', contracts: 'Contracts', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', yard: 'Refits', lost: 'Taken by raiders',
 };
 export interface WeekBar {
   n: number;

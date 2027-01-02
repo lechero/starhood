@@ -10,6 +10,7 @@ import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
 import { magpie } from './ship';
 import { answer, say } from './words';
+import { berthShare } from './powers-standing';
 import { tonnes } from './readings';
 
 // The harbour office: fuel, provisions, the berth and the ship's papers.
@@ -96,7 +97,7 @@ export function buyProvisions(game: Game, town: TownId, days?: number): Did {
 /** The fee for this call. Sefa knows a clerk at Highport. */
 export function berthFee(game: Game, town: TownId) {
   const fee = towns[town].berthFee;
-  return town === 'highport' && has(game, 'sefa-lindqvist') ? Math.round(fee / 2) : fee;
+  return Math.round((town === 'highport' && has(game, 'sefa-lindqvist') ? fee / 2 : fee) * berthShare(game, town));
 }
 /** Reserve the unpaid berth and any wages still owing after arrival. */
 export function portDues(game: Game) {

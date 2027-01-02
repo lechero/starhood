@@ -21,7 +21,7 @@ import { spoken, tonnes } from './readings';
 // draws it, and CrewPods.tsx puts the same people on the inner ring.
 
 /** One page of a desk. The page tells which desk it lies on. */
-export type PageId = 'helm' | 'tactical' | 'ship' | 'bench' | 'ledger' | 'hold' | 'jobs' | 'earn' | 'belt' | 'crew' | 'log' | 'news' | 'near' | 'way' | 'company' | 'lines' | 'bases';
+export type PageId = 'helm' | 'tactical' | 'ship' | 'bench' | 'ledger' | 'hold' | 'jobs' | 'earn' | 'belt' | 'crew' | 'log' | 'news' | 'near' | 'way' | 'company' | 'lines' | 'bases' | 'powers';
 export type DeskId = 'helm' | 'tactical' | 'engineer' | 'operations' | 'crew' | 'near' | 'company';
 /** The places of the inner ring. Navigation is Pip's, and opens the list of destinations. */
 export const seatIds = ['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew'] as const satisfies readonly (Exclude<DeskId, 'near' | 'company'> | 'navigation')[];
@@ -34,7 +34,7 @@ export const pagesOf: Record<DeskId, readonly PageId[]> = {
   operations: ['ledger', 'hold', 'jobs', 'earn', 'belt'],
   crew: ['crew', 'log', 'news'],
   near: ['near', 'way'],
-  company: ['company', 'lines', 'bases'],
+  company: ['company', 'lines', 'bases', 'powers'],
 };
 export const deskOf = (page: PageId) => (Object.keys(pagesOf) as DeskId[]).find((desk) => pagesOf[desk].includes(page))!;
 export const deskNames: Record<DeskId, string> = {
@@ -56,7 +56,7 @@ export const deskPictures = (): string[] => [...seatIds.map(podAt), ...[...offic
 const workOf: Partial<Record<PageId, readonly Station[]>> = {
   helm: ['helm'], tactical: ['tactical'], ship: ['engineer'], bench: ['engineer'],
   ledger: ['operations'], hold: ['operations'], jobs: ['operations'], way: ['operations'],
-  company: ['operations'], lines: ['operations'], bases: ['operations'],
+  company: ['operations'], lines: ['operations'], bases: ['operations'], powers: ['operations'],
   earn: ['pilot', 'operations'], belt: ['prospector', 'operations'],
 };
 
@@ -207,6 +207,7 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
     case 'company':
     case 'lines':
     case 'bases':
+    case 'powers':
       return companyWord(game, page);
   }
 }
