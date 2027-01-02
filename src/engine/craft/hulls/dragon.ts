@@ -239,9 +239,9 @@ function flank(b: HullBuilder, s: number, fine: boolean) {
     decal(b, box, s, [3.3 + i * 0.28, 3.44 + i * 0.28], [0.43, 0.65], rust, { rake: 0.3, lift: 0.066 });
   // A thin brass line round the belly doors, for the crew that loads them.
   for (const [x0, x1, y0, y1] of [
-    [-4.66, -0.14, 0.78, 0.83],
-    [-4.66, -4.61, 0, 0.83],
-    [-0.19, -0.14, 0, 0.83],
+    [-4.58, -0.22, 1.33, 1.38],
+    [-4.58, -4.53, 0, 1.38],
+    [-0.27, -0.22, 0, 1.38],
   ])
     b.quad([x0, s * y0, -2.515], [x1, s * y0, -2.515], [x1, s * y1, -2.515], [x0, s * y1, -2.515], brass);
   // The hatch the crew climbs in by, under the head.

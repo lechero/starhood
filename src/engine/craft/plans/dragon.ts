@@ -48,7 +48,7 @@ export const dragon: CraftPlan = {
       at: [-2.4, 0, -2.5],
       out: [0, 0, -1],
       length: 4,
-      width: 1.2,
+      width: 2.4,
       depth: 0.8,
       doors: 'split',
       stations: 2,

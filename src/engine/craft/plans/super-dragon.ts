@@ -3,6 +3,19 @@ import type { CraftPlan, WeaponBay } from '../types';
 
 const sided = (side: 1 | -1) => (side > 0 ? 'port' : 'starboard');
 const named = (side: 1 | -1) => (side > 0 ? 'Port' : 'Starboard');
+// Two rooms in line in the keel trunk, as wide as it allows.
+const keel = (id: string, name: string, x: number): WeaponBay => ({
+  id,
+  name,
+  at: [x, 0, -3.1],
+  out: [0, 0, -1],
+  length: 4,
+  width: 1.2,
+  depth: 0.8,
+  doors: 'split',
+  stations: 1,
+  size: 'S',
+});
 // The outer wall of each throat trunk, under the wing.
 const flank = (side: 1 | -1): WeaponBay => ({
   id: 'flank-' + sided(side),
@@ -13,7 +26,7 @@ const flank = (side: 1 | -1): WeaponBay => ({
   width: 1.2,
   depth: 0.8,
   doors: 'fold',
-  stations: 2,
+  stations: 1,
   size: 'S',
 });
 // On top of each gun horn, where the rounds leave upward.
@@ -36,12 +49,12 @@ export const superDragon: CraftPlan = {
   name: 'Super Dragon',
   faction: 'Alliance',
   kind: 'Heavy strike craft',
-  role: 'The Dragon grown up: two throats, four wings, six drives and a pair of gun horns ahead of her shoulders. Six bays open below, abeam, above and astern. No drawing or description of her is known: her shape, her size and her place in the Alliance are our own.',
+  role: 'The Dragon grown up: two throats, four wings, six drives and a pair of gun horns ahead of her shoulders. Seven bays open below, abeam, above and under the tail. No drawing or description of her is known: her shape, her size and her place in the Alliance are our own.',
   color: 0xff6b3d,
   metres: 72,
   basis: 'ours',
   sources: [],
-  mesh: 36,
+  mesh: 36.06,
   guns: [-1, 1].flatMap((side) => pair(11, 5 * side, 0.25, 0.36)),
   weapon: {
     name: 'Four horn rails',
@@ -57,18 +70,8 @@ export const superDragon: CraftPlan = {
   gun: { name: 'Horn rail', part: 'rail-s' },
   pylon: [-40, 90, 6],
   bays: [
-    {
-      id: 'keel',
-      name: 'Keel bay',
-      at: [-2.6, 0, -3.1],
-      out: [0, 0, -1],
-      length: 7,
-      width: 1.5,
-      depth: 1,
-      doors: 'split',
-      stations: 3,
-      size: 'S',
-    },
+    keel('keel-fore', 'Forward keel bay', -0.4),
+    keel('keel-aft', 'After keel bay', -4.8),
     flank(1),
     flank(-1),
     shoulder(1),

@@ -458,9 +458,13 @@ export function fin(b: HullBuilder, s: number, ribs: Rib[], number?: string, tri
   // The fins lean out, so one face of each looks up and the other looks abeam.
   for (const face of [1, -1]) {
     const on = (chord: number, span: number): Vec3 => {
-      const le = mix(low.le, high.le, span),
-        te = mix(low.te, high.te, span);
-      return add(mix(le, te, chord), up, face * ((low.t + (high.t - low.t) * span) * foil(chord) + 0.015));
+      // The fin bends at each rib, and a number on it bends with it.
+      const along = span * (ribs.length - 1),
+        i = Math.min(ribs.length - 2, Math.floor(along)),
+        [a, c] = [ribs[i], ribs[i + 1]],
+        k = along - i;
+      const middle = mix(mix(a.le, c.le, k), mix(a.te, c.te, k), chord);
+      return add(middle, up, face * ((a.t + (c.t - a.t) * k) * foil(chord) + 0.02));
     };
     // Whoever reads it has the bow at the left on one face and at the right on the other.
     const aft = s > 0 === face < 0,

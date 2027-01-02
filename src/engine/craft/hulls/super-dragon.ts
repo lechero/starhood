@@ -335,8 +335,10 @@ function flank(b: HullBuilder, s: number, fine: boolean) {
   // Thin brass lines round the keel doors and the shoulder doors.
   const line = (x0: number, x1: number, y0: number, y1: number, z: number) =>
     b.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], brass);
-  line(-6.36, 1.16, s * 0.93, s * 0.99, -3.115);
-  for (const x of [-6.36, 1.1]) line(x, x + 0.06, 0, s * 0.99, -3.115);
+  for (const x of [-0.4, -4.8]) {
+    line(x - 2.14, x + 2.14, s * 0.74, s * 0.79, -3.115);
+    for (const end of [-2.14, 2.09]) line(x + end, x + end + 0.05, 0, s * 0.79, -3.115);
+  }
   for (const y of [-0.46, 0.42]) line(-0.72, 1.92, s * hornAt + y, s * hornAt + y + 0.05, 1.512);
   for (const x of [-0.72, 1.87]) line(x, x + 0.05, s * hornAt - 0.46, s * hornAt + 0.47, 1.512);
   // The hatch the crew climbs in by, under the head.
