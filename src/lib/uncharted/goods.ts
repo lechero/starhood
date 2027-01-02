@@ -474,7 +474,7 @@ export function purchasePods(game: Game, seller: string, goods: GoodsId, pods: n
   }, 'operations', cost);
 }
 
-export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'nitrogen', 'tholin', 'comet-ice'];
+export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium'];
 export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
   if (pods < 1) return no('Say how many pods.');
   const gain = quoteSell(game, town, goods, pods);

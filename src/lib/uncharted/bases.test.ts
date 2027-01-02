@@ -5,7 +5,8 @@ import { baseOf, buyParts, cutRoom, kitPrice, partPrices, partTowns, raiseRig, r
 import { leftIn, sellBackValue, siteOf, trip, trueReserve } from './claims';
 import { haggle, startingCrew } from './crew';
 import { tick } from './game';
-import { prices, stow, usedPods } from './goods';
+import { isFarTown } from './far-ports';
+import { prices, sellsHere, stow, usedPods } from './goods';
 import { kitRows } from './guide';
 import { payBerth } from './harbour';
 import { BUNKER, buildOutpost, collect, inReach, OUTPOST_RATE, paceOf, riskOf, storeOf } from './outposts';
@@ -13,7 +14,7 @@ import { rockOf, rocksIn } from './rocks';
 import { missing, QUARTERS_RATE, RIG, RIG_HOURS, roomFor, rooms, SPOIL, VAULT, type Kit } from './rooms';
 import { readGame } from './save';
 import { facts, lying, ok, refusal } from './test-kit';
-import { DAY, goodsIds, HOUR, roomIds, type Deed, type Game, type GoodsId, type RoomId, type TownId } from './types';
+import { DAY, goodsIds, HOUR, roomIds, type Deed, type Game, type GoodsId, type RoomId, townIds, type TownId } from './types';
 
 const stock = (game: Game, kit: Kit): Game => ({ ...game, hold: goodsIds.reduce((hold, goods) => (kit[goods] ? stow(hold, goods, kit[goods]!, 0) : hold), game.hold) });
 /** A captain at Occator with a filed rock of hers and money. */
@@ -51,10 +52,14 @@ describe('parts', () => {
     expect(refusal(buyParts(stock(some, { ice: magpie.pods - 5 }), RIG))).toMatch(/has room for/);
     expect(refusal(buyParts({ ...some, call: { ...some.call!, town: 'highport' } }, RIG))).toMatch(/Occator Exchange and Rheasilvia Works/);
   });
-  it('cost more than any exchange in Sol pays, so nobody can live off carrying them', () => {
+  it('cost more than any exchange inside Jupiter pays, so nobody can live off carrying them', () => {
     const best = 1 + haggle({ crew: startingCrew().map((mate) => ({ ...mate, skill: 5 })), short: false });
     for (const [goods, price] of Object.entries(partPrices) as [GoodsId, number][])
-      for (const town of Object.keys(prices) as TownId[]) expect(price, goods + ' at ' + town).toBeGreaterThan((prices[town][goods]?.[0] ?? 0) * 0.95 * best);
+      for (const town of Object.keys(prices) as TownId[]) {
+        if (!isFarTown(town)) expect(price, goods + ' at ' + town).toBeGreaterThan((prices[town][goods]?.[0] ?? 0) * 0.95 * best);
+        // The far ports pay more for everything, and months away. Whoever goes there buys from the exchange that makes it.
+        else expect(price, goods + ' for ' + town).toBeGreaterThan(Math.min(...townIds.flatMap((id) => (sellsHere(id, goods) ? prices[id][goods]![0] * 1.05 : []))));
+      }
     for (const kit of [RIG, ...roomIds.map((id) => rooms[id].kit)]) for (const goods of Object.keys(kit) as GoodsId[]) expect(partPrices[goods], goods).toBeGreaterThan(0);
     expect(partTowns).toEqual(['occator', 'rheasilvia']);
   });

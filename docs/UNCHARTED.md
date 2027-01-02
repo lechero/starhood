@@ -87,7 +87,7 @@ The gauge shows peak heat. At low thrust, **IR** also gives the total time detec
 
 ### Choosing where to go
 
-**Nav**, where Pip sits beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **44d · 5.4 t** in orange gives the days and the fuel the trip needs while the tank is too low for it, and **Too far** means that the food aboard runs out first. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Stops** for the way stations and the reaches of the belt, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
+**Nav**, where Pip sits beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **44d · 5.4 t** in orange gives the days and the fuel the trip needs while the tank is too low for it, and **Too far** means that the food aboard runs out first, the food in the hold included. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Stops** for the way stations and the reaches of the belt, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
 
 Tap a pod and the middle shows the place, the time, the fuel and the day you arrive. Under the name of a world whose distance changes stands its window, such as **Good window until 5 Mar** or **Next good window Mar 2028**. For a belt port seen from Earth the days by way of Mars stand beside it. The band around it is your tank: silver is the fuel aboard, gold the part the trip burns, and red what you lack. Tap the pod again, or the key with the number, for the stations and ships at that world. Then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
 
@@ -333,9 +333,9 @@ The deck says the first of these that holds, with the number:
 
 When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Navigation**, and **Stay here** or **Esc** drops the course. The ring shows what such ports need in orange.
 
-A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
+A course is refused when it is longer in days than her stores and our own food in the hold, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves 1,746 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes. It asks for ten pods, or for as many as are free, and Pip points to it when you owe more than you have.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves 1,746 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board’s lanes, beyond the belt too. It asks for ten pods, or for as many as are free, and Pip points to it when you owe more than you have.
 
 ## Starting again
 
@@ -542,7 +542,7 @@ The days change with the date. Over three years of departures, with a full hold 
 | Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 69% |
 | Earth to Jupiter | 118.0 days | 148.6 days | 174.7 days | 90% |
 
-Every crossing between the first four ports fits her 120 days of stores. Jupiter has no port, so she must carry the way back: that needs a larger store room and bigger tanks, and Jupiter is not part of this game yet.
+Every crossing between the first four ports fits her 120 days of stores. Jupiter itself has no port. The harbour of its moons is at Callisto, and the ship as she is built cannot carry enough food to get there: see [the far ports](#the-five-far-ports).
 
 The five further ports, over the same three years with a full hold at 1 g:
 
@@ -568,6 +568,22 @@ Three crossings can be longer than her 120 days of stores: Mars to Psyche and Ve
 
 Toward the Sun the planner sometimes finds no clear course at her thrust: the last column. Lying over for a fortnight clears it.
 
+The far ports, over the same three years with a full hold, the largest tanks (22 t) and a 2.5 g drive:
+
+| Crossing | Shortest at 1 g | Median | Longest | Share of her tank | Median at 2 g | Share of her tank |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ceres to Callisto | 78 days | 115 days | 192 days | 69% | 88 days | 80% |
+| Earth to Callisto | 126 days | 134 days | 170 days | 75% | 102 days | 86% |
+| Earth to Titan | 225 days | 255 days | 281 days | 70% | 194 days | 81% |
+| Callisto to Titan | 356 days | 381 days | 392 days | 64% | 291 days | 78% |
+| Titan to Titania | 317 days | 361 days | 410 days | 62% | 275 days | 77% |
+| Earth to Titania | 496 days | 523 days | 549 days | 74% | 398 days | 81% |
+| Titania to Triton | 715 days | 739 days | 762 days | 65% | 563 days | 79% |
+| Triton to Pluto | 878 days | 894 days | 911 days | 66% | 681 days | 80% |
+| Earth to Pluto | 943 days | 970 days | 1,002 days | 70% | 739 days | 82% |
+
+These are the real orbits. Jupiter and Saturn stand on different sides of the Sun in these years, so from Callisto to Titan is further than from Earth. The outer worlds hardly move in three years: Uranus takes 84 years to go round, Neptune 165 and Pluto 248. A harder drive and a faster [engine](#engines) shorten every one of these trips.
+
 ## Ports
 
 | Port | World | Under | Yard | Fuel a tonne | Docking fees | Stores, a head a day | Sells | Claims office |
@@ -581,6 +597,11 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 | Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
 | Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
+| Valhalla Landing | Callisto | Jovian League | repair dock | 72 cr | 35 cr | 6 cr | propellant, water ice, helium-3 | no |
+| Kraken Harbour | Titan | Titan Assembly | repair dock | 70 cr | 35 cr | 6 cr | helium-3, tholins, plastics, propellant | no |
+| Messina Station | Titania | Longline Deep Space | repair dock | 88 cr | 45 cr | 8 cr | helium-3, water ice, propellant | no |
+| Cipango Dock | Triton | Longline Deep Space | repair dock | 96 cr | 50 cr | 9 cr | nitrogen ice, tholins, propellant | no |
+| Tombaugh Halt | Pluto | The Far Wardens | none | 102 cr | 25 cr | 9 cr | nitrogen ice, tholins, first ice | no |
 
 "Under" is who runs the port. A port with no yard and no dock mends nothing.
 
@@ -593,6 +614,27 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 - **Pallas Freehold** flies no flag. Goods cost more and fetch more, a deed costs a quarter less, and nobody asks for a paper. Its board posts for Occator, Rheasilvia Works and Psyche Deep.
 
 Crew sign on at the first four ports only. Nobody is looking for a berth further out.
+
+### The five far ports
+
+Beyond the belt five moons and a small cold world have a harbour. Nobody locks the way there. What keeps you from it is food, fuel and the time it takes.
+
+- **Valhalla Landing** is the harbour of the Jovian League, on Callisto. It stands there because Callisto is the only large moon of Jupiter outside the worst of the radiation. It makes propellant, and its board posts for Occator, Phobos Yard, Psyche Deep and Kraken Harbour.
+- **Kraken Harbour** hangs above the haze of Titan and belongs to the Titan Assembly. Ferries go down to Kraken Mare, a sea of methane. Helium-3 comes here from Saturn. Its board posts for Valhalla Landing, Highport, Phobos Yard and Messina Station.
+- **Messina Station** is where Longline Deep Space fills its ships, above the great canyon of Titania. Helium-3 is cheapest here. Its board posts for Kraken Harbour, Valhalla Landing, Highport and Cipango Dock.
+- **Cipango Dock** is where Longline lays up its long ships, over the south pole of Triton, where geysers blow. Its board posts for Messina Station, Kraken Harbour, Phobos Yard and Tombaugh Halt.
+- **Tombaugh Halt** is a lamp, a kettle and eleven of The Far Wardens, over the heart of Pluto. It mends nothing and sells first ice. Its board posts for Cipango Dock, Phobos Yard, Highport and Kraken Harbour.
+
+What is different out there:
+
+- **Food in the hold is food.** Her store room ends at 260 days. A pod of food of our own feeds one head for sixty days more, and the cook opens it when the store room is empty. Navigation counts it, and says how many pods are missing when a crossing is too long. Somebody else’s cargo is not ours to eat. Nobody grows food out there, so Pip says on the way out what the way back takes.
+- **Who hears of them.** The boards, the bars and the news talk of the far ports to a captain whose ship could go: a second store room and larger tanks, or one visit. Before that the first ports read as they always did.
+- **Deep postings.** Highport, Phobos Yard, Occator and Psyche Deep post for the far ports when your stores reach them. A job with one end beyond the belt pays twice what its days would pay elsewhere, and a fare half as much again.
+- **They let you go.** From a far port no crossing is refused for food, and the cook puts everybody on short rations. The job paid in advance is on those boards as well.
+- **The first time you arrive** the clock stops, you read what the place is, and the view turns to the station, the world and its planet. **Esc** or the key ends it. It comes once for each port.
+- All but Tombaugh Halt have a repair dock. None has a yard, a claims office or anybody looking for a berth, and no captain there takes visitors on her bridge yet.
+
+The worlds, their orbits, their sizes and what they are made of are real. So are the sea, the canyon, the geysers and the heart. The ports, the people and who runs them are made up. Jupiter would throw a ship further for nothing, but the planner only knows that trick with the Earth and the Moon.
 
 ### Way stations at the Lagrange points
 
@@ -629,7 +671,7 @@ Mooring is free, for as long as you like. Nobody lives there, so there is no job
 - **Nobody is left behind.** If the purse cannot pay for the way to a port, they fill the tank for what is in it. Wages that are owed do not hold the ship there either.
 - **Halfway and Magpie Bridge** have the Moon right between them. From one to the other, call at the Moon first if Navigation finds no way past it.
 - **Carousel** lies behind the Earth as the Moon sees it. A ship on her way to the Moon flies past the Earth first.
-- **The camps at Jupiter** are the far end of the map. Fuel is dear there and the next port is three to four months away. Fill the stores before you go.
+- **The camps at Jupiter** lie on its orbit, 60 degrees ahead of it and behind, and not near its moons. Fuel is dear there and the next port is three to four months away. Fill the stores before you go.
 
 #### Who flies there
 
@@ -748,6 +790,10 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Medicine | · | · | pays 1,283 (towns without a clinic) | pays 1,425 (nobody grows it here) |
 | Hull sections | pays 798 (the yards) | pays 827 (the slips) | pays 865 (the slips) | · |
 | Work drones | · | pays 665 (the slips are short-handed) | pays 703 (the farms) | pays 798 (hands are scarce) |
+| Helium-3 | pays 1,900 (the fusion works) | pays 1,758 (the reactor school) | pays 1,710 (the long-haul drives) | pays 1,568 (for the trip in) |
+| Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
+| Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | · |
+| First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | · |
 
 The five further ports:
 
@@ -780,6 +826,42 @@ The five further ports:
 | Medicine | pays 1,330 (acid lungs) | · | pays 1,406 (nine hundred miners) | pays 1,568 (the last doctor left) | pays 1,520 (no questions) |
 | Hull sections | pays 846 (the raft grows) | · | · | · | pays 912 (no questions) |
 | Work drones | · | pays 817 (nobody works in that heat) | pays 836 (cheaper than a fourth shift) | pays 893 (nobody goes down there) | pays 855 (no questions) |
+| Helium-3 | · | pays 1,853 (the night reactor) | · | · | pays 1,663 (no questions) |
+| Nitrogen ice | · | · | · | · | · |
+| Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
+| First ice | · | · | · | · | pays 6,650 (no questions) |
+
+The five far ports. What is not in this list nobody out there deals in:
+
+| Goods | Valhalla Landing | Kraken Harbour | Messina Station | Cipango Dock | Tombaugh Halt |
+| --- | --- | --- | --- | --- | --- |
+| Machinery | pays 580 (the cold breaks it) | pays 865 (the cold breaks it) | pays 1,482 (the pumps never rest) | pays 2,185 (the long ships wear it) | pays 2,660 (one pump, one spare) |
+| Food | pays 456 (four moons eat here) | pays 751 (nothing grows under the haze) | pays 1,349 (one table, thirty people) | pays 2,043 (two years from a farm) | pays 2,518 (the wardens are polite about it) |
+| Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | · |
+| Water ice | costs 68 (the whole moon) | · | costs 84 (canyon walls) | · | · |
+| Metals | pays 475 (a moon of ice and gravel) | pays 779 (there is none on Titan) | pays 1,378 (the next mine is Psyche) | pays 2,043 (the long ships need plate) | · |
+| Optics | pays 561 (everybody watches Jupiter) | pays 855 (eyes for the fog) | pays 1,454 (looking at what comes) | pays 2,166 (much to look at) | pays 2,641 (the telescope) |
+| Electronics | pays 960 (the belts eat the boards) | pays 1,245 (the last boards for years) | pays 1,862 (nobody makes them here) | pays 2,565 (the long ships’ brains) | pays 3,040 (for the listening post) |
+| Heat tiles | pays 475 (skimmer shields) | pays 779 (ferries come down hot) | · | · | · |
+| Air filters | pays 466 (four moons breathe) | pays 770 (the haze gets in) | pays 1,368 (thirty people breathe) | pays 2,071 (sulphur, somehow) | pays 2,546 (eleven people breathe) |
+| Power cells | pays 513 (the sun is weak here) | pays 808 (no sun at all) | pays 1,425 (forty years of night) | pays 2,138 (the sun is a star here) | pays 2,613 (for when the lamp fails) |
+| Glass | pays 466 (lead glass wears thin) | pays 751 (the sea has a view) | pays 1,349 (the window is the cinema) | pays 2,043 (geysers break windows) | pays 2,518 (for the other window) |
+| Plastics | pays 456 (hoses at 140 below) | costs 84 (the sea is made of it) | pays 1,330 (hoses for the skimmers) | pays 2,043 (seals at 235 below) | pays 2,518 (everything cracks here) |
+| Hard alloy | pays 580 (sledge runners) | pays 874 (boats for the lakes) | pays 1,482 (pump blades) | pays 2,185 (the long ships’ ribs) | · |
+| Medicine | pays 1,853 (too many hours near Io) | pays 2,280 (one doctor, one moon) | pays 2,898 (there is no doctor) | pays 3,753 (crews come in old) | pays 4,275 (the doctor is the cook) |
+| Hull sections | pays 1,254 (shelters are double here) | pays 1,577 (the harbour grows) | pays 2,185 (a second tank farm) | pays 2,898 (a slip with no end) | · |
+| Work drones | pays 1,178 (they go where people may not) | pays 1,482 (hands freeze first) | pays 2,090 (the skimmers fly alone) | pays 2,803 (they mend the far side) | pays 3,278 (somebody to talk to) |
+| Helium-3 | costs 1,386 (landed from Saturn) | costs 735 (skimmed from Saturn) | costs 399 (the easiest well there is) | pays 2,280 (the long ships burn it) | pays 2,660 (it keeps the lamp lit) |
+| Nitrogen ice | pays 1,425 (air for four moons) | · | · | costs 89 (the ground is made of it) | costs 84 (the heart is made of it) |
+| Tholins | pays 665 (the League’s paint works) | costs 242 (it falls from the sky) | · | costs 221 (the pink part of the ice) | costs 200 (swept off the doorstep) |
+| First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
+
+- **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
+- **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
+- **Tholins** are the red-brown stuff that sunlight makes of methane. It falls from the sky of Titan like soot. Dyes, drugs and plastics start from it.
+- **First ice** is from comets that never came near the Sun, older than any planet. Only Tombaugh Halt sells it, a few pods a visit, and a museum pays what it likes.
+- **The far markets are small.** A price falls twice as soon there as at home and by a half instead of a third. A mixed hold pays, a shipload of one thing does not. What a port digs or pumps itself it has plenty of.
+- Everything else is dearer the further out you go, because somebody has to bring it.
 
 ### What goes on at the ports
 
@@ -965,12 +1047,12 @@ She has four cabins. A party pays for boarding and by the day for 30 days, then 
 
 | Party | Heads | Boarding, a head | A day, a head | Wish | Tip | Found at |
 | --- | --- | --- | --- | --- | --- | --- |
-| Survey team | 3 to 4 | 40 cr | 28 cr | Keep 2 pods free for instrument cases on arrival | 15% | Highport, Shackleton Port, Ishtar Aerostat |
-| Company clerk | 1 | 45 cr | 26 cr | Arrive on time | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
-| Miners on rotation | 2 to 4 | 20 cr | 12 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
-| A family moving out | 3 to 4 | 30 cr | 21 cr | Avoid combat on the way | 20% | Highport, Phobos Yard, Ishtar Aerostat |
+| Survey team | 3 to 4 | 40 cr | 28 cr | Keep 2 pods free for instrument cases on arrival | 15% | Highport, Shackleton Port, Ishtar Aerostat, Kraken Harbour, Cipango Dock, Tombaugh Halt |
+| Company clerk | 1 | 45 cr | 26 cr | Arrive on time | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep, Valhalla Landing, Messina Station, Cipango Dock |
+| Miners on rotation | 2 to 4 | 20 cr | 12 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep, Valhalla Landing, Kraken Harbour, Messina Station |
+| A family moving out | 3 to 4 | 30 cr | 21 cr | Avoid combat on the way | 20% | Highport, Phobos Yard, Ishtar Aerostat, Valhalla Landing, Kraken Harbour |
 | Navy officer on leave | 1 | 55 cr | 42 cr | No stop on the way | 15% | Phobos Yard, Highport |
-| Somebody who gives no name | 1 | 90 cr | 53 cr | Drop them off before paying docking fees | 20% | Occator Exchange, Pallas Freehold |
+| Somebody who gives no name | 1 | 90 cr | 53 cr | Drop them off before paying docking fees | 20% | Occator Exchange, Pallas Freehold, Tombaugh Halt |
 | Two engineers and their crates | 2 | 60 cr | 35 cr | Keep their crates aboard until arrival | 10% | a first assignment only |
 
 ## Claims
@@ -1395,9 +1477,9 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The street, its lots, dresses and keepers | `port-kit.ts`, `street.ts`, `Street.tsx` and `street.css`. See [Orbital Blue Hour](UNCHARTED-ART.md) for the templates, palette and export command |
 | Painted stations and services | `scripts/uncharted-kit.ts` fills `public/uncharted/grounds`, `posts`, `keepers`, `props`, `rooms`, `freight` and `details`. Its review sheets come from `scripts/uncharted-review.ts` |
 | Station plans and room layers | `stations.ts`, `StationMap.tsx`, `station.css` and `CounterArt` in `art.tsx` use `public/uncharted/stations`, `modules`, `interiors` and `speakers`. Export the plans with `scripts/uncharted-stations.ts` |
-| The 46 counters and their 17 shared interiors | `pictures.ts` maps each counter to the painting for its service and dress. `Town.tsx` still owns the transactions |
+| The 70 counters and their 17 shared interiors | `pictures.ts` maps each counter to the painting for its service and dress. `Town.tsx` still owns the transactions |
 | Portraits in `public/uncharted/people` | `faces.ts` names the painted portraits and their round thumbnails. Tap a portrait for the full picture |
-| Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals. Use `--only=ports` to refresh them |
+| Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals; the five far ones are drawn with `--only=callisto,titan,titania,triton,pluto`. Use `--only=ports` to refresh them |
 
 The retired 3D rooms remain available as studies through the same picture scripts with an explicit `--out` folder outside the game. The default output skips those rooms. Keep `scripts/uncharted-people.ts` and `scripts/uncharted-people-page.ts` for looking at the earlier 3D busts. By default they write studies to temporary storage so they cannot overwrite the painted faces. The game loads neither 3D study when a captain goes ashore.
 

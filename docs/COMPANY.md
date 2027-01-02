@@ -71,6 +71,11 @@ A liner flies a line too, between ports only. People gather in the departure hal
 | Rheasilvia Works | 0.8 | 48 |
 | Psyche Deep | 0.6 | 36 |
 | Pallas Freehold | 0.6 | 36 |
+| Valhalla Landing | 1 | 60 |
+| Kraken Harbour | 0.8 | 48 |
+| Messina Station | 0.3 | 18 |
+| Cipango Dock | 0.25 | 15 |
+| Tombaugh Halt | 0.1 | 6 |
 
 - A Starling has 60 berths. On a good line she brings in 160 to 190 cr a day, against 99 for hire. A Whippet has 22 berths, and is there twice as often.
 - Racks on her sides are cabins on a liner. Every refit works for her as it does for a freighter.

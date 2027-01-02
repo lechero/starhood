@@ -65,6 +65,11 @@ Inside a post there is one room painting for each kind and dress, with the keepe
 | Occator Exchange | Ceres | frontier | 6 | arched glass, turquoise tanks, a yellow stripe on the floor |
 | Ishtar Aerostat | Venus | frontier | 4 | gas cells and hothouses in amber cloud |
 | Pallas Freehold | Pallas | frontier | 6 | salvage decks under a relay dish, violet and red lamps |
+| Valhalla Landing | Callisto | core | 5 | Jupiter over brown ice, a deep shaft with lamps round its rim |
+| Kraken Harbour | Titan | frontier | 5 | an amber haze over a black sea, a low sun, boats |
+| Messina Station | Titania | works | 5 | pale Uranus with a thread of ring over a canyon of ice |
+| Cipango Dock | Triton | works | 5 | blue Neptune, pink ice and the dark streaks of the geysers |
+| Tombaugh Halt | Pluto | frontier | 4 | the pale heart plain, and Charon standing still above it |
 
 | Dress | Looks like |
 | --- | --- |
@@ -72,7 +77,7 @@ Inside a post there is one room painting for each kind and dress, with the keepe
 | works | girders, heat-stained steel, ochre, work lamps |
 | frontier | patched panels, canvas awnings, strung lamps, stalls |
 
-A claims office stands only at Occator, Rheasilvia and Pallas, so the core dress has five posts and the other two have six.
+A claims office stands only at Occator, Rheasilvia and Pallas, so the core dress has five posts and the other two have six. No office stands beyond the belt.
 
 ## Two framings
 
@@ -123,27 +128,39 @@ node --import tsx scripts/uncharted-kit.ts --templates
 
 | Asset | Folder in `public/uncharted` | Name | Full | Small | Count |
 | --- | --- | --- | --- | --- | --- |
-| Ground | `grounds` | `<port>-wide`, `<port>-tall` | 1920 × 1080 or 1080 × 1920, 400 kB | half each way, 150 kB | 18 |
+| Ground | `grounds` | `<port>-wide`, `<port>-tall` | 1920 × 1080 or 1080 × 1920, 400 kB | half each way, 150 kB | 28 |
 | Post | `posts` | `<dress>-<place>` | 768 × 768, clear, 90 kB | 384 × 384, 35 kB | 17 |
-| Keeper | `keepers` | `<keeper>` | 480 high, clear, 60 kB | 240 high, 20 kB | 30 |
+| Keeper | `keepers` | `<keeper>` | 480 high, clear, 60 kB | 240 high, 20 kB | 43 |
 | Prop | `props` | `<name>`, `<dress>-filler` | 384 × 384, clear, 30 kB; a filler as a post | half each way, 10 kB | 15 |
 | Room | `rooms` | `<dress>-<place>` | 1280 × 720, 180 kB | 640 × 360, 60 kB | 17 |
 
-That is 97 paintings in 194 files. The weights are the most a file may have. A port's street loads under 500 kB on a phone and under 1.4 MB on a big screen.
+That is 120 paintings in 240 files. The weights are the most a file may have. A port's street loads under 500 kB on a phone and under 1.4 MB on a big screen.
 
 The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart`, `railing`, `lamp-string`, `notice-stand`, `walkers-a` and `walkers-b`.
 
 ### What changes between calls
 
-The 97 paintings in 194 files above form the base kit. Another 40 cutouts, 28 kinds of freight and 12 details, bring the total to 137 paintings in 274 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+The 120 paintings in 240 files above form the base kit. Another 49 cutouts, 32 kinds of freight and 17 details, bring the total to 169 paintings in 338 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
 
 | Folder | Pictures | What chooses them |
 | --- | --- | --- |
 | `freight` | One per goods ID, plus `luggage` | Show a collection or delivery due here first. Otherwise show a local surplus left by sales, cargo the port wants from the ship, or stock sold here. The exchange uses the same drawings beside its prices. |
-| `details` | One per port | A coat trolley at Highport, welding cylinders at Shackleton, tomatoes at Phobos, a crucible at Terminator, a bucket wheel at Rheasilvia, an ore skip at Psyche, a water tank at Occator, a hanging garden at Ishtar and a dish at Pallas. |
+| `details` | One per port | A coat trolley at Highport, welding cylinders at Shackleton, tomatoes at Phobos, a crucible at Terminator, a bucket wheel at Rheasilvia, an ore skip at Psyche, a water tank at Occator, a hanging garden at Ishtar and a dish at Pallas. Beyond the belt: a block of ice on its sledge at Valhalla, the harbour bell at Kraken, a valve of the line at Messina, a bollard at Cipango, and the kettle at Tombaugh. |
 | `details` | `rations`, `repairs`, `mail` | Equipment appears for less than a day of food, a badly damaged hull at a port with a yard, or a signal or job awaiting attention, in that order. |
 
-The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`.
+The eight goods that only our own plants make (glass, plastics, hard alloy, solar sheet, drill heads, medicine, hull sections, work drones) are not painted. They are small pieces in three dimensions, lit from the upper left and inked like the rest: `node --import tsx scripts/uncharted-freight.ts` draws them again, and a new good is one more entry in `uncharted-freight-page.js`. The four goods of the far ports and the thing on each far quay (`--details`) are made the same way, in `uncharted-far-pieces.js`.
+
+### The far ports are made from the painted ones
+
+Nobody painted the five ports beyond the belt. Three scripts make their pictures from files that are in the kit, and write them in the same folders and sizes.
+
+| Picture | Made by | From |
+| --- | --- | --- |
+| Ground | `scripts/uncharted-far-grounds.ts`, the views in `uncharted-far-views.ts` | A painted ground: Highport for Valhalla, Occator for Kraken, Psyche for Messina, Rheasilvia and Shackleton in mirror image for Cipango and Tombaugh. The window is cut out, the new world is drawn behind it in flat steps from its map in `public/worlds`, and the walls take the port's colours. |
+| Keeper and portrait | `scripts/uncharted-far-people.ts` | A painted keeper in mirror image, with other hair and other cloth. `looks` says who came from whom and which parts were dyed. |
+| Goods and quay details | `scripts/uncharted-freight.ts` | Small pieces in three dimensions, as above. |
+
+All three take `--only=` and `--out=`, and the second takes `--sheet=` for one picture of everybody. A person who is painted later simply replaces the file: nothing else knows where it came from. The words in `faces.ts` describe what the derived picture shows.
 
 Three sets of traffic, lights, seating and cargo are picked from the save seed, port, station and start of the call. A reload or a change of orientation keeps that choice. Selling a load changes what can appear on the quay. The pictures read the same market memory, hold and jobs as the counters. They never write the save or change prices.
 
