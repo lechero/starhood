@@ -3,7 +3,7 @@ import { Glyph } from '~/components/ui/icons';
 import { useModal } from '~/components/ship/BattleCommand';
 import { BattleClock, NextEvent, type createBattleControls } from '~/components/ship/VesselBattle';
 import { CallLine } from './CallLine';
-import { CameraWindow } from './CameraWindow';
+import { CameraWindow, createFilm } from './CameraWindow';
 import { DeckRail } from './DeckRail';
 import { FlightRail } from './FlightRail';
 import { PlotStage } from './PlotStage';
@@ -11,7 +11,7 @@ import { TrackCard } from './TrackCard';
 import { createDesk } from './desk';
 
 type Controls = ReturnType<typeof createBattleControls>;
-const tabs = ['Flights', 'Contacts', 'Deck'] as const;
+const tabs = ['Flights', 'Contacts', 'Deck', 'Camera'] as const;
 
 /** Combat air control: the battle as the air wing flies it. The plot fills
  * the screen and the panels lie on it. On a phone one panel is open at a
@@ -27,8 +27,20 @@ export function CacView(props: {
     (id) => props.projection('Fleet', { id, km: 4 }),
   );
   const [tab, setTab] = createSignal<(typeof tabs)[number]>('Flights');
+  const film = createFilm(tab);
   return (
-    <dialog ref={modal} class="bc cac" aria-label="Combat air control" data-tab={tab()} onCancel={() => props.close()}>
+    <dialog
+      ref={modal}
+      class="bc cac"
+      aria-label="Combat air control"
+      data-tab={tab()}
+      data-film={film.size()}
+      onCancel={(event) => {
+        // The first Escape leaves the camera, and the next one the view.
+        if (film.back()) event.preventDefault();
+        else props.close();
+      }}
+    >
       <header>
         <div class="bc-brand">
           <Glyph name="radar" size={23} />
@@ -61,7 +73,7 @@ export function CacView(props: {
         <div class="cac-side" data-side="theirs">
           <TrackCard desk={desk} />
         </div>
-        <CameraWindow desk={desk} />
+        <CameraWindow desk={desk} film={film} />
       </div>
       <nav class="cac-tabs" aria-label="Panels">
         <For each={tabs}>

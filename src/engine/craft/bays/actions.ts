@@ -619,3 +619,20 @@ export function shine({ start, rise, hold, fall }: Pick<Glow, 'start' | 'rise' |
   if (age < rise) return age / rise;
   return age < rise + hold ? 1 : (1 - (age - rise - hold) / fall) ** 1.5;
 }
+
+/** The same action over a real battle: without the targets of the range, what strikes them, and what comes from them. */
+export function inBattle(action: Action): Action {
+  const { rounds, trails, glows, beams, shards, targets } = action;
+  const hostile = (i: number | undefined) => i !== undefined && rounds[i]?.body === 'hostile';
+  // Whatever strikes one goes off within a few of its own lengths.
+  const there = (at: Vec3) => targets.some((t) => Math.hypot(...add(at, t.at, -1)) < 3 * t.size);
+  return {
+    ...action,
+    rounds: rounds.map((r) => (r.body === 'hostile' ? { ...r, body: 'none', size: 0 } : r)),
+    trails: trails.filter((t) => !hostile(t.round)),
+    glows: glows.filter((g) => !hostile(g.round) && (g.round !== undefined || (g.kind !== 'mark' && !there(g.at)))),
+    beams: beams.filter((b) => !there(b.from)),
+    shards: shards.filter((s) => !there(s.at)),
+    targets: [],
+  };
+}

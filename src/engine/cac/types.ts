@@ -151,3 +151,68 @@ export interface PlotLayer {
   name: string;
   paint(scene: PlotScene): void;
 }
+
+// ── For the flight camera ─────────────────────────────────────────────────
+// What a lens needs to know and a plot does not. It is asked for only while
+// the camera is open.
+
+/** One contact as a camera sees her, by the id of her track. */
+export interface FilmBody {
+  /** Metres from bow to stern. */
+  length: number;
+  /** How hard her drive burns, from 0 to 1, and the way it pushes. */
+  push: number;
+  way?: Vec3;
+  /** Another number each time she fires her guns. */
+  trigger: number;
+  /** Another number each time she throws flares. Nobody counts them yet. */
+  flares?: number;
+  /** Who fired this round, if our sensors have her. */
+  launcher?: number;
+  /** The bay that a round came out of, by its id in the craft's plan. Nobody fills it in yet: the first bay opens. */
+  bay?: string;
+  /** How she sits and what her deck does with her, for a craft of ours that has a berth. */
+  deck?: { stage: string; phase: number; yaw: number; pitch: number; bank: number; gear: number };
+}
+/** Something that struck in the last moment. */
+export interface FilmHit {
+  key: number;
+  /** Who fired, if our sensors have her, and who was struck. */
+  by?: number;
+  to?: number;
+  at: Vec3;
+  weapon: 'Missile' | 'Torpedo' | 'Guns';
+  kill: boolean;
+  time: number;
+}
+/** Somebody on our plot who was just lost. */
+export interface FilmWreck {
+  id: number;
+  name: string;
+  model: Mark;
+  kind: BattleKind;
+  friendly: boolean;
+  length: number;
+  at: Vec3;
+  velocity: Vec3;
+  time: number;
+}
+/** What stands behind the fight, in the axes of the plot and in metres from the carrier. */
+export interface FilmSky {
+  /** The way to the Sun, and whether its light reaches the carrier. */
+  sun: Vec3;
+  lit: boolean;
+  worlds: { id: string; at: Vec3; radius: number; fromSun: Vec3 }[];
+  /** Turns the axes of the plot into those of the star chart: x, y, z, w. */
+  axes: [number, number, number, number];
+  /** The day, for the turn of a world. */
+  jd: number;
+}
+export interface AirFilm {
+  bodies: Map<number, FilmBody>;
+  hits: FilmHit[];
+  wrecks: FilmWreck[];
+  /** How hard the carrier burns, from 0 to 1. */
+  carrier: number;
+  sky: FilmSky;
+}

@@ -1,0 +1,102 @@
+/* The flight camera: a window in a corner of the plot, or the whole stage with the plot in the corner. */
+.cac-stage {--film-width:clamp(300px,27vw,460px);--film-plot:clamp(190px,21vw,320px)}
+.cac-camera {
+  position:absolute;right:calc(clamp(232px,20vw,300px) + 28px);bottom:14px;width:var(--film-width);aspect-ratio:16/10;overflow:hidden;
+  color:#eef4fa;background:radial-gradient(ellipse at 50% 60%,#14202f,#05080d 80%);border:1px solid #9fb6c84d;border-radius:16px;box-shadow:0 12px 40px #000a
+}
+.cac-camera>canvas {position:absolute;inset:0;width:100%;height:100%;cursor:zoom-in;opacity:0;transition:opacity .35s}
+.cac-camera[data-state=live]>canvas {opacity:1}
+.cac-camera-wait {position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#aebccb;pointer-events:none}
+.cac-camera-top {
+  position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:4px;padding:6px 6px 18px 12px;pointer-events:none;
+  background:linear-gradient(#04070cb8,transparent)
+}
+.cac-camera-top>* {pointer-events:auto}
+.cac-camera-top strong {margin-right:auto;font:600 13px var(--font-sans);text-shadow:0 1px 3px #000;pointer-events:none}
+.cac-camera-top strong[data-kill=yes] {padding:3px 10px;color:#201000;background:#ffb74c;border-radius:99px;text-shadow:none}
+.cac-camera-top button {width:36px;height:34px;padding:0;background:#10161ec7}
+.cac-camera-top select {height:34px;color:inherit;background:#10161ec7;border:1px solid #9fb6c840;border-radius:10px;padding:0 8px}
+.cac-camera-foot {
+  position:absolute;inset:auto 0 0;display:grid;gap:7px;padding:22px 8px 8px;pointer-events:none;
+  background:linear-gradient(transparent,#04070cd9 60%)
+}
+.cac .cac-camera-foot p,.cac .cac-camera-foot p strong {color:#eef4fa}
+.cac-camera-foot p {display:flex;flex-wrap:wrap;gap:2px 12px;margin:0 5px;font:500 12px/1.35 var(--font-mono);text-shadow:0 1px 3px #000}
+.cac-camera-foot p strong {font:600 13px/1.25 var(--font-sans)}
+.cac-camera-foot [data-target=yes] {color:#ffb3a0}
+.sd .cac .cac-camera-foot small {color:#b9c6d4;font:500 11px/1.35 var(--font-sans)}
+.cac-cameras {display:grid;grid-template-columns:repeat(5,1fr);gap:4px;pointer-events:auto}
+.cac-cameras button {min-width:0;height:32px;padding:0 4px;font-size:12px;background:#10161ec7}
+.cac-cameras button[aria-pressed=true] {color:#0c1016;background:#c4a4ff}
+.cac-marks {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.cac-marks i {position:absolute;left:0;top:0;font-style:normal;color:#ffb3a0;will-change:transform}
+.cac-marks i[data-kind=ours] {color:#9fd4ff}
+.cac-marks i[data-kind=guess],.cac-marks i[data-kind=round] {color:#ffd48a}
+.cac-marks b {
+  position:absolute;left:0;top:0;width:var(--box);height:var(--box);translate:-50% -50%;opacity:0;
+  /* Four corners round the one it is about. */
+  --c:currentColor;--l:9px;--t:1.5px;
+  background:
+    linear-gradient(var(--c),var(--c)) 0 0/var(--l) var(--t),linear-gradient(var(--c),var(--c)) 0 0/var(--t) var(--l),
+    linear-gradient(var(--c),var(--c)) 100% 0/var(--l) var(--t),linear-gradient(var(--c),var(--c)) 100% 0/var(--t) var(--l),
+    linear-gradient(var(--c),var(--c)) 0 100%/var(--l) var(--t),linear-gradient(var(--c),var(--c)) 0 100%/var(--t) var(--l),
+    linear-gradient(var(--c),var(--c)) 100% 100%/var(--l) var(--t),linear-gradient(var(--c),var(--c)) 100% 100%/var(--t) var(--l);
+  background-repeat:no-repeat
+}
+.cac-marks i[data-target=yes] b {opacity:.9}
+.cac-marks span {
+  position:absolute;left:0;top:0;translate:var(--words);font:500 11px/15px var(--font-mono);white-space:nowrap;
+  text-shadow:0 0 4px #000,0 1px 2px #000
+}
+.cac-camera-open {position:absolute;right:calc(clamp(232px,20vw,300px) + 28px);bottom:14px;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;background:#1a2029d9}
+
+/* The zoom buttons of the plot stand clear of the window. */
+@media (min-width:901px) {
+  .cac[data-film=small] .cac-zoom {left:auto;right:calc(clamp(232px,20vw,300px) + 42px + var(--film-width));translate:none}
+}
+
+/* The camera has the stage, and the plot is the small picture. */
+.cac[data-film=full] .cac-camera {inset:0;width:auto;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.cac[data-film=full] .cac-camera>canvas {cursor:zoom-out}
+.cac[data-film=full] .cac-side,.cac[data-film=full] .cac-zoom {display:none}
+.cac[data-film=full] .cac-air {z-index:2;pointer-events:none}
+.cac[data-film=full] .cac-plot,.cac-camera-plot {inset:auto 14px 14px auto;width:var(--film-plot);height:calc(var(--film-plot)*.7)}
+.cac[data-film=full] .cac-plot {border:1px solid #9fb6c84d;border-radius:14px;overflow:hidden;background:#05080dd9}
+.cac-camera .cac-camera-plot {position:absolute;z-index:3;padding:0;background:none;border-radius:14px;cursor:zoom-in}
+.cac[data-film=full] .cac-camera-top {padding:12px 12px 26px 18px;gap:8px}
+.cac[data-film=full] .cac-camera-top strong {font-size:16px}
+.cac[data-film=full] .cac-camera-top button {width:44px;height:40px}
+.cac[data-film=full] .cac-camera-top select {height:40px}
+.cac[data-film=full] .cac-camera-foot {padding:40px calc(var(--film-plot) + 34px) 14px 14px;justify-items:start}
+.cac[data-film=full] .cac-camera-foot p {font-size:14px;gap:2px 18px}
+.cac[data-film=full] .cac-camera-foot p strong {font-size:17px}
+.cac[data-film=full] .cac-cameras {width:min(460px,100%)}
+.cac[data-film=full] .cac-cameras button {height:40px;font-size:13px}
+
+@media (max-width:900px) {
+  .cac-stage {--film-plot:132px}
+  .cac-camera {position:relative;inset:auto;flex:none;width:auto;height:50%;aspect-ratio:auto;margin:0 8px 8px}
+  .cac-camera-top button,.cac[data-film=full] .cac-camera-top button {width:44px;height:44px}
+  .cac-cameras button,.cac[data-film=full] .cac-cameras button {height:44px;font-size:13px}
+  .cac-camera-top select,.cac[data-film=full] .cac-camera-top select {height:44px;max-width:150px}
+  .cac-camera-open {display:none}
+  .cac[data-film=full] .cac-camera {position:absolute;height:auto;margin:0}
+  .cac[data-film=full] .cac-air {position:absolute}
+  .cac[data-film=full] .cac-plot,.cac-camera-plot {inset:64px 10px auto auto}
+  .cac[data-film=full] .cac-camera-foot {padding:40px 8px 10px;justify-items:stretch}
+  .cac[data-film=full] .cac-cameras {width:auto}
+  .cac[data-film=full] .cac-tabs {display:none}
+  /* What the controller says has the place beside the small plot, and leaves the buttons alone. */
+  .cac[data-film=full] .cac-call {top:66px;left:10px;translate:none;max-width:calc(100% - var(--film-plot) - 30px);border-radius:12px;text-align:left}
+}
+@media (max-height:520px) and (max-width:900px) {
+  .cac-camera {height:auto;width:58%;margin:6px 0 6px 8px;order:-1}
+  .cac-camera-foot {gap:3px;padding-top:12px}
+  .cac-camera-foot small {display:none}
+  .cac[data-film=full] .cac-camera {width:auto}
+  .cac[data-film=full] .cac-plot,.cac-camera-plot {inset:auto 10px 10px auto}
+  .cac[data-film=full] .cac-camera-foot {padding:20px calc(var(--film-plot) + 24px) 8px 8px}
+  .cac[data-film=full] .cac-camera-foot small {display:block}
+  .cac[data-film=full] .cac-call {top:8px;left:130px;max-width:calc(100% - 370px)}
+}
+@media (prefers-reduced-motion:reduce) {.cac-camera>canvas {transition:none}}
