@@ -43,7 +43,7 @@ The lower mast ends exactly at the limit of her room. The sheet is as it was: 72
 
 ## Collars
 
-Four, all on her middle line: a pair at station 19.8 on the drives, and a pair at station 184 forward of the hangar. The pair forward lies deep under the overhang, about 50 m in from the edge of the deck, so an arm has to be thin there, or come in level.
+Four, all on her middle line: a pair at station 19.8 on the drives, and a pair at station 184 forward of the hangar. The pair forward lies between the two decks, 2 to 3 m inside their edges. An arm can reach it from the side, level, and has to stay within the 80 m between the decks. Aft of it the corner of the angle stands out 80 m further, so the arm must come in straight and not from behind.
 
 ## Her files
 
