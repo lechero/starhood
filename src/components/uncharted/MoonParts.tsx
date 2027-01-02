@@ -39,7 +39,7 @@ export function Driver(props: Props & { run: (move: (game: Game) => Did) => void
   return (
     <Show when={view()}>{(now) =>
       <section class="uc-co-part uc-driver">
-        <h4>Mass driver <span>{Math.floor(now().most)} pods a day at most</span></h4>
+        <h4>Mass driver <span>{now().most < 1 ? 'No power to throw with' : many(Math.floor(now().most), 'pod') + ' a day at most'}</span></h4>
         <p>{now().ships ? 'It puts the ore into orbit for our own ships. They load in half the time, and lift nothing.'
           : (now().threw?.pods ? 'Yesterday it threw ' + many(now().threw!.pods, 'pod') + ', for ' + cr(now().threw!.cr) + '.' : 'It threw nothing yesterday.') +
             ' ' + (now().buys ? now().town + ' gives ' : now().town + ' has no use for it. Passing haulers give ') + cr(now().now) + ' for a pod of ' + goodsNames[now().ore].toLowerCase() + ' today' + (now().low ? ', and less with every one that comes in' : '') + '. The port keeps ' + Math.round(CATCHER * 100) + '% for catching them, and that is taken off.' + (now().ours ? ' A hold full stays here for our next ship.' : '')}</p>
