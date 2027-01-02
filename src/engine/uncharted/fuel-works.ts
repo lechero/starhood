@@ -9,6 +9,8 @@ import { amber, cold, copper, dark, door, floor, hull, lamp, pale, panes, pipe, 
 // it, as high as the fuel stands: that is how everybody reads a tank.
 
 const frost = 0xf3fbff, rime = 0xcfe9f5, oxygen = 0x7fc4f0;
+/** A sphere without frost is dull steel, so that the white line on it can be read from far off. */
+const bare = 0x71828c;
 /** Middle and size of each sphere of the farm. */
 export const spheres: readonly [x: number, y: number, z: number, r: number][] = [[-5.6, 5.2, 7.4, 4.4], [5.6, 5.2, 7.4, 4.4], [-7.4, -4.4, 5.4, 3.1], [7.4, -4.4, 5.4, 3.1]];
 /** How high the frost stands on the spheres, from empty to full, over the floor. */
@@ -79,7 +81,7 @@ export const fuelPlants: Record<string, (k: Kit) => void> = {
     const { p, beacon, ember } = k;
     floor(p, 0x3a444d);
     for (const [x, y, z, r] of spheres) {
-      p.sphere(x, y, z, r, r, r, pale);
+      p.sphere(x, y, z, r, r, r, bare);
       p.ring(x, y, z, r + 0.08, 0.24, yellow);
       for (let i = 0; i < 8; i++) {
         const a = (TAU * (i + 0.5)) / 8, [c, s] = [Math.cos(a), Math.sin(a)];
