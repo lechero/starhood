@@ -148,6 +148,23 @@ describe('the traffic schedule', () => {
     expect(steady.sightings(3_600)).toEqual(walked[2]);
   });
 
+  it('plans ahead in slices, and nobody can tell', () => {
+    const time = 300 * day,
+      whole = fresh(),
+      sliced = fresh();
+    expect(sliced.ahead(time, 0)).toBe(false);
+    // She is asked for before the slices are through, and after.
+    expect(sliced.sighting('wren', time)).toEqual(whole.sighting('wren', time));
+    let slices = 1;
+    while (!sliced.ahead(time, 0)) expect(++slices).toBeLessThan(20_000);
+    expect(slices).toBeGreaterThan(20);
+    expect(sliced.sightings(time)).toEqual(whole.sightings(time));
+    // An hour on there is nothing to do. After a long skip there is.
+    expect(sliced.ahead(time + 3_600, 0)).toBe(true);
+    expect(sliced.ahead(time + 60 * day, 0)).toBe(false);
+    expect(sliced.sightings(time + 60 * day)).toEqual(fresh().sightings(time + 60 * day));
+  });
+
   it('holds every ship still while the clock is held', () => {
     const schedule = fresh();
     expect(schedule.sightings(5_000)).toEqual(schedule.sightings(5_000));
