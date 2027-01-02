@@ -69,8 +69,8 @@ export const sheet: Sheet = { unit: 14.4 / 1064, nose: 8.4, rise: 41 };
 const at = onSheet(sheet);
 
 // Her paint is darker than the Eagle's. It is ours, like the rest of her.
-const storm = 0x8796ab,
-  dusk = 0x66768c,
+const storm = 0x4f5d73,
+  dusk = 0x3a4558,
   under = graphite,
   smoke = 0x1d3f5c,
   green = 0x2bff8a;
@@ -720,12 +720,13 @@ function flatNozzle(b: HullBuilder, side: number) {
     // The edge has some thickness, and a gold line where the heat ends.
     sheetOf([row(1, outer), row(1, inner)], [-1, 0, 0], gold);
     const back = [1, 0.7, 0.36, 0.06];
+    // The closer to the fire, the more of its light lies on the paddles.
     for (let i = 1; i < back.length; i++)
       sheetOf(
         [row(back[i - 1], inner), row(back[i], inner)],
         [0, 0, -up],
-        i < 3 ? navy : slate,
-        [0, 0.05, 0.16, 0.34][i],
+        [navy, 0x23486f, 0x2f7fd0][i - 1],
+        [0.06, 0.34, 0.8][i - 1],
       );
     if (!near()) continue;
     // Joints between the plates, and the arms that turn them.
