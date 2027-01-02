@@ -20,8 +20,14 @@ export interface Plot {
   front: V3;
   r: number;
 }
+/** A rock of kilometres has a second ring of places outside the first, these ways from the rig. */
+const OUTER = [-54, 54, -98, 98, -76, 76, -120, 120, -142, 142, -65, 65];
 /** Which ways the places lie, for a rock with so many. The last is the one the slip takes, if there is one. */
-const ways = (of: number) => (of <= 3 ? [-82, 82, 180] : of <= 5 ? [-45, 45, -100, 100, 180] : [-38, 38, -78, 78, -118, 118, 0, 180]).map((a) => (a * Math.PI) / 180);
+const ways = (of: number) => (of <= 3 ? [-82, 82, 180] : of <= 5 ? [-45, 45, -100, 100, 180] : [-38, 38, -78, 78, -118, 118, 0, ...OUTER.slice(0, of - 8), 180]).map((a) => (a * Math.PI) / 180);
+/** How much further out than the first ring a place is. The pit in front of the rig keeps its rim. */
+const further = (i: number) => (i >= 17 ? 74 : 43);
+/** Whether a place is in the second ring, by its number. */
+const isOuter = (of: number, i: number) => of > 8 && i >= 7 && i < of - 1;
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -53,9 +59,9 @@ export function walk(form: Ground, way: number, metres: number): V3 {
 /** The places of a rock, in the order of their ways. */
 export function plots(form: Ground, metres: number): Plot[] {
   const of = galleryFor(metres), r = PLOT * roomScale(metres);
-  return ways(of).map((way) => {
+  return ways(of).map((way, i) => {
     // The tug stands before the rig, so what is there keeps farther off.
-    const from = walk(form, way, r + (of < 5 ? 0 : of < 8 ? 3 : Math.abs(way) < 0.1 ? 14 : 7));
+    const from = walk(form, way, r + (isOuter(of, i) ? further(i) : of < 5 ? 0 : of < 8 ? 3 : Math.abs(way) < 0.1 ? 14 : 7));
     const out = unit(from), a = unit(cross(out, Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])), b = cross(out, a);
     const round = Array.from({ length: 12 }, (_, i) => {
       const t = (i * Math.PI) / 6;
@@ -124,7 +130,8 @@ export function plotsFor(bays: readonly { id: string; ready?: number }[], of: nu
       continue;
     }
     const open = [...free].filter((k) => k !== back);
-    const best = (open.length ? open : [...free]).sort((a, b) => score(all[b], left, front) - score(all[a], left, front) || a - b)[0];
+    // The ring round the rig fills up before anybody builds further out.
+    const best = (open.length ? open : [...free]).sort((a, b) => Number(isOuter(of, a)) - Number(isOuter(of, b)) || score(all[b], left, front) - score(all[a], left, front) || a - b)[0];
     if (best === undefined) continue;
     free.delete(best);
     got[i] = best;

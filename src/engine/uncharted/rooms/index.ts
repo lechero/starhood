@@ -18,7 +18,7 @@ import {
 } from 'three';
 import { powers } from '../../../data/starhood/powers';
 import { placeName, towns } from '../../../lib/uncharted/towns';
-import type { PlaceId, TownId } from '../../../lib/uncharted/types';
+import type { NearTownId, PlaceId } from '../../../lib/uncharted/types';
 import { hullMaterial } from '../../hull-material';
 import { Parts, disposeModel } from '../../outposts/parts';
 import { createSky } from '../../sky';
@@ -90,7 +90,7 @@ function slip(out: Parts, long: number, ink: number) {
   for (let i = -4; i <= 4; i++) out.box((i * (long + 300)) / 9, -100, -high - 55, 3, 60, 1, 0xf5c518, 0, true);
 }
 
-export function roomScene(id: TownId, place: PlaceId, wake: () => void) {
+export function roomScene(id: NearTownId, place: PlaceId, wake: () => void) {
   const town = towns[id],
     look = looks[id],
     ink = hex(town.ink);

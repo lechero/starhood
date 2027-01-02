@@ -1,6 +1,7 @@
 import { metalKg, take } from './bench';
 import { credit, heads, mateAt, skill } from './crew';
 import { built, conditionOf, CRAWLER_PACE, engineOf, handPace, systems, wearOf, wearRate, works } from './engine-room';
+import { bellWear } from './deep-space';
 import { engineIn } from './engines';
 import { usedPods } from './goods';
 import { feedTorch } from './torch';
@@ -51,7 +52,7 @@ function wearAndMend(before: Game, game: Game, dt: number): Game {
   const add = (id: SystemId, points: number) => { if (points > 0) wear[id] = Math.min(100, (wear[id] ?? 0) + points); };
   if (sailing) {
     const tonnes = Math.max(0, (before.fuel ?? 0) - (game.fuel ?? before.fuel ?? 0)) / 1000;
-    add('drive', tonnes * wearRate.driveTonne * engineIn(before).wear * (built(game, 'collar') ? 0.5 : 1));
+    add('drive', tonnes * wearRate.driveTonne * engineIn(before).wear * bellWear(before) * (built(game, 'collar') ? 0.5 : 1));
     add('pumps', tonnes * wearRate.pumpTonne);
     add('reactor', days * wearRate.reactorDay);
     add('radiators', days * (before.hunt?.dark || before.quiet ? wearRate.sealedDay : wearRate.radiatorDay));

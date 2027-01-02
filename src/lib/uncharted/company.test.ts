@@ -5,7 +5,7 @@ import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lin
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
 import { bySoon, forecast, suggestLines } from './company-plans';
-import { bayRows, draftRows, growRows, hallRows, payRow, rankRows, refitRows, stageRows, trimRows } from './company-tables';
+import { bayRows, draftRows, glassRows, growRows, hallRows, payRow, probeRows, rankRows, refitRows, stageRows, starWords, trimRows } from './company-tables';
 import { BEST, bayIds, type Gallery, type Stock, type Stop } from './company-types';
 import { newGame } from './game';
 import { aboard, carries, daysBetween, legCost } from './lines';
@@ -362,5 +362,5 @@ test('worth counts what is owned, and a charter does not change it by much', () 
 });
 test('the document says what the rules say', () => {
   const doc = readFileSync('docs/COMPANY.md', 'utf8');
-  for (const row of [...bayRows(), ...growRows(), ...stageRows(), ...rankRows(), ...trimRows(), ...refitRows(), ...draftRows(), ...hallRows(), payRow()]) expect(doc, row).toContain(row);
+  for (const row of [...bayRows(), ...growRows(), ...stageRows(), ...rankRows(), ...trimRows(), ...refitRows(), ...draftRows(), ...hallRows(), ...glassRows(), ...probeRows(), ...starWords(), payRow()]) expect(doc, row).toContain(row);
 });

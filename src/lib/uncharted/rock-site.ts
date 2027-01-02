@@ -6,7 +6,7 @@ import { siteOf } from './claims';
 import type { Bay, Gallery } from './company-types';
 import type { HullId } from './old-hulls';
 import { findsAt, findWord } from './prospecting';
-import { regions, rockOf, spinWords, type Rock } from './rocks';
+import { nearName, regions, rockOf, sizeWords, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
 import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
@@ -169,13 +169,13 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
     : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
   if (look.drones) return 'The drones are listening · back in ' + left(dronesOut(game)!.until - now);
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
-  return find ? findWord(game, find) : look.rock.metres + ' m across · one turn in ' + spinWords(look.rock.spin);
+  return find ? findWord(game, find) : sizeWords(look.rock.metres) + ' across · one turn in ' + spinWords(look.rock.spin);
 }
 const bayName = (id: string) => ((bays as Record<string, { name: string } | undefined>)[id]?.name ?? 'bay').toLowerCase();
 /** What is to be seen, for whoever cannot. */
 export function siteAlt(look: SiteLook) {
   const names = look.open.map((id) => rooms[id].name.toLowerCase());
-  return look.rock.name + ', ' + look.rock.metres + ' metres of rock over ' + (regions[look.rock.region].near === 'ceres' ? 'Ceres' : siteOf(look.rock.id)?.near ?? 'its world') + '. ' +
+  return look.rock.name + ', ' + sizeWords(look.rock.metres) + ' of rock ' + (regions[look.rock.region].sign || regions[look.rock.region].comet ? 'near ' : 'over ') + nearName(regions[look.rock.region].near) + '. ' +
     'Three scout drones go round it and sweep it with light. ' +
     (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +

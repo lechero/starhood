@@ -12,7 +12,7 @@ import { petrelGeometry } from '../aurora/petrel';
 import { amber, carbon, green, ice, navy, pearl, silver, steel, white } from '../classes/kit';
 import { magpieCollar, magpieMetresPerUnit } from '../classes/magpie';
 import { armContacts, armSpacing, dockPose, workboatMetresPerUnit } from '../docking';
-import { hullGeometry, hullMaterial } from '../hull-material';
+import { hullGeometry } from '../hull-material';
 import { kestrelGeometry, miteGeometry } from '../mining-vessels';
 import type { Arm, Berth } from '../../lib/flight/ship-docking';
 import type { StationPier } from '../orbital-station';
@@ -20,11 +20,14 @@ import { stock, taken } from '../shelf';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
+import { companyPaint } from './company-paint';
 import { companyCraft, companyParts } from './company-craft';
 import { companyLook, leaverTold } from './company-look';
 import { roads, seenOffAt } from './company-places';
+import { pierSign } from './pier-sign';
 import { portHands, torches, torchesAt } from './port-hands';
 import { pointTraffic, trafficParts } from './point-traffic';
+import { hostOf } from './port-host';
 import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
 
@@ -168,9 +171,9 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const ships = new Group();
       // At a balance point there is more about: see point-rounds.ts.
       const passing = pointTraffic();
-      const paint = hullMaterial();
+      const paint = companyPaint();
       // Our own ships take an arm that nobody lies at, or stand off ahead of her.
-      const ours = companyCraft(paint), hands = portHands(paint);
+      const ours = companyCraft(paint), hands = portHands(paint), sign = pierSign(material);
       root.add(dock, ships, passing.root, ours.root, hands.root);
       let oursAt = '', oursSeen = 0, lit: BufferGeometry | undefined, sparks: P[] = [];
       // Every coat of paint is a shape of its own. One is made when a ship
@@ -241,7 +244,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         // Inside a yard she lies another way round, and sees nothing of it.
         if (tell && ours.gaze && !dockPose(port, berth as Berth, halfBeam).angle)
           for (const { ship, place, rest, shape, out } of ours.craft.values())
-            if (out > 0 && seenOffAt(place) && ship.left !== undefined && clock >= ship.left) {
+            if (out > 0 && !ship.house && seenOffAt(place) && ship.left !== undefined && clock >= ship.left) {
               const she = dockPose(port, berth as Berth, halfBeam);
               tell({ ship, at: [rest.x + (shape.aft + shape.fore) / 2 - she.x, rest.y - she.y, rest.z - she.z], long: shape.fore - shape.aft, gaze: ours.gaze, out, seconds: ours.leaving });
             }
@@ -300,6 +303,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
           passing.update(port, elapsed);
+          sign.update(root, hostOf(port), ours.seconds, !elapsed);
           ours.root.visible = hands.root.visible = elapsed !== undefined;
           for (const { path } of workboats) path.visible = !lagrangePoint(port.id);
           if (elapsed === undefined) return;
@@ -334,6 +338,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         dispose() {
           ours.dispose();
           hands.dispose();
+          sign.dispose();
           passing.dispose();
           dock.geometry.dispose();
           for (const geometry of coats.values()) geometry.dispose();

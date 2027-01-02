@@ -26,6 +26,11 @@ export const drafts: readonly Draft[] = [
   { hull: 'parasol', use: 'tanker', kit: { metals: 24, machinery: 14, electronics: 4 }, days: 40, rank: 1 },
   { hull: 'centipede', use: 'freighter', kit: { metals: 48, machinery: 8, electronics: 4 }, days: 45, rank: 1 },
   { hull: 'abacus', use: 'freighter', kit: { metals: 40, machinery: 20, electronics: 12 }, days: 65, rank: 2 },
+  // The far lanes. What a yard cannot buy for them comes out of our own plants.
+  { hull: 'scarab', use: 'freighter', kit: { metals: 30, machinery: 14, electronics: 4, alloy: 16, bits: 8 }, days: 55, rank: 2 },
+  { hull: 'samovar', use: 'tanker', kit: { metals: 34, machinery: 18, electronics: 6, alloy: 10, glass: 8 }, days: 60, rank: 2 },
+  { hull: 'dormouse', use: 'liner', kit: { metals: 36, machinery: 16, electronics: 12, filters: 12, glass: 10, medicine: 6 }, days: 75, rank: 2 },
+  { hull: 'albatross', use: 'freighter', kit: { metals: 60, machinery: 24, electronics: 10, sections: 16, sheet: 12 }, days: 90, rank: 2 },
   { hull: 'windjammer', use: 'freighter', kit: { metals: 100, machinery: 50, electronics: 20, optics: 14 }, days: 120, rank: 3 },
 ];
 /** What a slip builds when nobody says otherwise, and what every slip built before there was a choice. */

@@ -1,3 +1,4 @@
+import { talkedOf } from './far-ports';
 import { describe, expect, test } from 'vitest';
 import { holdsTrue, rumoursAt } from './bar';
 import { buyersOf } from './belt-works';
@@ -91,7 +92,7 @@ describe('what goes on at the ports', () => {
   test('is known before: no crossing ends in something the news did not have', () => {
     for (const town of townIds) for (let day = 230; day < 1_200; day += 30) {
       const now = at(town, day), known = new Set(market(now).map((s) => s.id));
-      for (const to of townIds) for (const ahead of [0, 40, NOTICE]) for (const one of swingsAt(now, to, now.at + ahead * DAY)) expect(known.has(one.id), one.id).toBe(true);
+      for (const to of talkedOf(now)) for (const ahead of [0, 40, NOTICE]) for (const one of swingsAt(now, to, now.at + ahead * DAY)) expect(known.has(one.id), one.id).toBe(true);
     }
   });
 });

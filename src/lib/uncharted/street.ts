@@ -1,5 +1,6 @@
-import { glut, goodsNames, ownPods, quoteBuy, quoteSell, sellsHere } from './goods';
+import { glut, goodsNames, quoteBuy, quoteSell, sellsHere } from './goods';
 import { daysAboard } from './harbour';
+import { sparePods } from './larder';
 import { detailOf, dressOf, fillerOf, freightOf, openLots, propOf, type Framing, type KitFile } from './port-kit';
 import { sheet } from './upgrades';
 import { towns } from './towns';
@@ -21,7 +22,7 @@ export function marketCargo(id: TownId, game: Game, berth: string) {
   const delivery = game.jobs.find((job) => job.loaded ? job.to === id : job.from === id);
   if (delivery) return delivery.goods ?? 'luggage';
   if (glut(game, id, trade[0]) > 0) return trade[0];
-  const aboard = town.wants.find((goods) => ownPods(game, goods));
+  const aboard = town.wants.find((goods) => sparePods(game, id, goods));
   if (aboard) return aboard;
   const stock = town.sells.filter((goods) => glut(game, id, goods) >= 0);
   return pick(stock.length ? stock : town.sells, id, berth, game.seed, game.call?.since ?? 0);
@@ -30,7 +31,7 @@ export function marketCargo(id: TownId, game: Game, berth: string) {
 /** The lift quotes one pod at the counter's current price. Offer to sell
  * uncommitted cargo first, then show a local good from the quay. */
 export function exchangeNotice(id: TownId, game: Game, berth: string) {
-  const sale = towns[id].wants.find((goods) => ownPods(game, goods));
+  const sale = towns[id].wants.find((goods) => sparePods(game, id, goods));
   if (sale) return 'Sell ' + goodsNames[sale].toLowerCase() + ' · ' + cr(quoteSell(game, id, sale, 1)!) + '/pod';
   const cargo = marketCargo(id, game, berth);
   const stock = cargo !== 'luggage' && sellsHere(id, cargo) ? cargo : towns[id].sells[0];

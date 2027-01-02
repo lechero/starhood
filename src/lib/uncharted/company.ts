@@ -11,11 +11,14 @@ import { goodsNames, storePrice, wantsHere } from './goods';
 import { earnings, outpostPrice } from './outposts';
 import { fleetPay, perDay } from './old-ships';
 import { keepOrder, refitOf, yardDays } from './refit-orders';
+import { powerCalls } from './powers-views';
 import { goodsIn, hasRoom, kitPods, rooms, RIG } from './rooms';
 import { magpie } from './ship';
 import { towns } from './towns';
 import { cr, did, no, DAY, type Deed, type Did, type Game, type GoodsId } from './types';
 import { isRock } from './rocks';
+import { gangAsks } from './comet-watch';
+import { starCalls } from './star-work';
 
 // The company: a name, an account, and the orders a captain gives it from
 // anywhere. What its ships and bases do with them is in `lines.ts` and
@@ -183,7 +186,7 @@ export interface Alert {
   id: string;
   /** What to open for it. */
   about?: string;
-  kind: 'money' | 'ship' | 'base';
+  kind: 'money' | 'ship' | 'base' | 'power' | 'comet' | 'star';
   text: string;
 }
 /** Credits a day below which a ship had better fly something else. */
@@ -195,6 +198,8 @@ export function alerts(game: Game): Alert[] {
   if (!c) return [];
   const list: Alert[] = [];
   if (c.account < 0) list.push({ id: 'debt', kind: 'money', text: 'The account is ' + cr(-c.account) + ' short. Nobody buys a cargo until it is paid in.' });
+  const word = gangAsks(game);
+  if (word) list.push({ id: 'gang', about: game.comets!.chase!.comet, kind: 'comet', text: word });
   const served = new Set(c.lines.filter((l) => !l.rest).flatMap((l) => l.stops.map((s) => s.at)));
   for (const deed of game.deeds) {
     if (!deed.gallery) continue;
@@ -240,8 +245,10 @@ export function alerts(game: Game): Alert[] {
   // One that brings the goods of one base to the plants of another earns nothing herself, and the base would stand still without her.
   const feeder = (line: Line) => line.stops.some((a) => line.stops.some((b) => a.at !== b.at && bases.has(a.at) && bases.has(b.at) && feeds(game, bases.get(a.at)!, bases.get(b.at)!).length));
   for (const line of c.lines) if (!line.laid && line.loops > 1 && line.last!.cr < LITTLE * line.last!.days && !feeder(line)) list.push({ id: 'loss/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' brings in next to nothing. Another line would suit her better.' });
+  for (const call of powerCalls(game)) list.push({ id: call.id, about: call.about, kind: 'power', text: call.text });
   const free = freeShips(game)[0];
   if (free && c.lines.length < rankOf(game).lines) list.push({ id: 'free/' + free.id, about: free.id, kind: 'ship', text: free.name + ' is hired out at ' + cr(perDay(free)) + ' a day. She could fly for us.' });
+  list.push(...starCalls(game, rankOf(game).n));
   return list;
 }
 /** The bases of the company, towns first. */

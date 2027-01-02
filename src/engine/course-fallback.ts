@@ -1,5 +1,5 @@
 import { Color, Euler, Quaternion, Vector3, type BufferGeometry } from 'three';
-import { planetMap } from '../lib/astro/planet-map';
+import { globeMap } from '../lib/astro/planet-map';
 import { explorerSymbol } from './aurora/fittings';
 import { stationGeometry } from './orbital-station';
 import { facilityKey } from './facilities';
@@ -72,7 +72,7 @@ export function courseFallback(wake: () => void) {
         y,
         r,
       } of frame.planets) {
-        const src = planetMap(body.id, true);
+        const src = globeMap(body.id, true);
         let map = maps.get(body.id);
         if (src && !map) {
           map = new Image();

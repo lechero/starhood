@@ -3,7 +3,7 @@ import { bearing, navigationContacts } from '~/engine/ship-navigation';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { berthTrail } from '~/engine/ship-tracks';
 import { rings } from '~/engine/ship-tactical';
-import { planetMap } from '~/lib/astro/planet-map';
+import { globeMap } from '~/lib/astro/planet-map';
 import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance, formatPeriod } from '~/lib/astro/format';
 import { motionAt, speedBodyName } from '~/engine/ship-speed';
@@ -93,7 +93,7 @@ export function StationOrbit(props: { status: DeckStatus }) {
           </defs>
           <circle r={disc()} fill={orbit().host.color} />
           <image
-            href={planetMap(orbit().host.id, true)}
+            href={globeMap(orbit().host.id, true)}
             x={-disc()}
             y={-disc()}
             width={2 * disc()}

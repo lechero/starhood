@@ -1,3 +1,4 @@
+import type { ChartComet } from './comets';
 import * as v from 'valibot';
 import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { meanMotion, orbitPosition, type Vec3 } from '../astro/kepler';
@@ -1287,6 +1288,8 @@ export function sortieFix(x: Sortie, field: Field, epoch: number, elapsed: numbe
 export type ProspectPicture = {
   fields: { id: string; name: string; kind: FieldKind; status: FieldStatus; position: Vec3 }[];
   craft: { craft: Craft; label: string; phase: SortiePhase; position: Vec3; from: Vec3; to: Vec3 }[];
+  /** What falls through the system just now, drawn with its tails. */
+  comets?: readonly ChartComet[];
 };
 export const fieldKey = (index: number) => 'field/' + index;
 export function fieldOf(id: string) {

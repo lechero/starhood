@@ -31,11 +31,12 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 | **Trade** | What this port sells and a later stop pays more for, with the price as far down as our own ships have pushed it. She never trades at a loss. |
 | One kind of goods | As much as fits |
 
-- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant and heavy ice.
+- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant, heavy ice, helium-3, nitrogen ice and first ice.
 - A stop takes a Mule two days at a port and at a base, and one at a base with a dock. Fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
 - Prices move with what goes on at the ports ([Uncharted](UNCHARTED.md#what-goes-on-at-the-ports)). The Company page lists it, with what is good for our own goods in front.
+- A line may call at [the far ports](UNCHARTED.md#the-five-far-ports) once you have been there. From Highport a Mule earns 130 to 180 cr a day on them, one loop in one to four years: more than on the way to Mars, less than on the way to the Moon. Between two far ports she finds little to carry.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
 
 ## Classes
@@ -53,8 +54,42 @@ Speed, fuel and time at a stop are those of a Mule, times so much. What a class 
 | Centipede | 520 pods | × 0.7 | 20 cr | × 1.9 | × 0.5 | Ore, by the hill. Nothing that minds the cold. |
 | Abacus | 270 pods | × 1.25 | 18 cr | × 2.8 | × 0.5 | Long loops with many stops. She counts, and never rounds. |
 | Windjammer | 640 pods | × 1.15 | 60 cr | × 1.2 | × 1.5 | Everything at once, and everybody looking. |
+| Albatross | 420 pods | × 0.8 | 52 cr | × 3.4 | × 2 | Freight to where the Sun is a star. |
+| Scarab | 60 pods | × 1.25 | 26 cr | × 2.6 | × 1.5 | A piece of our own rock, and the way home. |
+| Samovar | 420 pods | × 1 | 18 cr | × 2 | × 1 | Ice at one end, propellant at the other. |
+| Dormouse | 180 berths | × 1 | 24 cr | × 2.2 | × 3 | People with a long way to go and a book they have read. |
 
 A Centipede carries ore, metals, hard alloy, plate and ice, and nothing that wants a roof. How far a big ship is worth her money depends on what the rock gives and what the port takes: a hold of 500 pods does nothing for a rock that digs eight a day.
+
+### The far lanes
+
+To Jupiter and back takes a Mule most of a year, and to Neptune and back more than four. Four classes do something on such a way that is worth little on a short one. It stands under her figures at the dealer's, on the slip and on her line. The rules are in `far-lanes.ts`.
+
+- **Albatross** burns for the first thirty days of a Mule and coasts the rest, 1.9 times as fast as her speed says. Coasting takes no fuel, and most of her crew sleeps: wages are 30%. On a short way she never gets past the slow part.
+- **Scarab** ropes a piece of the rock itself when she casts off from a base of ours with a shaft, if that stop loads what the base makes: 5 pods for every day a Mule would take, up to 800. It hangs in her net and takes no room in her hold. Only what melts or crumbles can be roped: ice, hydrated ore, basalt, ammonia salts, tar, and what the far rocks have of that kind. Of goods over 200 cr a pod the piece is smaller, by as much as they are dearer. With a full net she flies at 55% of her speed. The rock has no less for it, and the bunker stays as it is.
+- **Samovar** makes propellant of the ice aboard, 5 pods a day, and 95 come out of 100. She does it where the port she calls at pays more for propellant. Her own engine runs on the ice too: with enough of it aboard she buys no fuel.
+- **Dormouse** puts her passengers to sleep on a way of 40 Mule days or more. They pay four fifths of a ticket, and wait up to 300 days for a berth where others give up after 60. On a shorter way nobody lies down, and she has room for 16.
+
+What each class brings in a day on the best line for her, near by, farther off and past the belt, and the days until ship and works are paid for. All have the same rock near Ceres and the same purse. The table comes from `scripts/uncharted-company.ts --only=classes`.
+
+| Class | Ship and works | Near | Paid after | Middle | Paid after | Far | Paid after | Hired out |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mule | 7,400 cr | 305 cr | 24 days | 132 cr | 56 days | 189 cr | 39 days | 80 cr |
+| Pelican | 9,770 cr | 41 cr | 241 days | 90 cr | 108 days | 126 cr | 78 days | 81 cr |
+| Starling | 10,260 cr | 67 cr | 152 days | 179 cr | 57 days | 172 cr | 60 days | 99 cr |
+| Ox | 15,900 cr | 291 cr | 55 days | 172 cr | 93 days | 212 cr | 75 days | 160 cr |
+| Whippet | 5,840 cr | 260 cr | 22 days | 174 cr | 34 days | 325 cr | 18 days | 56 cr |
+| Whippet, liner | 6,680 cr | 79 cr | 84 days | 113 cr | 59 days | 105 cr | 64 days | 60 cr |
+| Parasol | 16,180 cr | 24 cr | 680 days | 68 cr | 239 days | 111 cr | 145 days | 136 cr |
+| Centipede | 19,820 cr | 102 cr | 195 days | 102 cr | 194 days | 87 cr | 227 days | 208 cr |
+| Abacus | 29,320 cr | 284 cr | 103 days | 226 cr | 130 days | 382 cr | 77 days | 208 cr |
+| Windjammer | 74,000 cr | 97 cr | 765 days | 205 cr | 361 days | 780 cr | 95 days | 400 cr |
+| Albatross | 43,520 cr | 205 cr | 213 days | 190 cr | 229 days | 633 cr | 69 days | 288 cr |
+| Scarab | 25,180 cr | 245 cr | 103 days | 344 cr | 73 days | 195 cr | 129 days | 192 cr |
+| Samovar | 25,330 cr | 29 cr | 862 days | 173 cr | 146 days | 124 cr | 205 days | 167 cr |
+| Dormouse | 39,200 cr | 10 cr | 3,763 days | 315 cr | 125 days | 321 cr | 122 days | 258 cr |
+
+Near is Ceres to a rock beside it, or Highport to the Moon. Middle is Highport to Mars, Ceres or the rock, or Ceres to Vesta. Far is Highport to Jupiter, Saturn, Uranus or Neptune, or Jupiter by way of the rock. The markets out there are small, so a large ship does best on the longest ways, where every pod is dearest. A cheap ship is paid for first wherever she flies, but there are papers for only so many ships. So a small company wants a Whippet and a Mule, and a large one wants what brings in most on each paper: near by a Mule, in the middle a Scarab with ice or a Dormouse, past the belt a Windjammer or an Albatross.
 
 ## Passengers
 
@@ -71,6 +106,11 @@ A liner flies a line too, between ports only. People gather in the departure hal
 | Rheasilvia Works | 0.8 | 48 |
 | Psyche Deep | 0.6 | 36 |
 | Pallas Freehold | 0.6 | 36 |
+| Valhalla Landing | 1 | 60 |
+| Kraken Harbour | 0.8 | 48 |
+| Messina Station | 0.3 | 18 |
+| Cipango Dock | 0.25 | 15 |
+| Tombaugh Halt | 0.1 | 6 |
 
 - A Starling has 60 berths. On a good line she brings in 160 to 190 cr a day, against 99 for hire. A Whippet has 22 berths, and is there twice as often.
 - Racks on her sides are cabins on a liner. Every refit works for her as it does for a freighter.
@@ -104,7 +144,7 @@ A freighter, a tender or a liner of the company has four places aboard, and each
 
 ## Bays
 
-A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has room for three, one under 350 m for five, and a bigger one for eight. A bay is ordered by radio. Its parts come with the next ship, or out of the captain's hold, and then it is cut, one bay at a time.
+A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has room for three, one under 350 m for five, and a bigger one for eight. Past Neptune and on a comet there are rocks of kilometres, and those hold 12 bays, 16 from 5 km and 20 from 15 km. A bay is ordered by radio. Its parts come with the next ship, or out of the captain's hold, and then it is cut, one bay at a time.
 
 | Bay | Parts | Cut in | Power | People | A day |
 | --- | --- | --- | --- | --- | --- |
@@ -185,6 +225,10 @@ The **slip** builds ships to the old drawings, with nothing worn. You choose the
 | Parasol | fuel tender | 14 machinery, 24 metals, 4 electronics | 40 days | A shipper |
 | Centipede | freighter | 8 machinery, 48 metals, 4 electronics | 45 days | A shipper |
 | Abacus | freighter | 20 machinery, 40 metals, 12 electronics | 65 days | A house |
+| Scarab | freighter | 14 machinery, 30 metals, 4 electronics, 16 hard alloy, 8 drill heads | 55 days | A house |
+| Samovar | fuel tender | 18 machinery, 34 metals, 6 electronics, 8 glass, 10 hard alloy | 60 days | A house |
+| Dormouse | excursion liner | 16 machinery, 36 metals, 12 electronics, 12 air filters, 10 glass, 6 medicine | 75 days | A house |
+| Albatross | freighter | 24 machinery, 60 metals, 10 electronics, 12 solar sheet, 16 hull sections | 90 days | A house |
 | Windjammer | freighter | 50 machinery, 100 metals, 14 optics, 20 electronics | 120 days | A concern |
 
 A base with twelve people or more is a **town**. It can have a name of its own, and it earns 35 cr a day in docking fees from ships that are not ours.
@@ -202,6 +246,39 @@ A pod pays: machinery 480, food 320, propellant 340, metals 360, heat tiles 360.
 | The frames | 60 machinery, 60 propellant, 160 metals | 28,000 cr |
 | The last plate | 80 machinery, 60 food, 240 metals, 80 heat tiles | 60,000 cr |
 
+## The Far Glass
+
+From the rank of a concern the company's page has one more section, and until then nothing speaks of it. It is what the company is for once everything else runs: to look at the worlds of other stars, to send something there, and to begin what nobody can finish yet. It costs more than it brings in.
+
+**Mirrors.** The Far Glass is two to four mirrors that look as one. Each is ordered from the account and built at Highport out of 12 optics, 10 solar sheet, 6 hull sections. A line that calls there brings what our plants made, and your own hold can bring anything, bought or not. Then the mirror flies to its place. The two that hang farthest out say how far the glass sees, and each one more makes every look shorter.
+
+| Where it hangs | There in | Two of them see | Price |
+| --- | --- | --- | --- |
+| Beside Highport | 10 days | 6.2 light-years | 15,000 cr |
+| Over Ceres | 45 days | 12 light-years | 21,000 cr |
+| Out with the Trojans | 110 days | 17 light-years | 33,000 cr |
+
+**Looking.** Press **Pick a star to look at**, and tap one on the chart. The first look counts its planets. The second looks at one of them for air, and you say which. Where there is air, a third looks for water. A look takes two weeks to four months, by the distance and the number of mirrors, and what it found is in the news. Hot worlds are mostly bare, and so are some that should not be.
+
+**A world with air** waits for your word. Look for water first, or not. **Tell everybody**, and the Accord pays 15,000 cr, 25,000 cr with ice and 60,000 cr with a sea, half as much for each one after, and a committee finds the name. Or **keep it**, earn nothing, and name it yourself.
+
+**The probe** goes to a world you have told of or named. There is one, and it is either of these:
+
+| Probe | Speed | Built of | Price | There |
+| --- | --- | --- | --- | --- |
+| Needle | a fifth of light | 12 electronics, 30 solar sheet | 80,000 cr | It cannot stop |
+| Kite | a twentieth of light | 20 electronics, 60 solar sheet, 12 hull sections | 120,000 cr | It slows down and stays |
+
+It is on the chart from **Edge** outwards, with a card of its own. The Needle is past Voyager 1 within a week. Nobody will hear from it at the other end before twenty-five years have gone by.
+
+**The keel** is for a Mogul whose probe is under way: a slip at Highport for 250,000 cr, and 60 hard alloy, 120 hull sections on it. You name her. She has no engine, no crew and no date, and the page says so.
+
+The planets that are known are the real ones. Everything else the glass finds is made up, and the card says which is which: [Past Sol](STAR-VIEW.md#what-is-measured-and-what-is-made-up).
+
+## The powers
+
+Who runs the ports has an opinion of the company, gives out contracts, and has other companies to choose from. [The powers](POWERS.md) has all of it.
+
 ## Ranks
 
 By worth: the purse, the account, the ships, the bases and what is in store.
@@ -213,6 +290,14 @@ By worth: the purse, the account, the ships, the bases and what is in store.
 | A house | 80,000 cr | 6 | 9 |
 | A concern | 250,000 cr | 9 | 12 |
 | Mogul | 1,000,000 cr | 24 | 24 |
+
+## Depots, posts and comets
+
+A company can do three things far from home. It can send a **depot** to a place past Neptune, **listening posts** to hear comets early, and a **gang** to stop a comet and bring it to the belt. All three are paid from the account, and the gang's wages are in its books every week. They are on the **Scouting** tab of the **Belt** board. [Past Neptune](UNCHARTED.md#past-neptune) and [Comets](UNCHARTED.md#comets) say how they work.
+
+When the gang wants a word it is the first of the company's calls, and it opens the comet. A comet that lies still is a claim like any other. It can have a base, and ships can call there.
+
+`node --import tsx scripts/uncharted-company.ts --only=comets` plays a concern that stops one, puts three bays in it and sends one Mule there, against the same concern without it. The gang, the torch and the base are paid back two to six years after the gang sets out. Eight years after it, a comet that falls with the planets has brought 0.9 to 1.9 million credits with a torch, and 0.3 to 1.2 million with kettles. One that falls against them brings 0.4 million with a torch and nothing with kettles. That is a good share of what 24 ships earn in that time, and there is a new one only every fourteen months or so.
 
 ## Story
 
@@ -230,7 +315,7 @@ The eighth chapter stays as it is. Its suggestions no longer end the story: chap
 
 Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
 
-Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
+Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Go close and there is somebody aboard: hatches, rails, lit windows, and a part or two that moves. The Ox swings her cranes, the crane of the Abacus runs the length of her deck, the Dormouse turns her wheel, and a radar bar goes round on most masts. After a burn the bells and radiators of a ship stay red for a while, longest just after she comes in. A ship on a slip, and one in the works, is dark and still. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
 Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
 
@@ -238,7 +323,9 @@ Three days get a picture of their own: the first ship of the company casts off, 
 
 One plain object in the save, and functions from one game to the next, as everywhere in Uncharted. A save without a company stays valid. Bases are reckoned by whole days of the clock and ships by the second they arrive, in the order of time, so a long skip and many short ones end the same.
 
-`node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, a full iron base adds about 350, and the last rank comes after two to three years.
+A ship of ours is one draw call, and five more do for all of them together: moving parts, name boards, flames, lamps and tags. Her hull has 4,400 to 16,000 triangles and the moving parts up to 3,100 more. The small things stand at the end of the hull's list of triangles, so a ship that fills less than a sixth of the picture's height leaves them out, which takes a quarter to a half off. Only the Cathedral keeps nearly all of hers. All the moving parts of a view are one shader with a clock: nothing is moved by the processor. Measured on a production build in headless Chrome at 1440 × 900, with six ships at Highport: 86 draw calls and 451,000 triangles a frame, where it was 83 and 432,000 before, and 2.3 ms a frame against 2.2. A test holds nine ships at one port to 95,000 corners.
+
+`node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, also to a far port (`--only=far`), a full iron base adds about 350, and the last rank comes after two to three years.
 
 | What | File |
 | --- | --- |
@@ -248,9 +335,13 @@ One plain object in the save, and functions from one game to the next, as everyw
 | What becomes what, and what a base makes and lacks | `src/lib/uncharted/company-chains.ts` |
 | What goes on at the ports, and what it does to a price | `src/lib/uncharted/market.ts` |
 | The Ring's order book | `src/lib/uncharted/ring-orders.ts` |
+| The Far Glass, the probe and the keel | `src/lib/uncharted/star-work.ts`, and `StarDesk.tsx` for the page |
 | Types | `src/lib/uncharted/company-types.ts` |
 | Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
 | How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |
+| What is on a hull when you come close | `src/engine/hull-details.ts`: one drawing a class, from a few shared fittings. `t.near` in `hull-tools.ts` says whether small things are drawn at all |
+| Parts that move or glow with heat | `t.gear(motion, draw)` marks a part of a hull as one that spins, swings, slides or heats. `src/engine/hull-gear.ts` takes those parts off the hull, `src/engine/uncharted/live-gear.ts` draws those of up to twenty ships in one call. A ship on a slip stands still, and so does all of it for a captain who asks for less motion |
+| The paint of a ship of ours, and the light in her windows | `src/engine/uncharted/company-paint.ts` |
 | People in the halls, and what they pay | `src/lib/uncharted/passengers.ts` |
 | The slip and the keel on it | `src/lib/uncharted/slip.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |

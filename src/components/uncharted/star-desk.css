@@ -1,0 +1,44 @@
+@keyframes uc-stars-run {to {stroke-dashoffset:-14}}
+@scope (:root) {
+/* The Far Glass: on the company's page, and on the card of a star. */
+.uc-stars h4 {margin:4px 0 0;color:#fff;font:640 15px/1.3 var(--font-sans);letter-spacing:0;text-transform:none}
+.uc-stars-map {display:block;width:100%;max-height:170px;border-radius:12px;background:#0b0d12;box-shadow:inset 0 0 0 1px #d3d0c81c}
+.uc-stars-map ellipse {fill:none;stroke:#a4a8b03d}
+.uc-stars-map text {fill:#a6a9b0;font:500 9px/1 var(--font-sans);text-anchor:middle}
+.uc-stars-sun {fill:#ffe2ae;filter:drop-shadow(0 0 5px #ffce7c)}
+.uc-stars-tie {fill:none;stroke:#97f4d0;stroke-width:1.1;stroke-dasharray:2 5;opacity:.75;animation:uc-stars-run 1.6s linear infinite}
+.uc-stars-map g path {fill:#1a1a16;stroke:#c7a45c;stroke-width:1.2}
+.uc-stars-map g[data-up] path {fill:#ffcf7a;stroke:#fff0cd}
+.uc-stars-more {
+  summary {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:#ffdc89;font:620 14px/1.3 var(--font-sans);list-style:none}
+  summary::-webkit-details-marker {display:none}
+  summary::after {content:'+';margin-left:auto;padding-right:4px;color:#ffdc89;font:500 20px/1 var(--font-sans)}
+  &[open] summary::after {content:'–'}
+  p {margin:0 0 10px}
+}
+.uc-stars-pick,.uc-stars-world,.uc-stars-job {display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.uc-stars-world {padding:13px;border-radius:13px;background:#181b20;box-shadow:inset 0 0 0 1px #97f4d030;p {margin:0}}
+.uc-stars-world[data-keel] {box-shadow:inset 0 0 0 1px #ffdc8930}
+.uc-stars-now {display:flex;gap:10px;margin:0;svg {flex:none;margin-top:1px;color:#97f4d0}}
+.uc-stars-found {
+  display:grid;gap:8px;
+  li {display:block;padding:9px 11px;border-radius:11px;background:#1b1d22;box-shadow:inset 0 0 0 1px #d3d0c81c}
+  li span {color:#c4c2bc;font:500 12.5px/1.38 var(--font-sans)}
+}
+.uc-stars-keel {
+  display:block;width:100%;border-radius:11px;background:#0d131c;
+  path {fill:none;stroke:#9195a0;stroke-width:1}
+  g[data-laid] path {stroke:#ffcf7a;stroke-width:1.5}
+  g:not([data-laid]) path {stroke-dasharray:3 3}
+  .uc-stars-plan {stroke:#8c9099a0;stroke-dasharray:3 3}
+  .uc-stars-us {stroke:#8ff7d9}
+  text {fill:#8ff7d9;font:500 9px/1 var(--font-sans)}
+}
+.uc-far-acts {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:12px;
+  h3,p {margin:0}
+  small {letter-spacing:0;text-transform:none;font:500 12.5px/1.35 var(--font-sans)}
+  .uc-stars-world {padding:0;background:none;box-shadow:none;h4,h4 + p {display:none}}
+}
+@media (prefers-reduced-motion:reduce) {.uc-stars-tie {animation:none}}
+}

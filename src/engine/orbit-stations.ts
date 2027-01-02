@@ -9,7 +9,7 @@ import type { localFrame } from './ship-local';
 // design, with the same vertex lights and solar cells as the docking view.
 export function orbitStationHull(design: Design) {
   const k = new StationKit(0.55);
-  if (pointHull(design, k)) return centred(k);
+  if (pointHull(design, k) || farHull(design, k)) return centred(k);
   const white = 0xe7f5ff, steel = 0x94b6ce, glass = 0x245592, lamp = 0x66e8ff, amber = 0xffae51;
   const wheel = ['habitat', 'shipyard', 'terminal', 'mining'].includes(design);
   const slips = ['shipyard', 'drydock', 'foundry'].includes(design);
@@ -55,6 +55,51 @@ function centred(k: StationKit) {
   geometry.center();
   geometry.computeBoundingSphere();
   return geometry;
+}
+
+// And the ports beyond the belt: a bowl, a wheel of boats, a barbell, a cage and a lamp.
+function farHull(design: Design, k: StationKit) {
+  const white = 0xe7f5ff, steel = 0x94b6ce, lamp = 0x66e8ff, amber = 0xffae51;
+  const ring = (n: number, at: (a: number, i: number) => void) => {
+    for (let i = 0; i < n; i++) at((TAU * i) / n, i);
+  };
+  if (!['icehall', 'ferryhead', 'pumpmast', 'longdock', 'lamphouse'].includes(design)) return false;
+  k.box(0, -13, 0, 5, 12, 5, steel);
+  k.box(0, -9, 0, 6.5, 2, 6.5, lamp, 0, 0.9);
+  if (design === 'icehall') {
+    k.lathe([0, 3, 0], 'y', [[20, 0, 0xbfe2f0, 0.12], [18.6, 6], [14, 11.4], [7, 14.6], [0, 15.6]], 0xbfe2f0, { steps: 20, crease: 4 });
+    k.lathe([0, 3, 0], 'y', [[18.6, 0, 0x7fb4cd, 0.1], [17, 5], [12, 10], [0, 13]], 0x7fb4cd, { steps: 20, crease: 4 });
+    k.hoop(19.6, 2.6, 1, white, 0, 5);
+    k.capsule([0, 4, 0], 'y', 5, 16, white);
+    ring(6, (a) => k.box(10.5 * Math.cos(a), 5, 10.5 * Math.sin(a), 2.8, 9, 2.8, amber, a, 0.35));
+  } else if (design === 'ferryhead') {
+    k.box(0, 8, 0, 2.4, 34, 2.4, steel);
+    k.hoop(12, 3, 1.2, white, 0, 5);
+    ring(6, (a, i) => { k.box(7 * Math.cos(a), 3, 7 * Math.sin(a), 10, 1, 1, steel, a); k.box(15 * Math.cos(a), 3, 15 * Math.sin(a), 2.6, 7, 5, i % 3 ? white : amber, a); });
+    ring(4, (a) => k.ball(5.4 * Math.cos(a), 15, 5.4 * Math.sin(a), 4.4, 0xe0a05c));
+    ring(5, (a) => k.ball(7.4 * Math.cos(a), -6, 7.4 * Math.sin(a), 3.6, 0xd08a48));
+    k.ball(0, 26, 0, 2.4, lamp, 1);
+  } else if (design === 'pumpmast') {
+    k.box(0, 8, 0, 2, 44, 2, steel);
+    for (const y of [-4, 25]) ring(7, (a, i) => k.capsule([6.6 * Math.cos(a), y, 6.6 * Math.sin(a)], 'y', 2.5, 11, i % 3 ? white : lamp));
+    for (const y of [5, 16]) k.hoop(6, y, 1, amber, 0.2, 4);
+    ring(3, (a) => k.box(10 * Math.cos(a), 10.5, 10 * Math.sin(a), 9, 8, 7, white, a));
+  } else if (design === 'longdock') {
+    for (const x of [-10, 10]) for (const z of [-8, 8]) k.box(x, 12, z, 1, 42, 1, steel);
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { k.box(0, -8 + i * 10, s * 8, 20, 1, 1, i % 2 ? steel : amber); k.box(s * 10, -8 + i * 10, 0, 1, 1, 16, i % 2 ? steel : amber); }
+    k.box(0, 12, 0, 1.6, 36, 1.6, white);
+    for (let i = 0; i < 4; i++) k.ball(0, -3 + i * 5.4, 0, 3, 0xdfe9ef);
+    k.hoop(6.4, 21, 1.5, white, 0.15, 5);
+    k.box(0, 30, 0, 9, 1.6, 9, white);
+  } else {
+    k.box(0, 4, 0, 1.6, 28, 1.6, steel);
+    k.lathe([0, -4, 0], 'y', [[3, 0, steel, 0], [7, 2, 0xe8ddc9, 0.25], [7, 7], [2, 11, amber, 0.2]], white, { steps: 12 });
+    k.lathe([0, 9, 1], [0.2, 0.3, 0.93], [[0, 0], [5, 1], [8, 4]], white, { steps: 12 });
+    k.box(0, 6, -11, 1, 1, 20, steel);
+    k.ball(0, 20, 0, 4, 0xffe2a0, 2);
+    k.lathe([0, 23, 0], 'y', [[5, 0, amber, 0.1], [0, 5]], amber, { steps: 10 });
+  }
+  return true;
 }
 
 // The stations of a balance point, each down to the one shape it is known by.

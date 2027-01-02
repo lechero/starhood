@@ -151,6 +151,28 @@ export function makeRingTexture(color: string): Texture {
   return texture;
 }
 
+/** Rings like those of Uranus: coal-dark threads with nothing between them, and the last one the widest. `at` is where each lies, from the inner edge to the outer. */
+export function makeThinRings(at: number[]): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(1024, 1);
+  for (let px = 0; px < 1024; px++) {
+    let density = 0.07;
+    at.forEach((place, i) => {
+      const last = i === at.length - 1, middle = 8 + place * 1000;
+      density = Math.max(density, (last ? 0.95 : 0.6) * clamp01((last ? 16 : 7) - Math.abs(px - middle)));
+    });
+    image.data.set([186, 198, 208, 255 * clamp01(density)], px * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearFilter;
+  return texture;
+}
+
 /** Soft round dot, used for particles and star glow. `core` is the fully opaque fraction of the radius. */
 export function makeGlowTexture(core = 0.1): Texture {
   const size = 128;

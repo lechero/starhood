@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { jdFromIso } from '../astro/time';
+import type { Body } from '../astro/types';
 import { livingSol } from '../world/system';
+import { farWorlds } from './far-worlds';
 import { balanced, collinear, lagrangePoint, lagrangePoints, solarHome, voyageSol, worldBetween } from './lagrange';
 import { norm, planCourse, stationAt, stationRadius } from './navigation';
 import { Propagator, subtract } from './propagator';
@@ -59,7 +61,18 @@ it('keeps every point in its place beside its world for years', () => {
 it('leaves the system of every other page as it was', () => {
   expect(livingSol.bodies.some((b) => b.kind === 'lagrange')).toBe(false);
   expect(stationWorlds.some((id) => lagrangePoint(id))).toBe(false);
-  expect(voyageSol.bodies.slice(0, livingSol.bodies.length)).toEqual(livingSol.bodies);
+  const shared = voyageSol.bodies.slice(0, livingSol.bodies.length);
+  // The five far worlds, and two planets whose rings they look at: far-worlds.ts.
+  const more = new Set([...farWorlds.map((w) => w.id), 'saturn', 'uranus']);
+  const same = (body: Body) => ({ ...body, massKg: 0, poleRaDec: 0, rotationHours: 0, rings: 0 });
+  for (const [i, body] of livingSol.bodies.entries()) {
+    if (more.has(body.id)) expect(same(shared[i])).toEqual(same(body));
+    else expect(shared[i]).toEqual(body);
+    // Every page asks this system where the stations are.
+    expect(stationRadius(shared[i]), body.id).toBe(stationRadius(body));
+  }
+  const epoch = jdFromIso('2400-01-01T00:00:00Z'), here = new Propagator(voyageSol, epoch), there = new Propagator(livingSol, epoch);
+  for (const id of stationWorlds) expect(stationAt(here, id, 5000, [0, 0, 0], 3), id).toEqual(stationAt(there, id, 5000, [0, 0, 0], 3));
   expect(flightSystem({ origin: 'earth', target: 'mars' })).not.toBe(voyageSol);
   expect(flightSystem({ origin: 'earth', target: 'earth-moon-l1' })).toBe(voyageSol);
 });

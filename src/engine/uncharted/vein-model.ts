@@ -13,18 +13,18 @@ const LONG = 84,
   ROUND = 16;
 
 /** The middle line of a vein through a rock. It lies under its own depth, so the top of the thick strand is where the map says. */
-export function veinLine(form: Pick<RockForm, 'at'>, vein: Pick<Vein, 'path' | 'thick'>) {
+export function veinLine(form: Pick<RockForm, 'half' | 'at'>, vein: Pick<Vein, 'path' | 'thick'>) {
   const points = vein.path.map(({ way, k }) => {
     const p = new Vector3(...form.at(...way)).multiplyScalar(k);
     return p.addScaledVector(p.clone().normalize(), -Math.min(vein.thick / 2, p.length() * 0.4));
   });
   const line = new CatmullRomCurve3(points, false, 'centripetal'), p = new Vector3();
   // Over a dent in the rock the line between two points could come out of the ground. Then the whole vein lies deeper.
-  for (let tries = 0; tries < 8; tries++) {
+  for (let tries = 0; tries < 24; tries++) {
     let most = 0;
     for (let i = 0; i <= 40; i++) {
       line.getPoint(i / 40, p);
-      most = Math.max(most, p.length() / Math.hypot(...form.at(p.x, p.y, p.z)));
+      most = Math.max(most, p.length() / groundUnder(form, p.x, p.y, p.z));
     }
     if (most < 0.985) break;
     for (const point of points) point.multiplyScalar(0.95);

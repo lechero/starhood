@@ -1,10 +1,13 @@
 // Aurora's own industry on the chart of the whole system: the fields of the
 // belt, each marked by what is known of it, and the scouts and harvesters
 // she has out among them. Drawn the way harbour-chart draws the traffic.
-import { TAU } from '../lib/astro/constants';
+import { AU_KM, TAU } from '../lib/astro/constants';
+import { FIELD_MARK } from '../lib/flight/chart-field';
+import type { ChartComet } from '../lib/flight/comets';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fieldKinds, type Craft, type FieldStatus, type ProspectPicture } from '../lib/flight/ship-industry';
 import type { MapHit } from './ship-rendezvous';
+import { activity } from './comet-light';
 
 type Point = { x: number; y: number };
 type Box = Point & { w: number; h: number };
@@ -123,6 +126,44 @@ function craftMark(ctx: CanvasRenderingContext2D, craft: Craft, p: Point, headin
   ctx.restore();
 }
 
+// A comet: its head, the straight blue tail of gas and the wide one of dust
+// that falls behind. Both point away from the Sun, as the real ones do, and
+// both are as long as the chart needs to show them.
+function cometMark(ctx: CanvasRenderingContext2D, comet: ChartComet, p: Point, sun: Point, behind: Point, scale: number) {
+  const au = Math.hypot(...comet.position) / AU_KM, act = activity(au, comet.fresh);
+  const out = Math.hypot(p.x - sun.x, p.y - sun.y) || 1, ux = (p.x - sun.x) / out, uy = (p.y - sun.y) / out;
+  const long = (act > 0.1 ? 22 + 26 * Math.min(1, act) : 9) * scale;
+  // The dust keeps to the way it came by.
+  const bx = behind.x - p.x, by = behind.y - p.y, back = Math.hypot(bx, by) || 1;
+  const tail = (length: number, wide: number, bend: number, color: string, strength: number) => {
+    const ex = p.x + ux * length + (bx / back) * bend, ey = p.y + uy * length + (by / back) * bend, mx = p.x + ux * length * 0.55, my = p.y + uy * length * 0.55;
+    const ink = ctx.createLinearGradient(p.x, p.y, ex, ey);
+    ink.addColorStop(0, color + Math.round(255 * strength).toString(16).padStart(2, '0'));
+    ink.addColorStop(1, color + '00');
+    ctx.beginPath();
+    ctx.moveTo(p.x - uy * 1.2, p.y + ux * 1.2);
+    ctx.quadraticCurveTo(mx - uy * wide * 0.5, my + ux * wide * 0.5, ex - uy * wide, ey + ux * wide);
+    ctx.lineTo(ex + uy * wide, ey - ux * wide);
+    ctx.quadraticCurveTo(mx + uy * wide * 0.5, my - ux * wide * 0.5, p.x + uy * 1.2, p.y - ux * 1.2);
+    ctx.closePath();
+    ctx.fillStyle = ink;
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  tail(long * 0.72, 7 * scale, long * 0.34, '#ffe2b4', 0.5 * Math.min(1, 0.3 + act));
+  tail(long, 2.4 * scale, 0, '#6fb7ff', 0.9 * Math.min(1, 0.35 + act));
+  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 8 * scale);
+  glow.addColorStop(0, '#ffffff');
+  glow.addColorStop(0.3, comet.color + 'd0');
+  glow.addColorStop(1, comet.color + '00');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 8 * scale, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
 // Draws the marks now, under the worlds and every name, and hands back a
 // pick target for each field on the chart and a second pass for the names,
 // to run once the chart's own are down. The craft cannot be picked.
@@ -177,6 +218,10 @@ export function drawProspects(
     });
   }
 
+  const falling = (picture.comets ?? []).map((comet) => ({ comet, p: project(comet.position) })).filter(({ p }) => onChart(p));
+  for (const { comet, p } of falling)
+    cometMark(ctx, comet, p, project([0, 0, 0]), project([0, 1, 2].map((i) => comet.position[i] - comet.going[i] * 20) as Vec3), Math.max(1, scale));
+
   ctx.save();
   for (const { leg, p, on } of craft) {
     if (!leg) continue;
@@ -198,7 +243,7 @@ export function drawProspects(
   for (const c of craft) if (c.on) craftMark(ctx, c.craft, c.p, c.heading, scale);
   ctx.restore();
 
-  const hits: MapHit[] = fields.map(({ id, p }) => ({ id, x: p.x, y: p.y, w: pickPixels, h: pickPixels }));
+  const hits: MapHit[] = [...fields.map(({ id, p }) => ({ id, p })), ...falling.map(({ comet, p }) => ({ id: FIELD_MARK + comet.id, p }))].map(({ id, p }) => ({ id, x: p.x, y: p.y, w: pickPixels, h: pickPixels }));
   return {
     hits,
     // `blocked` is the chart's list of taken room, which its plates add to.
@@ -215,6 +260,8 @@ export function drawProspects(
       // field's own name has to keep off the idle fields as well.
       for (const { p, status } of first) keep(p, 2 * edge(status));
       for (const { p } of named) keep(p, 16);
+      for (const { p } of falling) keep(p, 14);
+      for (const { comet, p } of falling) label(p, 9, comet.name, comet.color, '', FIELD_MARK + comet.id);
       for (const { id, name, color, status, p } of first) {
         const says = brief ? undefined : crews.get(id)?.[0];
         // What her craft is doing there if there is room, and at least the name.

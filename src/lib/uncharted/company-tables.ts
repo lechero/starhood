@@ -6,6 +6,8 @@ import { slotIds, slots, STEPS, type Step } from './refits';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
 import { PATIENCE, travellers } from './passengers';
+import { jobKit, keel, probes, seesTo, sites, tellPays } from './star-work';
+import { mirrorSites, probeKinds } from './company-types';
 import { drafts } from './slip';
 import { towns } from './towns';
 import { cr, daysOf, type TownId } from './types';
@@ -35,3 +37,7 @@ export const refitRows = () => slotIds.flatMap((slot) => slots[slot].steps.map((
 export const draftRows = () => drafts.map((d) => '| ' + [hullClasses[d.hull].name, uses[d.use].name.toLowerCase(), low(d.kit), daysOf(d.days), ranks[d.rank].name].join(' | ') + ' |');
 /** Who wants to leave where. */
 export const hallRows = () => (Object.entries(travellers) as [TownId, number][]).map(([town, n]) => '| ' + [towns[town].name, n, PATIENCE * n].join(' | ') + ' |');
+/** Where a mirror can hang, the probes, and what the mirrors, the keel and a world we tell of come to. */
+export const glassRows = () => mirrorSites.map((at) => '| ' + [sites[at].name, daysOf(sites[at].days), seesTo([{ at }, { at }]) + ' light-years', cr(sites[at].price)].join(' | ') + ' |');
+export const probeRows = () => probeKinds.map((kind) => [low(probes[kind].kit), cr(probes[kind].price)].join(' | '));
+export const starWords = () => [low(jobKit({ kind: 'mirror', at: 'home', given: {} })), low(keel.kit), cr(keel.price), ...(['sea', 'ice', undefined] as const).map((water) => cr(tellPays({}, { air: 'air', water })))];

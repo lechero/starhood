@@ -1,6 +1,8 @@
 import { inertMass, propellant, type MassProfile } from '../flight/fuel';
 import { planCourse, stationAt, type Course, type Order } from '../flight/navigation';
 import { Propagator } from '../flight/propagator';
+import { farWorld } from '../flight/far-worlds';
+import { voyageSol } from '../flight/lagrange';
 import { beltSite, flightSystem } from '../flight/ship-belt';
 import { FlightSimulation } from '../flight/simulation';
 import { livingSol } from '../world/system';
@@ -14,6 +16,7 @@ import { runsOf } from './shuttle-roster';
 import { towns, USUAL_JD } from './towns';
 import { cr, DAY, HOUR, type Game, type Job, type Offer, type TownId } from './types';
 import { sheet } from './upgrades';
+import { storesHold } from './larder';
 
 export const SAFETY = 2 * HOUR;
 interface Check { at: number; drive: number }
@@ -82,7 +85,7 @@ export function crossing(epoch: number, from: TownId, to: TownId, slot: number |
   const yard = slot === null && origin === 'earth' ? new FlightSimulation(livingSol, origin, epoch) : undefined;
   const stationSlot = yard ? undefined : slot ?? beltSite(origin)?.slot ?? 0;
   const state = yard ? yard.stateAt(check.at, yard.gravity)
-    : stationAt(new Propagator(livingSol, epoch), origin, check.at, [0, 0, 0], stationSlot).state;
+    : stationAt(new Propagator(farWorld(origin) ? voyageSol : livingSol, epoch), origin, check.at, [0, 0, 0], stationSlot).state;
   const order: Order = {
     epoch, origin, target, state, stationSlot, parkingPeriod: yard?.period,
     destinationSlot: beltSite(target)?.slot ?? 0,
@@ -109,13 +112,13 @@ function quote(trip: Trip, course: Course) {
   const { late, share } = lateShare(job, course.arrival);
   const pay = Math.round(payOf(game, job) * share);
   const topUp = Math.max(0, course.startFuel - (game.fuel ?? 0));
-  const stores = Math.max(0, Math.ceil(people * flight / DAY - game.provisions));
+  const stores = Math.max(0, Math.ceil(people * Math.min(flight / DAY, sheet(game).provisionsDays) - game.provisions));
   const cash = portDues(game) + waiting + fuelCost(from, topUp)
     + stores * towns[from].provisionsPerHeadDay;
   const short = cash - game.purse - (signed ? 0 : job.advance ?? 0);
   // Port services can be paid before departure. Check other holds after
   // scheduled work and shuttle returns, without ticking the real game.
-  const blocked = trip.blocked || (flight > sheet(game).provisionsDays * DAY ? 'Too far for the stores aboard.'
+  const blocked = trip.blocked || (storesHold(game, flight / DAY, from) ? 'Too far for the stores aboard.'
     : short > 0 ? cr(short) + ' short for supplies, wages and port dues.'
     : castOffHold({ ...game, at: course.departure, shuttle: undefined, owed: 0,
         call: game.call && { ...game.call, berthPaid: true } }));

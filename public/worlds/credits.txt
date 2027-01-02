@@ -34,3 +34,8 @@ https://svs.gsfc.nasa.gov/4720/
 
 Pallas and Psyche use original procedural terrain. Small-body shapes,
 spin phases, stations, ore deposits, yields and prices are game models.
+
+Callisto, Titan, Titania, Triton, Pluto and Charon
+Drawn for Starhood by scripts/far-world-maps.ts. No photograph is used.
+The large features lie where they lie on the real worlds. Small craters
+and grain are made up.

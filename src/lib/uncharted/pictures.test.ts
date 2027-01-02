@@ -45,6 +45,8 @@ describe('the pictures of the towns', () => {
     let rooms = 0;
     for (const folder of ['ports', 'rooms'])
       for (const name of readdirSync(onDisk('/uncharted/' + folder))) {
+        // The stations round the far worlds: far-ports.test.ts.
+        if (name === 'stations') continue;
         const file = `/uncharted/${folder}/${name}`;
         expect(named.has(file), file).toBe(true);
         if (folder === 'rooms') rooms += statSync(onDisk(file)).size;

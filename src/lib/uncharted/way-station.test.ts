@@ -76,7 +76,7 @@ it('can be left again from everywhere, whatever the year', () => {
   const long = { from: 'sun-jupiter-l4', to: 'venus', seconds: 130 * DAY, fuelKg: 7000 };
   const camped = moored('sun-jupiter-l4');
   expect(courseHold(camped, long)).toBeUndefined();
-  expect(courseHold(camped, { ...long, to: 'sun-jupiter-l5' })).toContain('She carries provisions');
+  expect(courseHold(camped, { ...long, to: 'sun-jupiter-l5' })).toContain('she carries food for 120');
 });
 
 describe('a call at a buoy', () => {

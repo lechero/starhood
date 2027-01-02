@@ -21,6 +21,7 @@ import { ringBook } from './ring-orders';
 import { turnOnWord } from './shakedown';
 import { magpie } from './ship';
 import { townOn } from './towns';
+import { chartComets } from './far-ground';
 import { sheet } from './upgrades';
 import { cr, type Game } from './types';
 import { date, left, momentOfJd, portTime, span, tonnes } from './readings';
@@ -99,6 +100,7 @@ export const unchartedGame: DeckGame<Game> = {
   docked: dockedAt,
   field: beltField,
   lanes: lanesOf,
+  comets: chartComets,
   ring: (game) => ringBook(game).stage,
   mass: massOf,
   instruments,

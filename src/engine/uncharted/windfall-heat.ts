@@ -1,5 +1,8 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
 import { magpieRadiator, onRadiator } from '../classes/magpie';
+import type { EngineId } from '../../lib/uncharted/types';
+import { mouthsOf, shutterIn } from './engine-bells';
+import { warmed } from './live-gear';
 import { windfallHeat } from './windfall-look';
 
 // Heat on Windfall's radiators. A sheet of light over both faces of each panel
@@ -110,6 +113,85 @@ export function radiatorHeat() {
       louvres.geometry.dispose();
       material.dispose();
       slats.dispose();
+    },
+  };
+}
+
+// When her drive stops the shutters close, and behind and round them her bells
+// are still hot: bright at first, then red, then nothing.
+
+/** The wall of every bell from its lip to the shutters, and the blades of those. Each corner knows how deep in it lies and where on the round. */
+function throats(engine: EngineId, tier: number) {
+  const place: number[] = [], where: number[] = [], index: number[] = [], n = 24;
+  for (const mouth of mouthsOf(engine, tier)) {
+    const { s, r } = shutterIn(mouth), first = place.length / 3;
+    for (const [at, reach, deep] of [[mouth.lip + 0.14 * (s - mouth.lip), mouth.r * 0.87, 0], [mouth.lip + 0.6 * (s - mouth.lip), mouth.r * 0.745, 0.4], [s - 0.16, r - 0.1, 0.6], [s - 0.34, r * 0.26, 1]])
+      for (let i = 0; i <= n; i++) {
+        const a = (Math.PI * 2 * i) / n;
+        place.push(at - 120, mouth.y + reach * Math.cos(a), mouth.z + reach * Math.sin(a));
+        where.push(deep, i / n);
+      }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) {
+      const a = first + j * (n + 1) + i, b = a + n + 1;
+      index.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(place), 3));
+  g.setAttribute('where', new BufferAttribute(new Float32Array(where), 2));
+  g.setIndex(index);
+  return g;
+}
+export function bellHeat() {
+  const material = new ShaderMaterial({
+    uniforms: { heat: { value: 0 } },
+    transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec2 where;
+      varying vec2 at;
+      void main(){
+        at=where;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      uniform float heat;
+      varying vec2 at;
+      void main(){
+        #include <logdepthbuf_fragment>
+        // The lip cools first, and the light of the throat comes through between the blades.
+        float blades=.35+.65*pow(abs(cos(at.y*18.849556)),8.);
+        float h=heat*(.3+.9*min(at.x,.6)/.6)*mix(1.,blades,step(.6,at.x));
+        vec3 ink=mix(vec3(.62,.04,.006),vec3(1.,.34,.05),smoothstep(.12,.5,h));
+        ink=mix(ink,vec3(1.,.84,.58),smoothstep(.6,1.1,h));
+        gl_FragColor=vec4(ink*h*1.35,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const light = new Mesh(new BufferGeometry(), material);
+  light.name = 'Bell heat';
+  light.renderOrder = 2;
+  light.visible = false;
+  const { heat } = material.uniforms;
+  return {
+    light,
+    /** Another engine hangs there. */
+    hang(engine: EngineId, tier: number) {
+      light.geometry.dispose();
+      light.geometry = throats(engine, tier);
+    },
+    /** True while they glow. Nothing glows by itself for whoever wants it `still`. */
+    tick(dt: number, drive: number, still = false) {
+      heat.value = still ? 0 : warmed(heat.value, drive > 0.001 ? 1 : 0, dt);
+      light.visible = heat.value > 0.015 && drive <= 0.001;
+      return light.visible;
+    },
+    dispose() {
+      light.geometry.dispose();
+      material.dispose();
     },
   };
 }

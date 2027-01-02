@@ -1,9 +1,12 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Line, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
   PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
 } from 'three';
-import { beltReaches } from '~/lib/flight/belt-reaches';
-import { BELT_EPOCH, beltSwarm, beltTones, reachSpan, seenKm, standAt, standFor, type BeltLevel, type ClusterMark } from '~/lib/uncharted/belt-chart';
+import { beltReach, beltReaches, inRing } from '~/lib/flight/belt-reaches';
+import { cometOf, skyParts, type SkyPart } from '~/lib/flight/comets';
+import { farReaches } from '~/lib/flight/far-reaches';
+import { BELT_EPOCH, beltSwarm, beltTones, farSwarm, farTones, farWorlds, isFarPlace, levelAt, postSpots, reachSpan, seenKm, standAt, standFor, type BeltLevel, type ClusterMark, type Spot } from '~/lib/uncharted/belt-chart';
+import { daysFrom } from '~/lib/uncharted/comet-path';
 import { placeAu } from '~/lib/uncharted/legs';
 import type { LookKind } from '~/lib/uncharted/types';
 import { roll } from '~/lib/uncharted/types';
@@ -13,6 +16,7 @@ import { shipOrbit } from '../ship-transit';
 import { createSky } from '../sky';
 import { makeCorona, makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
+import { makeComet, type CometModel } from './comet-tail';
 
 // The long belt in the main view, in AU and at its true size: from the whole
 // ring down to the swarm beside one buoy, which is ten thousand times smaller.
@@ -40,6 +44,12 @@ export interface BeltPicture {
   route?: { to: V3; on?: V3; safe: boolean };
   clusters: ClusterMark[];
   look?: { kind: LookKind; share: number };
+  /** Whether it goes out past Neptune, to the Kuiper belt. */
+  far: boolean;
+  /** The comets she knows of. One that is being stopped is on its way to a place, and so far along it. */
+  comets: { id: string; towards?: string; share?: number }[];
+  /** The parts of the sky a post of hers listens to. */
+  posts: readonly SkyPart[];
   /** What the View menu leaves on the picture. */
   layers: { rocks: boolean; orbits: boolean; ways: boolean };
   /** It turns by itself. */
@@ -65,7 +75,9 @@ export interface BeltStage {
 
 const paths = ['earth', 'mars', 'vesta', 'pallas', 'psyche', 'jupiter'] as const;
 const periods: Record<(typeof paths)[number], number> = { earth: 365.25, mars: 687, vesta: 1325.5, pallas: 1684, psyche: 1823, jupiter: 4332.6 };
-const worldInks: Record<string, string> = { earth: '#a8c9ee', mars: '#ff9a6e', jupiter: '#ffd9a8', ceres: '#fff3da', vesta: '#f2b8a6', pallas: '#dcd6ea', psyche: '#e8e2cf' };
+const farPaths = { saturn: 10_759, uranus: 30_688, neptune: 60_190, pluto: 90_560 } as const;
+const worldInks: Record<string, string> = { saturn: '#f2dcae', uranus: '#a9e6ea', neptune: '#7fa6ff', pluto: '#e6c8ae', haumea: '#f2f6f8', makemake: '#e0a48c', eris: '#eceff2', sedna: '#e0664c', halley: '#bfeaff',
+  earth: '#a8c9ee', mars: '#ff9a6e', jupiter: '#ffd9a8', ceres: '#fff3da', vesta: '#f2b8a6', pallas: '#dcd6ea', psyche: '#e8e2cf' };
 const inkAhead = new Color('#efe9da'), inkAstern = new Color('#f0a763'), inkFar = new Color('#c79bff');
 
 const kepler = `
@@ -160,6 +172,20 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   const points = new Points(cloud, rocks);
   points.frustumCulled = false;
   scene.add(points);
+  // The second belt, past Neptune: the same sum on the card, and drawn only when the picture goes out there.
+  const farRocks = rocks.clone();
+  farRocks.uniforms.tones.value = farTones.map((tone) => new Color(tone));
+  let farPoints: Points | undefined;
+  function outerBelt() {
+    const neptune = placeAu('neptune', BELT_EPOCH), swarm = farSwarm(light ? 5_000 : 15_000, Math.atan2(neptune[1], neptune[0])), cloud = new BufferGeometry();
+    cloud.setAttribute('position', new BufferAttribute(new Float32Array(swarm.count * 3), 3));
+    cloud.setAttribute('shape', new BufferAttribute(swarm.shape, 4));
+    cloud.setAttribute('place', new BufferAttribute(swarm.place, 4));
+    const points = new Points(cloud, farRocks);
+    points.frustumCulled = false;
+    scene.add(points);
+    return points;
+  }
 
   // ── The survey: a light over the ring where it is known, the stretch that is picked, and a scale round the outside ──
   const sheet = new ShaderMaterial({
@@ -210,16 +236,51 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     lanterns.set(reach.id, lamp);
     sol.add(lamp);
   }
+  // Out there: the worlds, the reaches of the Kuiper belt and the posts that listen for comets.
+  for (const id of [...farWorlds, ...farReaches.map((r) => r.id), ...skyParts.map((part) => 'post/' + part)]) {
+    const lamp = glowing(worldInks[id] ?? beltReach(id)?.color ?? '#8ff0ff');
+    lamp.visible = false;
+    lanterns.set(id, lamp);
+    sol.add(lamp);
+  }
   const jd0 = first?.jd ?? BELT_EPOCH;
-  const rails = paths.map((id) => {
+  const railOf = (id: string, days: number) => {
     const geometry = new BufferGeometry(), steps = 120, at = new Float32Array(steps * 3);
-    for (let i = 0; i < steps; i++) at.set(placeAu(id, jd0 + (periods[id] * i) / steps), i * 3);
+    for (let i = 0; i < steps; i++) at.set(placeAu(id, jd0 + (days * i) / steps), i * 3);
     geometry.setAttribute('position', new BufferAttribute(at, 3));
     const rail = new LineLoop(geometry, new LineBasicMaterial({ color: worldInks[id], transparent: true, opacity: id === 'jupiter' ? 0.2 : 0.13, depthWrite: false, depthTest: false }));
     rail.frustumCulled = false;
     sol.add(rail);
     return rail;
-  });
+  };
+  const rails = paths.map((id) => railOf(id, periods[id])), farRails = Object.entries(farPaths).map(([id, days]) => railOf(id, days));
+
+  // ── Comets: each with its tails, and the way it falls ──
+  const fallers = new Map<string, { model: CometModel; way: Line<BufferGeometry, LineBasicMaterial>; at: V3; going: V3 }>();
+  function faller(id: string) {
+    const comet = cometOf(id)!, model = makeComet(dot, comet.color, comet.fresh, id), steps = 180, at = new Float32Array((steps + 1) * 3), fade = new Float32Array((steps + 1) * 3), far = daysFrom(comet, 60);
+    // Close together where it is fast, which is by the Sun.
+    for (let i = 0; i <= steps; i++) {
+      const s = (2 * i) / steps - 1;
+      at.set(placeAu(id, comet.nearest + Math.sign(s) * Math.abs(s) ** 2.4 * far), i * 3);
+      fade.fill(comet.fresh ? 1 - s * s * s * s : 1, i * 3, i * 3 + 3);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(at, 3));
+    geometry.setAttribute('color', new BufferAttribute(fade, 3));
+    const way = new Line(geometry, new LineBasicMaterial({ color: comet.color, vertexColors: true, blending: AdditiveBlending, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false }));
+    way.frustumCulled = false;
+    sol.add(way, model.root);
+    return { model, way, at: [0, 0, 0] as V3, going: [0, 1, 0] as V3 };
+  }
+  function drop(id: string) {
+    const gone = fallers.get(id)!;
+    gone.model.dispose();
+    gone.way.removeFromParent();
+    gone.way.geometry.dispose();
+    gone.way.material.dispose();
+    fallers.delete(id);
+  }
 
   // ── Dotted ways: the two directions from Ceres, the course, and the crossing one thinks about ──
   function dotted(count: number) {
@@ -374,8 +435,22 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   function settle(jd: number) {
     if (Math.abs(jd - skyDay) < 2e-4) return;
     skyDay = jd;
-    for (const id of lanterns.keys()) sites.set(id, placeAu(id, jd));
+    for (const id of lanterns.keys()) sites.set(id, id.startsWith('post/') ? postSpots[id.slice(5) as SkyPart] : placeAu(id, jd));
   }
+  /** The comets of this moment: new ones are made, and those nobody sees any more are let go. */
+  function follow(p: BeltPicture) {
+    for (const id of fallers.keys()) if (!p.comets.some((c) => c.id === id)) drop(id);
+    for (const { id, towards, share = 0 } of p.comets) {
+      let one = fallers.get(id);
+      if (!one) fallers.set(id, (one = faller(id)));
+      const now = placeAu(id, p.jd), then = placeAu(id, p.jd + 1);
+      one.going = [then[0] - now[0], then[1] - now[1], then[2] - now[2]];
+      // One that is being stopped leaves its own way, and comes to lie where it was told to.
+      one.at = towards ? between(now, placeAu(towards, p.jd), ease(share)) : now;
+      sites.set(id, one.at);
+    }
+  }
+  const spotOf = (p: BeltPicture): Spot => ({ arm: beltReach(p.pick)?.arm, au: Math.hypot(...(sites.get(p.pick) ?? [0, 0, 0])) });
   /** A place on the circle the reaches lie on, so many degrees ahead of Ceres. */
   const ringOrder = ['ceres', ...[...beltReaches].sort((a, b) => ((a.turn + 360) % 360) - ((b.turn + 360) % 360)).map((r) => r.id)];
   function onRing(turn: number): V3 {
@@ -386,6 +461,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   }
 
   const pivot = new Vector3(), v = new Vector3(), w = new Vector3();
+  let shine = { outer: 0, inner: 1 };
   let ready = false, clock = 0, level: BeltLevel = 'belt', key = '', picked = '', span = 0.001, above = false;
   /** The way of the camera to another place: where it began, and how far off the eye was then. */
   let flight: { from: Vector3; start: number; run: number } | undefined;
@@ -395,7 +471,14 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   /** What the picture turns about when the eye is this far off: the Sun, then the middle of the way round, then the
    * place itself. What is left of the way shrinks with the distance, so the place never leaves the picture. */
   function middle(p: BeltPicture, far: number, out: Vector3) {
-    const at = sites.get(p.pick) ?? sites.get('ceres')!, reach = beltReaches.find((r) => r.id === p.pick);
+    const at = sites.get(p.pick) ?? sites.get('ceres')!, reach = beltReach(p.pick);
+    if (reach && !inRing(reach)) {
+      // Out there the Sun stays in the picture as well, at the far end of the way.
+      const comet = reach.arm === 'comet', arm = standAt('arm', [], spotOf(p)), close = comet ? arm * 0.2 : standAt('reach', p.clusters) * 1.6;
+      v.set(...at).multiplyScalar(comet ? 0.84 : 0.8);
+      if (far >= arm) return out.copy(v).multiplyScalar(1 - clamp(Math.log(far / arm) / Math.log(standAt('far', []) / arm), 0, 1));
+      return out.set(...at).lerp(v, clamp((far - close) / (arm - close), 0, 1));
+    }
     const arm = standAt('arm', []), all = standAt('belt', []), mid = reach ? onRing(reach.turn * 0.72) : at;
     v.set(mid[0] * 0.86, mid[1] * 0.86, 0);
     if (far >= arm) return out.copy(v).multiplyScalar(1 - clamp((far - arm) / (all - arm), 0, 1));
@@ -404,8 +487,12 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   }
   /** Where the eye stands for what was asked for. */
   function aim(p: BeltPicture): { range: number; azimuth: number; polar: number } {
-    const ceres = sites.get('ceres')!, at = sites.get(p.pick) ?? ceres, range = standAt(p.level, p.clusters);
-    const turn = above ? input.minPolar : undefined;
+    const ceres = sites.get('ceres')!, at = sites.get(p.pick) ?? ceres, range = standAt(p.level, p.clusters, spotOf(p)), { arm } = spotOf(p);
+    const turn = above ? input.minPolar : undefined, out = Math.atan2(at[1], at[0]) + Math.PI / 2;
+    if (p.level === 'far') return { range, azimuth: arm === 'kuiper' ? out - 0.5 : arm === 'comet' ? out - 1.2 : Math.atan2(ceres[1], ceres[0]) + Math.PI / 2, polar: turn ?? 0.86 };
+    // A tail points away from the Sun, and is seen from the side.
+    if (p.level === 'arm' && arm === 'comet') return { range, azimuth: out - 1.15, polar: turn ?? 1.05 };
+    if (p.level === 'arm' && arm === 'kuiper') return { range, azimuth: out - 0.3, polar: turn ?? 1.02 };
     // Ceres stands nearest to the eye, and the far side is at the far end.
     if (p.level === 'belt') return { range, azimuth: Math.atan2(ceres[1], ceres[0]) + Math.PI / 2, polar: turn ?? 0.86 };
     if (p.level === 'arm') {
@@ -436,12 +523,13 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     const step = Math.min(dt, 0.1);
     clock += reduced ? 0 : step;
     settle(p.jd);
+    follow(p);
     const ceres = sites.get('ceres')!;
     shared.home.value = Math.atan2(ceres[1], ceres[0]);
     rocks.uniforms.days.value = p.jd - BELT_EPOCH;
 
     // ── What lies beside the buoys that are picked ──
-    const reach = beltReaches.find((r) => r.id === p.pick);
+    const any = beltReach(p.pick), reach = any?.arm === 'comet' ? undefined : any, outside = !!any && !inRing(any);
     const now = reach ? p.pick + p.clusters.map((c) => c.id + c.state).join() : '';
     if (now !== shown) {
       shown = now;
@@ -452,6 +540,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     // ── The camera ──
     // A world has no buoys to come down to.
     input.minDistance = reach ? Math.min(0.0002, span * 0.5) : 0.5;
+    input.maxDistance = p.far ? 190 : 21;
     const want = p.level + '/' + p.pick + '/' + p.asked;
     if (!ready) {
       const to = aim(p);
@@ -487,12 +576,15 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     }
     const distance = input.distance;
     // The wheel can take the picture from one level to the next. The names beside it follow.
-    level = distance > 7 ? 'belt' : distance > 0.12 ? 'arm' : 'reach';
+    level = levelAt(distance, p.clusters, p.far, spotOf(p));
+    // The belt shrinks to a ring beside the Sun when the eye goes out past Neptune, and what is out there comes up.
+    const away = ease(clamp(Math.log(distance / 13) / Math.log(40 / 13), 0, 1)), outer = any?.arm === 'kuiper' ? 1 : away, inner = any?.arm === 'kuiper' ? 0 : 1 - away;
+    shine = { outer, inner };
     const close = ease(clamp((Math.log(0.25) - Math.log(distance)) / 2.4, 0, 1)), wide = 1 - close;
 
     const { clear } = p, freeW = Math.max(rect.width * 0.35, rect.width - clear.left - clear.right), freeH = Math.max(rect.height * 0.3, rect.height - clear.top - clear.bottom);
     camera.aspect = rect.width / rect.height;
-    const fit = Math.max(rect.height / freeH, (rect.height / freeW) * (p.level === 'belt' ? 1.16 : 0.92));
+    const fit = Math.max(rect.height / freeH, (rect.height / freeW) * (p.level === 'belt' || p.level === 'far' ? 1.16 : 0.92));
     shipOrbit(input.azimuth, input.polar, camera.quaternion);
     camera.position.set(0, 0, distance * fit).applyQuaternion(camera.quaternion);
     camera.near = distance * fit * 0.004;
@@ -520,16 +612,26 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     rocks.uniforms.pivot.value.copy(pivot);
     // The same rocks on a smaller picture lie closer together, and are drawn fainter for it.
     const room = Math.min(freeW / 1.55, freeH) / 620;
-    rocks.uniforms.dim.value = (0.42 + 0.58 * wide) * clamp(room * room * (light ? 2.2 : 1), 0.2, 1.1);
+    const thin = (0.42 + 0.58 * wide) * clamp(room * room * (light ? 2.2 : 1), 0.2, 1.1);
+    rocks.uniforms.dim.value = thin * (0.06 + 0.94 * inner);
     rocks.uniforms.zoom.value = 9 * fit;
     sol.position.copy(pivot).negate();
-    const turn = reach ? (((reach.turn % 360) + 360) % 360) / 30 : 0;
-    const glow = reach || p.pick === 'ceres' ? 1 : 0;
+    if (p.far && outer > 0.01) farPoints ??= outerBelt();
+    if (farPoints) {
+      farPoints.visible = p.layers.rocks && outer > 0.01;
+      Object.assign(farRocks.uniforms.dim, { value: Math.min(1.1, thin * 2.1) * outer });
+      farRocks.uniforms.days.value = p.jd - BELT_EPOCH;
+      farRocks.uniforms.px.value = ratio;
+      farRocks.uniforms.zoom.value = 150 * fit;
+      farRocks.uniforms.pivot.value.copy(pivot);
+    }
+    const turn = reach && !outside ? (((reach.turn % 360) + 360) % 360) / 30 : 0;
+    const glow = (reach && !outside) || p.pick === 'ceres' ? 1 : 0;
     pickGlow += (glow - pickGlow) * (reduced ? 1 : 1 - Math.exp(-step * 5));
     sheet.uniforms.picked.value = turn;
     sheet.uniforms.glow.value = pickGlow * wide;
-    sheet.uniforms.dim.value = wide;
-    plane.visible = wide > 0.01;
+    sheet.uniforms.dim.value = wide * inner;
+    plane.visible = wide * inner > 0.01;
     points.visible = p.layers.rocks;
 
     // ── Lights: as large on the screen from everywhere ──
@@ -539,12 +641,25 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       lamp.position.set(...sites.get(id)!);
       const big = id === 'jupiter' ? 30 : id === 'ceres' ? 26 : lanterns.size && id.includes('-') ? 15 : 17;
       // Far from what is looked at a light is farther off, and smaller for it.
-      const away = w.copy(lamp.position).sub(pivot).sub(camera.position).length() / (distance * fit);
-      lamp.scale.setScalar(pixel * big * (id === p.pick ? 1.25 : 1) * Math.max(1, away * 0.92));
-      lamp.material.opacity = id === p.pick && reach ? wide : 1;
+      const off = w.copy(lamp.position).sub(pivot).sub(camera.position).length() / (distance * fit);
+      lamp.scale.setScalar(pixel * big * (id === p.pick ? 1.25 : 1) * Math.max(1, off * 0.92));
+      const shows = isFarPlace(id) ? (p.far && (!id.startsWith('post/') || p.posts.includes(id.slice(5) as SkyPart)) ? outer : 0) : id === 'jupiter' ? 1 : inner;
+      lamp.material.opacity = id === p.pick && reach ? wide : id === p.pick ? 1 : shows;
+      lamp.visible = lamp.material.opacity > 0.01;
     }
     for (const rail of rails) rail.visible = p.layers.orbits;
-    for (const rail of rails) rail.material.opacity = (rail === rails[5] ? 0.2 : 0.13) * (0.3 + 0.7 * wide);
+    for (const rail of rails) rail.material.opacity = (rail === rails[5] ? 0.2 : 0.13 * (0.2 + 0.8 * inner)) * (0.3 + 0.7 * wide);
+    for (const rail of farRails) {
+      rail.visible = p.far && p.layers.orbits && outer > 0.01;
+      rail.material.opacity = 0.2 * outer * (0.3 + 0.7 * wide);
+    }
+    for (const [id, one] of fallers) {
+      one.model.root.position.set(...one.at);
+      one.model.set(one.at, one.going, pixel * Math.max(1, (w.set(...one.at).sub(pivot).sub(camera.position).length() / (distance * fit)) * 0.92), reduced ? 0 : clock, id === p.pick);
+      one.model.root.visible = wide > 0.01;
+      one.way.visible = p.layers.orbits && wide > 0.01;
+      one.way.material.opacity = (id === p.pick ? 0.62 : 0.2) * wide;
+    }
 
     // ── The two ways round ──
     const dots = light ? 240 : 360;
@@ -553,10 +668,10 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
         const along = f < 0.5 ? f * 2 : (f - 0.5) * 2;
         return [w2.copy(f < 0.5 ? inkAhead : inkAstern).lerp(inkFar, ease(clamp((along - 0.72) / 0.28, 0, 1))), along * 3.4];
       });
-    arms.line.visible = p.layers.ways;
+    arms.line.visible = p.layers.ways && inner > 0.02;
     arms.uniforms.px.value = course.uniforms.px.value = idea.uniforms.px.value = ratio;
     arms.uniforms.flow.value = clock * 0.16;
-    arms.uniforms.dim.value = 0.25 + 0.75 * wide;
+    arms.uniforms.dim.value = (0.25 + 0.75 * wide) * inner;
     if (p.path?.length) {
       const path = p.path;
       write(course, 150, (f) => {
@@ -635,10 +750,12 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     const rank = (id: string) => (near.has(id) ? 0.5 : id.startsWith('ring') ? 0.7 : id === 'ship' ? 1 : id === p.pick ? 0 : id === 'ceres' ? 2 : id === 'far-side' ? 3 : Number(marks.get(id)?.dataset.rank ?? 5));
     for (const id of [...marks.keys()].sort((a, b) => rank(a) - rank(b))) {
       const mark = marks.get(id)!, cluster = near.get(id);
-      const ring = id.startsWith('ring') && beltReaches.some((r) => r.id === p.pick) ? Number(id.slice(5)) : 0;
+      if (!mark.isConnected) continue;
+      const ring = id.startsWith('ring') && beltReach(p.pick) && !fallers.has(p.pick) ? Number(id.slice(5)) : 0;
       const at: V3 | undefined = ring ? onScale(sites.get(p.pick)!, ring) : id === 'ship' ? p.ship : cluster ? sites.get(p.pick) && add(sites.get(p.pick)!, cluster.off) : sites.get(id);
       const spot = at && project(...at, rect);
-      const seen = !!spot?.on && (id === p.pick || !behindSun(at!, spot.x, spot.y)) && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
+      const shows = id === p.pick || id === 'ship' || cluster || ring || fallers.has(id) ? 1 : isFarPlace(id) ? (!id.startsWith('post/') || p.posts.includes(id.slice(5) as SkyPart) ? shine.outer : 0) : id === 'jupiter' ? 1 : shine.inner;
+      const seen = !!spot?.on && shows > 0.5 && (id === p.pick || !behindSun(at!, spot.x, spot.y)) && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
       mark.style.visibility = seen ? 'visible' : 'hidden';
       if (!seen || mark.dataset.off === 'true' || mark.dataset.off === '') {
         if (seen) mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
@@ -673,7 +790,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       if (p) input.turnTo(input.azimuth, aim(p).polar);
     },
     under(x, y) {
-      if (input.distance < 0.5) return;
+      if (input.distance < 0.5 || shine.inner < 0.6) return;
       const rect = el.getBoundingClientRect();
       v.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2, 0.5).unproject(camera).sub(camera.position);
       const far = -(camera.position.z + pivot.z) / v.z;
@@ -687,6 +804,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       input.dispose();
       resize.disconnect();
       seed([]);
+      for (const id of Array.from(fallers.keys())) drop(id);
       scene.traverse((o) => {
         if (o instanceof Sprite) return o.material.dispose();
         if (o instanceof Mesh || o instanceof Points || o instanceof LineLoop) {

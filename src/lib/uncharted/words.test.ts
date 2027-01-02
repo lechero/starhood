@@ -121,7 +121,7 @@ describe('every line', () => {
   it('is counted: about three hundred of them', () => {
     expect(lines.length).toBeGreaterThanOrEqual(290);
     const count = (group: string) => lines.filter((l) => l.group === group).length;
-    expect(count('greetings')).toBe((14 + 16) * 3);
+    expect(count('greetings')).toBe((14 + 16 + 13) * 3);
     expect(count('officers')).toBe(4 * 8);
     expect(count('hires')).toBe(12 * 2);
     expect(count('rumours')).toBe(5 * 5);
@@ -193,6 +193,20 @@ describe('one habit of speech each', () => {
     all(said('quillon-mbatha'), /\bask/i);
     all(said('nan-kettleby'), /table/);
     all(said('ephraim-dunmore'), /seal/i);
+    // The five beyond the belt.
+    all(said('solveig-marchbank'), /dose/i);
+    all(said('ansgar-quaye'), /\bice\b/i);
+    all(said('bettina-osei'), /spoon/i);
+    all(said('ebbe-haugland'), /haze/);
+    all(said('marisol-ekwueme'), /\b(gram|tonne)/);
+    all(said('fenwick-sorley'), /tide/i);
+    all(said('ulrike-penhallow'), /season|spring|summer|autumn|winter/i);
+    all(said('domingo-stensrud'), /chair/);
+    all(said('kazimir-oduwole'), /year/);
+    all(said('inga-batbayar'), /spare/i);
+    all(said('celestine-mwale'), /geyser/i);
+    all(said('hedda-torvik'), /lamp/);
+    all(said('barnaby-adisa'), /kettle/i);
     all(said('broker'), /board/);
     all(said('agent'), /\bread\b/i);
   });
@@ -249,7 +263,7 @@ describe('the picker', () => {
     }
     for (const kind of rumourKinds) twice((seed, last) => say.rumour(kind, long, seed, last));
     twice((seed, last) => say.fare('family', 'pleased', long, seed, last));
-    expect(sets).toBe((14 + 16) * 2 + 5 + 1);
+    expect(sets).toBe((14 + 16 + 13) * 2 + 5 + 1);
     // The same pattern with another fact in it is still the same line said again.
     for (const seed of seeds) {
       const first = say.rumour('crew', long, seed);
