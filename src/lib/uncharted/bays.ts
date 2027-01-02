@@ -1,6 +1,8 @@
 import { kitWords } from './bases';
 import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } from './company-types';
-import { leftIn, rockUnder, siteOf } from './claims';
+import { bedUnder, leftIn, siteOf } from './claims';
+import { pay } from './money';
+import { bayFits, berthWorth, fullHere, liftCost, MACHINE_DAYS, machinesAt, machinesFor, onMoon, skyDate, warmth } from './moon-works';
 import { freePods, goodsNames, listPrice, ownPods, plantGoods, storePrice, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
 import { deepShare, sizeWords } from './rocks';
@@ -57,6 +59,8 @@ export const bays: Record<BayId, BayKind> = {
   vats: { id: 'vats', name: 'Vat house', kit: { machinery: 3, filters: 4, electronics: 2 }, days: 12, power: -2, people: -3, from: ['food'], takes: 0.35, also: { glass: 0.15 }, to: 'medicine', gives: 0.42, grow: [{ machinery: 6, filters: 8, electronics: 3 }, { electronics: 3, glass: 14, drones: 4 }], does: 'Grown in glass, on beans. A pod in three days, and a town waits for each.' },
   frameshop: { id: 'frameshop', name: 'Frame shop', kit: { machinery: 5, metals: 6, electronics: 1 }, days: 12, power: -4, people: -3, from: ['metals'], takes: 2.5, also: { plastics: 0.6 }, to: 'sections', gives: 1.3, grow: [{ machinery: 9, metals: 12, electronics: 2 }, { alloy: 7, sections: 7, drones: 5 }], does: 'Metals and plastics in, hull sections out. Only yards buy them.' },
   droneshop: { id: 'droneshop', name: 'Drone shop', kit: { machinery: 3, metals: 2, electronics: 4 }, days: 12, power: -2, people: -3, from: ['machinery'], takes: 1, also: { electronics: 0.2 }, to: 'drones', gives: 1, grow: [{ machinery: 6, metals: 5, electronics: 6 }, { electronics: 5, alloy: 6, drones: 7 }], does: 'Machinery and a few chips in, work drones out. They go where nobody wants to.' },
+  // Only on a moon that has weight and no air (`mass-driver.ts`).
+  massdriver: { id: 'massdriver', name: 'Mass driver', kit: { metals: 24, machinery: 8, electronics: 6, cells: 4 }, days: 20, power: -6, people: -1, most: 1, grow: [{ metals: 18, machinery: 8, electronics: 4 }, { alloy: 14, sections: 6, electronics: 4 }], does: 'Magnets throw the ore up to the port. No ship, no fuel, and no end to it.' },
 };
 /** What a bay does at each size, and the light and hands it asks for: more work for each of them, and no new place in the rock. */
 export const SIZES = [1, 2, 3] as const, ASKS = [1, 1.5, 2] as const;
@@ -73,6 +77,8 @@ export const levelOf = (bay: Bay, at: number): 0 | 1 | 2 => ((bay.level ?? 0) + 
 /** What a bay is at its size. */
 export const kindOf = (bay: Bay, at: number): BayKind => sized[bay.id][levelOf(bay, at)];
 export const kindAt = (id: BayId, level: 0 | 1 | 2): BayKind => sized[id][level];
+/** The same on the ground it stands on: a moon gives less light, or takes fewer people. With a date, as it is on that day. */
+const kindHere = (deed: Deed, bay: Bay, at: number, jd?: number): BayKind => onMoon(deed.site, kindOf(bay, at), jd);
 /** The parts a bay still waits for: those it is cut with, or those for its next size. */
 export const waitsFor = (bay: Bay): Kit | undefined => (bay.ready === undefined ? bays[bay.id].kit : bay.more && bay.more.ready === undefined && bay.level !== 2 ? bays[bay.id].grow?.[bay.level ?? 0] : undefined);
 /** Pods a day from a deep drill, where the ore is not a rare one. */
@@ -108,7 +114,7 @@ export const working = (deed: Deed, at: number) => (deed.gallery?.bays ?? []).fi
 /** Whether a base has such a bay at work. */
 export const hasBay = (deed: Deed | undefined, id: BayId, at: number) => !!deed && working(deed, at).some((b) => b.id === id);
 /** People who live in a base: nobody before the first habitat. */
-export const peopleIn = (deed: Deed, at: number) => working(deed, at).reduce((n, b) => n + (b.id === 'habitat' ? kindOf(b, at).people : 0), 0);
+export const peopleIn = (deed: Deed, at: number) => working(deed, at).reduce((n, b) => n + (b.id === 'habitat' ? kindHere(deed, b, at).people : 0), 0);
 export const isTown = (deed: Deed, at: number) => peopleIn(deed, at) >= TOWN;
 export const baseName = (deed: Deed) => deed.gallery?.name ?? siteOf(deed.site)?.name ?? 'the rock';
 export const shelf = (deed: Deed) => (hasRoom(deed, 'vault') ? SHELF_VAULT : SHELF);
@@ -117,12 +123,14 @@ export const shelf = (deed: Deed) => (hasRoom(deed, 'vault') ? SHELF_VAULT : SHE
 
 /** Why no bay can be ordered for a base, or nothing. */
 export function bayHold(game: Game, site: string, id: BayId): string | undefined {
-  const deed = deedAt(game, site), rock = deed && rockUnder(deed);
+  const deed = deedAt(game, site), rock = deed && bedUnder(deed);
   if (!game.company) return 'The company comes first. The registrar at Occator Exchange enters it.';
   if (!deed || !rock) return 'A gallery is cut in a rock of our own.';
   if (!hasRoom(deed, 'shaft')) return 'The shaft comes first.';
   const begun = deed.gallery?.bays ?? [];
-  if (begun.length >= galleryFor(rock.metres)) return 'A rock of ' + sizeWords(rock.metres) + ' has no room for more bays.';
+  if (begun.length >= galleryFor(rock.metres)) return fullHere(site) ?? 'A rock of ' + sizeWords(rock.metres) + ' has no room for more bays.';
+  const unfit = bayFits(site, id);
+  if (unfit) return unfit;
   const { most, name } = bays[id];
   if (most && begun.filter((b) => b.id === id).length >= most) return baseName(deed) + ' has a ' + name.toLowerCase() + ' already.';
 }
@@ -168,7 +176,7 @@ export function grown(deed: Deed, t: number): Deed {
   return g?.bays.some(done) ? { ...deed, gallery: { ...g, bays: g.bays.map(({ more, ...b }) => (done({ ...b, more }) ? { ...b, level: levelOf({ ...b, more }, t) as 1 | 2 } : more ? { ...b, more } : b)) } } : deed;
 }
 /** Let a plant stand still, or go on. Light and people are never turned off. */
-export const canRest = (id: BayId) => !!bays[id].to || id === 'drill';
+export const canRest = (id: BayId) => !!bays[id].to || id === 'drill' || id === 'massdriver';
 export function restBay(game: Game, site: string, index: number, rest: boolean): Did {
   const deed = deedAt(game, site), bay = deed?.gallery?.bays[index];
   if (!deed || !bay || bay.ready === undefined || !canRest(bay.id)) return no('There is nothing to turn off there.');
@@ -192,7 +200,9 @@ export function takeAt(game: Game, site: string, goods: GoodsId, pods: number): 
   if (!game.inPort || game.world !== s.near) return no('We have to lie by ' + baseName(deed) + ' for that.');
   const take = Math.min(Math.floor(pods), Math.floor(inStore(deed.gallery, goods) + 1e-6), freePods(game));
   if (take < 1) return no(freePods(game) < 1 ? 'The hold is full.' : 'There is none of it in store.');
-  return did(swap({ ...game, hold: stow(game.hold, goods, take) }, { ...deed, gallery: { ...deed.gallery, store: put(deed.gallery.store, goods, -take) } }), podWords(goods, take) + ' aboard.');
+  const fuel = liftCost(site, take), paid = fuel ? pay(game, 'Fuel', 'Fuel to lift cargo off ' + s.name, fuel) : did(game);
+  if ('no' in paid) return paid;
+  return did(swap({ ...paid.game, hold: stow(game.hold, goods, take) }, { ...deed, gallery: { ...deed.gallery, store: put(deed.gallery.store, goods, -take) } }), podWords(goods, take) + ' aboard' + (fuel ? ', for ' + cr(fuel) + ' of fuel.' : '.'));
 }
 export function nameBase(game: Game, site: string, name: string): Did {
   const deed = deedAt(game, site), title = name.trim().slice(0, 24);
@@ -227,14 +237,15 @@ export function begin(deed: Deed, t: number): Deed {
 
 // ── A day ──────────────────────────────────────────────────────────────
 
-/** Light and hands on a day, with the store as it is. */
-export function balance(deed: Deed, at: number) {
+/** Light and hands on a day, with the store as it is. With a date, a sun field on a moon has the light of that day, and otherwise that of a month. */
+export function balance(deed: Deed, at: number, jd?: number) {
   const open = working(deed, at);
-  const sum = (pick: (k: BayKind) => number) => open.reduce((n, b) => n + Math.max(0, pick(kindOf(b, at))), 0);
+  const sum = (pick: (k: BayKind) => number) => open.reduce((n, b) => n + Math.max(0, pick(kindHere(deed, b, at, jd))), 0);
   const cold = open.some((b) => b.id === 'reactor') && inStore(deed.gallery, 'cells') <= 0;
-  const light = sum((k) => k.power) - (cold ? open.reduce((n, b) => n + (b.id === 'reactor' ? kindOf(b, at).power : 0), 0) : 0);
-  const people = sum((k) => k.people);
-  return { light, lightWant: sum((k) => -k.power), people, hands: sum((k) => -k.people), cold };
+  const light = warmth(deed) + sum((k) => k.power) - (cold ? open.reduce((n, b) => n + (b.id === 'reactor' ? kindOf(b, at).power : 0), 0) : 0);
+  const people = sum((k) => k.people), hands = sum((k) => -k.people);
+  // In the belts of Jupiter machines stand in for the people who may not be there.
+  return { light, lightWant: sum((k) => -k.power), people, hands, cold, machines: machinesAt(deed, hands - people) };
 }
 /** Pods a day a deep drill follows down at its size. */
 const digs = (site: string, bay: Bay, ore: GoodsId, at: number) => DRILL_RATE * deepShare(site, ore) * SIZES[levelOf(bay, at)];
@@ -245,7 +256,7 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
   let next = digTo(game, deed, t);
   if (!next.gallery) return { deed: next, docking: 0 };
   const noon = t - DAY / 2, open = working(next, noon);
-  const b = balance(next, noon);
+  const b = balance(next, noon, skyDate(game, noon));
   const short: Want[] = [];
   let g = next.gallery!;
   const ore = siteOf(next.site)?.ore, most = shelf(next);
@@ -257,7 +268,7 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
     g = { ...g, store: put(g.store, ore, up) };
   }
   const eat = (goods: 'food' | 'filters' | 'cells') => {
-    const want = open.reduce((n, bay) => n + (kindOf(bay, noon).uses?.[goods] ?? 0), 0);
+    const want = open.reduce((n, bay) => n + (kindHere(next, bay, noon).uses?.[goods] ?? 0), 0);
     if (!want) return 1;
     const have = inStore(g, goods);
     g = { ...g, store: put(g.store, goods, -Math.min(have, want)) };
@@ -266,12 +277,13 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
   };
   const fit = Math.min(eat('food'), eat('filters'));
   eat('cells');
-  const light = share(b.light, b.lightWant), hands = share(b.people * fit, b.hands);
+  const light = share(b.light, b.lightWant), hands = share(b.people * fit + b.machines.hands, b.hands);
+  if (b.machines.pods) g = { ...g, store: put(g.store, 'drones', -b.machines.pods / MACHINE_DAYS) };
   if (light < 1) short.push('power');
-  if (b.people < b.hands) short.push('people');
+  if (b.people + b.machines.hands < b.hands) short.push('people');
   const pace = Math.min(light, hands), ran = new Map<Bay, number>();
   for (const bay of open) {
-    const k = kindOf(bay, noon);
+    const k = kindHere(next, bay, noon);
     if (bay.id === 'drill' && ore) {
       const rate = digs(deed.site, bay, ore, noon), dug = Math.min(rate * pace, Math.max(0, most - (g.store[ore] ?? 0)));
       g = { ...g, store: put(g.store, ore, dug) };
@@ -300,7 +312,7 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
   // A full bunker that gives way digs on from here.
   const o = next.outpost;
   if (o && pods !== o.pods) next = { ...next, outpost: { ...o, pods, at: Math.max(o.at, t - DAY) } };
-  return { deed: begin(grown({ ...next, gallery: g }, t), t), docking: isTown(next, t) ? DOCKING : 0 };
+  return { deed: begin(grown({ ...next, gallery: g }, t), t), docking: isTown(next, t) ? DOCKING * berthWorth(deed.site) : 0 };
 }
 
 // ── What a line reads ──────────────────────────────────────────────────
@@ -309,11 +321,12 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
 export function flows(game: Game, deed: Deed) {
   const at = game.at, out: Partial<Record<GoodsId, { in: number; out: number }>> = {};
   const add = (goods: GoodsId, way: 'in' | 'out', n: number) => { const row = (out[goods] ??= { in: 0, out: 0 }); row[way] += n; };
-  const ore = siteOf(deed.site)?.ore, { light, lightWant, people, hands } = balance(deed, at);
-  const pace = Math.min(share(light, lightWant), share(people, hands));
+  const ore = siteOf(deed.site)?.ore, { light, lightWant, people, hands, machines } = balance(deed, at);
+  const pace = Math.min(share(light, lightWant), share(people + machines.hands, hands));
+  if (machines.pods) add('drones', 'out', machines.pods / MACHINE_DAYS);
   if (ore && deed.outpost && !isDeep(game, deed) && leftIn(game, deed) > 0) add(ore, 'in', paceOf(deed));
   for (const bay of working(deed, at)) {
-    const k = kindOf(bay, at);
+    const k = kindHere(deed, bay, at);
     for (const goods of goodsIn(k.uses ?? {})) add(goods, 'out', k.uses![goods]!);
     if (bay.id === 'drill' && ore) add(ore, 'in', digs(deed.site, bay, ore, at) * pace);
     if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); for (const goods of goodsIn(k.also ?? {})) add(goods, 'out', k.also![goods]! * pace); }
@@ -331,6 +344,9 @@ export function keeps(game: Game, deed: Deed, stores = STORES): Stock {
     keep[goods] = isEaten(goods) ? out * stores : Math.max(comes > 0 ? out * OWN_STOCK : 0, feed);
   }
   for (const bay of deed.gallery?.bays ?? []) { const kit = waitsFor(bay) ?? {}; for (const goods of goodsIn(kit)) keep[goods] = (keep[goods] ?? 0) + kit[goods]!; }
+  // Machines that work are not cargo.
+  const { hands, people } = balance(deed, game.at), crew = machinesFor(deed.site, hands - people);
+  if (crew) keep.drones = (keep.drones ?? 0) + crew;
   // Parts for the next hull are put by, once there is a slip.
   if (hasBay(deed, 'slip', game.at)) {
     const kit = keelKit(deed.gallery!);

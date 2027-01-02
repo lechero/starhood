@@ -43,13 +43,18 @@ export const goodsNames: Record<GoodsId, string> = {
   nitrogen: 'Nitrogen ice',
   tholin: 'Tholins',
   'comet-ice': 'First ice',
+  ilmenite: 'Ilmenite',
+  sulfur: 'Sulfur',
+  methane: 'Liquid methane',
 };
 /** What is made of what other plants made. Nobody but a company has it, so no lift and no station order asks a captain for it. */
 export const plantGoods: readonly GoodsId[] = ['glass', 'plastics', 'alloy', 'sheet', 'bits', 'medicine', 'sections', 'drones'];
 /** What only the worlds beyond the belt have. Nobody expects it from the next ship in, so no lift and no station order asks for it either. */
 export const farGoods: readonly GoodsId[] = ['helium3', 'nitrogen', 'tholin', 'comet-ice'];
+/** What only the ground of a moon has. A company digs it, so nobody asks a captain for it. */
+export const moonGoods: readonly GoodsId[] = ['ilmenite', 'sulfur', 'methane'];
 /** What a port buys from anybody: its lifts and its orders are drawn from this. */
-export const commonWants = (town: TownId) => towns[town].wants.filter((goods) => !plantGoods.includes(goods) && !farGoods.includes(goods));
+export const commonWants = (town: TownId) => towns[town].wants.filter((goods) => !plantGoods.includes(goods) && !farGoods.includes(goods) && !moonGoods.includes(goods));
 
 /** What a pod is worth at each exchange on a quiet day, with the reason in a word. */
 export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why: string]>>> = {
@@ -76,6 +81,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     nitrogen: [1_950, 'the ring leaks air'],
     tholin: [1_020, 'dyes, drugs and paint'],
     'comet-ice': [7_200, 'older than any world'],
+    ilmenite: [165, 'titanium for the yards'],
+    sulfur: [130, 'the farms below'],
+    methane: [150, 'the lifters burn it'],
   },
   shackleton: {
     propellant: [60, 'made here'],
@@ -100,6 +108,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     nitrogen: [2_050, 'air for the domes'],
     tholin: [940, 'the plastics lab'],
     'comet-ice': [6_800, 'the institute'],
+    ilmenite: [96, 'oxygen and titanium'],
+    sulfur: [155, 'concrete without water'],
   },
   'phobos-yard': {
     food: [70, 'the farms of Mars'],
@@ -127,6 +137,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     helium3: [1_800, 'the long-haul drives'],
     nitrogen: [2_200, 'four parts in five of air'],
     tholin: [980, 'black soil for the farms'],
+    ilmenite: [175, 'the slips'],
+    sulfur: [210, 'concrete and fertilizer'],
+    methane: [160, 'the landers burn it'],
   },
   occator: {
     ice: [60, 'cut below'],
@@ -156,6 +169,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     nitrogen: [1_900, 'air for the long hall'],
     tholin: [610, 'the chemists'],
     'comet-ice': [4_600, 'they bottle it'],
+    ilmenite: [120, 'air for the long hall'],
+    sulfur: [150, 'the cell plant'],
+    methane: [115, 'the chemists'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -198,6 +214,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     drones: [860, 'nobody works in that heat'],
     alloy: [280, 'furnace doors'],
     helium3: [1_950, 'the night reactor'],
+    ilmenite: [150, 'the furnaces'],
   },
   rheasilvia: {
     metals: [120, 'refined below'],
@@ -221,6 +238,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     medicine: [1_480, 'nine hundred miners'],
     drones: [880, 'cheaper than a fourth shift'],
     plastics: [215, 'belts for the crushers'],
+    sulfur: [180, 'belts for the crushers'],
   },
   'psyche-deep': {
     'iron-nickel': [120, 'the whole world is ore'],
@@ -296,6 +314,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     tholin: [700, 'the League’s paint works'],
     nitrogen: [1_500, 'air for four moons'],
     'comet-ice': [4_400, 'the League’s museum'],
+    sulfur: [95, 'it comes in by the sledge'],
+    basalt: [190, 'ice is no foundation'],
+    methane: [170, 'the sledges burn it'],
   },
   titan: {
     helium3: [700, 'skimmed from Saturn'],
@@ -316,6 +337,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     drones: [1_560, 'hands freeze first'],
     glass: [790, 'the sea has a view'],
     'comet-ice': [4_900, 'water that nobody drank'],
+    methane: [45, 'one more hose in the sea'],
+    sulfur: [320, 'there is none on Titan'],
+    deuterium: [2_600, 'everything here hangs on a reactor'],
   },
   titania: {
     helium3: [380, 'the easiest well there is'],
@@ -477,7 +501,7 @@ export function purchasePods(game: Game, seller: string, goods: GoodsId, pods: n
   }, 'operations', cost);
 }
 
-export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'nitrogen', 'tholin', 'comet-ice'];
+export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium', 'nitrogen', 'tholin', 'comet-ice', ...moonGoods];
 export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
   if (pods < 1) return no('Say how many pods.');
   const gain = quoteSell(game, town, goods, pods);
@@ -517,4 +541,4 @@ export function seePrices(game: Game, town: TownId): Game {
 export const listPrice = (town: TownId, goods: GoodsId) => prices[town][goods]?.[0];
 /** What a pod in a store of ours counts for: the price at the port that stands for the belt, or the lowest anybody gives for what only a plant makes. */
 export const storePrice = (goods: GoodsId) =>
-  listPrice('occator', goods) ?? (plantGoods.includes(goods) || farGoods.includes(goods) ? Math.min(...nearTownIds.flatMap((town) => listPrice(town, goods) ?? [])) : 100);
+  listPrice('occator', goods) ?? (plantGoods.includes(goods) || farGoods.includes(goods) || moonGoods.includes(goods) ? Math.min(...nearTownIds.flatMap((town) => listPrice(town, goods) ?? [])) : 100);

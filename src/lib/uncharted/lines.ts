@@ -11,6 +11,7 @@ import { beginRefit, refitOf, yardDays, yardName } from './refit-orders';
 import { board, isLiner, land, people, robbed } from './passengers';
 import { clerkFor, riskFor, trimOf } from './refits';
 import { digTo, riskOf } from './outposts';
+import { liftCost, throwsFor } from './moon-works';
 import { clerkShare, escortShare, fed, fuelShare, laneShare, priceShare, ringStage, riskShare } from './powers-standing';
 import { brought, extraFor, owes } from './powers-signed';
 import { PATROLLED_AU } from './raiders';
@@ -29,9 +30,9 @@ import { nearTownIds } from './far-ports';
 
 /** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
 export const HAUL = hullClasses.mule.trim!.pods;
-export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice')];
+export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium', ...charted('helium3', 'nitrogen', 'comet-ice'), 'methane'];
 /** What an ore train takes: whatever can lie in an open barge. */
-export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', ...charted('nitrogen', 'tholin', 'comet-ice')];
+export const bulkGoods: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'metals', 'alloy', 'ammonia', 'tar', 'cobalt', 'pallasite', ...charted('nitrogen', 'tholin', 'comet-ice'), 'ilmenite', 'sulfur'];
 export const STOPS_MOST = 4;
 /** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;
@@ -98,7 +99,7 @@ export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'> & 
   const fuel = own || hasBay(deedAt(game, from), 'still', at) ? 0 : Math.round(trim.fuel * (40 + 3 * awake) * ((town ? towns[town].fuelPerTonne : 90) / 80) * fuelShare(game, town));
   return { ...(own ? { ice } : {}), wages: Math.round((trim.wage + (line.escort ? ESCORT * escortShare(game) : 0)) * (awake + stay) + (trim.wage * share + (line.escort ? ESCORT * escortShare(game) : 0)) * asleep), fuel };
 }
-const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
+const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') || throwsFor(deedAt(game, place), game.at) ? DOCK_DAYS : BASE_DAYS);
 
 // ── Prices ─────────────────────────────────────────────────────────────
 
@@ -155,7 +156,7 @@ export function coming(game: Game, site: string, soon?: { by: number; but: strin
 }
 
 /** What a plant of ours made, and ore that was sold, each on its own count. */
-const made = (game: Game, goods: GoodsId, pods: number): Game => (isMade(goods)
+export const made = (game: Game, goods: GoodsId, pods: number): Game => (isMade(goods)
   ? { ...game, company: { ...game.company!, made: game.company!.made + pods } }
   : { ...game, tally: { ...game.tally, oreSold: game.tally.oreSold + pods } });
 function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Game {
@@ -317,6 +318,8 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
     if (pods > shelf && o) deed = { ...deed, outpost: { ...o, pods: o.pods - (pods - shelf), at: Math.max(o.at, t) } };
     next = swap(next, deed);
     take(goods, pods, 0, site);
+    // Up from a moon every pod costs fuel, unless it is thrown up, or the fuel is our own.
+    if (!throwsFor(deed, t) && !hasBay(deed, 'still', t)) next = enterFor(next, id, 'fuel', -liftCost(place, pods), t);
     return pods;
   };
   if (what === 'trade' || what === 'needs') return swap(next, deed);

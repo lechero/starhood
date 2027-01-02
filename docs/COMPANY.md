@@ -166,6 +166,7 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
 | Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
 | Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
+| Mass driver | 8 machinery, 24 metals, 6 electronics, 4 power cells | 20 days | −6 | −1 | · |
 
 ### Goods of two steps
 
@@ -209,6 +210,7 @@ A bay that is open can be **enlarged** twice, in place of digging another. It th
 | Vat house | 6 machinery, 3 electronics, 8 air filters | 18 days | 3 electronics, 14 glass, 4 work drones | 30 days |
 | Frame shop | 9 machinery, 12 metals, 2 electronics | 18 days | 7 hard alloy, 7 hull sections, 5 work drones | 30 days |
 | Drone shop | 6 machinery, 5 metals, 6 electronics | 18 days | 5 electronics, 6 hard alloy, 7 work drones | 30 days |
+| Mass driver | 8 machinery, 18 metals, 4 electronics | 30 days | 4 electronics, 14 hard alloy, 6 hull sections | 50 days |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant that runs at a third gains nothing by being larger. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 

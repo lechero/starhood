@@ -801,6 +801,9 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Nitrogen ice | pays 1,853 (the ring leaks air) | pays 1,948 (air for the domes) | pays 2,090 (four parts in five of air) | pays 1,805 (air for the long hall) |
 | Tholins | pays 969 (dyes, drugs and paint) | pays 893 (the plastics lab) | pays 931 (black soil for the farms) | pays 580 (the chemists) |
 | First ice | pays 6,840 (older than any world) | pays 6,460 (the institute) | · | pays 4,370 (they bottle it) |
+| Ilmenite | pays 157 (titanium for the yards) | pays 91 (oxygen and titanium) | pays 166 (the slips) | pays 114 (air for the long hall) |
+| Sulfur | pays 124 (the farms below) | pays 147 (concrete without water) | pays 200 (concrete and fertilizer) | pays 143 (the cell plant) |
+| Liquid methane | pays 143 (the lifters burn it) | · | pays 152 (the landers burn it) | pays 109 (the chemists) |
 
 The five further ports:
 
@@ -837,6 +840,9 @@ The five further ports:
 | Nitrogen ice | · | · | · | · | · |
 | Tholins | pays 1,007 (the still makes drugs of it) | · | · | · | pays 1,045 (no questions) |
 | First ice | · | · | · | · | pays 6,650 (no questions) |
+| Ilmenite | · | pays 143 (the furnaces) | · | · | · |
+| Sulfur | · | · | pays 171 (belts for the crushers) | · | · |
+| Liquid methane | · | · | · | · | · |
 
 The five far ports. What is not in this list nobody out there deals in:
 
@@ -847,11 +853,13 @@ The five far ports. What is not in this list nobody out there deals in:
 | Propellant | costs 79 (cut and cracked here) | costs 74 (pumped from the shore) | costs 100 (made from the walls) | costs 121 (melted and cracked) | · |
 | Water ice | costs 68 (the whole moon) | · | costs 84 (canyon walls) | · | · |
 | Metals | pays 475 (a moon of ice and gravel) | pays 779 (there is none on Titan) | pays 1,378 (the next mine is Psyche) | pays 2,043 (the long ships need plate) | · |
+| Basalt | pays 181 (ice is no foundation) | · | · | · | · |
 | Optics | pays 561 (everybody watches Jupiter) | pays 855 (eyes for the fog) | pays 1,454 (looking at what comes) | pays 2,166 (much to look at) | pays 2,641 (the telescope) |
 | Electronics | pays 960 (the belts eat the boards) | pays 1,245 (the last boards for years) | pays 1,862 (nobody makes them here) | pays 2,565 (the long ships’ brains) | pays 3,040 (for the listening post) |
 | Heat tiles | pays 475 (skimmer shields) | pays 779 (ferries come down hot) | · | · | · |
 | Air filters | pays 466 (four moons breathe) | pays 770 (the haze gets in) | pays 1,368 (thirty people breathe) | pays 2,071 (sulphur, somehow) | pays 2,546 (eleven people breathe) |
 | Power cells | pays 513 (the sun is weak here) | pays 808 (no sun at all) | pays 1,425 (forty years of night) | pays 2,138 (the sun is a star here) | pays 2,613 (for when the lamp fails) |
+| Heavy ice | · | pays 2,470 (everything here hangs on a reactor) | · | · | · |
 | Glass | pays 466 (lead glass wears thin) | pays 751 (the sea has a view) | pays 1,349 (the window is the cinema) | pays 2,043 (geysers break windows) | pays 2,518 (for the other window) |
 | Plastics | pays 456 (hoses at 140 below) | costs 84 (the sea is made of it) | pays 1,330 (hoses for the skimmers) | pays 2,043 (seals at 235 below) | pays 2,518 (everything cracks here) |
 | Hard alloy | pays 580 (sledge runners) | pays 874 (boats for the lakes) | pays 1,482 (pump blades) | pays 2,185 (the long ships’ ribs) | · |
@@ -862,6 +870,8 @@ The five far ports. What is not in this list nobody out there deals in:
 | Nitrogen ice | pays 1,425 (air for four moons) | · | · | costs 89 (the ground is made of it) | costs 84 (the heart is made of it) |
 | Tholins | pays 665 (the League’s paint works) | costs 242 (it falls from the sky) | · | costs 221 (the pink part of the ice) | costs 200 (swept off the doorstep) |
 | First ice | pays 4,180 (the League’s museum) | pays 4,655 (water that nobody drank) | pays 5,320 (the directors collect it) | pays 5,890 (captains trade in it) | costs 3,045 (long ships leave it here) |
+| Sulfur | pays 90 (it comes in by the sledge) | pays 304 (there is none on Titan) | · | · | · |
+| Liquid methane | pays 162 (the sledges burn it) | pays 43 (one more hose in the sea) | · | · | · |
 
 - **Helium-3** is what Longline’s ships burn. It sits in the air of Saturn and of Uranus, which has the weaker pull, so it is cheapest at Messina Station. Jupiter has the most of all and nobody gets it out again. The reactors at home pay for it.
 - **Nitrogen ice** is the ground at Triton and Pluto. Nitrogen is four fifths of the air we breathe, and the belt and the Moon have next to none.
@@ -1383,7 +1393,7 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Water ice | Frozen water. Drink it, breathe it or burn it. | Ceres, Pallas, and dark rock that never got warm | Terminator Foundry, 210 cr |
 | Hydrated ore | Clay with water locked in the crystal. | Carbon rock, everywhere outside 2.7 AU | Terminator Foundry, 220 cr |
 | Iron-nickel | Metal as it came out of a melted world. | Psyche, metal rock, and one stony rock in three | Terminator Foundry, 340 cr |
-| Basalt | Old lava. Heavy, common and good for building. | Vesta and the pieces knocked off her | Terminator Foundry, 100 cr |
+| Basalt | Old lava. Heavy, common and good for building. | Vesta and the pieces knocked off her | Valhalla Landing, 190 cr |
 | Platinum group | Platinum, palladium and iridium, a few grams in a tonne of metal. | One metal rock in six on the long belt | Terminator Foundry, 2,500 cr |
 | Ammonia salts | Bright salts that farms turn into beans. | Carbon and dark rock, from a quarter of the way round | Phobos Yard, 175 cr |
 | Carbon tar | The black stuff comets are painted with. Plastics start here. | Dark rock | Ishtar Aerostat, 215 cr |
@@ -1393,6 +1403,9 @@ The **Resources** page of the **Belt** board lists everything the belt is dug fo
 | Nitrogen ice | Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare. | Frost rock past Neptune | Phobos Yard, 2,200 cr |
 | Tholins | Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster. | Red rock past Neptune, and old comets | Pallas Freehold, 1,100 cr |
 | First ice | Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink. | Comets, if one can be stopped | Highport, 7,200 cr |
+| Ilmenite | Black sand of iron, titanium and oxygen. Heat it, and it gives two of them back. | The seas of our Moon | Phobos Yard, 175 cr |
+| Sulfur | Yellow, soft, and it melts on a stove. With gravel in it, it is concrete that needs no water. | Io, where the volcanoes snow it | Kraken Harbour, 320 cr |
+| Liquid methane | The sea of Titan. It burns well, for whoever brings the oxygen. | Titan, by the hose | Valhalla Landing, 170 cr |
 
 The best price is before the day’s mood and the broker’s share.
 

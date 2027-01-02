@@ -68,7 +68,7 @@ export interface Line {
 
 // ── Bases ──────────────────────────────────────────────────────────────
 
-export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop'] as const;
+export const bayIds = ['sun', 'reactor', 'habitat', 'greenhouse', 'drill', 'still', 'smelter', 'kiln', 'workshop', 'slip', 'glassworks', 'cracker', 'furnace', 'sheetmill', 'toolshop', 'vats', 'frameshop', 'droneshop', 'massdriver'] as const;
 export type BayId = (typeof bayIds)[number];
 export interface Bay {
   id: BayId;
@@ -83,6 +83,10 @@ export interface Bay {
   level?: 1 | 2;
   /** It is to be enlarged, and when that is done. Without a day the parts are still on their way. */
   more?: { ready?: number };
+  /** What a mass driver is aimed at. Left out: the port, which buys what comes in. */
+  aim?: 'ships';
+  /** What it threw yesterday, and what the port paid for it. */
+  threw?: { pods: number; cr: number };
 }
 /** What keeps a base from a full day's work. */
 export const wants = ['power', 'people', 'food', 'filters', 'cells'] as const;

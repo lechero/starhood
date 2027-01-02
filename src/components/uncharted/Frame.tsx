@@ -37,6 +37,7 @@ import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { townFor } from '~/lib/uncharted/moon-office';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
@@ -146,7 +147,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().watch(undefined);
     ui().setSaid('');
-    const door = place && (isStationDoor(place) || towns[here].places.includes(place)) ? place : undefined;
+    const door = place && (isStationDoor(place) || townFor(game(), here).places.includes(place)) ? place : undefined;
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
@@ -180,7 +181,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const here = town();
     if (!order.go) return 'Hint';
     if (!here || (order.at && order.at !== here)) return 'Where';
-    return order.go !== 'town' && towns[here].places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
+    return order.go !== 'town' && townFor(game(), here).places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
   }
   const where = () => {
     const g = game();
@@ -1070,7 +1071,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         props.ui.setSaid('');
         props.ui.setPlace(event.key === '7' ? 'office' : 'lounge');
       } else if (here && /^[1-6]$/.test(event.key)) {
-        const door = towns[here].places[Number(event.key) - 1];
+        const door = townFor(game(), here).places[Number(event.key) - 1];
         if (door) {
           event.preventDefault();
           event.stopPropagation();

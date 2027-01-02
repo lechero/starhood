@@ -1,4 +1,5 @@
 import { dressOf, roomOf } from './port-kit';
+import { moonTowns } from './moon-office';
 import { magpie } from './ship';
 import { placeName, towns } from './towns';
 import { townIds, type PlaceId, type TownId } from './types';
@@ -66,8 +67,10 @@ export const roomPictures = Object.fromEntries(
     ]),
   ),
 ) as Partial<Record<RoomId, Picture>>;
+// The ground office of a port by a moon is not among its places before there is a company. It has the chart table of the works.
+const groundRooms = new Map<TownId, Picture>(moonTowns.map((id) => [id, { ...roomOf(dressOf[id] === 'core' ? 'works' : dressOf[id], 'claims'), alt: `${placeName(towns[id], 'claims')} at ${towns[id].name}: ${rooms.claims}.` }]));
 
-export const roomPicture = (town: TownId, place: PlaceId): Picture | undefined => roomPictures[`${town}-${place}`];
+export const roomPicture = (town: TownId, place: PlaceId): Picture | undefined => roomPictures[`${town}-${place}`] ?? (place === 'claims' ? groundRooms.get(town) : undefined);
 
 /** The port that wears a colour: every port has its own, so a room dressed in one can be found by it. */
 export const townOfInk = (ink: string): TownId | undefined => townIds.find((id) => towns[id].ink === ink);

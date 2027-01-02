@@ -60,6 +60,10 @@ export const goodsIds = [
   'nitrogen',
   'tholin',
   'comet-ice',
+  // What lies in the ground of moons.
+  'ilmenite',
+  'sulfur',
+  'methane',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 

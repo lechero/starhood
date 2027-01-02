@@ -184,7 +184,7 @@ export function fileHold(game: Game, id: string) {
   const comet = cometOf(regions[rock.region].near), owner = comet && ownedBy(game, comet);
   if (owner) return owners[owner].name + ' has put its name on ' + rock.name + ' already.';
   const far = farDeed({ site: id });
-  if ((far ? game.deeds.length - deedsNear(game) : deedsNear(game)) >= MAX_DEEDS) return (far ? 'Eight deeds past the belt' : 'Eight deeds') + ' is the limit. Hand one back first.';
+  if ((far ? game.deeds.length - deedsNear(game) : deedsNear(game)) >= MAX_DEEDS) return (far ? 'Eight deeds outside the belt' : 'Eight deeds') + ' is the limit. Hand one back first.';
   if (byRadio(game, rock)) return;
   const { cabinet } = towns[officeOf(game)];
   if (!game.call || !towns[game.call.town].cabinet)

@@ -37,7 +37,7 @@ export function rockPlace(id: string): FieldPlace {
 function placeOf(id: string) {
   if (rockOf(id)) return rockPlace(id);
   const site = siteOf(id);
-  return site && site.ring !== 'ground' ? round(site.near, ...site.at) : undefined;
+  return site && site.ring !== 'ground' && site.ring !== 'moon' ? round(site.near, ...site.at) : undefined;
 }
 
 function tag(game: Game, region: Region) {
