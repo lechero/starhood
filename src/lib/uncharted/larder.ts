@@ -3,6 +3,7 @@ import { isFarTown } from './far-ports';
 import { ownPods, unstow } from './goods';
 import { note } from './money';
 import { daysOf, townIds, type Game, type TownId } from './types';
+import { towns, typicalDays } from './towns';
 import { sheet } from './upgrades';
 import { say } from './words';
 
@@ -32,6 +33,13 @@ export function openLarder(game: Game, eaten: number): Game {
   if (game.provisions > eaten || !left) return game;
   const pods = Math.min(left, Math.max(heads(game), Math.ceil((eaten - game.provisions) / POD_DAYS)));
   return note({ ...game, hold: unstow(game.hold, 'food', pods), provisions: game.provisions + pods * POD_DAYS }, say.log('larder', { pods: pods === 1 ? 'a pod' : pods + ' pods' }));
+}
+
+/** Pods of our own food she cannot do without at a far port: what the nearest way on takes beyond a full store room. */
+export function keepFood(game: Game, town: TownId) {
+  if (!isFarTown(town)) return 0;
+  const days = Math.min(...towns[town].lanes.map((to) => typicalDays(town, to, game)));
+  return Math.min(ownPods(game, 'food'), Math.max(0, Math.ceil(((days - sheet(game).provisionsDays) * heads(game)) / POD_DAYS)));
 }
 
 /** What the way back from a far port asks of the store room, said on the way out. */

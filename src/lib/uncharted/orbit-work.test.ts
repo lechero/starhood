@@ -14,6 +14,7 @@ import { balance, facts, lying, ok, refusal } from './test-kit';
 import { visitorStanding } from './partners';
 import { stations } from './stations';
 import { towns } from './towns';
+import { isFarTown } from './far-ports';
 import { DAY, HOUR, townIds, type Game, type TownId } from './types';
 import { stationNamed, townAt, visitorOf } from './visitors';
 
@@ -66,11 +67,16 @@ describe('work between the ships and stations of an orbit', () => {
 
   it('pays by the hour about what the runs of the port pay', () => {
     const rate = (runs: { net: number; hours: number }[]) => runs.reduce((n, r) => n + r.net / r.hours, 0) / runs.length;
+    const usual: number[] = [];
     for (const town of townIds) {
       const games = days.map((at) => ({ ...lying(town), at }));
       const lifts = games.flatMap((g) => liftOffers(g));
       expect(Math.min(...lifts.map((r) => r.net))).toBeGreaterThan(20);
-      const ratio = rate(lifts) / rate(games.flatMap((g) => shuttleOffers(g)));
+      const runs = games.flatMap((g) => shuttleOffers(g));
+      // No captains live in the far orbits, so those ports have no runs of their own to compare with.
+      expect(runs.length > 0).toBe(!isFarTown(town));
+      if (runs.length) usual.push(rate(runs));
+      const ratio = rate(lifts) / (runs.length ? rate(runs) : usual.reduce((a, b) => a + b) / usual.length);
       expect(ratio).toBeGreaterThan(0.7);
       expect(ratio).toBeLessThan(1.3);
     }

@@ -4,6 +4,7 @@ import { ownerAt, type OwnerId, type StationOwner } from './owners';
 import { towns, typicalDays } from './towns';
 import { cr, DAY, did, no, roll, townIds, type Did, type Game, type GoodsId, type TownId } from './types';
 import { talkedOf } from './far-ports';
+import { keepFood } from './larder';
 
 export const PRIORITY_TRUST = 3;
 const WEEK = 7 * DAY;
@@ -59,11 +60,14 @@ export function procurement(game: Game, town: TownId, owner: StationOwner) {
     const target = (civic ? 6 : 4) + Math.floor(roll(game.seed, id, 'pods') * (civic ? 4 : 3));
     const filled = game.procurement?.period === period ? game.procurement.filled[id] ?? 0 : 0;
     const aboard = ownPods(game, goods);
-    const pods = Math.max(0, Math.min(aboard, target - filled));
+    // Nobody sells the food she needs to get away from a far port. The exchange still takes it.
+    const keep = goods === 'food' ? keepFood(game, town) : 0;
+    const pods = Math.max(0, Math.min(aboard - keep, target - filled));
     const hold = game.call?.town !== town ? 'Call at ' + towns[town].name + '.'
       : priority && trust < PRIORITY_TRUST ? 'Requires ' + PRIORITY_TRUST + ' trust.'
       : filled >= target ? 'Order filled.'
       : game.busy && game.busy.until > game.at ? 'Finish work at the berth first.'
+      : aboard && aboard <= keep ? 'We need our food for the way back.'
       : !aboard ? 'Bring your own ' + goodsNames[goods].toLowerCase() + '.'
       : undefined;
     return {

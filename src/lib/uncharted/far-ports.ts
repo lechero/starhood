@@ -23,3 +23,6 @@ export const talkedOf = (game: Pick<Game, 'upgrades' | 'tally'>): readonly TownI
 export const FAR_PAY = 2, FAR_FARE = 1.5;
 export const farPay = (from: TownId, to: TownId) => (isFarTown(from) || isFarTown(to) ? FAR_PAY : 1);
 export const farFare = (from: TownId, to: TownId) => (isFarTown(from) || isFarTown(to) ? FAR_FARE : 1);
+
+/** The small picture of a station out there, `station/titan/3`, drawn by scripts/uncharted-far-stations.ts. */
+export const farStationArt = (stop: string) => '/uncharted/ports/stations/' + stop.replace('station/', '').replace('/', '-') + '.webp';

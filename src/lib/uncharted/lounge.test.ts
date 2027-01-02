@@ -9,8 +9,9 @@ import { readGame } from './save';
 import { stations } from './stations';
 import { lying, ok, refusal, sailTo, balance } from './test-kit';
 import { towns } from './towns';
+import { isFarTown } from './far-ports';
 import { DAY, HOUR, townIds, type Game } from './types';
-import { everyVisitor, type Visit } from './visitors';
+import { everyVisitor, townAt, type Visit } from './visitors';
 
 /** Every captain at a berth of some ports, over a few weeks, with a game that lies there. */
 function meetings(days = [0, 5, 11, 20]) {
@@ -79,8 +80,11 @@ describe('a run taken over', () => {
   });
 
   it('is on offer from about half the captains, and most fit a new ship', () => {
-    expect(runs.length / met.length).toBeGreaterThan(0.4);
-    expect(runs.length / met.length).toBeLessThan(0.75);
+    // At a far port only who goes on to another port has one to give away.
+    const near = (list: { station: string }[]) => list.filter((m) => !isFarTown(townAt(m.station))).length;
+    expect(near(runs) / near(met)).toBeGreaterThan(0.4);
+    expect(near(runs) / near(met)).toBeLessThan(0.75);
+    expect(runs.length - near(runs)).toBeGreaterThan(10);
     expect(runs.filter((r) => !relayHold(r.game, r.relay)).length / runs.length).toBeGreaterThan(0.75);
   });
 

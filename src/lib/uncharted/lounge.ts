@@ -83,9 +83,12 @@ export type Trouble = (typeof troubles)[number];
 const grounds: readonly Trouble[] = ['coil', 'crew'], elsewhere: readonly Trouble[] = ['orders', 'racks', 'client'];
 const relayShare: Record<Visit['berth'], number> = { trader: 0.6, lighter: 0.65, courier: 0.6, cutter: 0.4 };
 /** What is wrong aboard on this stay, or nothing. */
-export function troubleOf({ visitor, berth, call, landed }: Visit): Trouble | undefined {
+export function troubleOf({ visitor, berth, call, landed, station, other }: Visit): Trouble | undefined {
   // Whoever has just crossed with us is fit to fly, and has no run waiting.
   if (landed) return;
+  // A run within one orbit goes to a captain who lives there, and nobody lives in the orbits of the far ports.
+  const town = townAt(station);
+  if (town === townAt(other) && !callers.some((c) => homePort(c) === town)) return;
   // One in four of them is something wrong with the ship herself.
   if (roll(visitor.id, call, 'trouble') < relayShare[berth]) return pick(roll(visitor.id, call, 'ship') < 0.25 ? grounds : elsewhere, visitor.id, call, 'which');
 }
