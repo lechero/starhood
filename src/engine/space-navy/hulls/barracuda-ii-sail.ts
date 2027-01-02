@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { at, coat, figures, paint, type Ctx, type Place } from '../kit';
-import { array, drawn, stood } from './barracuda-ii-form';
+import { array, drawn, facing } from './barracuda-ii-form';
 import { black } from './barracuda-ii-paint';
 
 // The sail. It grows out of her back in one curve, and holds what she listens with.
@@ -67,14 +67,12 @@ function trunk(c: Ctx) {
   c.b.shell(rows, black.skin);
   // The roof, as strips from side to side.
   const top = rows.at(-1)!;
-  c.b.patch(
-    Array.from({ length: m + 1 }, (_, i) => [top[i], i && i < m ? top[top.length - i] : top[i]]),
-    black.deck,
-  );
+  const roof = Array.from({ length: m + 1 }, (_, i) => [top[i], i && i < m ? top[top.length - i] : top[i]]);
+  c.b.patch(facing(roof, [0, 0, 1]), black.deck);
 }
 
 /** The planes: flat as a hand, and all antenna. */
-const HIGH = 25;
+const HIGH = 20.6;
 function planes(c: Ctx) {
   for (const side of kit.sides) {
     const rib = ([y, lead, trail, deep]: number[]) => ({ lead: [at(lead), side * y, HIGH] as Vec3, trail: [at(trail), side * y, HIGH] as Vec3, thick: deep });
@@ -86,7 +84,7 @@ function planes(c: Ctx) {
       [17.4, 166.6, 160.4, 0.62],
       [18, 165.4, 161, 0.3],
     ];
-    kit.blade(c, (c.fine ? ribs : [ribs[0], ribs[2], ribs[4]]).map(rib), [0, 0, 1], black.skin);
+    kit.blade(c, (c.fine ? ribs : [ribs[0], ribs[2], ribs[4]]).map(rib), [0, 0, -side], black.skin);
     if (!c.fine) continue;
     // The antenna in it, above and below.
     for (const face of [1, -1]) {
@@ -94,7 +92,8 @@ function planes(c: Ctx) {
         const k = (y - 5.2) / (17.4 - 5.2);
         return [at(mix(176.6, 166.6, k) - t * mix(15, 6.2, k)), side * y, HIGH + face * (mix(0.66, 0.31, k) * (1 - 1.1 * (t - 0.42) ** 2) + 0.04)];
       };
-      c.b.patch([6.4, 9, 12, 15.6].map((y) => [0.26, 0.42, 0.58].map((t) => spot(y, t))), black.panel, coat(1));
+      const panel = [6.4, 9, 12, 15.6].map((y) => [0.26, 0.42, 0.58].map((t) => spot(y, t)));
+      c.b.patch(facing(panel, [0, 0, face]), black.panel, coat(1));
     }
   }
 }
@@ -104,7 +103,7 @@ function masts(c: Ctx) {
   // A mast is a blade and not a pole: thin to whoever is ahead.
   const column = (s: number, long: number, wide: number, tall: number, hex: number) => {
     const n = c.fine ? 12 : 6;
-    const ring = (l: number, k: number) => Array.from({ length: n }, (_, i) => onRoof(s)((wide / 2) * k * Math.sin((i * 2 * Math.PI) / n), (long / 2) * k * Math.cos((i * 2 * Math.PI) / n), l));
+    const ring = (l: number, k: number) => Array.from({ length: n }, (_, i) => onRoof(s)((-wide / 2) * k * Math.sin((i * 2 * Math.PI) / n), (long / 2) * k * Math.cos((i * 2 * Math.PI) / n), l));
     const rows = [ring(-0.2, 1), ring(tall - 0.25, 1), ring(tall, 0.7)];
     c.b.shell(rows, hex);
     kit.cap(c, rows[2], hex);
@@ -124,13 +123,11 @@ function masts(c: Ctx) {
   column(158.4, 0.6, 0.34, 8, black.steel);
 }
 
-/** Doors over the masts, a door for people, and rungs up to the roof. */
+/** Doors over the masts, and rungs up to the roof. */
 function fittings(c: Ctx) {
-  for (const s of [155.6, 160.3, 164.6, 168.6, 174]) drawn(c, onRoof(s), [[-1.7, 0], [1.7, 0]], 0.14, black.skin);
+  for (const s of [160.3, 164.6, 168.6, 174]) drawn(c, onRoof(s), [[-1.6, 0], [1.6, 0]], 0.14, black.edge);
   for (const side of kit.sides) {
-    const door = onSail(side, 165.6, 19.2);
-    stood(c, door, 1.5, 2.7, 0.14, black.panel, { bevel: 0.12, rim: black.edge });
-    for (let i = 0; i < 9; i++) drawn(c, onSail(side, 163.2, 18.6 + i * 1.25), [[-0.5, 0], [0.5, 0]], 0.2, black.edge);
+    for (let i = 0; i < 7; i++) drawn(c, onSail(side, 165.2, 22.6 + i * 1.2), [[-0.5, 0], [0.5, 0]], 0.2, black.edge);
     // The joint where the sail can be taken off.
     drawn(c, onSail(side, 168, 17.9), [[-15.6, 0], [15.6, 0]], 0.16, black.edge, 1, 2);
   }
@@ -142,8 +139,8 @@ export function sail(c: Ctx, number: string) {
   masts(c);
   if (c.fine) fittings(c);
   for (const side of kit.sides) {
-    figures(c, number, 5.6, onSail(side, 158.4, 20.9));
-    array(c, onSail(side, 173.6, 20.4), 2.4, black.panel, black.edge);
+    figures(c, number, 5.6, onSail(side, 158.6, 26));
+    array(c, onSail(side, 172.2, 26), 2.3, black.panel, black.edge);
   }
   // Her running lights, for the harbor. At sea somebody puts a cap on them.
   kit.beacon(c, 163.4, 18, HIGH, paint.port, 0.55);

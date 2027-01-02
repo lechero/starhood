@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
 import { at, coat, paint, type Ctx, type Place } from '../kit';
+import { facing } from './barracuda-ii-form';
 import { black } from './barracuda-ii-paint';
 
 // Her stern: one drive in a shroud with a toothed lip, and four fins that hold
@@ -10,7 +11,7 @@ const round = (n: number, r: number | ((i: number) => number), s: number | ((i: 
   Array.from({ length: n }, (_, i) => {
     const a = (i * 2 * Math.PI) / n,
       d = typeof r === 'number' ? r : r(i);
-    return [at(typeof s === 'number' ? s : s(i)), d * Math.cos(a), d * Math.sin(a)];
+    return [at(typeof s === 'number' ? s : s(i)), d * Math.cos(a), -d * Math.sin(a)];
   });
 
 /** The ring that hides the glow. Its after edge has teeth, so that it gives a radar no line to find. */
@@ -49,9 +50,10 @@ function shroud(c: Ctx) {
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       const on = (s: number, r: number, w: number): Vec3 => [at(s), (r + 0.05) * Math.cos(a) - w * Math.sin(a), (r + 0.05) * Math.sin(a) + w * Math.cos(a)];
-      c.b.patch([[9.2, out(9.2)], [16, out(16)], [22, 12.7], [27, 12.55]].map(([s, r]) => [on(s, r, -0.1), on(s, r, 0.1)]), black.edge, coat(1));
+      const seam = [[9.2, out(9.2)], [16, out(16)], [22, 12.7], [27, 12.55]].map(([s, r]) => [on(s, r, -0.1), on(s, r, 0.1)]);
+      c.b.patch(facing(seam, [0, Math.cos(a), Math.sin(a)]), black.edge, coat(1));
     }
-    c.b.shell([26.9, 27.15].map((s) => round(n, 12.61, s)), black.edge, { glow: coat(1) });
+    c.b.shell([27.15, 26.9].map((s) => round(n, 12.61, s)), black.edge, { glow: coat(1) });
   }
   c.b.shell([edge(into), ...thin(inner).map(([s, r]) => round(n, r, s))], black.pit);
 }
@@ -77,7 +79,7 @@ function plug(c: Ctx) {
       trail: [at(trail), r * y + lean * z, r * z - lean * y] as Vec3,
       thick: 0.55,
     });
-    kit.blade({ ...c, mid: c.fine }, [rib(6.4, 29, 22.5, 0.7), rib(10.8, 28, 22, 0.7)], [0, -z, y], black.panel);
+    kit.blade({ ...c, mid: c.fine }, [rib(6.4, 29, 22.5, 0.7), rib(10.8, 28, 22, 0.7)], [0, z, -y], black.panel);
   }
 }
 
@@ -107,7 +109,7 @@ function fins(c: Ctx) {
       [19.5, 51.4, 30.4, 1.5],
       [REACH, 42.4, 27, 1.1],
     ];
-    kit.blade(c, (c.fine ? ribs : [ribs[0], ribs[2], ribs[5]]).map(rib), [0, -z, y], black.skin);
+    kit.blade(c, (c.fine ? ribs : [ribs[0], ribs[2], ribs[5]]).map(rib), [0, z, -y], black.skin);
     // The antenna in it: long panels on both faces.
     if (c.fine)
       for (const face of [1, -1]) {
@@ -115,7 +117,7 @@ function fins(c: Ctx) {
           const k = (r - 13.4) / (REACH - 13.4);
           return spot(mix(60, 42.4, k) + t * (mix(33.6, 27, k) - mix(60, 42.4, k)), r, face * (mix(0.95, 0.55, k) * (1 - 1.2 * (t - 0.42) ** 2) + 0.05));
         };
-        for (const [t0, t1] of [[0.2, 0.38], [0.41, 0.59]]) c.b.patch([14.6, 17.4, 20.2, 23].map((r) => [t0, (t0 + t1) / 2, t1].map((t) => on(r, t))), black.panel, coat(1));
+        for (const [t0, t1] of [[0.2, 0.38], [0.41, 0.59]]) c.b.patch(facing([14.6, 17.4, 20.2, 23].map((r) => [t0, (t0 + t1) / 2, t1].map((t) => on(r, t))), [0, -face * z, face * y]), black.panel, coat(1));
       }
     // The pod at its tip, with a spike that listens.
     const seg = c.fine ? 20 : 8;

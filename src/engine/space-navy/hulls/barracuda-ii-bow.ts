@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { coat, type Ctx } from '../kit';
-import { array, drawn, laid, lane, skin, spot, stood } from './barracuda-ii-form';
+import { array, drawn, facing, laid, lane, skin, spot, stood } from './barracuda-ii-form';
 import { black } from './barracuda-ii-paint';
 import { mouth } from './barracuda-ii-stern';
 
@@ -27,7 +27,8 @@ export function cutTubes(c: Ctx) {
 
 /** A trough that runs out level to the bow, and at its end a door that looks ahead. */
 function tube(c: Ctx, s: number, turn: number) {
-  const { on } = lane(s, turn);
+  const { on, out } = lane(s, turn),
+    side = turn < 0.5 ? -1 : 1;
   // Round at the bottom and upright at the rim, with its points evenly apart.
   const m = c.fine ? 16 : 4,
     power = 2 / 3.2;
@@ -40,17 +41,17 @@ function tube(c: Ctx, s: number, turn: number) {
   // Without the hole it is paint, and the door a plate that stands in it.
   const floor = ahead.map((t) => across.map(([x, k]) => on(t * LONG, (x * HIGH) / 2, c.fine ? -fall(t) * k : 0.1)));
   if (!c.fine) {
-    c.b.patch(floor, black.pit, coat(2));
+    c.b.patch(facing(floor, out), black.pit, coat(2));
     const disc = (r: number, l: number): Vec3[] => Array.from({ length: 9 }, (_, i) => on(1.6 + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4), l));
-    c.b.patch([disc(1.5, 0.2), disc(0, 0.2)], black.steel, coat(3));
+    c.b.patch(facing([disc(1.5, 0.2), disc(0, 0.2)], out), black.panel, coat(3));
     return;
   }
-  c.b.patch(floor, black.dark);
+  c.b.patch(facing(floor, out), black.dark);
   // The wall at its end, with the door in it.
-  c.b.patch([across.map(([x]) => on(0, (x * HIGH) / 2, 0)), floor[0]], black.pit);
+  c.b.patch(facing([across.map(([x]) => on(0, (x * HIGH) / 2, 0)), floor[0]], [1, 0, 0]), black.pit);
   const n = 24,
     mid = -DEEP * 0.5;
-  const ring = (r: number, f: number): Vec3[] => Array.from({ length: n + 1 }, (_, i) => on(f, r * Math.cos((i * 2 * Math.PI) / n), mid + r * Math.sin((i * 2 * Math.PI) / n)));
+  const ring = (r: number, f: number): Vec3[] => Array.from({ length: n + 1 }, (_, i) => on(f, r * Math.cos((i * 2 * Math.PI) / n), mid + side * r * Math.sin((i * 2 * Math.PI) / n)));
   c.b.patch([ring(1.72, 0), ring(1.72, 1.1), ring(1.62, 1.25), ring(1.42, 1.25)], black.edge);
   c.b.patch([ring(1.42, 1.25), ring(1.4, 0.95)], black.pit);
   c.b.patch([ring(1.4, 0.95), ring(1.2, 1.2), ring(0.7, 1.42), ring(0, 1.5)], black.steel);
@@ -65,22 +66,25 @@ function tube(c: Ctx, s: number, turn: number) {
 
 /** Her nose ends aft in a row of teeth. */
 function teeth(c: Ctx) {
+  const skinned = ([, y, z]: Vec3): Vec3 => [0, y, z];
   const n = 22,
     deep = 5;
   for (let i = 0; i < n; i++) {
     const t0 = i / n,
       t1 = (i + 1) / n,
       mid = (t0 + t1) / 2;
-    const rows = Array.from({ length: c.fine ? 4 : 2 }, (_, j, { m } = { m: c.fine ? 3 : 1 }) => {
-      const k = j / m;
+    const rows = Array.from({ length: 4 }, (_, j) => {
+      const k = j / 3;
       return [t0, mid, t1].map((t) => spot(NECK - deep * k, mid + (t - mid) * (1 - k), 0.05));
     });
-    c.b.patch(rows, black.dark, coat(1));
-    if (!c.fine) continue;
+    c.b.patch(facing(rows, skinned), black.dark, coat(1));
     // The joint itself.
     for (const from of [t0, t1])
       c.b.patch(
-        [0, 0.5, 1].map((k) => [-0.13, 0.13].map((w) => spot(NECK - deep * k + w, from + (mid - from) * k, 0.1))),
+        facing(
+          [0, 0.5, 1].map((k) => [-0.13, 0.13].map((w) => spot(NECK - deep * k + w, from + (mid - from) * k, 0.1))),
+          skinned,
+        ),
         black.edge,
         coat(2),
       );
@@ -89,7 +93,8 @@ function teeth(c: Ctx) {
 
 export function bow(c: Ctx) {
   for (const { s, turn } of everyTube) tube(c, s, turn);
-  teeth(c);
+  // The light model is too coarse to carry them, and its tiles change tone there anyway.
+  if (c.fine) teeth(c);
   for (const side of [1, -1]) {
     const at = (t: number) => (side > 0 ? t : 1 - t);
     // Arrays on her cheeks, above and below.

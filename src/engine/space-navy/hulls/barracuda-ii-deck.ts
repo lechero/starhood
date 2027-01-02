@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { coat, lettering, paint, type Ctx, type Place } from '../kit';
-import { array, drawn, hoop, onRidge, skin, spot, stood, type Ridge } from './barracuda-ii-form';
+import { array, drawn, facing, from, hoop, onRidge, skin, spot, stood, type Ridge } from './barracuda-ii-form';
 import { black } from './barracuda-ii-paint';
 
 // What stands on her back, along her flanks and under her keel.
@@ -68,10 +68,11 @@ function badge(c: Ctx, place: Place, r: number) {
 }
 
 /** A seam round her, from one turn to another. */
-const round = (c: Ctx, s: number, from: number, to: number, hex: number, wide = 0.2) => {
-  const n = c.fine ? Math.ceil((to - from) * 96) : 6;
+const round = (c: Ctx, s: number, a: number, b: number, hex: number, wide = 0.2) => {
+  const n = c.fine ? Math.ceil(Math.abs(b - a) * 96) : 6;
+  const rows = Array.from({ length: n + 1 }, (_, i) => [s - wide / 2, s + wide / 2].map((v) => spot(v, a + ((b - a) * i) / n, 0.06)));
   c.b.patch(
-    Array.from({ length: n + 1 }, (_, i) => [s - wide / 2, s + wide / 2].map((v) => spot(v, from + ((to - from) * i) / n, 0.06))),
+    facing(rows, ([, y, z]) => [0, y, z]),
     hex,
     coat(1),
   );
@@ -92,7 +93,7 @@ export function flanks(c: Ctx) {
       drawn(c, (a, u, l) => place(a, u, l + 0.56), [[-9.9, 0], [9.9, 0]], 0.16, black.skin, 1, 2.6);
     }
     if (c.fine) {
-      for (const s of [60, 96, 132, 168]) round(c, s, at(side > 0 ? 0.05 : 0.45), at(side > 0 ? 0.45 : 0.05), black.edge);
+      for (const s of [60, 96, 132, 168]) round(c, s, at(0.05), at(0.45), black.edge);
       along(c, at(0.3), 50, 178, black.edge);
     }
     // Where the harbor takes hold of her.
@@ -109,24 +110,24 @@ export function flanks(c: Ctx) {
 /** Her belly: the door that nobody talks about, the caps where she takes on ice, and an array that looks down. */
 export function belly(c: Ctx, store: Ridge) {
   const keel = (s: number, y = 0) => onRidge(store, s, y);
-  const tooth = (y: number) => Math.abs((((Math.abs(y) / 2.4) % 1) + 1) % 1 - 0.5) * 2;
+  const tooth = (i: number) => Math.abs(((i / 4) % 1) - 0.5) * 2;
   // Two leaves with teeth at both ends.
   for (const side of [1, -1]) {
-    const ys = Array.from({ length: 9 }, (_, i) => 0.14 + i * 0.6);
-    const grid = (l: number, grow: number) => ys.map((y) => {
-      const end = 16 - 1.9 * tooth(y) + grow;
+    const ys = Array.from({ length: 9 }, (_, i) => 0.12 + i * 0.62);
+    const grid = (l: number, grow: number) => ys.map((y, j) => {
+      const end = 16 - 1.9 * tooth(j) + grow;
       const n = c.fine ? 8 : 2;
       return Array.from({ length: n + 1 }, (_, i) => keel(104, 0)(side * y, -end + (2 * end * i) / n, l));
     });
     const top = grid(0.34, -0.25),
       foot = grid(0, 0);
-    c.b.patch(top, black.panel);
-    c.b.patch([top.map((r) => r[0]), foot.map((r) => r[0])], black.edge);
-    c.b.patch([top.map((r) => r.at(-1)!), foot.map((r) => r.at(-1)!)], black.edge);
-    for (const i of [0, ys.length - 1]) c.b.patch([top[i], foot[i]], i ? black.edge : black.pit);
+    const middle = from(keel(104)(side * 2.6, 0, -0.5));
+    c.b.patch(facing(top, [0, 0, -1]), black.panel);
+    for (const k of [0, top[0].length - 1]) c.b.patch(facing([top.map((r) => r[k]), foot.map((r) => r[k])], middle), black.edge);
+    for (const i of [0, ys.length - 1]) c.b.patch(facing([top[i], foot[i]], middle), i ? black.edge : black.pit);
     // The line that it opens along.
     if (!c.fine) continue;
-    const rim = ys.map((y): [number, number] => [side * y, 16.5 - 1.9 * tooth(y)]);
+    const rim = ys.map((y, j): [number, number] => [side * y, 16.6 - 1.9 * tooth(j)]);
     const wide = side * (ys.at(-1)! + 0.4);
     for (const way of [1, -1]) drawn(c, keel(104), rim.map(([y, s]): [number, number] => [y, way * s]), 0.24, black.edge, 1, 4);
     drawn(c, keel(104), [[wide, -16.5], [wide, 16.5]], 0.24, black.edge);

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import * as kit from '../../classes/kit';
-import { at, coat, type Ctx, type Place } from '../kit';
+import { at, coat, turned, type Ctx, type Place } from '../kit';
 import { black } from './barracuda-ii-paint';
 
 // The body of the attack boat as one surface, and the ways to work on it. A point
@@ -131,17 +131,18 @@ export function stood(c: Ctx, place: Place, w: number, h: number, lift: number, 
   c.b.patch(ys.map((u) => xs.map((a) => place(a, u, lift))), hex);
   const [x0, x1] = along(1, w, 0),
     [y0, y1] = along(1, h, 0);
-  const grow = (v: number, long: number) => (v * long) / (long - 2 * bevel);
+  const grow = (v: number, long: number) => (v * long) / (long - 2 * bevel),
+    middle = from(place(0, 0, -0.1));
   for (const [u, foot] of [
     [ys[0], y0],
     [ys[ny], y1],
   ])
-    c.b.patch([xs.map((a) => place(a, u, lift)), xs.map((a) => place(grow(a, w), foot, -0.05))], o.rim ?? hex);
+    c.b.patch(facing([xs.map((a) => place(a, u, lift)), xs.map((a) => place(grow(a, w), foot, -0.05))], middle), o.rim ?? hex);
   for (const [a, foot] of [
     [xs[0], x0],
     [xs[nx], x1],
   ])
-    c.b.patch([ys.map((u) => place(a, u, lift)), ys.map((u) => place(foot, grow(u, h), -0.05))], o.rim ?? hex);
+    c.b.patch(facing([ys.map((u) => place(a, u, lift)), ys.map((u) => place(foot, grow(u, h), -0.05))], middle), o.rim ?? hex);
 }
 /** A flat eight-sided array, as all her sisters have on their towers. Hers lies flush and is dark. */
 export function array(c: Ctx, place: Place, r: number, face: number, rim: number) {
@@ -157,17 +158,47 @@ export function array(c: Ctx, place: Place, r: number, face: number, rim: number
   c.b.patch([on(ring(1.12, -0.02)), on(ring(1.05, 0.28)), on(ring(0.94, 0.28))], rim);
   c.b.patch([on(ring(0.94, 0.28)), on(ring(0.94, 0.1))], black.pit);
   c.b.patch((c.fine ? [0.94, 0.62, 0.31, 0] : [0.94, 0]).map((k) => on(ring(k, 0.12))), face);
-  if (c.fine) for (const q of [0, 1]) drawn(c, (a, u, l) => (q ? place(u, a, l + 0.1) : place(a, u, l + 0.1)), [[-0.9 * r, 0], [0.9 * r, 0]], 0.14, rim, 1, 2);
+  if (c.fine) for (const q of [0, 1]) drawn(c, (a, u, l) => turned(place, q)(a, u, l + 0.1), [[-0.9 * r, 0], [0.9 * r, 0]], 0.14, rim, 1, 2);
 }
 /** A ring of paint. */
 export function hoop(c: Ctx, place: Place, r: number, wide: number, hex: number, n = 1) {
   const m = c.fine ? 32 : 12;
   c.b.patch(
-    [r - wide / 2, r + wide / 2].map((d) => Array.from({ length: m + 1 }, (_, i) => place(d * Math.cos((i * 2 * Math.PI) / m), d * Math.sin((i * 2 * Math.PI) / m), 0.05 * n))),
+    [r + wide / 2, r - wide / 2].map((d) => Array.from({ length: m + 1 }, (_, i) => place(d * Math.cos((i * 2 * Math.PI) / m), d * Math.sin((i * 2 * Math.PI) / m), 0.05 * n))),
     hex,
     coat(n),
   );
 }
+
+/** Which way a face should look: one way, or the way from a spot inside. */
+type Out = Vec3 | ((p: Vec3) => Vec3);
+export const from =
+  (c: Vec3): Out =>
+  (p) => [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+/**
+ * The same sheet, with its faces to the outside. A face that looks inwards is drawn
+ * all the same, but the sun of the encyclopedia puts it in the shadow of what it lies on.
+ */
+export function facing(rows: Vec3[][], out: Out): Vec3[][] {
+  let sum = 0;
+  const [u, v] = [new Vector3(), new Vector3()];
+  for (let j = 0; j + 1 < rows.length; j++)
+    for (let i = 0; i + 1 < rows[j].length; i++) {
+      const p = rows[j][i],
+        q = rows[j + 1][i + 1];
+      u.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      const [a, b] = [rows[j][i + 1], rows[j + 1][i]];
+      v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const way = typeof out === 'function' ? out([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]) : out;
+      sum += u.cross(v).dot(v.set(...way));
+    }
+  return sum < 0 ? rows.map((r) => [...r].reverse()) : rows;
+}
+/** Out of a place, at a spot on it. */
+const over = (place: Place, a = 0, u = 0): Vec3 => {
+  const [p, q] = [place(a, u, 0), place(a, u, 1)];
+  return [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+};
 
 /** How many cells a length is cut in, so that what is laid on a curve follows it. */
 const cut = (c: Ctx, long: number, step: number) => Math.max(1, Math.ceil(long / (c.fine ? step : step * 3)));
@@ -186,15 +217,12 @@ export function drawn(c: Ctx, place: Place, points: [number, number][], wide: nu
       u = (-(b[1] - a[1]) / long) * (wide / 2),
       v = ((b[0] - a[0]) / long) * (wide / 2);
     const m = cut(c, long, step);
-    c.b.patch(
-      Array.from({ length: m + 1 }, (_, j) => {
+    const rows = Array.from({ length: m + 1 }, (_, j) => {
         const x = a[0] + ((b[0] - a[0]) * j) / m,
           y = a[1] + ((b[1] - a[1]) * j) / m;
         return [place(x - u, y - v, 0.05 * n), place(x + u, y + v, 0.05 * n)];
-      }),
-      hex,
-      coat(n),
-    );
+      });
+    c.b.patch(facing(rows, over(place, a[0], a[1])), hex, coat(n));
   }
 }
 
@@ -218,7 +246,7 @@ const at2 = ({ knots, up }: Ridge, s: number) => {
   return { w, z: spot(s, up > 0 ? 0.5 : 0)[2] + up * rise };
 };
 export function ridge(c: Ctx, r: Ridge, tone: (s: number, y: number) => number) {
-  const marks = kit.stops(r.knots, c.fine ? 3 : 14);
+  const marks = kit.stops(r.knots, c.fine ? 2.4 : 14);
   // From the skin over a round rim on to the flat.
   const rim = c.fine
     ? [
@@ -242,7 +270,7 @@ export function ridge(c: Ctx, r: Ridge, tone: (s: number, y: number) => number) 
       });
     const flat = (c.fine ? [0.55, 0] : [0]).map((k) => [k * half.at(-1)![0], z] as const);
     const port = [...half, ...flat];
-    return [...port.map(([y, h]): Vec3 => [at(s), y, h]), ...port.slice(0, -1).reverse().map(([y, h]): Vec3 => [at(s), -y, h])];
+    return [...port.map(([y, h]): Vec3 => [at(s), r.up * y, h]), ...port.slice(0, -1).reverse().map(([y, h]): Vec3 => [at(s), -r.up * y, h])];
   });
   c.b.shell(rows, (j, i) => tone((marks[j] + marks[j + 1]) / 2, (rows[j][i][1] + rows[j][i + 1][1]) / 2), { open: true });
 }
@@ -271,6 +299,7 @@ export function lane(s0: number, turn: number) {
   };
   return {
     on,
+    out: out.toArray() as Vec3,
     cut(c: Ctx, long: number, high: number, deep: number) {
       c.b.cutRoom([m.x + long / 2, m.y, m.z], [1, 0, 0], up.toArray() as Vec3, out.toArray() as Vec3, long, high, deep);
     },

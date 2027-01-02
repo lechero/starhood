@@ -8,8 +8,8 @@ import { sail } from './barracuda-ii-sail';
 import { stern } from './barracuda-ii-stern';
 
 const collars: Collar[] = [
-  { s: 128, y: 17.6, z: -0.6, out: 'port' },
-  { s: 128, y: -17.6, z: -0.6, out: 'starboard' },
+  { s: 128, y: 18.7, z: -0.6, out: 'port' },
+  { s: 128, y: -18.7, z: -0.6, out: 'starboard' },
 ];
 
 /** The deck along her back, with the hatches and the sail on it. */
@@ -46,10 +46,10 @@ const chance = (a: number, b: number) => {
 /** Her skin is laid in tiles that soak up a radar. No two batches are quite the same black. */
 function tile(s: number, turn: number) {
   if (s > NECK) return black.dark;
-  const row = Math.floor((turn * 96) / 6),
-    column = Math.floor((s - 24 + (row % 2) * 6) / 12),
+  const row = Math.floor((turn * 96) / 3),
+    column = Math.floor((s - 24 + (row % 2) * 3) / 6),
     n = chance(row, column);
-  return n < 0.66 ? black.skin : n < 0.9 ? black.tile : black.worn;
+  return n < 0.72 ? black.skin : n < 0.94 ? black.tile : black.worn;
 }
 
 function build(c: Ctx, number: string) {
