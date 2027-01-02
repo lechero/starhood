@@ -67,8 +67,8 @@ export const superDragon: CraftPlan = {
     range: 345,
     size: 2.1,
   },
-  gun: { name: 'Horn rail', part: 'rail-s' },
-  pylon: [-40, 90, 6],
+  gun: { name: 'Horn rail', part: 'rail-xs' },
+  pylon: [-40, 90, 12],
   bays: [
     keel('keel-fore', 'Forward keel bay', -0.4),
     keel('keel-aft', 'After keel bay', -4.8),
@@ -89,7 +89,17 @@ export const superDragon: CraftPlan = {
       size: 'XS',
     },
   ],
-  outline: [49, 0, 20, 10, 0, 24, -40, 42, -38, 30, -46, 0],
+  // Traced from the built hull, seen from above.
+  outline: [
+    50, 0, 40, 5, 20, 5, 19, 12, 38, 12, 38, 16, 21, 16, 21, 20, 24, 21, 8, 28, 5, 28, 14, 17, 0, 25, 6, 27, -3, 27,
+    -20, 38, -38, 45, -43, 45, -35, 36, -37, 33, -32, 29, -34, 26, -31, 17, -40, 16, -37, 13, -37, 3, -50, 8, -47, 1,
+    -49, 0,
+  ],
   wide: true,
+  views: {
+    Battery: [137, 0, 14, 0.6, 0.95, 140],
+    Bays: [-135, 0, 6, -2.4, 1.05, 330],
+    muzzle: [150, -55, 2, 0.78, 1.15, 180],
+  },
   ready: true,
 };

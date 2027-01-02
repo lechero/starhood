@@ -40,7 +40,7 @@ export const dragon: CraftPlan = {
     size: 1.9,
   },
   gun: { name: 'Heavy plasma gun', part: 'plasma-xs' },
-  pylon: [-40, 69, 9],
+  pylon: [-40, 69, 12],
   bays: [
     {
       id: 'belly',
@@ -57,7 +57,16 @@ export const dragon: CraftPlan = {
     flank(1),
     flank(-1),
   ],
-  outline: [50, 0, 20, 10, 0, 24, -40, 48, -38, 30, -46, 0],
+  // Traced from the built hull, seen from above.
+  outline: [
+    50, 0, 39, 4, 20, 5, 8, 11, -3, 22, 3, 24, -6, 25, -29, 41, -44, 47, -50, 47, -42, 40, -45, 36, -38, 29, -42, 23,
+    -37, 15, -46, 14, -46, 4, -47, 0,
+  ],
   wide: true,
+  views: {
+    Battery: [146, 0, 16, 0.6, 0.95, 150],
+    Bays: [-140, 0, 6, -2.4, 1.1, 310],
+    muzzle: [86, -38, -4, 0.78, 1.15, 140],
+  },
   ready: true,
 };
