@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { RockStage } from '~/engine/uncharted/rock-view';
-import { siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
+import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { rooms } from '~/lib/uncharted/rooms';
@@ -44,6 +44,8 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   });
   const shots = createMemo((): { key: SiteShot; name: string }[] => [
     { key: 'rock', name: 'Rock' },
+    ...(look().base ? [{ key: 'base' as const, name: look().base!.town ? 'Town' : 'Base' }] : []),
+    ...(hasSlip(look()) ? [{ key: 'slip' as const, name: 'Slip' }] : []),
     { key: 'scouts', name: 'Scouts' },
     ...(look().drones ? [{ key: 'drones' as const, name: 'Drones' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
@@ -132,7 +134,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
         <header>
           <button class="uc-visit-back" onClick={leave} title="Back to the ship · Esc"><Icon name="wren" size={20} /><span>Ship</span></button>
           <div>
-            <strong>{look().rock.name}</strong>
+            <strong>{look().base?.name ?? look().rock.name}</strong>
             <small aria-live="polite">{failed() ? 'The picture did not load. The work goes on.' : siteWords(game(), look(), now())}</small>
           </div>
           <button class="uc-visit-board" aria-expanded={props.ui.board() === 'belt' ? 'true' : 'false'} onClick={() => {

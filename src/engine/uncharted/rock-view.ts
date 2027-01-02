@@ -4,8 +4,9 @@ import {
 } from 'three';
 import { TAU } from '~/lib/astro/constants';
 import { groundUnder, rockForm, roomScale, type RockForm } from '~/lib/uncharted/rock-form';
+import { overWorks, plots, terraced } from '~/lib/uncharted/base-ground';
 import { rockInks } from '~/lib/uncharted/rock-look';
-import { docks, type SiteLook, type SiteShot } from '~/lib/uncharted/rock-site';
+import { docks, hasSlip, type SiteLook, type SiteShot } from '~/lib/uncharted/rock-site';
 import { groundOf } from '~/lib/uncharted/rock-veins';
 import { regions, type Rock } from '~/lib/uncharted/rocks';
 import type { RoomId } from '~/lib/uncharted/types';
@@ -16,12 +17,14 @@ import { disposeModel } from '../outposts/parts';
 import { shipOrbit } from '../ship-transit';
 import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
+import { makeBase } from './base-works';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
 import { makeLanders } from './landers';
 import { clamp, ease, groundMesh } from './rock-ground';
 import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
 import { makeScouts } from './scouts';
+import { makeSlip, type Slip } from './slip-works';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -149,9 +152,10 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   const upright = new Quaternion(), lean = new Quaternion(), back_ = new Quaternion(), aim = new Matrix4();
   const was = new Vector3(), pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
 
-  function build(rock: Rock) {
-    const form = rockForm(rock), root = new Group();
-    const scouts = makeScouts(form, dot), landers = makeLanders(form, groundOf(rock).signs.map((s) => s.way), dot);
+  function build(rock: Rock, based: boolean) {
+    // The ground is made level for the works of a base, before the first of them is cut.
+    const bare = rockForm(rock), on = based ? plots(bare, rock.metres) : [], form = based ? terraced(bare, on) : bare, root = new Group();
+    const scouts = makeScouts(based ? { ...form, ...overWorks(form, on) } : form, dot), landers = makeLanders(form, groundOf(rock).signs.map((s) => s.way), dot);
     const ground = groundMesh(rock, form, light ? 34 : 54, scouts.scan, landers.echo);
     ground.receiveShadow = ground.castShadow = true;
     const loose = stones(form, rock, ground.material);
@@ -167,9 +171,10 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     cut.root.add(spray.points);
     root.add(ground, loose, top, cut.root, wren.root, scouts.root, landers.root);
     scene.add(root);
-    const scale = roomScale(rock.metres);
+    const scale = roomScale(rock.metres), base = based ? makeBase(form, on, scale) : undefined;
+    if (base) root.add(base.root);
     return {
-      rock, form, root, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, based, base, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
@@ -177,6 +182,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         skin.dispose();
         scouts.dispose();
         landers.dispose();
+        this.slip?.dispose();
+        base?.dispose();
         this.tug?.flare.material.dispose();
         pods.dispose();
         loose.dispose();
@@ -191,7 +198,14 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   /** What the camera looks at, from where and from how far. */
   function frame(s: NonNullable<typeof site>, to: SiteShot, bare: boolean) {
     upright.identity();
-    if (to === 'rock') return { at: target.set(0, 0, s.form.half[2] * 0.12), az: -0.42, polar: 1.3, range: s.rock.metres * 1.5 };
+    if (to === 'rock') {
+      // A ship on the slip stands higher than most rocks are.
+      const high = s.slip ? s.slip.place.floor + s.slip.place.height : 0;
+      return { at: target.set(0, 0, Math.max(s.form.half[2] * 0.12, (high + 34 - s.form.half[2]) * 0.5)), az: -0.42, polar: 1.3, range: Math.max(s.rock.metres * 1.5, (high + s.form.half[2]) * 1.72) };
+    }
+    if (to === 'base') return { at: target.set(0, -9, s.form.top - 1), az: -0.34, polar: 1.04, range: 132 + 48 * s.scale };
+    if (to === 'slip' && s.slip) return { at: target.set(0, s.slip.place.y, s.slip.place.floor + s.slip.place.height * 0.46), az: -0.62, polar: 1.28, range: s.slip.place.height * 1.62 };
+    if (to === 'slip') to = 'works';
     // Beside a scout and a little behind her, with the ground she scans beyond.
     if (to === 'scouts') return { at: target.copy(s.scouts.first), az: bearing(s.scouts.first) + 0.62, polar: 1.16, range: 21 };
     if (to === 'drones') {
@@ -213,10 +227,11 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const rect = el.getBoundingClientRect(), picture = read();
     if (!rect.width || !rect.height || !picture) return false;
     const { look, skip } = picture;
-    if (site?.rock.id !== look.rock.id) {
+    if (site?.rock.id !== look.rock.id || site.based !== !!look.base) {
+      const same = site?.rock.id === look.rock.id;
       site?.dispose();
-      site = build(look.rock);
-      shot = '';
+      site = build(look.rock, !!look.base);
+      if (!same) shot = '';
     }
     const s = site, { form } = s, near = regions[look.rock.region];
     // Out on the long belt there is no world beside a rock, only the dark.
@@ -282,6 +297,20 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       const strike = room.lit < 0.5 ? (Math.sin(room.lit * 60) > 0.2 ? 0.7 : 0.1) : 1;
       room.glow(strike);
       if (room.spin) room.spin.rotation.z = clock * 0.35;
+    }
+    // ── The base: its works, the slip and what is on it ──
+    if (look.base && s.base) {
+      s.base.set(look.base);
+      s.base.turn(reduced ? 0 : clock, toSun, day, reduced);
+      const bay = look.base.bays.find((b) => b.id === 'slip' && b.state !== 'waits'), kind = look.base.hull?.kind ?? s.slip?.kind ?? 'ox';
+      if (s.slip && (!bay || s.slip.kind !== kind)) {
+        s.slip.dispose();
+        s.slip = undefined;
+      }
+      if (bay) {
+        if (!s.slip) s.root.add((s.slip = makeSlip(form, kind, s.base.skin, s.base.lamps.material)).root);
+        s.slip.set(bay.state === 'cut' ? bay.share : 1, bay.state === 'runs', look.base.hull);
+      }
     }
     const cut = look.cutting;
     s.cut.root.visible = !!cut;
@@ -417,23 +446,32 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     host?.world.rotate(2_451_545, true, [w.x, w.y, w.z], [0, 0, 0], camera, 0);
 
     // ── Light where one looks ──
-    const reach = Math.round(picture.shot === 'rock' ? s.rock.metres * 0.62 : 74 + Math.max(0, s.rock.metres * 0.62 - 74) * back);
+    const whole_ = Math.max(s.rock.metres * 0.62, s.slip ? s.slip.place.height * 0.72 : 0), close = picture.shot === 'base' ? 104 : picture.shot === 'slip' && s.slip ? s.slip.place.height * 0.66 : 74;
+    const reach = Math.round(picture.shot === 'rock' ? whole_ : close + Math.max(0, whole_ - close) * back);
     sun.target.position.copy(to.at);
     sun.position.copy(to.at).addScaledVector(toSun, reach * 2.4);
     if (sun.shadow.camera.right !== reach) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 5 });
       sun.shadow.camera.updateProjectionMatrix();
+      // The wider the ground it has to cover, the coarser a shadow is, and the farther it has to stand off what throws it.
+      sun.shadow.normalBias = reach > 76 ? 0.16 + (reach - 74) * 0.006 : 0.16;
+      sun.shadow.bias = reach > 76 ? -0.0011 : -0.0004;
     }
     const dark = 1 - day;
     lamps[0].position.set(3, -13, form.top + 17);
     lamps[0].intensity = look.rig >= 1 ? 260 + 1100 * dark : raising ? 1300 * dark : craft ? 620 * dark : 0;
-    const beside: RoomId | undefined = cut?.id ?? (picture.shot !== 'rock' && picture.shot !== 'works' && picture.shot !== 'scouts' && picture.shot !== 'drones' ? picture.shot : look.open.at(-1));
+    const beside: RoomId | undefined = cut?.id ?? look.open.find((id) => id === picture.shot) ?? look.open.at(-1);
     const post = picture.shot === 'drones' ? watched : undefined;
     if (post) {
       // Its own lamp, on a mast nobody sees.
       lamps[1].position.copy(post.at).addScaledVector(post.up, 7).addScaledVector(w.copy(camera.position).sub(post.at).normalize(), 6);
       lamps[1].color.setHex(0xffe2b8);
       lamps[1].intensity = 34 + 90 * (1 - clamp(post.up.dot(toSun) * 3, 0, 1));
+    } else if (picture.shot === 'base' && look.base) {
+      // The lamps of the base together, over its front.
+      lamps[1].position.set(-8, -34, form.top + 26);
+      lamps[1].color.setHex(0xffd9a8);
+      lamps[1].intensity = 240 + 2200 * dark;
     } else if (beside) {
       const { at, out: way } = form.door(beside);
       lamps[1].position.set(at[0] + way[0] * 13, at[1] + way[1] * 13, at[2] + way[2] * 13 + 4);
