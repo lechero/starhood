@@ -1,0 +1,5 @@
+/* What the controller says, over the plot. */
+.cac-call {
+  position:absolute;top:14px;left:50%;translate:-50% 0;max-width:min(560px,42vw);margin:0;padding:8px 16px;pointer-events:none;
+  font:500 13px/1.35 var(--font-mono);color:#e9e2f8;background:#151220e6;border:1px solid #c4a4ff40;border-radius:99px;text-align:center
+}

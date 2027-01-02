@@ -1,0 +1,8 @@
+/* The flight deck along the bottom of the CAC view. */
+.cac>footer {padding:10px 14px;overflow-x:auto}
+.cac-deck {display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:8px;width:100%}
+.cac-squadron {display:flex;align-items:center;gap:5px;padding:7px 7px 7px 12px;background:#1a1f27;border-radius:12px}
+.cac-squadron span {flex:1;min-width:0}
+.cac-squadron :is(strong,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cac-squadron button {min-height:40px;padding:6px 9px}
+.cac-squadron[data-stage=Lost] {opacity:.5}

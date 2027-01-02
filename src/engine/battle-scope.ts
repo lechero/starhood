@@ -91,7 +91,6 @@ export function paintScope(
   scene: ReturnType<typeof battlePicture>,
   marked: number | undefined,
   reach: number,
-  fighters = false,
   units?: DistanceUnit,
 ) {
   const ctx = canvas.getContext('2d')!;
@@ -109,7 +108,7 @@ export function paintScope(
     cy = h / 2;
   const radius = Math.max(20, Math.min(cx, cy) - 29);
   const scale = radius / reach;
-  const flight = fighters || scene.center.fighter;
+  const flight = scene.center.fighter;
   const circle = (r: number, color: string, x = cx, y = cy) => {
     ctx.strokeStyle = color;
     ctx.beginPath();

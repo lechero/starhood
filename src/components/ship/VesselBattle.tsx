@@ -638,9 +638,10 @@ export function createBattleControls(
   let picked = 'standard';
   const [exercise, showExercise] = createSignal(picked);
   /** Start over with other ships, seen from their first contact. */
-  function choose(id: string) {
+  /** Start an exercise. `sure` skips the question about craft that are out. */
+  function choose(id: string, sure = false) {
     const next = exerciseById(id);
-    if (!next || raiding() || !clearDeck()) return;
+    if (!next || raiding() || !(sure || clearDeck())) return;
     picked = id;
     showExercise(id);
     setOpening(next.start);
@@ -1863,8 +1864,8 @@ export function VesselBattlePanel(props: {
               <Glyph name="focus" size={15} /> Overview
             </button>
             <Show when={props.fighters && hud().shared}>
-              <button class="bc-pilots" onClick={() => props.fighters?.()} aria-label="Fighter control">
-                <Glyph name="ship" size={15} /> Fighters
+              <button class="bc-pilots" onClick={() => props.fighters?.()} aria-label="Combat air control">
+                <Glyph name="ship" size={15} /> Air
               </button>
             </Show>
             <button onClick={() => props.circular?.()} aria-label="Circular battle view">
