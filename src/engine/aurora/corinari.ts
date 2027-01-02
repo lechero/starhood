@@ -14,6 +14,7 @@ import {
   numerals,
   openBay,
   openCockpit,
+  openDuct,
   roundel,
   seam,
   seams,
@@ -78,7 +79,7 @@ export const halberdSkin = blended([
       [1.6, 0.6, 1.24, 0],
       [3, 0.56, 0.9, 0],
       [4.6, 0.36, 0.5, 0],
-      [5.6, 0.2, 0.2, 0],
+      [6, 0.16, 0, 0],
     ],
   },
   {
@@ -141,6 +142,7 @@ function airframe(openBays: boolean) {
     fore: marigold,
   });
   openCockpit(b, pit);
+  for (const s of sides) openDuct(b, [1.5, s * 1.72, -0.48], 0.9, 0.72, 1.6);
   if (openBays) for (const bay of plan.bays) openBay(b, bay);
   else for (const bay of plan.bays) shutDoors(b, bay);
 

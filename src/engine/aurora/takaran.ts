@@ -1,319 +1,429 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import { ease } from '../jung/kit';
-import { fighterCannons } from './fighter-armament';
-import { black, blue, gold, HullBuilder, ice, navy, pearl, silver, slate, steel } from './mesh';
-import { sides } from './shell';
-import { block, body, bubble, coarse, foil, spin, wing, type Rib } from './surfaces';
+import { shutDoors } from '../craft/bay-kit';
+import {
+  barrel,
+  blended,
+  cockpit,
+  decal,
+  decals,
+  duct,
+  hatch,
+  jet,
+  lamp,
+  lay,
+  nozzle,
+  numerals,
+  openBay,
+  openCockpit,
+  openDuct,
+  seam,
+  seams,
+  sides,
+  type Cockpit,
+} from '../craft/others-kit';
+import { takaran as plan } from '../craft/plans/takaran';
+import { gunLength } from '../gun-points';
+import { black, HullBuilder, ice, navy, red, silver, slate, steel } from './mesh';
+import { block, body, coarse, level, wing } from './surfaces';
 
-const jade = 0x1facb2,
-  glass = 0x156792,
-  shade = 0x0e4f74,
-  sky = 0x53cafa;
+// The Rapier, the interceptor that the Takaran wing flies. She is Starhood's
+// own design: a blade. Needle, body, engines and wing are one skin, and its
+// edge runs from the nose to the wing tip in a single curve. She breathes
+// over her back, carries a lance in the root of each wing, and stands on one
+// swept fin. The engines, the guns and the catapult shoes stand where
+// Aurora's tubes expect them.
+const indigo = 0x3d4684,
+  dusk = 0x272c52,
+  platinum = 0xb9c0cf,
+  mint = 0x35d0b4,
+  rose = 0xd4567c;
 
-// A point just above the skin of a wing section, where a marking is laid.
-const upon = (r: Rib, c: number, lift = 0.012): Vec3 => [
-  r.le[0] + (r.te[0] - r.le[0]) * c,
-  r.le[1] + (r.te[1] - r.le[1]) * c,
-  r.le[2] + (r.te[2] - r.le[2]) * c + r.t * foil(c) + lift,
-];
-const between = (a: Rib, c: Rib, u: number): Rib => ({
-  le: a.le.map((v, i) => v + (c.le[i] - v) * u) as Vec3,
-  te: a.te.map((v, i) => v + (c.te[i] - v) * u) as Vec3,
-  t: a.t + (c.t - a.t) * u,
-});
+/** Her skin: the needle, the two engines, the spine and the wing. */
+export const rapierSkin = blended(
+  [
+    {
+      crown: 2.2,
+      belly: 4,
+      knots: [
+        [-5.6, 0.46, 0.4, 0.5],
+        [-4, 0.72, 0.6, 0.82],
+        [-2.4, 0.84, 0.66, 0.92],
+        [0.6, 0.82, 0.66, 0.92],
+        [2, 0.7, 0.62, 0.82],
+        [3.6, 0.55, 0.5, 0.58],
+        [5, 0.38, 0.33, 0.37],
+        [6.4, 0.21, 0.17, 0.18],
+        [7.2, 0.1, 0.08, 0.08],
+        [7.5, 0.045, 0.04, 0.04],
+        [8, 0.018, 0.016, 0.016],
+      ],
+    },
+    {
+      y: 1.72,
+      crown: 2.1,
+      belly: 2.2,
+      knots: [
+        [-5.6, 0.92, 0.9, 0.9],
+        [-4.4, 1.04, 1.02, 0.99],
+        [-2.8, 1.06, 1.02, 1],
+        [-1.4, 0.98, 0.76, 0.9],
+        [-0.4, 0.84, 0.36, 0.7],
+        [0.6, 0.6, 0.04, 0.4],
+        [1.8, 0.34, 0, 0.06],
+      ],
+    },
+    {
+      crown: 2.4,
+      knots: [
+        [-5.6, 0.14, 0.6, 0],
+        [-3.6, 0.28, 0.98, 0],
+        [-1.6, 0.42, 1.14, 0],
+        [0.2, 0.52, 1.14, 0],
+        [1.8, 0.52, 0.86, 0],
+        [3.2, 0.42, 0.62, 0],
+        [4.6, 0.22, 0.34, 0],
+        [5.8, 0.1, 0, 0],
+      ],
+    },
+    {
+      crown: 1.35,
+      belly: 1.5,
+      knots: [
+        [-5.6, 4.46, 0.05, 0.05],
+        [-4.2, 4.4, 0.17, 0.13],
+        [-2.8, 4.12, 0.24, 0.18],
+        [-1.4, 3.62, 0.27, 0.2],
+        [0, 2.86, 0.26, 0.19],
+        [1.2, 2.08, 0.23, 0.16],
+        [2.4, 1.42, 0.18, 0.13],
+        [3.6, 0.95, 0.13, 0.09],
+        [5, 0.56, 0.08, 0.05],
+        [6.2, 0.25, 0.03, 0.02],
+      ],
+    },
+  ],
+  0,
+  3.2,
+);
 
-// An intake mouth on the open end of a duct. The lip leads at its inboard
-// edge and trails at its crown, so the mouth looks forward, up and outward,
-// and the throat darkens to its floor.
-function mouth(b: HullBuilder, ring: Vec3[], s: number) {
-  const ys = ring.map((p) => p[1]),
-    zs = ring.map((p) => p[2]);
-  const low = Math.min(...zs),
-    depth = Math.max(...zs) - low,
-    width = Math.max(...ys) - Math.min(...ys);
-  const x = ring[0][0],
-    cy = (Math.max(...ys) + Math.min(...ys)) / 2,
-    cz = low + depth / 2;
-  const lead = ([, y, z]: Vec3) => 0.55 * (0.5 - (s * (y - cy)) / width) + 0.22 * (1 - (z - low) / depth);
-  const at = (scale: number, reach: number): Vec3[] =>
-    ring.map((p) => [p[0] + reach + lead(p), cy + (p[1] - cy) * scale, cz + (p[2] - cz) * scale]);
-  const flat = (scale: number): Vec3[] =>
-    ring.map((p) => [x - 0.3, cy + (p[1] - cy) * scale, cz + (p[2] - cz) * scale]);
-  const edge = at(1, 0.06);
-  const tones = [pearl, pearl, jade, jade, navy, black];
-  b.shell([ring, edge, edge, at(0.97, 0.13), at(0.87, 0.1), flat(0.78), flat(0)], (j) => tones[j]);
+const pit: Cockpit = {
+  canopy: [
+    [-1.1, 0, 0, 1.16],
+    [-0.2, 0.36, 0.24, 1.02],
+    [0.7, 0.44, 0.42, 0.86],
+    [1.8, 0.45, 0.47, 0.72],
+    [2.9, 0.34, 0.33, 0.58],
+    [3.9, 0.05, 0.02, 0.42],
+  ],
+  clear: [0.35, 3.7],
+  bows: [2.4],
+  seats: [[1.4, 0]],
+  floor: 0,
+  scale: 1.2,
+  trim: indigo,
+  frame: dusk,
+  helmet: platinum,
+  spine: true,
+};
+
+/** The Rapier. A parked row asks for a coarser build: see surfaces.ts. */
+export function takaranGeometry(detail = 1, openBays = false) {
+  return coarse(detail, () => airframe(openBays));
 }
 
-// The Takaran: a navy needle between two pearl intake shoulders on a cranked
-// jade delta. Each shoulder carries a gun in its nose under a swept intake
-// mouth, and ends in a jade-banded nozzle. The engines, guns and shoes stand
-// where the catapult and the tubes expect them.
-export function takaranGeometry(detail = 1) {
-  return coarse(detail, airframe);
-}
-function airframe() {
-  const b = new HullBuilder();
-  // Fuselage: a beaver tail between the nozzles, drawn out to a needle that
-  // lifts a little towards its tip. The forebody is pearl over a navy keel.
-  body(
+function airframe(openBays: boolean) {
+  const b = new HullBuilder(),
+    fine = level() >= 0.6;
+  const { z, half } = rapierSkin,
+    top = { z },
+    belly = { z, face: -1 as const };
+  lay(
     b,
-    [
-      [-5.7, 0.7, 0.34, -0.32],
-      [-4.6, 0.98, 0.62, -0.58],
-      [-1.6, 1.16, 0.96, -0.9],
-      [1, 1.06, 0.92, -0.86],
-      [3.3, 0.74, 0.66, -0.64],
-      [5.2, 0.42, 0.42, -0.3],
-      [6.8, 0.17, 0.29, -0.01],
-      [7.91, 0.035, 0.212, 0.168],
-    ],
-    (x, up) => (x > 7.5 || x < 3.4 || up < 0.5 || (up > 0.9 && x < 6.3) ? navy : pearl),
-    { n: 24, crown: 2.3, belly: 2.9, waist: 0.46, step: 0.55, aft: 0.45, fore: 0.09 },
+    rapierSkin,
+    (x, _, up) => (x > 5.9 ? (x > 7.2 ? steel : platinum) : x > 5.78 ? mint : up ? indigo : platinum),
+    {
+      n: 128,
+      step: 0.22,
+      at: [5.78, 5.9, 7.2],
+      aft: black,
+      fore: steel,
+    },
   );
-  // Turtle deck: the cockpit tub, faired aft into the root of the fin and
-  // forward into the glare strip along the crown of the nose.
-  body(
+  openCockpit(b, pit);
+  for (const s of sides) openDuct(b, [0.45, s * 1.2, 0.58], 0.86, 0.6, 1);
+  if (openBays) for (const bay of plan.bays) openBay(b, bay);
+  else for (const bay of plan.bays) shutDoors(b, bay);
+  cockpit(b, pit);
+
+  // A line of mint keeps one distance from the edge all the way to the tip,
+  // with the bare metal of the leading edge outside it.
+  const edging = (x0: number, x1: number, near: number, far: number, paint: number, on = top) => {
+    const n = Math.max(1, Math.round((x1 - x0) / 0.34));
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n];
+      decals(
+        b,
+        on,
+        [
+          [p, half(p) - far],
+          [q, half(q) - far],
+          [q, half(q) - near],
+          [p, half(p) - near],
+        ],
+        paint,
+      );
+    }
+  };
+  edging(-5.3, 4.9, 0.03, 0.2, platinum);
+  edging(-5.3, 4.9, 0.2, 0.26, mint);
+  edging(-5.3, 3.2, 0.03, 0.2, dusk, belly);
+  // A pale blade across each wing, with a rose edge. The after end is square to the flaps.
+  decals(
     b,
+    top,
     [
-      [-5.2, 0.16, 0.6, 0.1],
-      [-3.2, 0.46, 0.98, 0.15],
-      [-1, 0.72, 1.26, 0.2],
-      [1.2, 0.8, 1.36, 0.2],
-      [2.9, 0.62, 1.08, 0.2],
-      [4.3, 0.28, 0.6, 0.12],
-      [5.3, 0.1, 0.42, 0.2],
+      [-1.5, 2.78],
+      [-0.9, 2.78],
+      [-4.6, 4.0],
+      [-4.6, 3.6],
     ],
-    navy,
-    { n: 16, crown: 2.4, step: 0.55, aft: 0.3, fore: 0.25 },
+    platinum,
   );
-  bubble(
+  decals(
     b,
+    top,
     [
-      [-0.7, 0, 0, 1.2],
-      [0.2, 0.46, 0.44, 1.14],
-      [1.3, 0.58, 0.76, 1.1],
-      [2.4, 0.5, 0.52, 0.98],
-      [3.2, 0.3, 0.3, 0.84],
-      [3.7, 0, 0, 0.74],
+      [-0.9, 2.78],
+      [-0.72, 2.78],
+      [-4.6, 4.06],
+      [-4.6, 4.0],
     ],
-    (x, up) => (up < 0.14 ? jade : Math.abs(x - 2.05) < 0.09 ? navy : up > 0.8 ? sky : x > 2.05 ? shade : glass),
-    { n: 12, step: 0.25, glow: (_, up) => (up < 0.14 ? 0.45 : 0) },
+    rose,
   );
-  // Beacon behind the canopy.
-  spin(
+  // Glare panel ahead of the windscreen.
+  decal(
     b,
-    [-0.95, 0, 1.22],
+    top,
     [
-      [0.075, 0],
-      [0.075, 0.1],
-      [0.05, 0.15],
-      [0, 0.17],
+      [3.95, -0.2],
+      [5.7, -0.1],
+      [5.7, 0.1],
+      [3.95, 0.2],
     ],
-    (k) => (k ? ice : slate),
-    { axis: 'z', n: 8, glow: (k) => (k ? 1.4 : 0) },
+    dusk,
   );
-  // One tall fin. A rib stands where its gold cap begins, so the cap keeps
-  // its depth however coarsely the fin is cut.
-  const fin: Rib[] = [
-    { le: [-0.8, 0, 0.3], te: [-5.3, 0, 0.3], t: 0.28 },
-    { le: [-4.3, 0, 2.49], te: [-5.2, 0, 2.49], t: 0.1 },
-  ];
-  wing(b, [fin[0], between(fin[0], fin[1], 0.88), fin[1]], (span) => (span > 0.85 ? gold : navy), {
-    up: [0, 1, 0],
-    m: 8,
-    cut: 0.35,
-    tip: 0.1,
-  });
-  // Blade aerial under the cockpit.
+  // Hot metal over the engines, and slots between the plates.
+  decals(
+    b,
+    top,
+    [
+      [-5.58, 0.98],
+      [-4.7, 0.98],
+      [-4.7, 2.44],
+      [-5.58, 2.44],
+    ],
+    steel,
+  );
+  for (const x of [-5.4, -5.2, -5.0, -4.8])
+    decals(
+      b,
+      top,
+      [
+        [x, 1.34],
+        [x + 0.08, 1.34],
+        [x + 0.08, 2.1],
+        [x, 2.1],
+      ],
+      black,
+      { lift: 0.018 },
+    );
+  seams(b, top, [
+    [-1.2, 2.66],
+    [-4.6, 2.66],
+    [-4.6, 4.2],
+  ]);
+  seams(b, top, [
+    [0.5, 2.2],
+    [-1.2, 2.66],
+    [-1.2, 3.4],
+  ]);
+  for (const x of [-2.9, -3.8])
+    seams(b, top, [
+      [x, 0.5],
+      [x, 2.66],
+    ]);
+  for (const x of [5.1, 4.5])
+    seam(b, top, [
+      [x, -half(x) + 0.06],
+      [x, half(x) - 0.06],
+    ]);
+  seams(b, top, [
+    [-2.1, 1.1],
+    [-4.6, 1.1],
+  ]);
+  for (const s of sides) {
+    hatch(b, top, -3.35, s * 1.86, 0.7, 0.6);
+    hatch(b, top, 1.7, s * 1.06, 0.66, 0.26);
+    hatch(b, top, 3.9, s * 0.56, 0.5, 0.2);
+    numerals(b, top, '07', [-3.95, s * 3.74], 0.27, s, dusk);
+    hatch(b, belly, -3.9, s * 3.1, 0.8, 0.5);
+    hatch(b, belly, 1.5, s * 0.5, 0.5, 0.26);
+  }
+  // Doors over the gear: one under the needle, and one under each engine.
+  seam(b, belly, [
+    [2.75, -0.26],
+    [3.95, -0.26],
+    [3.95, 0.26],
+    [2.75, 0.26],
+    [2.75, -0.26],
+  ]);
+  seam(b, belly, [
+    [2.75, 0],
+    [3.95, 0],
+  ]);
+  seams(b, belly, [
+    [-3.7, 1.42],
+    [-2.3, 1.42],
+    [-2.3, 2.06],
+    [-3.7, 2.06],
+    [-3.7, 1.42],
+  ]);
+  seams(b, belly, [
+    [-1.9, 2.96],
+    [-4.6, 2.96],
+    [-4.6, 4.2],
+  ]);
+
+  // One fin, swept in a curve like the wing, with its rudder and a lamp at the tip.
   wing(
     b,
     [
-      { le: [2.3, 0, -0.7], te: [1.7, 0, -0.7], t: 0.05 },
-      { le: [1.95, 0, -1.08], te: [1.6, 0, -1.08], t: 0.03 },
+      { le: [-1.5, 0, 0.9], te: [-5.35, 0, 0.5], t: 0.3 },
+      { le: [-2.95, 0, 1.4], te: [-5.6, 0, 1.2], t: 0.24 },
+      { le: [-4.05, 0, 2], te: [-5.86, 0, 1.9], t: 0.16 },
+      { le: [-4.95, 0, 2.66], te: [-6.2, 0, 2.62], t: 0.08 },
     ],
-    steel,
-    { up: [0, 1, 0], m: 4, cut: 0.5, tip: 0.03 },
+    (span, chord) =>
+      span > 0.84
+        ? mint
+        : span > 0.79
+          ? rose
+          : chord < 0.06
+            ? platinum
+            : chord > 0.68 && chord < 0.71
+              ? black
+              : chord > 0.71
+                ? dusk
+                : indigo,
+    { up: [0, 1, 0], m: 18, cut: 0.12, tip: 0.05 },
   );
+  lamp(b, [-5.7, 0, 2.7], 0.5, 0.06, 0.06, ice, 1.6);
+  lamp(b, [-1.35, 0, 1.2], 0.18, 0.11, 0.1, ice, 1.3);
+  // The tail boom, with a white lamp at its end.
+  body(
+    b,
+    [
+      [-6.2, 0.1, 0.16, -0.06],
+      [-5.8, 0.26, 0.34, -0.26],
+      [-5.4, 0.38, 0.42, -0.44],
+    ],
+    dusk,
+    { n: 16, step: 0.2, aft: 0.08 },
+  );
+  lamp(b, [-6.26, 0, 0.05], 0.08, 0.1, 0.1, 0xe7fbff, 1.5);
+  // A blade aerial, and the eye of her sensor under the needle.
+  wing(
+    b,
+    [
+      { le: [1.95, 0, -0.78], te: [1.35, 0, -0.78], t: 0.05 },
+      { le: [1.6, 0, -1.12], te: [1.28, 0, -1.12], t: 0.03 },
+    ],
+    dusk,
+    { up: [0, 1, 0], m: 4, tip: 0.02 },
+  );
+  block(b, 5.3, 0, -0.34, 0.5, 0.2, 0.14, navy, { n: 12, round: 2.4 });
+  lamp(b, [5.46, 0, -0.37], 0.2, 0.14, 0.1, 0x1f6f9c, 0.35);
+
   for (const s of sides) {
     const y = s * 1.72;
-    // Engine shoulder, drawn forward and down into a fairing round the gun.
-    body(
-      b,
-      [
-        [-5.7, 0.84, 0.82, -0.82],
-        [-4.7, 1.04, 1, -1],
-        [-3.5, 1.18, 1.13, -1.1],
-        [-2.16, 1.12, 1.06, -1.02],
-        [-0.6, 0.96, 0.84, -0.86],
-        [0.8, 0.74, 0.5, -0.62],
-        [1.8, 0.5, 0.38, -0.46],
-        [2.6, 0.36, 0.33, -0.38],
-      ],
-      (_, up) => (up < 0.3 ? silver : pearl),
-      { y, n: 24, crown: 2.1, step: 0.5, fore: 0.3, capAft: navy },
-    );
-    // Intake trunk over the gun, opening in a swept mouth.
+    // The intakes stand on her back, clear of anything the lances throw off.
     const trunk = body(
       b,
       [
-        [-2.4, 0.5, 1, 0.3],
-        [-1, 0.62, 1, 0.3],
-        [0.4, 0.62, 0.96, 0.3],
-        [0.95, 0.6, 0.94, 0.32],
+        [-2.6, 0.44, 1.0, 0.5],
+        [-1.4, 0.52, 1.06, 0.4],
+        [-0.2, 0.54, 1.0, 0.24],
+        [0.45, 0.52, 0.94, 0.22],
       ],
-      pearl,
-      { y, n: 16, crown: 2.8, step: 0.5 },
+      (_, up) => (up > 0.5 ? indigo : dusk),
+      { y: s * 1.2, n: 32, crown: 3.4, belly: 4.2, step: 0.2, aft: 0.3 },
     );
-    mouth(b, trunk.rings.at(-1)!, s);
-    // Dorsal fairing with its gills, lit vent and gold strip. Its tail runs
-    // under the nozzle band and its nose under the skin of the trunk. The
-    // attitude jet fires between the gills.
-    const fairing = [
-      [-5.55, 0.06, 0.88, 0.5],
-      [-4.7, 0.34, 1.22, 0.5],
-      [-3.6, 0.6, 1.52, 0.5],
-      [-2.5, 0.54, 1.2, 0.5],
-      [-0.9, 0.42, 1.1, 0.5],
-      [-0.1, 0.25, 0.93, 0.6],
-    ];
-    const crest = (x: number) => ease(fairing, x)[2];
-    body(b, fairing, jade, { y, n: 12, crown: 2.3, step: 0.5 });
-    for (let j = 0; j < 4; j++) {
-      const x = -3.05 + j * 0.37;
-      block(b, x, y, crest(x) - 0.005, 0.17, 0.58, 0.1, navy, { n: 6 });
-    }
+    duct(b, trunk.rings.at(-1)!, {
+      lead: ([, py, pz]) => 0.5 * (1 - Math.min(1, Math.abs(py) - 0.68)) + 0.3 * (1 - (pz - 0.22) / 0.72),
+      depth: 0.95,
+      lip: mint,
+    });
+    // Vanes that bleed slow air off the top of the duct.
+    for (let i = 0; i < 4; i++) block(b, -0.5 - i * 0.24, s * 1.2, 1.03, 0.1, 0.6, 0.05, i ? black : mint, { n: 8 });
+    nozzle(b, [-5.56, y, 0], 0.87, -6.475, { collar: mint, petal: dusk, fire: 0x2a86ff });
+
+    // The lance: a slim fairing in the wing root, and one long barrel out of it.
     body(
       b,
-      [-4.3, -4.15, -3.6, -3.25, -3.18].map((x, i) => [x, 0.055, crest(x) + (i % 4 ? 0.03 : -0.01), crest(x) - 0.05]),
-      ice,
-      { y, n: 6, step: 0.6, glow: 1.6 },
-    );
-    block(b, 0.55, y, 0.955, 1.1, 0.26, 0.07, gold, { n: 6 });
-    // Petalled nozzle behind a jade band, then the plasma: a blue throat
-    // round a pale core.
-    spin(
-      b,
-      [-5.62, y, 0],
       [
-        [0.9, 0.14],
-        [0.9, -0.12],
-        [0.9, -0.12],
-        [0.86, -0.16],
-        [0.84, -0.42],
-        [0.78, -0.64],
-        [0.71, -0.8],
-        [0.71, -0.8],
-        [0.65, -0.78],
-        [0.6, -0.5],
+        [-1.6, 0.1, 0.08, -0.16],
+        [-0.2, 0.27, 0.22, -0.34],
+        [1.4, 0.31, 0.27, -0.36],
+        [2.5, 0.25, 0.2, -0.28],
       ],
-      (k, i) => (k === 0 ? jade : k === 2 ? steel : i % 3 === 0 ? navy : slate),
-      { n: 24 },
+      (x, up) => (x > 2.2 ? dusk : x > 2.08 ? mint : up > 0.5 ? indigo : platinum),
+      { y, n: 24, crown: 2.1, step: 0.18, capFore: black },
     );
-    spin(
-      b,
-      [-6.36, y, 0],
-      [
-        [0.62, 0.24],
-        [0.6, 0.04],
-        [0.5, 0],
-      ],
-      blue,
-      { n: 24, glow: 1 },
-    );
-    spin(
-      b,
-      [-6.36, y, 0],
-      [
-        [0.5, 0],
-        [0.3, -0.07],
-        [0, -0.115],
-      ],
-      ice,
-      { n: 24, glow: 2 },
-    );
-    // Cranked delta: a strake and a broad inner panel as far as the crank,
-    // then a raked outer panel that curls up to its tip.
-    const at = (out: number, le: number, te: number, z: number, t: number): Rib => ({
-      le: [le, s * out, z],
-      te: [te, s * out, z],
-      t,
-    });
-    const crank = at(2.9, 2.1, -4.3, 0.06, 0.46);
-    wing(
-      b,
-      [at(0.3, 5.45, -4.92, 0.04, 0.28), at(1.05, 4.3, -4.8, 0.05, 0.42), at(1.72, 3.25, -4.68, 0.05, 0.48), crank],
-      jade,
-      { up: [0, 0, 1], m: 10, cut: 0.6, tip: 0 },
-    );
-    // A rib stands where the pearl panel ends, short of the tip.
-    const tip = at(4.59, -3.7, -5.72, 0.66, 0.12),
-      bend = at(4.1, -2.02, -5.31, 0.33, 0.24);
-    const outer = [crank, at(3.5, 0.04, -4.81, 0.13, 0.36), bend, between(bend, tip, 0.66), tip];
-    wing(b, outer, (span, chord, upper) => (upper && span < 0.87 && chord > 0.09 && chord < 0.8 ? pearl : jade), {
-      up: [0, 0, 1],
-      m: 10,
-      cut: 0.42,
-      tip: 0.1,
-    });
-    // Thin gold stripe along the pearl panel.
-    for (let i = 0; i < 3; i++)
-      b.quad(upon(outer[i], 0.3), upon(outer[i], 0.345), upon(outer[i + 1], 0.345), upon(outer[i + 1], 0.3), gold);
-    // Running light on the tip.
-    block(b, -4.85, s * 4.5, 0.69, 1.1, 0.11, 0.09, ice, { n: 6, round: 2.4, glow: 1.8 });
-    // Ventral fin, angled down and out from the belly of the shoulder.
+    barrel(b, [2.51 - 0.1, y, -0.04], gunLength + 0.1, 0.1, { band: rose, sleeve: dusk, n: 16 });
+    // Cooling fins along the sleeve.
+    if (fine)
+      for (let i = 0; i < 4; i++) block(b, 2.72 + i * 0.2, y, -0.04, 0.05, 0.36, 0.36, silver, { n: 12, round: 2 });
+
+    // Flaps: two to a side, the outer one longer, so that her tail is a fork.
+    for (const [y0, y1, te0, te1] of [
+      [2.74, 3.52, -6, -6.12],
+      [3.56, 4.44, -6.14, -6.44],
+    ])
+      wing(
+        b,
+        [
+          { le: [-5.5, s * y0, 0], te: [te0, s * y0, 0], t: 0.1 },
+          { le: [-5.5, s * y1, 0], te: [te1, s * y1, 0], t: 0.09 },
+        ],
+        (_, chord, upper) => (chord > 0.9 ? mint : upper ? dusk : platinum),
+        { up: [0, 0, 1], m: 8, cut: 0.3, tip: 0.02, root: dusk },
+      );
+    lamp(b, [-5, s * 4.45, 0.02], 0.7, 0.07, 0.07, s > 0 ? red : 0x3dff9a, 1.9);
+
+    // A small keel fin under each engine steadies her when the nose is high.
     wing(
       b,
       [
-        { le: [-1.3, s * 1.58, -0.55], te: [-4.5, s * 1.58, -0.55], t: 0.2 },
-        { le: [-3.15, s * 2.27, -1.35], te: [-5.35, s * 2.27, -1.35], t: 0.09 },
+        { le: [-2.9, s * 2.06, -0.7], te: [-5.1, s * 2.06, -0.7], t: 0.16 },
+        { le: [-4.2, s * 2.56, -1.34], te: [-5.5, s * 2.56, -1.34], t: 0.07 },
       ],
-      navy,
-      { m: 7, cut: 0.4, tip: 0.06 },
+      (span) => (span > 0.8 ? mint : dusk),
+      { m: 10, cut: 0.14, tip: 0.04 },
     );
-    // Sill light.
-    block(b, 0.9, s * 0.77, 0.95, 0.7, 0.07, 0.1, ice, { n: 6, glow: 1.4 });
-    // Attitude jets: a lift port in the belly of the shoulder, a braking port
-    // under the strake and a side port on the crank.
-    spin(
-      b,
-      [-2.16, s * 1.73, -1.03],
-      [
-        [0.2, 0.03],
-        [0.215, -0.04],
-        [0.16, -0.035],
-        [0.14, -0.005],
-        [0, -0.005],
-      ],
-      (k) => (k ? black : steel),
-      { axis: 'z', n: 8 },
-    );
-    spin(
-      b,
-      [3.44, s * 0.71, -0.16],
-      [
-        [0.085, -0.22],
-        [0.1, 0.1],
-        [0.066, 0.09],
-        [0.056, 0.02],
-        [0, 0.02],
-      ],
-      (k) => (k ? black : steel),
-      { n: 8 },
-    );
-    spin(
-      b,
-      [-1.55, s * 2.9, 0.2],
-      [
-        [0.065, -0.16 * s],
-        [0.08, 0.06 * s],
-        [0.054, 0.05 * s],
-        [0.048, 0],
-        [0, 0],
-      ],
-      (k) => (k ? black : steel),
-      { axis: 'y', n: 8 },
-    );
+
+    // Turning jets stand where their flares are drawn.
+    jet(b, [-2.5, y, z(-2.5, y, 1)], 'z', 1);
+    jet(b, [-2.16, y, z(-2.16, y, -1)], 'z', -1);
+    jet(b, [-1.55, s * 2.98, z(-1.55, 2.98, 1)], 'z', 1, 0.1);
+    block(b, 3.3, s * 0.72, -0.12, 0.46, 0.2, 0.18, dusk, { n: 8 });
+    jet(b, [3.54, s * 0.72, -0.14], 'x', 1, 0.08);
+    // Formation strips along the spine and the engines.
+    const strips: [Vec3, number][] = [
+      [[4.3, s * (half(4.3) - 0.05), 0.06], 0.6],
+      [[-3.9, s * 2.74, 0.34], 0.7],
+    ];
+    for (const [p, l] of strips) lamp(b, p, l, 0.05, 0.06, ice, 1.1);
+    block(b, -2.2, s * 0.44, 1.0, 1.5, 0.1, 0.08, slate, { n: 8 });
   }
-  fighterCannons(b, 'takaran', jade);
   return b.geometry();
 }

@@ -82,8 +82,10 @@ export function blended(lobes: Lobe[], waterline = 0, tight = 3.4): Skin {
     return Array.from({ length: n + 1 }, (_, i): P2 => {
       const want = (run[fine] * i) / n;
       while (j < fine && run[j] < want) j++;
-      const t = clamp((want - run[j - 1]) / (run[j] - run[j - 1] || 1));
-      return [lerp(line[j - 1][0], line[j][0], t), lerp(line[j - 1][1], line[j][1], t)];
+      const t = clamp((want - run[j - 1]) / (run[j] - run[j - 1] || 1)),
+        y = lerp(line[j - 1][0], line[j][0], t);
+      // On the skin itself, not on the chord between two samples of it.
+      return [y, i === n ? waterline : z(x, y, face)];
     });
   };
   // A ring starts on the keel and runs up the port side, like those of surfaces.ts.
@@ -320,6 +322,10 @@ export function openBay(b: HullBuilder, { at, out, length, width }: WeaponBay) {
   const flat = Math.abs(out[2]) >= Math.abs(out[1]);
   b.cutRoom(at, flat ? [0, 1, 0] : [0, 0, 1], [1, 0, 0], out, width, length, 0.45);
 }
+
+/** Clear the skin out of the way of an air duct that runs aft from its mouth. */
+export const openDuct = (b: HullBuilder, mouth: Vec3, width: number, height: number, depth: number) =>
+  b.cutRoom(mouth, [0, 1, 0], [0, 0, 1], [1, 0, 0], width, height, depth);
 
 // ---- Cockpits -------------------------------------------------------------------
 
