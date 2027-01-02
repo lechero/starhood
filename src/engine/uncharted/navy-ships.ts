@@ -10,7 +10,7 @@ import * as kit from '../classes/kit';
 // shadow. All our own designs. Each is 240 units long in the frame of the class
 // hulls: stations run from 0 at the stern to 240 at the bow, +Y is port, +Z is up.
 
-const haze = 0x929ca3,
+export const haze = 0x929ca3,
   pale = 0xa9b2b7,
   shaded = 0x717b83,
   deck = 0x474d54,
@@ -55,7 +55,7 @@ export function lamp(x: number, y: number, z: number, r: number): [low: Vec3[], 
 export const coat = (n: number) => n / 1000;
 
 /** A stripe of paint on a deck. */
-function stripe(c: Ctx, a: Flat, b: Flat, wide: number, z: number, paint: number, glow = coat(1)) {
+export function stripe(c: Ctx, a: Flat, b: Flat, wide: number, z: number, paint: number, glow = coat(1)) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
     u = (-(b[1] - a[1]) / l) * (wide / 2),
     v = ((b[0] - a[0]) / l) * (wide / 2);
@@ -63,19 +63,19 @@ function stripe(c: Ctx, a: Flat, b: Flat, wide: number, z: number, paint: number
   c.b.quad(p(a, -1), p(b, -1), p(b, 1), p(a, 1), paint, glow);
 }
 /** The same in dashes. */
-function dashes(c: Ctx, a: Flat, b: Flat, wide: number, z: number, paint: number, n: number) {
+export function dashes(c: Ctx, a: Flat, b: Flat, wide: number, z: number, paint: number, n: number) {
   const on = (t: number): Flat => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   for (let i = 0; i < n; i++) stripe(c, on((i + 0.2) / n), on((i + 0.8) / n), wide, z, paint);
 }
 /** The border of a patch of deck. */
-function border(c: Ctx, s0: number, s1: number, y0: number, y1: number, z: number, wide: number, paint: number) {
+export function border(c: Ctx, s0: number, s1: number, y0: number, y1: number, z: number, wide: number, paint: number) {
   stripe(c, [s0, y0], [s1, y0], wide, z, paint);
   stripe(c, [s0, y1], [s1, y1], wide, z, paint);
   stripe(c, [s0, y0], [s0, y1], wide, z, paint);
   stripe(c, [s1, y0], [s1, y1], wide, z, paint);
 }
 /** A ring of paint round a landing spot. */
-function spot(c: Ctx, s: number, y: number, r: number, z: number, paint: number, wide = 0.5) {
+export function spot(c: Ctx, s: number, y: number, r: number, z: number, paint: number, wide = 0.5) {
   const n = c.fine ? 28 : 14;
   const round = (radius: number) =>
     Array.from({ length: n + 1 }, (_, i): Vec3 => {
@@ -99,7 +99,7 @@ const numerals: Record<string, string> = {
   9: '111101111001111',
 };
 /** Numbers on any surface: `place` says where a point of the lettering lies. Each row of cells is one piece. */
-function figures(
+export function figures(
   c: Ctx,
   text: string,
   size: number,
@@ -128,7 +128,7 @@ function figures(
   lay(0, 0, 0.2, white, 3);
 }
 /** On a deck, read from astern. */
-const onDeck =
+export const onDeck =
   (s: number, y: number, z: number) =>
   (a: number, u: number, lift: number): Vec3 => [at(s + u), y - a, z + lift];
 /** On the side of a hull or a house whose half beam is known. */
@@ -137,7 +137,7 @@ const onSide =
   (a: number, u: number, lift: number): Vec3 => [at(s - side * a), side * (half(s - side * a, z + u) + lift), z + u];
 
 /** The Navy's badge: a white star in a dark disc. */
-function star(c: Ctx, r: number, place: (across: number, up: number, lift: number) => Vec3) {
+export function star(c: Ctx, r: number, place: (across: number, up: number, lift: number) => Vec3) {
   const n = c.fine ? 24 : 12;
   const ring = (radius: number, count: number, lift: number, inner = radius) =>
     Array.from({ length: count }, (_, i): Vec3 => {
@@ -205,15 +205,15 @@ function hullForm(c: Ctx, lines: Line[], o: { top?: number; bottom?: number; sid
 const hullRound = (c: Ctx) => (c.fine ? 3 : 2.4);
 
 /** One level of a deck house: a rectangle with its corners cut off at 45 degrees. */
-type Storey = { z: number; s0: number; s1: number; w: number; cut?: number; y?: number };
+export type Storey = { z: number; s0: number; s1: number; w: number; cut?: number; y?: number };
 /** The faces of a house, counted from the front, round by port. */
-const [FRONT, FORE_PORT, PORT, AFT_PORT, AFT, AFT_STARBOARD, STARBOARD, FORE_STARBOARD] = [0, 1, 2, 3, 4, 5, 6, 7];
-type House = {
+export const [FRONT, FORE_PORT, PORT, AFT_PORT, AFT, AFT_STARBOARD, STARBOARD, FORE_STARBOARD] = [0, 1, 2, 3, 4, 5, 6, 7];
+export type House = {
   /** A point of a face: 0 to 1 along it and 0 to 1 up it, and how far out. */
   on: (storey: number, face: number, t: number, u: number, lift?: number) => Vec3;
 };
 /** A house with flat faces and hard edges. */
-function house(
+export function house(
   c: Ctx,
   storeys: Storey[],
   paint: number | ((storey: number, face: number) => number),
@@ -267,7 +267,7 @@ function house(
   };
 }
 /** A flat eight-sided radar let into a face. */
-function radar(c: Ctx, h: House, storey: number, face: number, size: [number, number] = [0.72, 0.72], middle = 0.5) {
+export function radar(c: Ctx, h: House, storey: number, face: number, size: [number, number] = [0.72, 0.72], middle = 0.5) {
   const ring = (k: number, lift: number) =>
     Array.from({ length: 9 }, (_, i) => {
       const a = ((i + 0.5) * Math.PI) / 4,
@@ -288,7 +288,7 @@ function radar(c: Ctx, h: House, storey: number, face: number, size: [number, nu
   fill(0.86, 0.2, pale);
 }
 /** A strip on a face: glazing, a door or a number board. */
-function strip(
+export function strip(
   c: Ctx,
   h: House,
   storey: number,
@@ -307,7 +307,7 @@ function strip(
   );
 }
 /** The windows of a bridge, round her front. */
-function bridge(c: Ctx, h: House, storey: number, u0 = 0.3, u1 = 0.72) {
+export function bridge(c: Ctx, h: House, storey: number, u0 = 0.3, u1 = 0.72) {
   for (const face of [FRONT, FORE_PORT, FORE_STARBOARD])
     strip(c, h, storey, face, [0.04, 0.96, u0, u1], glass, face === FRONT ? 0.85 : 0.6);
   for (const face of [PORT, STARBOARD]) {
@@ -347,7 +347,7 @@ function cells(c: Ctx, s0: number, s1: number, y0: number, y1: number, z: number
     }
 }
 /** A close-in gun: a white dome over a short barrel. */
-function closeIn(c: Ctx, s: number, y: number, z: number, size = 1, aim = 1) {
+export function closeIn(c: Ctx, s: number, y: number, z: number, size = 1, aim = 1) {
   kit.spin(
     c,
     s,
@@ -367,7 +367,7 @@ function closeIn(c: Ctx, s: number, y: number, z: number, size = 1, aim = 1) {
   kit.tube(c, [at(s), y, z + 1.3 * size], [at(s) + aim * 2.5 * size, y, z + 1.6 * size], 0.28 * size, gap, { seg: 6 });
 }
 /** A mast with yards and a lamp. */
-function mast(c: Ctx, s: number, y: number, z: number, tall: number, rake = 0) {
+export function mast(c: Ctx, s: number, y: number, z: number, tall: number, rake = 0) {
   const top: Vec3 = [at(s - rake), y, z + tall];
   kit.tube(c, [at(s), y, z], top, 0.55, shaded, { r2: 0.28, seg: 6 });
   for (const [t, w] of [
@@ -389,7 +389,7 @@ const lamps = (c: Ctx, s: number, y: number, z: number, size = 0.9) => {
 // ---- Aircraft on a deck --------------------------------------------------
 
 /** A fighter with her wings folded, or spread, a few dozen faces in all. */
-function parked(c: Ctx, s: number, y: number, z: number, heading: number, long: number, spread = false) {
+export function parked(c: Ctx, s: number, y: number, z: number, heading: number, long: number, spread = false) {
   const b = new HullBuilder(),
     wing = spread ? 0.42 : 0.22,
     lift = spread ? 0.1 : 0.3;

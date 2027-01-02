@@ -1,5 +1,6 @@
 import { encyclopedia, entryOf, type Entry } from './encyclopedia';
 import type { Picture } from './encyclopedia-entry';
+import { spaceNavy, type SpaceNavyId } from '../lib/world/space-navy';
 
 // Which ships can lie beside which, for the scale view and the docking view of
 // every ship page. No universe has a list of its own. Whatever has a hull and a
@@ -29,6 +30,9 @@ export function usualMate(page: Entry): Entry | undefined {
   // The fighters of the Frontiers books have a line-up of their own.
   if (!shipOf(page) || ('capital' in page.source && page.category === 'Small craft')) return undefined;
   if (page.id === 'aurora') return entryOf('avendahl');
+  // A ship of the Navy's second flight lies beside the first, which is as long.
+  const before = spaceNavy[page.id as SpaceNavyId]?.before;
+  if (before) return entryOf(before);
   const id = page.metres! >= 100 ? 'aurora' : page.id === 'petrel' ? 'eagle' : page.metres! < 40 ? 'petrel' : 'eagle';
   return mates(page).find((s) => s.id === id);
 }

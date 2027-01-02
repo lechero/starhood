@@ -27,12 +27,14 @@ import { kestrelGeometry, mammothGeometry, miteGeometry } from '../src/engine/mi
 import { newSpeciesHulls } from '../src/engine/new-species-fleet';
 import { pointShip } from '../src/engine/point-ships';
 import { makeLark } from '../src/engine/uncharted/lark';
+import { spaceNavyGeometry } from '../src/engine/space-navy/hulls';
 import { navyGeometry } from '../src/engine/uncharted/navy-ships';
 import { makeWren } from '../src/engine/uncharted/wren';
 import { outlines as kept } from '../src/data/encyclopedia/outlines';
 import { displayDesign, registry, type Class } from '../src/lib/flight/registry';
 import { shipModel } from '../src/lib/flight/ship-model';
 import { navyIds } from '../src/lib/world/navy';
+import { spaceNavyIds } from '../src/lib/world/space-navy';
 import { pointShipIds } from '../src/lib/world/point-ships';
 
 type Way = (p: Vector3) => [across: number, up: number];
@@ -217,6 +219,7 @@ await add('wren', () => {
 });
 await add('lark', () => makeLark(skin).root);
 for (const id of navyIds) await add(id, () => new Mesh(navyGeometry(id)));
+for (const id of spaceNavyIds) await add(id, () => new Mesh(spaceNavyGeometry(id)));
 for (const id of pointShipIds) await add(id, () => new Mesh(pointShip(id, 'display').geometry));
 for (const [name, geometry] of Object.entries({ kestrel: kestrelGeometry, mammoth: mammothGeometry, mite: miteGeometry }))
   await add(name, () => holding(geometry()));

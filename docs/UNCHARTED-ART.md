@@ -290,6 +290,7 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | The elevator and its cars | `src/engine/uncharted/ring-lift.ts`. The cable itself is `cableShader` in `earth-ring.ts` |
 | The carrier that is being built at Norfolk | `src/engine/uncharted/navy-slip.ts` |
 | The ships of the Navy | `src/engine/uncharted/navy-ships.ts`, their sizes in `src/lib/world/navy.ts`, their pages in `src/data/starhood/navy.ts` |
+| The second flight of the Navy, made for space | `docs/navy/README.md` |
 | The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
 | Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
 | What moves about the harbour, and its ways | `src/engine/uncharted/navy-work.ts`: a list of stops for each, checked by `navy-work.test.ts` against everything that stands there. `navy-routes.ts` turns the list into a way |
