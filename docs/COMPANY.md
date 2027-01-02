@@ -398,6 +398,17 @@ A ship of ours is one draw call, and five more do for all of them together: movi
 
 `node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, also to a far port (`--only=far`), a full iron base adds about 350, and the last rank comes after two to three years.
 
+With `--only=orders` a base takes one order after another for 600 days, next to the same base with its own goods. That is the most there is in it: offers do not come that close together. The ships that serve the base are in these figures.
+
+| Plant | Its own goods, cr a day | Orders, cr a day |
+| --- | ---: | ---: |
+| Workshop | 138 | 508 for Occator, 286 for Valhalla Landing |
+| Kiln | 137 | 172 |
+| Sheet mill | 624 | 806 |
+| Frame shop | 500 | 894 |
+| Drone shop | 881 | 977 |
+| Chip works | 272 | 331 |
+
 | What | File |
 | --- | --- |
 | The company, its account, its weeks, its worth and its alerts | `src/lib/uncharted/company.ts` |
