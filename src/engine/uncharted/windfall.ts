@@ -20,7 +20,8 @@ import { green, navy } from '../classes/kit';
 import { magpieCradleRig, magpieMetresPerUnit } from '../classes/magpie';
 import { partsGeometry } from '../fitting/mount';
 import { hullGeometry, hullMaterial } from '../hull-material';
-import type { PlayerHull, PlayerHullSpec } from '../player-hull';
+import type { EngineId } from '../../lib/uncharted/types';
+import type { DriveLook, PlayerHull, PlayerHullSpec } from '../player-hull';
 import { makeColliderLoop } from './collider-loop';
 import { makeEarthRing, ringParts } from './earth-ring';
 import { powerUniforms } from '../aurora/power-lights';
@@ -33,6 +34,7 @@ import { magpie } from '../../lib/uncharted/ship';
 import { cargoDeck } from './cargo-handling';
 import { crawlerAt } from './engine-parts';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
+import { burns, withoutBells } from './engine-bells';
 import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
 import { makeShuttle, shuttleParts } from './lark';
@@ -54,6 +56,8 @@ const paint = registry.Magpie.paint,
   teal = parseInt(paint.slice(1), 16);
 /** Her hull without the pods and the arm, which are parts that move. */
 const bare = () => shipModel({ ...displayDesign('Magpie', 0), live: true }, paint, 'display');
+/** The same without her built bells, for another engine to hang there. */
+const bellless = () => withoutBells(bare());
 /** Her sign on the chart, with her load drawn on it. */
 const sign = (pods: number) => shipModel(displayDesign('Magpie', registry.Magpie.hold * Math.min(1, pods / PODS)), paint, 'symbol');
 
@@ -74,6 +78,15 @@ function extent() {
 const size = extent();
 /** Keel units to one unit of her frame: her length is laid on the frame's 236. */
 const fit = 236 / (size.fore - size.aft);
+/** How an engine burns, with its bells where they are in the frame the view flies her in. */
+const scaled = (() => {
+  const made = new Map<EngineId, DriveLook>();
+  return (id: EngineId) => {
+    const look = burns[id]!;
+    if (!made.has(id)) made.set(id, { ...look, at: look.at.map((y) => y * fit) });
+    return made.get(id);
+  };
+})();
 const metres = (size.fore - size.aft) * magpieMetresPerUnit;
 
 /** The parts on her mounts as one mesh, in the 400-unit frame a fitting screen draws her in. */
@@ -278,6 +291,7 @@ function make(dot: Texture): PlayerHull {
   const deck = cargoDeck(material);
   hull.add(deck.root);
 
+  let shuttered = 'twins0';
   // Shutters across her bells. They stay open until a view says what her drive is doing.
   const shutters = new Mesh(bellShutters(), material);
   shutters.name = 'Bell shutters';
@@ -285,6 +299,7 @@ function make(dot: Texture): PlayerHull {
   hull.add(shutters);
 
   let shown = -1,
+    engine: EngineId = 'twins',
     hurt = 0,
     shielded = false,
     // The arm works for whoever watches: once a view keeps time for her, her drive is out and her game has said what she carries.
@@ -364,7 +379,15 @@ function make(dot: Texture): PlayerHull {
     symbol.geometry = charted(pods);
     deck.show(look.cargo ?? mixedLoad(pods), dress.hold, timed && found && !burning && hull.visible);
     found = shown > 0;
-    wear('Yard work', Object.values(dress).join(''), () => windfallDress(dress, teal));
+    engine = look.engine ?? 'twins';
+    hull.geometry = engine === 'twins' ? shape('hull', bare) : shape('hull without bells', bellless);
+    wear('Yard work', Object.values(dress).join('') + engine, () => windfallDress(dress, teal, engine));
+    const shut = engine + dress.drive;
+    if (shut !== shuttered) {
+      shuttered = shut;
+      shutters.geometry.dispose();
+      shutters.geometry = bellShutters(engine, dress.drive);
+    }
 
     const parts = look.fit ?? magpieStart.fit,
       fitted = Object.keys(parts)
@@ -477,6 +500,7 @@ function make(dot: Texture): PlayerHull {
       shutters.visible = !burning;
       return Math.min(1, Math.max(0, drive) / 0.04);
     },
+    burns: () => burns[engine] && scaled(engine),
     dispose() {
       for (const made of shapes.values()) made.dispose();
       for (const { mesh: part } of worn.values()) part.geometry.dispose();

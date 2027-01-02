@@ -341,7 +341,7 @@ export function deckPlan(game: PlanGame): Drawing {
     ...[1, 2, 3].map((tier) => rect(222 + tier * 9, 121, 6, 9, at('computer', tier, 'cell on'), 1)),
     circle(sx(215.5), 147, 3, at('computer', 1)),
     circle(tx(215.5), ty(-3.6), 2.4, at('computer', 2)),
-    path('M' + Math.round(sx(186.5)) + ' 107q-8-3-9-11 9 2 9 11Z', at('computer', 3, 'hull')),
+    path('M' + Math.round(sx(180.6)) + ' 107q-8-3-9-11 9 2 9 11Z', at('computer', 3, 'hull')),
     shape([[168, 166], [168, 160], [176, 156.5], [228, 113.5], [262, 113.5], [262, 166]], 'room'),
     line(270, 101, 257, 119, 'lead'),
     text(264, 97, 'Bridge', 'name'),

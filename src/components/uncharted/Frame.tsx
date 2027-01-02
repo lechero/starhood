@@ -42,6 +42,7 @@ import { Jumpers } from './Jumpers';
 import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
+import { engineIn } from '~/lib/uncharted/engines';
 import { installedParts } from '~/lib/uncharted/equipment';
 import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-look';
 import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
@@ -1142,6 +1143,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
+      engine: engineIn(game()).id,
       fit: installedParts(game()),
       hull: game().hull / sheet(game()).hullPoints,
       // It goes round her, one place a day.
