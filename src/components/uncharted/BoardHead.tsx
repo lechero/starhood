@@ -22,6 +22,7 @@ export const boardFaces: Record<BoardId, { name: string; icon: IconName }> = {
   company: { name: 'Company', icon: 'company' },
   lines: { name: 'Lines', icon: 'lines' },
   bases: { name: 'Bases', icon: 'bases' },
+  powers: { name: 'Powers', icon: 'powers' },
   engine: { name: 'Engine room', icon: 'engine' },
   settings: { name: 'Settings', icon: 'settings' },
 };

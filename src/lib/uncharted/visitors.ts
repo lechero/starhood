@@ -1,3 +1,4 @@
+import { isFarTown } from './far-ports';
 import { owners, type OwnerId } from './owners';
 import { stations, type StationScene } from './stations';
 import { towns, typicalDays } from './towns';
@@ -85,6 +86,8 @@ interface Run {
   phase: number;
   /** Ships on the runs before this one: it numbers the names. */
   first: number;
+  /** The same count for a run between the far ports, whose ships have names of their own. */
+  far?: number;
 }
 
 const byKey = new Map(stations.map((s) => [s.key, s]));
@@ -102,14 +105,20 @@ const service: Record<VisitorBerth, { local: number; stay: [number, number]; gap
 const between = ([low, high]: [number, number], n: number) => low + (high - low) * n;
 const reach = (a: StationScene, b: StationScene) => towns[a.town].lanes.includes(b.town) || !!towns[a.town].far?.includes(b.town);
 
+// The far ports keep a timetable among themselves, so the one between the old
+// ports stays as it was. Most ships there only go round their own world. The
+// others are under way for months, lie longer and come far less often.
+const farService: Record<VisitorBerth, number> = { trader: 0.45, lighter: 1, courier: 0.5, cutter: 0.6 };
+const farLonger = { stay: 3, gap: 18 };
+
 /** Join the stations in pairs for one kind of ship. An odd one out has no run, and that berth stays empty. */
-function pairs(berth: VisitorBerth) {
-  const open = [...stations].sort((a, b) => roll('run', berth, a.key) - roll('run', berth, b.key));
+function pairs(berth: VisitorBerth, far: boolean) {
+  const open = stations.filter((s) => isFarTown(s.town) === far).sort((a, b) => roll('run', berth, a.key) - roll('run', berth, b.key));
   const made: [StationScene, StationScene][] = [];
   while (open.length > 1) {
     const from = open.shift()!;
     const near = (s: StationScene) => s.world === from.world;
-    const wants = roll('run', berth, from.key, 'local') < service[berth].local ? [near, reach.bind(null, from)] : [reach.bind(null, from), near];
+    const wants = roll('run', berth, from.key, 'local') < (far ? farService[berth] : service[berth].local) ? [near, reach.bind(null, from)] : [reach.bind(null, from), near];
     const list = wants.map((fits) => open.filter((s) => fits(s))).find((l) => l.length) ?? (berth === 'lighter' ? [] : open);
     if (!list.length) continue;
     const to = pick(list, 'run', berth, from.key, 'to');
@@ -128,20 +137,22 @@ function makeRuns() {
     return crossings.get(key)!;
   };
   const runs: Run[] = [];
-  let first = 0;
-  for (const berth of visitorBerths) for (const ends of pairs(berth)) {
+  let first = 0, near = 0;
+  for (const far of [false, true]) for (const berth of visitorBerths) for (const ends of pairs(berth, far)) {
     const id = berth + '/' + slug(ends[0].key);
     const n = (part: string) => roll('timetable', id, part);
     const { stay, gap } = service[berth];
-    const lie = between(stay, n('stay')) * DAY;
+    const hop = ends[0].town === ends[1].town, long = far && !hop;
+    const lie = between(stay, n('stay')) * DAY * (long ? farLonger.stay : 1);
     // The usual length of the crossing. Between stations of one world it is a few hours.
-    const cross = ends[0].town === ends[1].town
+    const cross = hop
       ? (4 + 10 * n('hop')) * HOUR
       : usual(ends[0].town, ends[1].town) * (berth === 'courier' ? 0.8 : 1) * DAY + 4 * HOUR;
     const loop = 2 * (lie + cross);
-    const ships = Math.max(1, Math.floor(loop / (lie + between(gap, n('gap')) * DAY)));
-    runs.push({ id, berth, ends, stay: lie, cross, loop, ships, phase: n('phase') * loop, first });
+    const ships = Math.max(1, Math.floor(loop / (lie + between(gap, n('gap')) * DAY * (long ? farLonger.gap : 1))));
+    runs.push({ id, berth, ends, stay: lie, cross, loop, ships, phase: n('phase') * loop, first, ...(far && { far: first - near }) });
     first += ships;
+    if (!far) near = first;
   }
   return runs;
 }
@@ -171,6 +182,15 @@ const second = [
   'Harvest', 'Heron', 'Kettle', 'Lantern', 'Ledger', 'Letter', 'Marigold', 'Measure', 'Meridian', 'Orchard', 'Otter', 'Petition', 'Pilgrim', 'Promise', 'Quarter', 'Reason',
   'River', 'Sailor', 'Saddle', 'Shilling', 'Signal', 'Sparrow', 'Spoon', 'Summer', 'Supper', 'Tide', 'Thimble', 'Uncle', 'Valley', 'Verdict',
   'Wager', 'Whistle', 'Window', 'Witness',
+];
+// Whoever lives past the belt names a ship after what is missing there.
+const farFirst = [
+  'Borrowed', 'Cold', 'Dim', 'Eleventh', 'Faithful', 'Frosted', 'Hollow', 'Hushed', 'Kindly', 'Lone', 'Mended', 'Narrow', 'Nearly', 'Outer', 'Overdue', 'Pale',
+  'Polite', 'Remote', 'Salted', 'Second-Hand', 'Shy', 'Single', 'Sleepless', 'Slow', 'Spare', 'Still', 'Tenth', 'Thrifty', 'Unhurried', 'Upright', 'Warm', 'Woollen',
+];
+const farSecond = [
+  'Afternoon', 'Almanac', 'Apple', 'August', 'Beach', 'Birthday', 'Blanket', 'Bonfire', 'Breakfast', 'Butter', 'Cricket', 'Daylight', 'Doorstep', 'Ember', 'Fireside', 'Footpath',
+  'Hearth', 'Holiday', 'Honey', 'July', 'Lamp', 'Meadow', 'Mitten', 'Neighbour', 'Noon', 'Oven', 'Parasol', 'Pillow', 'Postcard', 'Radish', 'Sunrise', 'Teapot',
 ];
 /** Paint of a captain who flies nobody's flag. */
 const ownPaint = ['#efa631', '#ee6244', '#5fc7b8', '#c86fc9', '#8fb84e', '#e9d9b0', '#6f8df0', '#e07a9b'];
@@ -203,7 +223,7 @@ function castOf(run: Run, n: number): Visitor {
   return {
     id, berth: run.berth, flag,
     name: named(given, family, 2477, run.first + n),
-    ship: named(first, second, 1213, run.first + n),
+    ship: run.far === undefined ? named(first, second, 1213, run.first + n) : named(farFirst, farSecond, 437, run.far + n),
     mood: pick(moods, id, 'mood'),
     crew: crew[0] + Math.floor(roll(id, 'crew') * (crew[1] - crew[0] + 1)),
     years: 1 + Math.floor(roll(id, 'years') ** 1.6 * 24),

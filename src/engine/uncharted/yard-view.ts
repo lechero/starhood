@@ -7,7 +7,7 @@ import { hullGeometry, hullMaterial } from '../hull-material';
 import { plumeMaterial } from '../ship-effects';
 import { shipOrbit } from '../ship-transit';
 import { backdrop } from './desk-room';
-import { burns, withoutBells } from './engine-bells';
+import { burnOf, withoutBells } from './engine-bells';
 import { dressLine, windfallDress } from './windfall-dress';
 import type { Dress, DressLine } from './windfall-look';
 
@@ -19,6 +19,8 @@ export interface YardPicture {
   /** What she wears in the picture, and the engine on her mounts. */
   dress: Dress;
   engine: EngineId;
+  /** How many steps the engine has been worked up. */
+  mark: number;
   /** What is for sale: a line of the yard, or the engine itself. */
   about: DressLine | 'engine';
 }
@@ -77,23 +79,23 @@ export function yardView(canvas: HTMLCanvasElement, el: HTMLElement, read: () =>
   const box = new Box3(), focus = new Vector3(), aim = new Vector3(), span = new Vector3();
   let clock = 0, last = 0, far = 420, want = 420, seen = '', about = '', running = true, frame = 0, first = true;
 
-  function dressUp({ dress, engine, about: thing }: YardPicture) {
-    const word = Object.values(dress).join('') + engine + thing;
+  function dressUp({ dress, engine, mark, about: thing }: YardPicture) {
+    const word = Object.values(dress).join('') + engine + mark + thing;
     if (word === seen) return;
     seen = word;
     hull.geometry = engine === 'twins' ? built : plain;
     for (const mesh of [worn, fresh]) if (mesh.geometry !== built) mesh.geometry.dispose();
-    const all = windfallDress(dress, teal, engine);
+    const all = windfallDress(dress, teal, engine, mark);
     worn.geometry = all ?? built;
     worn.visible = !!all;
-    const line = thing === 'engine' ? 'drive' : thing, part = dressLine(line, thing === 'engine' ? 0 : dress[line], teal, thing === 'engine' ? engine : 'twins');
+    const line = thing === 'engine' ? 'drive' : thing, part = dressLine(line, thing === 'engine' ? 0 : dress[line], teal, thing === 'engine' ? engine : 'twins', thing === 'engine' ? mark : 0);
     fresh.visible = part.index!.count > 0;
     if (fresh.visible) fresh.geometry = part;
     else {
       part.dispose();
       fresh.geometry = built;
     }
-    const look = burns[engine], u = fire.uniforms;
+    const look = burnOf(engine, mark), u = fire.uniforms;
     u.mouth.value = look?.mouth ?? usual.mouth;
     u.flare.value = look?.flare ?? usual.flare;
     u.sheathInk.value.fromArray(look?.sheath ?? usual.sheath);

@@ -82,6 +82,9 @@ export const resources: Resource[] = [
   { goods: 'cobalt', is: 'Blue-grey metal that batteries and turbine blades cannot do without.', where: 'Metal and mantle rock' },
   { goods: 'pallasite', is: 'Green olivine crystal set in bright metal, from the edge of a dead world’s core.', where: 'Mantle rock. The best is opposite Ceres' },
   { goods: 'deuterium', is: 'Ice with heavy hydrogen in it, from before the Sun. Reactors run on it.', where: 'Dark rock past 150 degrees, and on the far side' },
+  { goods: 'nitrogen', is: 'Frozen air, or four fifths of it. Every dome loses some, and nobody near the Sun has any to spare.', where: 'Frost rock past Neptune' },
+  { goods: 'tholin', is: 'Red tar that starlight makes of ice in four billion years. Chemists cannot make it faster.', where: 'Red rock past Neptune, and old comets' },
+  { goods: 'comet-ice', is: 'Ice from the Oort cloud that the Sun has never touched. Some study it and some put it in a drink.', where: 'Comets, if one can be stopped' },
 ];
 /** The ports that pay most for a good, the best first: on a quiet day, or on the day of the game. */
 export const buyersOf = (goods: GoodsId, game?: Game) =>

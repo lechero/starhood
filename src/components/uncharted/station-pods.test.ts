@@ -22,7 +22,7 @@ it('uses the local counter art without duplicating the same host on the ring', (
     const visible = new Set<string>();
     for (const door of town.places) {
       const host = podHost(town, station, door);
-      if (door === 'yard' && town.keepers.yard === town.keepers.harbour) {
+      if (town.places.slice(0, town.places.indexOf(door)).some((before) => town.keepers[before] === town.keepers[door])) {
         expect(host).toBeUndefined();
       } else {
         const counter = conversation(station, door);

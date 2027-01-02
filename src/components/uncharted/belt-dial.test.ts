@@ -42,3 +42,13 @@ it('opens a ring at the buoys with the looks on it, and fuel where there is some
   // A look that cannot begin stays on the ring, and says why.
   for (const key of ring('ahead-30').filter((one) => place(one) === 'look')) expect(label(key)).toMatch(key.includes('aria-disabled="true"') ? /·.{8,}/ : / (hours|days)$/);
 });
+
+it('leaves the grounds past Neptune and the comets out until they matter, and then puts them round the outside', () => {
+  const draw = (game: Game) => keys(renderToString(() => createComponent(BeltDial, { game, pick: 'ceres', here: 'ceres', onPick: nothing }))).map(label);
+  const young = at('ceres');
+  expect(draw(young)).toHaveLength(12);
+  const been: Game = { ...young, tally: { ...young.tally, visited: young.tally.visited }, company: { name: 'Fuentes & Aunt', since: 0, account: 0, day: 0, lines: [], weeks: [], news: [], made: 0 } };
+  const names = draw({ ...been, belt: { looks: { 'kuiper-step': { heat: 1 } }, found: [], tips: [], sold: {}, tenders: {} } });
+  for (const name of ['Slow Step', 'The Undisturbed', 'Snowbank', 'The Ledge']) expect(names.filter((n) => n.startsWith(name)), name).toHaveLength(1);
+  expect(names.some((n) => n.includes('Encke'))).toBe(true);
+});

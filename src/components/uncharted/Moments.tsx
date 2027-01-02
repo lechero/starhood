@@ -9,7 +9,9 @@ import { landfall, led, type PaySlip } from '~/lib/uncharted/moments';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { castOff, shots } from '~/lib/uncharted/shots';
 import { towns } from '~/lib/uncharted/towns';
-import { cr, DAY, type Game } from '~/lib/uncharted/types';
+import { cr, DAY, type FarTownId, type Game } from '~/lib/uncharted/types';
+import { farLandfall } from '~/lib/uncharted/far-arrivals';
+import { FarArrival } from './FarArrival';
 import { usePlay, type Ui } from './play';
 import './moments.css';
 
@@ -59,6 +61,7 @@ export function Moments(props: { deck: DeckFrame; ui: Ui; page: boolean }) {
   );
   onCleanup(() => orderArm({}));
 
+  const [far, setFar] = createSignal<FarTownId>();
   const [title, setTitle] = createSignal<{ over: string; name: string }>();
   let gone: ReturnType<typeof setTimeout> | undefined;
   const call = (over: string, name: string) => {
@@ -71,7 +74,9 @@ export function Moments(props: { deck: DeckFrame; ui: Ui; page: boolean }) {
     (now, before) => {
       const found = landfall(before, now);
       if (!found || before?.seed !== now.seed) return;
-      call(found.world, found.name);
+      const far = farLandfall(before, now);
+      if (far) setFar(far);
+      else call(found.world, found.name);
     },
   );
   onCleanup(() => clearTimeout(gone));
@@ -131,6 +136,7 @@ export function Moments(props: { deck: DeckFrame; ui: Ui; page: boolean }) {
           <p class="uc-landfall" role="status"><small>{found.over}</small><b>{found.name}</b></p>
         )}
       </Show>
+      <Show when={far()} keyed>{town => <FarArrival town={town} deck={props.deck} close={() => { setFar(undefined); }} />}</Show>
       <Show when={props.ui.paid()} keyed>
         {slip => <Payday slip={slip} game={game()} close={() => {
           props.ui.setPaid(undefined);

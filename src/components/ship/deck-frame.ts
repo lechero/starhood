@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { RailStop } from '~/engine/admiral-zoom';
+import type { Beyond } from '~/engine/beyond';
 import type { Capital } from '~/engine/capital-table';
 import type { SidePath } from '~/engine/course-ink';
 import type { AdmiralSheet } from './AdmiralDock';
@@ -105,6 +106,10 @@ export interface DeckFrame {
   fitBand: (km: number) => void;
   /** Put stops on the zoom rail that open a view of the game's own, or take them off again. */
   railStops: (stops?: readonly RailStop[]) => void;
+  /** Draw on past the last planet of the solar chart, as far as there is something to see. */
+  beyond: (scene?: Beyond) => void;
+  /** Take the chart to a range, from its middle to its edge. */
+  lookOut: (km: number) => void;
   session: () => ShipSession;
   berthing: { hold(): string | undefined; move(arm: Arm): void };
   /** What her game keeps, as of the deck's last reading. */

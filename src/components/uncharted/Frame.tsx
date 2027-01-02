@@ -22,13 +22,14 @@ import { answerSignal, cameAboard, castOffHold, massOf, wentAshore } from '~/lib
 import { freePods, goodsNames, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
 import { fuelFor } from '~/lib/flight/fuel';
+import { facilityKey } from '~/lib/flight/ship-stations';
 import { board as jobsAt, forHere, settlement } from '~/lib/uncharted/jobs';
 import { collectPay, warnings } from '~/lib/uncharted/outposts';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { isStationDoor, stationAt, type Door } from '~/lib/uncharted/stations';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
-import { companyStep } from '~/lib/uncharted/company-advice';
+import { companyStep, offerTip } from '~/lib/uncharted/company-advice';
 import { ringClosed } from '~/lib/uncharted/ring-orders';
 import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/uncharted/story';
 import { type Order } from '~/lib/uncharted/story-script';
@@ -42,9 +43,10 @@ import { Jumpers } from './Jumpers';
 import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
-import { engineIn } from '~/lib/uncharted/engines';
+import { engineIn, markOf } from '~/lib/uncharted/engines';
 import { installedParts } from '~/lib/uncharted/equipment';
 import { showCompany } from '~/engine/uncharted/company-look';
+import { showHost } from '~/engine/uncharted/port-host';
 import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-look';
 import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
 import { engineHeat } from '~/lib/uncharted/thermal';
@@ -59,6 +61,7 @@ import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from 
 import { PortClock } from './PortFooter';
 import { led, progress, quiet } from '~/lib/uncharted/moments';
 import { portStop } from '~/lib/uncharted/port-clock';
+import { seals } from './Seal';
 import { ShipDesk, type DeskTab } from './ShipDesk';
 import { BenchPage, CrewPage, HelmPage, HoldPage, JobsPage, NewsPage, ShipPage, StoryPage, TacticalPage } from './ShipPages';
 import { Icon } from './icons';
@@ -77,9 +80,12 @@ import { atPart, isDesk, orders as ringOrders } from './ring-options';
 import { focusNext, lostFocus } from './focus';
 import { BeltBoard } from './BeltBoard';
 import { BasesPage } from './BasesPage';
+import { offerRead, PowersPage } from './PowersPage';
 import { CompanyPage } from './CompanyPage';
-import { openAt } from './company-open';
+import { isFalling, openAbout, openAt, openStep } from './company-open';
 import { callersAt, callsAt } from '~/lib/uncharted/company-callers';
+import { allCallers, rivalCallers } from '~/lib/uncharted/rival-callers';
+import { stationNamed } from '~/lib/uncharted/visitors';
 import { pressing } from '~/lib/uncharted/company-views';
 import { LinesPage } from './LinesPage';
 import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
@@ -98,6 +104,9 @@ import { EngineeringDesk, HumPage } from './EngineeringDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { BeltView } from './BeltView';
+import { StarView } from './StarView';
+import { farStops } from '~/lib/uncharted/star-cards';
+import { AU_KM } from '~/lib/astro/constants';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
@@ -327,7 +336,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       run: () => ashore('office'),
     };
     if (step) return {
-      label: step.company ? ({ company: 'Company', lines: 'Lines', bases: 'Bases' } as const)[step.company.page] : step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : stepName(g, step)) : stepName(g, step),
+      label: step.company ? boardFaces[step.company.page].name : step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : stepName(g, step)) : stepName(g, step),
       title: step.at === 'aboard' ? stepName(g, step) : 'Go ashore: ' + stepName(g, step),
       skip: step.at === 'aboard' && !step.move && !step.company,
       hint: step.at === 'aboard' ? step.text : step.lead,
@@ -335,7 +344,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
-        if (ask.company) return openAt(ui(), ask.company.page, ask.company.about);
+        if (ask.company) return openStep(ui(), game(), ask.company);
         // The drones are sent from the desk, and heard there.
         if (ask.move === 'sound') return void ui().setProspect(ask.pick);
         if (!ask.move && dronesOut(g)?.rock === ask.pick && listen()) return;
@@ -401,7 +410,9 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
     // On her own account the next job comes first. The wishes in the log wait for a day with nothing else to do.
     const own = (g.story?.chapter ?? 0) >= 8, company = companyStep(g);
-    if (company) return { label: company.page === 'company' ? 'Company' : company.page === 'lines' ? 'Lines' : 'Bases', title: company.label, hint: company.text, run: () => openAt(ui(), company.page, company.about) };
+    if (company) return { label: company.label === 'Answer them' ? company.label : boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openStep(ui(), game(), company) };
+    const offer = own && offerTip(g, offerRead());
+    if (offer) return { label: boardFaces[offer.page].name, title: offer.label, hint: offer.text, run: () => openAt(ui(), offer.page, offer.about) };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
@@ -1016,7 +1027,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.marks((id) => {
       ui().setAim(undefined);
       // A ship of ours on her line: her page is the one about the lines.
+      if (id.startsWith('line/rival/')) return openAt(ui(), 'powers', id.split('/').slice(1, 3).join('/'));
       if (id.startsWith('line/')) return openAt(ui(), 'lines', id.slice('line/'.length));
+      // A comet lies in no region. The Belt view shows it, and what can be done about it.
+      if (isFalling(game(), id)) return openAbout(ui(), game(), id);
       ui().setBoard('belt');
       flush();
       ui().setAim(id.replace(/^region\//, ''));
@@ -1096,7 +1110,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // In the belt, and on the way along it, the zoom rail has a stop for the whole of it.
   const inBelt = createMemo(() => alongBelt(game(), props.deck, now()));
   const beltStop: RailStop = { name: 'Belt', km: seenKm(standAt('belt', [])), title: 'The long belt, both ways round from Ceres', press: () => openBelt() };
-  createEffect(() => inBelt(), (on) => { props.deck.railStops(on ? [beltStop] : undefined); });
+  const starRail = createMemo(() => farStops(game(), inBelt()));
+  createEffect(() => [inBelt(), starRail()] as const, ([on, far]) => {
+    props.deck.railStops([...(on ? [beltStop] : []), ...far.map(({ name, title, au }): RailStop => ({ name, title, km: au * AU_KM, press: () => props.deck.lookOut(au * AU_KM) }))]);
+  });
   // A way station has no town: its services open by themselves where there is room, and close as she leaves.
   createEffect(
     () => mooredAt(game())?.id,
@@ -1146,6 +1163,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
       engine: engineIn(game()).id,
+      mark: markOf(game()),
       fit: installedParts(game()),
       hull: game().hull / sheet(game()).hullPoints,
       // It goes round her, one place a day.
@@ -1167,10 +1185,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => game(),
     (now) => showPier((station) => Object.fromEntries(guestsAt(now, station).map((g) => [g.berth, g.visitor.paint]))),
   );
-  // Our own ships, where she lies: at a berth, standing off, or on their way in and out.
+  // Whose port it is, on the sign at its pier.
+  showHost((port) => {
+    const station = stationNamed(facilityKey(port));
+    return station && { ...station.owner, place: station.name, seal: seals[station.owner.id] };
+  });
+  // Our own ships, where she lies: at a berth, standing off, or on their way in and out. The other companies’ lie there too.
   createEffect(
     () => ({ game: game(), now: now() }),
-    ({ game: g, now: at }) => showCompany({ at: (world) => callersAt(g, world), calls: (world) => callsAt(g, world), now: at }),
+    ({ game: g, now: at }) => showCompany({ at: (world) => allCallers(callersAt(g, world), rivalCallers(g, world, at), world), calls: (world) => callsAt(g, world), now: at }),
   );
   /** The captain is in the engine room. Whoever calls, hunts or hails brings them forward again. */
   const aft = createMemo(() => props.ui.board() === 'engine' && !props.ui.ashore() && !bridge() && !game().meeting && !hunted(game()) && !game().signal && !props.deck.preview());
@@ -1270,7 +1293,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** What waits for an answer on each page of the company. */
   const calls = createMemo((): Partial<Record<PageId, number>> => {
     const list = pressing(companyCalls(game())), of = (kind: string) => list.filter((call) => call.kind === kind).length;
-    return { company: list.length, lines: of('ship'), bases: of('base') };
+    return { company: list.length, lines: of('ship'), bases: of('base'), powers: of('power') };
   });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
@@ -1300,6 +1323,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
       <BeltView deck={props.deck} ui={props.ui} />
+      <StarView deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
       <Show when={prospected()}>{(id) =>
         <ProspectDesk deck={props.deck} ui={props.ui} id={id()} office={!!town() && towns[town()!].places.includes('claims')} onFile={(rock) => {
@@ -1327,6 +1351,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Match when={page() === 'company'}><CompanyPage {...desk} /></Match>
             <Match when={page() === 'lines'}><LinesPage {...desk} /></Match>
             <Match when={page() === 'bases'}><BasesPage {...desk} /></Match>
+            <Match when={page() === 'powers'}><PowersPage {...desk} /></Match>
             <Match when={page() === 'helm'}><HelmPage {...desk} where={where()} /></Match>
             <Match when={page() === 'tactical'}><TacticalPage {...desk} /></Match>
             <Match when={page() === 'ship'}><ShipPage {...desk} /></Match>

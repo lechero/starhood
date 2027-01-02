@@ -1,7 +1,8 @@
 import { hasBay } from './bays';
 import { rankOf, ranks } from './company';
 import { credit, people, workPace } from './crew';
-import { engines, ownsEngine, shedOf, type Needs } from './engines';
+import { marks, stepsOf } from './engine-marks';
+import { engineAt, engines, markOf, ownsEngine, shedOf, type Needs } from './engines';
 import { goodsNames, ownPods, unstow } from './goods';
 import { book, note, pay } from './money';
 import { goodsIn } from './rooms';
@@ -79,15 +80,45 @@ export function fitEngine(game: Game, town: TownId, id: EngineId): Did {
   const paid = pay(game, 'Refit', say.booking('engine', { engine: engine.name, town: towns[town].name }), price);
   if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
   const shed = shedOf(game);
+  // What is left in the burner of one is nothing to the other: they are not fed the same.
+  const other = engine.feed && shed.owned.some((had) => had !== id && engines[had].feed);
   return did(
     {
       ...paid.game,
       hold: owned ? game.hold : bring(game, engine.needs),
-      engines: { ...shed, fitted: id, owned: owned ? shed.owned : [...shed.owned, id] },
+      engines: { ...shed, fitted: id, owned: owned ? shed.owned : [...shed.owned, id], ...(other ? { burnt: undefined } : {}) },
       busy: { until: busyUntil(game, hours), what: 'On the slip: engines' },
       tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
     },
     answer(game, town, 'yard', 'upgraded', engine.name + ' on her mounts for ' + cr(price) + '. She is on the slip for ' + spoken(hours * HOUR) + '. The yards keep the old one for us.'),
+  );
+}
+
+/** What a yard says to working up the engine on her mounts: how far it has come, the next step and why it will not. Nothing: it is as far as it goes, or there is no such work on it. */
+export function markOffer(game: Game, { yard }: { yard: number }) {
+  const { fitted } = shedOf(game), done = markOf(game), mark = marks[fitted]?.[done];
+  if (!mark) return;
+  const hold = yard < 2 ? 'An engine is a job for a yard.' : yard < mark.yard ? 'That is a job for Highport or Phobos Yard.' : needHold(game, { goods: mark.goods });
+  return { mark, done, of: stepsOf(fitted), from: engineAt(fitted, done), to: engineAt(fitted, done + 1), hold };
+}
+/** The engine on her mounts is worked up a step. It is done on the slip, with what we bring. */
+export function workUp(game: Game, town: TownId): Did {
+  const offer = markOffer(game, towns[town]);
+  if (!offer) return no('There is nothing more to get out of it.');
+  const { mark, done, of, to, hold } = offer;
+  if (hold) return no(answer(game, town, 'yard', 'bigger', hold));
+  const paid = pay(game, 'Refit', say.booking('engine', { engine: to.name + ', ' + mark.name.toLowerCase(), town: towns[town].name }), mark.price);
+  if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
+  const shed = shedOf(game);
+  return did(
+    {
+      ...paid.game,
+      hold: bring(game, { goods: mark.goods }),
+      engines: { ...shed, marks: { ...shed.marks, [shed.fitted]: done + 1 } },
+      busy: { until: busyUntil(game, mark.hours), what: 'On the slip: engines' },
+      tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
+    },
+    answer(game, town, 'yard', 'upgraded', mark.name + ' for the ' + to.name + ', for ' + cr(mark.price) + '. She is on the slip for ' + spoken(mark.hours * HOUR) + '. That is step ' + (done + 1) + ' of ' + of + '.'),
   );
 }
 

@@ -1,5 +1,6 @@
 
 import { looking, looks } from './belt-scout';
+import { cometStop } from './comet-watch';
 import { companyStop } from './company-clock';
 import { convoyStop } from './convoys';
 import { flightPlan, planFor } from './shuttle-plan';
@@ -63,7 +64,8 @@ function portStops(g: Game, past?: number) {
 /** Present the nearest event, even when work and a shuttle run overlap. The work that ends at `past` is passed over.
  * With nothing under way here it is the next thing in the company. */
 export function portStop(g: Game, past?: number): PortStop | undefined {
-  const own = portStops(g, past)[0], company = own ? undefined : companyStop(g);
+  const own = portStops(g, past)[0], comet = cometStop(g), books = companyStop(g);
+  const company = own ? undefined : comet && books && comet.until > books.until ? books : comet ?? books;
   return own ?? (company && { ...company, soft: true });
 }
 

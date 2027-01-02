@@ -1,15 +1,15 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh,
-  Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
+  Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3, type Texture,
 } from 'three';
 import { TAU } from '~/lib/astro/constants';
-import { groundUnder, rockForm, roomScale, type RockForm } from '~/lib/uncharted/rock-form';
+import { groundUnder, rockForm, roomScale, VAST, type RockForm } from '~/lib/uncharted/rock-form';
 import { overWorks, plots, terraced } from '~/lib/uncharted/base-ground';
 import { rockInks } from '~/lib/uncharted/rock-look';
 import { docks, hasSlip, type SiteLook, type SiteShot } from '~/lib/uncharted/rock-site';
 import { groundOf } from '~/lib/uncharted/rock-veins';
-import { regions, type Rock } from '~/lib/uncharted/rocks';
-import type { RoomId } from '~/lib/uncharted/types';
+import { isRemote, regions, type Rock } from '~/lib/uncharted/rocks';
+import { roll, type RoomId } from '~/lib/uncharted/types';
 import { livingSol } from '~/lib/world/system';
 import type { InteriorFrame } from '../aurora/interior/view';
 import { OrbitInput } from '../camera';
@@ -23,6 +23,7 @@ import { mapHit, type MapHit } from '../ship-rendezvous';
 import { makeBase } from './base-works';
 import { companyCraft, type CompanyCraft } from './company-craft';
 import { roadsOff } from './company-places';
+import { makePlume } from './comet-tail';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
 import { makeLanders } from './landers';
@@ -44,6 +45,8 @@ const UP = new Vector3(0, 0, 1),
   SHIP = new Vector3(-0.5, -0.82, 0.28).normalize(),
   AXLE = new Vector3(0.12, 0.74, 0.66).normalize();
 const FOV = 42, SHIP_HIT = 'ship:', BASE_HIT = 'base';
+/** How far one sees past a rock of the belt. Round one of kilometres the sky stands as many times farther off. */
+const SIGHT = 30_000, WIDE = 900;
 
 // ── Loose stones ───────────────────────────────────────────────────────
 
@@ -108,6 +111,59 @@ function makeDust(count: number, tint: string) {
   return { points, uniforms: material.uniforms };
 }
 
+// ── What a comet gives off: jets where the sun is on it, a haze round it, and the two tails behind it ──
+
+const JETS = 9;
+function makeBreath(rock: Rock, form: RockForm, dot: Texture) {
+  const root = new Group(), half = rock.metres / 2;
+  const jets = Array.from({ length: JETS }, (_, i) => {
+    const r = (what: string) => roll(rock.id, 'jet', i, what), jet = makePlume('jet', i % 3 ? '#e4eef2' : '#bfeaff');
+    // None under the works, where a kitchen would stand on it.
+    const a = TAU * ((i + 0.6 * r('a')) / JETS), z = -0.5 + 1.25 * r('z'), flat = Math.sqrt(1 - z * z);
+    const at = new Vector3(...form.at(Math.cos(a) * flat, Math.sin(a) * flat, z)), up = at.clone().normalize();
+    jet.mesh.position.copy(at);
+    jet.uniforms.way.value.copy(up);
+    jet.uniforms.bend.value.set(r('x') - 0.5, r('y') - 0.5, r('w') - 0.5).multiplyScalar(0.3);
+    jet.uniforms.len.value = half * (0.7 + 1.1 * r('len'));
+    jet.uniforms.root.value = 0.012;
+    jet.uniforms.wide.value = 0.16 + 0.12 * r('wide');
+    jet.uniforms.own.value = 20 * r('own');
+    root.add(jet.mesh);
+    return { jet, up, bright: 0.24 + 0.3 * r('bright'), lit: 0 };
+  });
+  const haze = new Sprite(new SpriteMaterial({ map: dot, color: 0x8fd4e6, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.16 }));
+  haze.scale.setScalar(rock.metres * 4.4);
+  const gas = makePlume('gas', '#5ea6f5'), dust = makePlume('dust', '#e8cfa6');
+  gas.uniforms.len.value = half * 11;
+  gas.uniforms.root.value = dust.uniforms.root.value = 0.1;
+  gas.uniforms.wide.value = 0.16;
+  gas.uniforms.dim.value = 0.2;
+  dust.uniforms.len.value = half * 8;
+  dust.uniforms.wide.value = 0.26;
+  dust.uniforms.dim.value = 0.16;
+  root.add(haze, gas.mesh, dust.mesh);
+  const all = [gas, dust, ...jets.map((j) => j.jet)];
+  return {
+    root,
+    /** Where the sun stands now, and the clock. A jet dies down when its ground turns into the night, and not at once. */
+    blow(toSun: Vector3, clock: number, strength: number) {
+      for (const tail of [gas, dust]) tail.uniforms.way.value.copy(toSun).negate();
+      dust.uniforms.bend.value.set(toSun.y, -toSun.x, 0.1).multiplyScalar(0.4);
+      for (const j of jets) {
+        const lit = clamp(j.up.dot(toSun) * 2.2 + 0.35, 0, 1);
+        j.lit += (lit - j.lit) * (clock ? 0.04 : 1);
+        j.jet.uniforms.dim.value = j.bright * j.lit * strength;
+      }
+      for (const one of all) one.uniforms.time.value = clock;
+    },
+    dispose() {
+      for (const one of all) one.dispose();
+      haze.material.dispose();
+      root.removeFromParent();
+    },
+  };
+}
+
 // ── The view ───────────────────────────────────────────────────────────
 
 export interface RockPicture {
@@ -138,7 +194,7 @@ function lanesOff(form: Parameters<typeof roadsOff>[0], back: number) {
 export function rockView(el: HTMLElement, read: () => RockPicture | undefined, wake: () => void) {
   const light = handheld();
   const scene = new Scene(),
-    camera = new PerspectiveCamera(FOV, 1, 0.8, 30_000);
+    camera = new PerspectiveCamera(FOV, 1, 0.8, SIGHT);
   const input = new OrbitInput(el, wake),
     resize = new ResizeObserver(wake);
   resize.observe(el);
@@ -196,12 +252,17 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     cut.root.add(spray.points);
     root.add(ground, loose, top, cut.root, wren.root, scouts.root, landers.root);
     scene.add(root);
+    const breath = rock.cls === 'K' ? makeBreath(rock, form, dot) : undefined;
+    if (breath) root.add(breath.root);
+    // On kilometres of ground the works are a speck. A lamp over them says where they are.
+    const beacon = rock.metres >= VAST ? new Sprite(new SpriteMaterial({ map: dot, color: 0xffc46b, blending: AdditiveBlending, depthWrite: false, transparent: true })) : undefined;
+    if (beacon) root.add(beacon);
     const scale = roomScale(rock.metres), base = based ? makeBase(form, on, scale) : undefined;
     if (base) root.add(base.root);
     // Our ships stand off behind it, in the light of this sun.
     const hull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12, side: DoubleSide }), lanes = lanesOff(form, based ? SLIP_REACH : 0);
     return {
-      rock, form, root, based, base, plots: on, hull, lanes, reach: based ? SLIP_REACH : 0, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, based, base, plots: on, hull, lanes, reach: based ? SLIP_REACH : 0, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, breath, beacon, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
@@ -209,6 +270,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         skin.dispose();
         scouts.dispose();
         landers.dispose();
+        breath?.dispose();
+        beacon?.material.dispose();
         this.slip?.dispose();
         base?.dispose();
         this.ships?.root.removeFromParent();
@@ -285,6 +348,13 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       }
     }
     shine.visible = !!host;
+    const vast = Math.max(1, s.rock.metres / WIDE), cold = isRemote(near.near);
+    heavens.scale.setScalar(vast);
+    camera.far = SIGHT * vast;
+    // Past Neptune the sun is a star that hurts to look at. It lights the ground as well as the eye can use it, and no more.
+    glare.scale.setScalar(cold ? 620 : 1900);
+    sun.color.setHex(cold ? 0xf3f6ff : 0xfff1dc);
+    fill.intensity = cold ? 0.2 : 0.3;
     const beat = reduced ? 0 : Math.min(dt, 0.1);
     clock += beat;
 
@@ -300,8 +370,11 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const far = 11_000;
     host?.world.pole.position.copy(WORLD).multiplyScalar(far);
     if (body) host?.world.pole.scale.setScalar((far * body.radiusKm) / (near.far * 1000));
-    sun.intensity = 4.6 * clamp(toSun.z * 5 + 0.6, 0, 1);
+    sun.intensity = (cold ? 3.3 : 4.6) * clamp(toSun.z * 5 + 0.6, 0, 1);
     shine.position.copy(toWorld).multiplyScalar(100);
+
+    // One that was stopped out here is still warm enough to smoke, and close to the sun it pours.
+    s.breath?.blow(toSun, reduced ? 0 : clock, near.comet === 'free' ? 1.5 : 0.8);
 
     // ── What stands there ──
     const hang = form.top + s.rig.raise(look.rig);
@@ -499,7 +572,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       // Lifted over a lump, it still looks at the drone.
       if (watched && picture.shot === 'drones') camera.quaternion.setFromRotationMatrix(aim.lookAt(camera.position, pivot, v.copy(UP).applyQuaternion(lean)));
     }
-    camera.near = clamp(distance * 0.02, 0.8, 12);
+    camera.near = clamp(distance * 0.02, 0.8, 12 * vast);
     const shift = (clear.bottom - clear.top) / 2;
     if (Math.abs(shift) > 1) camera.setViewOffset(rect.width, rect.height, 0, shift, rect.width, rect.height);
     else camera.clearViewOffset();
@@ -507,6 +580,13 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     camera.updateMatrixWorld();
     s.scouts.shine(camera.position, (2 * Math.tan((FOV * Math.PI) / 360)) / rect.height);
     s.landers.shine(camera.position, (2 * Math.tan((FOV * Math.PI) / 360)) / rect.height);
+    if (s.beacon) {
+      s.beacon.position.set(0, 0, form.top + 40);
+      const off = camera.position.distanceTo(s.beacon.position);
+      s.beacon.scale.setScalar(off * 0.055);
+      s.beacon.material.opacity = look.rig >= 1 ? clamp((off - 900) / 1800, 0, 1) * (reduced ? 0.8 : 0.45 + 0.5 * Math.sin(clock * 1.6) ** 6) : 0;
+      s.beacon.visible = s.beacon.material.opacity > 0.01;
+    }
     // Close to the ground a ring is a line that runs by, and not a flash over the whole picture.
     s.landers.echo.ringScale.value = clamp(camera.position.distanceTo(pivot) / s.landers.echo.reach.value, 0.04, 1);
     heavens.position.copy(camera.position);

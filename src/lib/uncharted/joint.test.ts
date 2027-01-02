@@ -10,6 +10,7 @@ import { readGame } from './save';
 import { stations } from './stations';
 import { balance, facts, lying, ok, refusal, sailTo } from './test-kit';
 import { towns } from './towns';
+import { nearTownIds } from './far-ports';
 import { DAY, HOUR, cr, townIds, type Game } from './types';
 import { whereIs } from './visitors';
 
@@ -57,7 +58,9 @@ describe('the contracts on the table', () => {
   it('can be signed often enough by a new captain, but not always', () => {
     expect(found.length / seen).toBeGreaterThan(0.3);
     expect(found.length / seen).toBeLessThan(0.8);
-    expect(new Set(found.map((f) => f.p.from)).size).toBe(townIds.length);
+    // At the far ports it takes a longer wait: far-ports.test.ts.
+    const from = new Set(found.map((f) => f.p.from));
+    expect(nearTownIds.filter((town) => !from.has(town))).toEqual([]);
   });
 
   it('pay better than the same pods from the job board, and not beyond reason', () => {

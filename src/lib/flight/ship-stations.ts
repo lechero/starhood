@@ -1,4 +1,7 @@
 import { beltReaches } from './belt-reaches';
+import { comets } from './comets';
+import { farReaches } from './far-reaches';
+import { farDesigns, farNetworks } from './far-stations';
 import { lagrangePoints } from './lagrange';
 import { mines } from './ship-belt';
 import { hubs } from './ship-traffic';
@@ -20,10 +23,12 @@ const ports: Record<string, PortRow> = {
 };
 // The stations at the balance points and round the belt. They are a list of their own: the
 // trade, the contracts and the encyclopedia go by `stationWorlds`, and know the worlds.
-const buoyed = [...lagrangePoints, ...beltReaches];
-const pointPorts: Record<string, PortRow> = Object.fromEntries(
-  buoyed.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
-);
+const buoyed = [...lagrangePoints, ...beltReaches, ...farReaches, ...comets];
+const pointPorts: Record<string, PortRow> = Object.fromEntries([
+  ...buoyed.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
+  // And those beyond the belt: far-stations.ts.
+  ...farNetworks.map((p) => [p.id, [p.family, p.color, 'depot'] as PortRow]),
+]);
 const rowOf = (id: string) => ports[id] ?? pointPorts[id];
 
 export function orbitalPort(id: string, slot: number | null) {
@@ -37,7 +42,7 @@ export type Port = ReturnType<typeof orbitalPort>;
 export const portFamily = (id: string) => rowOf(id)[0];
 export const stationWorlds = Object.keys(ports);
 /** The same, with the balance points and the reaches of the belt that one game sails to. */
-export const portWorlds = [...stationWorlds, ...buoyed.map((p) => p.id)];
+export const portWorlds = [...stationWorlds, ...buoyed.map((p) => p.id), ...farNetworks.map((p) => p.id)];
 
 // Hull kits are independent of the transfer solver's eight numbered slots.
 // Change the module recipe once or select another design for a single berth.
@@ -159,6 +164,7 @@ export const designs = {
     role: 'A lamp, a clock and a mooring line. It keeps the place, and nobody is in.',
     modules: ['beacon'],
   },
+  ...farDesigns,
 } as const;
 export type Design = keyof typeof designs;
 export type StationModule = (typeof designs)[Design]['modules'][number];
@@ -266,6 +272,7 @@ const pointSlots: Record<string, Design[]> = {
   'astern-120': ['raft', 'bunker', 'raft', 'freeyard', 'raft', 'roadstead', 'raft', 'bunker'],
 };
 for (const { id } of buoyed) networks[id] = { slots: pointSlots[id] ?? ['buoy'] };
+for (const { id, slots } of farNetworks) networks[id] = { slots };
 for (const hub of hubs) {
   const support = (networks[hub.world].support ??= []);
   support.push(

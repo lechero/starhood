@@ -119,6 +119,8 @@ export const liftsPosted = (town: TownId) => {
 };
 type Sort = 'ships' | 'visitor' | 'stations' | 'ship';
 const order: readonly Sort[] = ['ships', 'visitor', 'stations', 'ship', 'visitor', 'stations'];
+/** Where no ship is at home, as at the far ports: the stations, and whoever has docked. */
+const bare: readonly Sort[] = ['stations', 'visitor', 'stations', 'stations'];
 
 /** The docked ships with something to move: in port when the work is posted, and for a day and a half at least. */
 function docked(game: Game, town: TownId, since: number) {
@@ -133,7 +135,7 @@ function makeLift(game: Game, town: TownId, period: number, n: number, earlier: 
   const since = period * WINDOW_DAYS * DAY, end = since + WINDOW_DAYS * DAY;
   const fleet = callers.filter((c) => homePort(c) === town);
   const piers = stations.filter((s) => s.town === town);
-  const sort = order[n];
+  const sort = (fleet.length ? order : bare)[n];
   const people = roll(...seed, 'people') < 0.5;
   /** Towards the client, or away from them. */
   const inbound = roll(...seed, 'way') < 0.5;

@@ -12,7 +12,8 @@ import { charted } from './legs';
 import { readGame } from './save';
 import { DEC_2026, balance, lying, ok, refusal, sailTo } from './test-kit';
 import { towns, typicalBurn, typicalDays } from './towns';
-import { DAY, firstTownIds, furtherTownIds, goodsIds, townIds, type Game, type TownId } from './types';
+import { nearTownIds } from './far-ports';
+import { DAY, farTownIds, firstTownIds, furtherTownIds, goodsIds, townIds, type Game, type TownId } from './types';
 
 // T12: five more ports, each one row of `towns.ts`. Nothing here is a rule
 // of its own: the board, the exchange, the dock and the claims office read
@@ -25,7 +26,7 @@ const rich = (town: TownId, seed = 7): Game => ({ ...lying(town, seed, DEC_2026)
 describe('T12: five further ports', () => {
   it('are the world’s own ports under its ids, and none has a shipyard', () => {
     expect([...furtherTownIds]).toEqual(['ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold']);
-    expect([...townIds]).toEqual([...firstTownIds, ...furtherTownIds]);
+    expect([...townIds]).toEqual([...firstTownIds, ...furtherTownIds, ...farTownIds]);
     for (const id of furtherTownIds) {
       const port = PORTS[id];
       const town = towns[id];
@@ -132,7 +133,7 @@ describe('T12: the boards', () => {
           const hold = jobHold(game, offer);
           if (days > 120) {
             far++;
-            expect(hold, offer.id).toMatch(/^Too far for her provisions: about \d+ days, and she carries 120\.$/);
+            expect(hold, offer.id).toMatch(/^Too far for her provisions: about \d+ days, and she carries food for 120\. (One|\d+) more pods? of food in the hold would cover it\.$/);
             if (days <= 160 && burn <= 1) expect(jobHold({ ...game, upgrades: { provisions: 1 } }, offer)).toBeUndefined();
           } else if (burn > 1) {
             expect(hold, offer.id).toMatch(/^Too far for her tanks this month: about \d+\.\d t of fuel, and she carries 12 t\.$/);
@@ -172,7 +173,7 @@ describe('T12: the markets', () => {
   it('makes Pallas Freehold a black market: dearer to buy than any port that sells the same, and it pays more for ore than the registrar’s port', () => {
     const floor = 'pallas-freehold';
     for (const goods of towns[floor].sells) {
-      const elsewhere = townIds.filter((id) => id !== floor && sellsHere(id, goods)).map((id) => listPrice(id, goods)!);
+      const elsewhere = nearTownIds.filter((id) => id !== floor && sellsHere(id, goods)).map((id) => listPrice(id, goods)!);
       expect(elsewhere.length, goods).toBeGreaterThan(0);
       expect(listPrice(floor, goods)!, goods).toBeGreaterThan(Math.max(...elsewhere));
     }
@@ -192,7 +193,7 @@ describe('T12: the markets', () => {
     const ores = ['iron-nickel', 'hydrate', 'basalt', 'pgm'] as const;
     for (const ore of ores) {
       expect(wantsHere('terminator', ore), ore).toBe(true);
-      for (const id of townIds) if (id !== 'terminator' && wantsHere(id, ore)) expect(listPrice('terminator', ore)!, ore + ' ' + id).toBeGreaterThanOrEqual(listPrice(id, ore)!);
+      for (const id of nearTownIds) if (id !== 'terminator' && wantsHere(id, ore)) expect(listPrice('terminator', ore)!, ore + ' ' + id).toBeGreaterThanOrEqual(listPrice(id, ore)!);
     }
     expect(towns.terminator.depth).toBe(3 * DEPTH);
     const hold = (town: TownId): Game => ({ ...lying(town), hold: stow([], 'iron-nickel', 20, 0) });
@@ -215,7 +216,7 @@ describe('T12: the markets', () => {
         }
     // The best pod between two neighbours earns less than a posting pays for the same crossing: under 200 cr a pod.
     const gain = (from: TownId, to: TownId) => Math.max(0, ...towns[from].sells.filter((g) => wantsHere(to, g) && g !== 'pgm').map((g) => listPrice(to, g)! * 0.95 - listPrice(from, g)! * 1.05));
-    for (const from of townIds) for (const to of towns[from].lanes) expect(gain(from, to), from + '>' + to).toBeLessThan(200);
+    for (const from of nearTownIds) for (const to of towns[from].lanes) expect(gain(from, to), from + '>' + to).toBeLessThan(200);
   });
 });
 

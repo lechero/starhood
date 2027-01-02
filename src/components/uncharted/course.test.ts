@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { jdFromIso } from '~/lib/astro/time';
+import { farWorlds } from '~/lib/flight/far-worlds';
 import { facilitiesFor, facilityKey, orbitalPort, stationWorlds } from '~/lib/flight/ship-stations';
 import { destination } from '~/lib/uncharted/destinations';
 import { firstOffers } from '~/lib/uncharted/jobs';
@@ -62,7 +63,7 @@ it('retains the berth after launch without replacing a world selection or an onw
 });
 
 it('uses a matching portrait for each station and none for a bare world or ship', () => {
-  const stops = stationWorlds.flatMap(facilitiesFor).map(facilityKey);
+  const stops = [...stationWorlds, ...farWorlds.map((world) => world.id)].flatMap(facilitiesFor).map(facilityKey);
   const pictures = stops.map(stationPicture);
   expect(new Set(pictures).size).toBe(stops.length);
   expect(pictures.filter((src) => !src || !existsSync('public' + src))).toEqual([]);

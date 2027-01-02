@@ -18,6 +18,7 @@ import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { isLagrange } from '../lib/flight/lagrange';
+import { farCompanions } from './far-sky';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
 import { earthFrame, norm, type Course } from '../lib/flight/navigation';
@@ -186,6 +187,9 @@ import { callSigns } from './aurora/squadrons';
 import { metresPerUnit as auroraMetresPerUnit } from './aurora/shell';
 import type { DriveLook, PlayerHull, PlayerHullSpec } from './player-hull';
 import { createSky } from './sky';
+import { beyondMix, INK_GONE, type Beyond, type BeyondPose } from './beyond';
+import { kneeAt } from '../lib/uncharted/star-scale';
+import type { RealSky } from './real-sky';
 import { makeGlowTexture, picturesIn } from './textures';
 import { handheld } from './turns';
 import {
@@ -650,7 +654,7 @@ export function shipView(
             ? Math.min(bounds.min, scaleFits.chartNear)
             : bounds.min;
     input.minDistance = Math.min(start, near);
-    input.maxDistance = Math.max(start, scaleFits && scale === 'solar' ? lightYearKm : bounds.max);
+    input.maxDistance = Math.max(start, scaleFits && scale === 'solar' ? scaleFits.farKm || lightYearKm : bounds.max);
     input.setDistance(start);
     input.zoomVelocity = pace;
     if (start !== distance) input.zoomTo(distance);
@@ -920,9 +924,14 @@ export function shipView(
     wake();
   }
   const dot = makeGlowTexture(0.05);
-  const sky = createSky(dot, pixelRatio);
+  const sky: ReturnType<typeof createSky> & Partial<Pick<RealSky, 'trace'>> = other?.sky?.(pixelRatio) ?? createSky(dot, pixelRatio);
   sky.setOpacity(1);
   scene.add(sky.group);
+  let farScene: Beyond | undefined;
+  function leaveFar() {
+    farScene?.rest();
+    farScene = undefined;
+  }
   const aurora: PlayerHull = other ? other.make(dot) : makeAurora(dot);
   const tender = other?.tender?.(dot);
   if (tender) scene.add(tender.root);
@@ -1764,6 +1773,8 @@ export function shipView(
         field?: (world: string) => import('../lib/flight/chart-field').FieldPicture | undefined;
         // The player's ships between the worlds, for the solar chart.
         lanes?: readonly import('../lib/flight/chart-field').LaneShip[];
+        /** What is drawn past the last planet, where the page goes on there. */
+        beyond?: Beyond;
         // How many stages of the Ring are closed.
         ringStage?: number;
         // The Manage board's books, inked over the stations of the orbital chart.
@@ -1900,7 +1911,10 @@ export function shipView(
         input.onBox = undefined;
         input.onPan = input.onShiftPan = undefined;
       }
-      if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
+      if (layers.interior) {
+        leaveFar();
+        return layers.interior(renderer, dt, reduced.matches);
+      }
       if (combat) combat.root.visible = combat.effects.visible = combat.marker.visible = false;
       const enteringRoute = admiral && !chartTarget && layers.vesselTarget === 'Route';
       chartTarget = layers.vesselTarget;
@@ -2038,14 +2052,14 @@ export function shipView(
           }, plotKm || undefined);
           if (scaleFits) plotKm = framed(scaleFits.plotRoom);
           if (!scaleFits || scaleFits.units !== (layers.units ?? 'auto') || scaleFits.nearKm !== nearKm ||
-              scaleFits.charted !== charted || scaleFits.adrift !== adrift ||
+              scaleFits.charted !== charted || scaleFits.adrift !== adrift || scaleFits.farKm !== (layers.beyond?.farKm ?? 0) ||
               scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm, plotKm)) {
             const plot = !!s.merchantFleet && !!course && !course.passage && !battle;
             const last = scaleFits;
             const was = plotEdge;
             const shown = !unifiedZoom() ? 0 : mode === 'tactical' ? input.requestedDistance
               : last ? lensRange(zoomMode(), input.requestedDistance, orbitalScale, last.nearKm) : 0;
-            const ruled = () => admiralZoom(orbitalScale!, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units, plot, charted, adrift, plotKm);
+            const ruled = () => admiralZoom(orbitalScale!, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units, plot, charted, adrift, plotKm, layers.beyond?.farKm);
             scaleFits = ruled();
             const opens = framed(scaleFits.plotRoom);
             if (opens !== plotKm) {
@@ -2402,6 +2416,7 @@ export function shipView(
             controls: blend > 0 ? chartOverlays() : [],
             // An encounter has its own frame, wherever the chart was slid to before it.
             pan: !action && (pan.x || pan.y) ? pan : undefined,
+            knee: AU_KM,
           }
         : undefined;
       const sight = eyeOf && locked && !surfaceId ? { ...eyeOf, focal: focalOf(h) } : undefined;
@@ -2490,6 +2505,11 @@ export function shipView(
       updateRuler(zoomMode());
       const progress = stopPosition(rulerStops, input.distance) / (rulerStops.length - 1);
       modes.style.setProperty('--zoom', Math.round(progress * 100) + '%');
+      // Past the last planet the chart is handed to whoever draws on there.
+      const beyond = layers.beyond?.ready() && locked && behind ? layers.beyond : undefined;
+      if (focus && beyond) focus.knee = kneeAt(reach / AU_KM) * AU_KM;
+      // Out there is one middle, and no lens: a chart that looked at another place has let go of it by then.
+      if (sight && beyond && reach > 14 * AU_KM) sight.mix *= 1 - ramp(Math.log(reach / AU_KM), Math.log(14), Math.log(33));
       const solar =
         behind && systemMix > 0
           ? solarFrame(
@@ -2587,6 +2607,40 @@ export function shipView(
           tacticalFade !== tacticalGoal ||
           navigationFade !== navigationGoal
         );
+      }
+      const gone = beyond && solar && systemMix === 1 ? beyondMix(reach / AU_KM) : 0;
+      if (gone !== 1 && sky.group.parent !== scene) scene.add(sky.group);
+      if (!gone) leaveFar();
+      const farPose = (): BeyondPose => ({
+        renderer, camera, sky: sky.group, reach: reach / AU_KM, radius: solar!.radius, angle: dial.angle, polar,
+        x: frame.offsetLeft + scope.offsetLeft + scope.clientWidth / 2 + chartShip.x,
+        y: frame.offsetTop + scope.offsetTop + scope.clientHeight / 2 + chartShip.y,
+        width: w, height: h, mix: gone, jd: s.jd,
+        ship: s.state.position.map((km) => km / AU_KM) as [number, number, number],
+        sun: solar!.sunSize, worlds: new Map(solar!.planets.map((p) => [p.body.id, p.size])), dt, still: reduced.matches,
+      });
+      if (beyond && gone) farScene = beyond;
+      if (beyond && gone === 1) {
+        // The far picture is alone. Nothing of the chart is worked out or drawn.
+        camera.position.set(0, 0, 0);
+        shipOrbit(dial.angle, polar, camera.quaternion);
+        camera.zoom = 1;
+        camera.near = 0.02;
+        camera.far = sightFar;
+        camera.setViewOffset(w, h,
+          w / 2 - (frame.offsetLeft + scope.offsetLeft + scope.clientWidth / 2) - chartAxis.x,
+          h / 2 - (frame.offsetTop + scope.offsetTop + scope.clientHeight / 2) - chartAxis.y, w, h);
+        camera.updateMatrixWorld();
+        sky.group.position.copy(camera.position);
+        sky.group.scale.setScalar(1);
+        sky.setOpacity(layers.stars ? 0.84 : 0.5);
+        const tracing = sky.trace?.(dt, input.pressed && moving, reduced.matches);
+        hits = [];
+        first = false;
+        write(scope, 'opacity', '0');
+        reword(readout, admiralRange(reach, layers.units));
+        const alive = beyond.draw(farPose());
+        return moving || zoomControl.moving || motion.moving || moved.moving || tracing || (panHome && !!(pan.x || pan.y)) || (alive && 'ambient');
       }
       const distance = next === 'ship' ? displayed : close.distance;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
@@ -3044,6 +3098,8 @@ export function shipView(
       sky.group.position.copy(camera.position);
       sky.group.scale.setScalar(0.9 * room + 0.1);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
+      // Turned by hand beside the ship or far out, the sky shows its figures. Over a chart they would be in the way.
+      const tracing = !!sky.trace?.(dt, input.pressed && moving && !watch && !battle && ((next === 'ship' && blend < 0.1) || gone > 0.5), reduced.matches);
       // Attach the orbit to the selected mesh even when the map is panned.
       const trackScale = ship.scale.x / metresPerUnit;
       trackOrigin.set(0, 0, 0);
@@ -3851,7 +3907,9 @@ export function shipView(
         const { sun } = star;
         const about = (locked ? solar ?? local : chartFrame)?.axis;
         const at = solar?.sun ?? lowSun;
-        const seen = openSky * Math.max(SKY_SUN, (SUN_RADIUS_KM * focal) / origin.length());
+        // Under the real sky it shrinks on the way out, as it does for anybody who flies there.
+        const au = origin.length() / AU_KM, least = other?.sky ? 1.7 + 3.3 / Math.max(0.6, au) ** 0.75 : SKY_SUN;
+        const seen = openSky * Math.max(least, (SUN_RADIUS_KM * focal) / origin.length());
         sun.visible = chartSun + seen > 0;
         from.copy(origin).negate().normalize();
         if (at && about && chartSun) {
@@ -3873,7 +3931,8 @@ export function shipView(
         return beyond >= 0 ? 1 + 0.22 * beyond : Math.max(0.5, 1 + 0.1 * beyond - ((globe?.size ?? 0) + p.size) / focal);
       };
       const seats = new Map(ranged && clear ? sites.filter((p) => p.kind === 'world').map((p) => [p.key, p]) : []);
-      for (const { body, position } of s.bodies) {
+      const farMoons = farCompanions(s);
+      for (const { body, position } of [...s.bodies, ...farMoons]) {
         delta.fromArray(position).sub(origin);
         const radius = body.radiusKm / delta.length();
         const seat = seats.get(body.id);
@@ -3969,7 +4028,7 @@ export function shipView(
         world.pole.visible = size > 1e-5;
         // A world can fill much more than its label's hit area. Keep chart
         // marks ahead of the backdrop and raycast only on an actual tap.
-        if (locked && !battle && world.pole.visible) places.set(world.pole, 'host/' + body.id);
+        if (locked && !battle && world.pole.visible && !farMoons.some((moon) => moon.body === body)) places.set(world.pole, 'host/' + body.id);
         const resolved = !!marker?.visible && (marker.size > 48 || (detail > 0 && body.id === local?.id));
         world.rotate(
           s.jd,
@@ -4018,8 +4077,18 @@ export function shipView(
         } else loop.hide();
       }
       if (chartInk < 1) inkSeen = String(chartInk);
+      if (gone) {
+        // The ink goes first. The globes wait until the far picture has its own in their places.
+        inkSeen = String(Math.max(0, 1 - gone / INK_GONE));
+        const left = 1 - ramp(gone, 0.55, 1);
+        ship.scale.multiplyScalar(Math.max(0.001, 1 - gone));
+        for (const world of bodies.values()) world.pole.scale.multiplyScalar(Math.max(0.001, left));
+        star?.sun.scale.multiplyScalar(Math.max(0.001, left));
+        hits = [];
+      }
       write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
+      if (beyond && gone) beyond.draw(farPose());
       // Whoever lies at the pier can be picked where she is, as the marks of the charts are.
       if (locked && station.mesh.visible && !motion.moving && blend < 0.3 && !watch && !battle)
         for (const spot of station.spots(camera, w, h))
@@ -4035,6 +4104,7 @@ export function shipView(
         wrecking ||
         trackingCraft ||
         moving ||
+        tracing ||
         zoomControl.moving ||
         motion.moving ||
         gridMix !== gridGoal ||

@@ -18,6 +18,7 @@ import {
 } from '../lib/vessel/traffic';
 import type { Circle } from '../lib/vessel/track';
 import type { Force, Muster } from '../lib/vessel/security';
+import { farWorlds } from '../lib/flight/far-worlds';
 import { isLagrange, lagrangePoints, voyageSol } from '../lib/flight/lagrange';
 import { pointNames, pointShipIds } from '../lib/world/point-ships';
 import { livingSol } from '../lib/world/system';
@@ -73,7 +74,7 @@ export const stageRank = (stage: Stage) => urgency[stage];
 
 // Worlds with traffic of their own. The others see only what passes.
 // The way stations have theirs on a deck whose system has them.
-const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn', ...lagrangePoints.map((point) => point.id)];
+const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn', ...lagrangePoints.map((point) => point.id), ...farWorlds.map((world) => world.id)];
 // The rim ports stand this far outside the wheel, in the model's own units,
 // and a ship lies a little off them.
 const portReach = 22.4;
@@ -90,6 +91,9 @@ const freight = [
   'freeyard',
   'hullworks',
   'sunfarm',
+  'icehall',
+  'ferryhead',
+  'pumpmast',
 ];
 // Where the raiders of the outer reaches lie up: a berth on no chart of the
 // port, well outside its ring. The names are Starhood's own.

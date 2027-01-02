@@ -12,6 +12,10 @@
 // Mercury, Vesta, Psyche, Pallas): every crossing a job board posts to or
 // from one of them.
 //
+// `--far` sweeps ten crossings to and between the ports beyond the belt, with
+// the largest tanks and stores a yard fits, at 1 g and at 2 g.
+// `--only=callisto,titan` keeps those with one of these worlds at an end.
+//
 // `--json` prints the rows as data. `--save=file.json` prints the table and
 // keeps the rows in a file as well.
 import { writeFileSync } from 'node:fs';
@@ -30,6 +34,8 @@ import type { Game } from '../src/lib/uncharted/types';
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const json = process.argv.includes('--json');
 const further = process.argv.includes('--further');
+const far = process.argv.includes('--far');
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 const save = process.argv.find((a) => a.startsWith('--save='))?.slice(7);
 const STEP_DAYS = Number(args[0] ?? 15);
 const YEARS = Number(args[1] ?? 3);
@@ -49,8 +55,9 @@ export interface Leg {
   deltaV: (number | undefined)[];
 }
 
-const empty = newGame(1);
+const empty: Game = far ? { ...newGame(1), upgrades: { tanks: 3, provisions: 3, hold: 3, drive: 2 } } : newGame(1);
 const full: Game = { ...empty, hold: stow([], 'food', magpie.pods, 0) };
+const drives = far ? [1, 2] : magpie.drive;
 
 
 function sweep(from: string, to: string, drive: number, loaded: boolean): Leg {
@@ -83,6 +90,8 @@ if (further) {
     for (const to of [...towns[from].lanes, ...(towns[from].far ?? [])])
       if (isFurther(from) || isFurther(to)) pairs.push([towns[from].world, towns[to].world]);
 }
+if (far) pairs.splice(0, pairs.length, ['earth', 'callisto'], ['ceres', 'callisto'], ['earth', 'titan'], ['callisto', 'titan'], ['titan', 'titania'], ['earth', 'titania'], ['titania', 'triton'], ['titan', 'triton'], ['earth', 'pluto'], ['triton', 'pluto']);
+if (only) pairs.splice(0, pairs.length, ...pairs.filter((pair) => pair.some((world) => only.includes(world))));
 
 const known = (list: (number | undefined)[]) => list.filter((x): x is number => x !== undefined);
 const share = (list: (number | undefined)[], limit: number) => known(list).filter((d) => d <= limit).length / Math.max(1, list.length);
@@ -105,7 +114,7 @@ if (!json) {
   console.log('from     to       drive  shortest  median   9 in 10  longest ' + tiers.map((t) => ' in ' + String(t).padEnd(3)).join('') + '  tank   Δv km/s  no course');
 }
 for (const [from, to] of pairs)
-  for (const drive of magpie.drive) {
+  for (const drive of drives) {
     const leg = sweep(from, to, drive, true);
     rows.push(leg);
     if (json) continue;
@@ -125,7 +134,7 @@ for (const [from, to] of pairs)
 
 // The trips of her sheet: empty and loaded, at both settings, on the first date.
 const sheetTrips: [string, string][] = [['earth', 'moon'], ['moon', 'mars'], ['mars', 'ceres'], ['earth', 'ceres'], ['ceres', 'vesta'], ['earth', 'jupiter']];
-const trips = sheetTrips.flatMap(([from, to]) =>
+const trips = (far ? [] : sheetTrips).flatMap(([from, to]) =>
   magpie.drive.flatMap((drive) =>
     [false, true].map((loaded) => {
       const course = lay(from, to, FROM, drive, loaded ? full : empty);
@@ -137,7 +146,7 @@ const trips = sheetTrips.flatMap(([from, to]) =>
 );
 if (save) writeFileSync(save, JSON.stringify({ from: FROM, step: STEP_DAYS, years: YEARS, rows, trips }));
 if (json) console.log(JSON.stringify({ from: FROM, step: STEP_DAYS, years: YEARS, rows, trips }));
-else {
+else if (!far) {
   console.log('\nHer trips on 26 Dec 2026, from the same planner:');
   console.log('from     to       drive  load     days    Δv km/s   fuel t');
   for (const t of trips)

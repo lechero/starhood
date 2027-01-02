@@ -1,6 +1,6 @@
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type SphereGeometry } from 'three';
 import type { Body } from '../lib/astro/types';
-import { planetMap } from '../lib/astro/planet-map';
+import { globeMap, planetMap } from '../lib/astro/planet-map';
 
 export function prepareMap(texture: Texture, color = true) {
   if (color) texture.colorSpace = SRGBColorSpace;
@@ -12,13 +12,14 @@ export function prepareMap(texture: Texture, color = true) {
 // Fetch detail only when the globe is resolved. Keep an overview on hand
 // for zooming back out. Late loads must never overwrite a later approach.
 export function surfaceMaps(id: string, fallback: Texture, wake: () => void, terrain = true) {
-  const overview = planetMap(id, true);
-  const large = planetMap(id);
+  const mapOf = terrain ? globeMap : planetMap;
+  const overview = mapOf(id, true);
+  const large = mapOf(id);
   const slopes = !terrain
     ? null
     : id === 'moon'
       ? '/moon-slopes.webp'
-      : ['mars', 'psyche', 'pallas'].includes(id)
+      : ['mars', 'psyche', 'pallas', 'callisto', 'titania', 'triton', 'pluto', 'charon'].includes(id)
         ? '/worlds/' + id + '-slopes.webp'
         : null;
   const loader = new TextureLoader();

@@ -149,11 +149,13 @@ function sheet() {
     .join('');
   const ports = townIds
     .map((id, at) => {
-      const x = 110 + at * 200;
+      // Seven in a row.
+      const x = 160 + (at % 7) * 266;
+      const y = 975 + Math.floor(at / 7) * 145;
       return (
-        `<circle cx="${x}" cy="965" r="34" fill="${towns[id].ink}" stroke="${palette.ink}" stroke-width="4"/>` +
-        `<text ${label} x="${x}" y="1030" font-size="20" text-anchor="middle">${towns[id].name}</text>` +
-        `<text ${label} x="${x}" y="1056" font-size="18" text-anchor="middle" fill-opacity=".8">${towns[id].ink}</text>`
+        `<circle cx="${x}" cy="${y}" r="34" fill="${towns[id].ink}" stroke="${palette.ink}" stroke-width="4"/>` +
+        `<text ${label} x="${x}" y="${y + 65}" font-size="20" text-anchor="middle">${towns[id].name}</text>` +
+        `<text ${label} x="${x}" y="${y + 91}" font-size="18" text-anchor="middle" fill-opacity=".8">${towns[id].ink}</text>`
       );
     })
     .join('');
@@ -164,8 +166,8 @@ function sheet() {
   const { doorWide, doorHigh, adult: high } = postCanvas;
   return svg(
     1920,
-    1080,
-    `<rect width="1920" height="1080" fill="#16263A"/>` +
+    1240,
+    `<rect width="1920" height="1240" fill="#16263A"/>` +
       `<text ${label} x="80" y="96" font-size="48" font-weight="700">The port kit · colours, line, light and scale</text>` +
       tiles +
       // The two weights of line, on ivory.

@@ -67,7 +67,9 @@ export interface Body {
   color: string;
   /** Second surface colour (bands, mottling). */
   color2?: string;
-  rings?: { innerKm: number; outerKm: number };
+  /** `line`: how far out between the two their edge shows as a line, for a place in their own plane.
+   * `inside`: the stations circle outside them as it is, and are not moved out for them. */
+  rings?: { innerKm: number; outerKm: number; line?: number; inside?: boolean };
   /** How far out the stations of a Lagrange point circle it, km. */
   haloKm?: number;
   /** Effective (stars) or equilibrium (planets) temperature, kelvin. */

@@ -230,7 +230,24 @@ describe('the old ships', () => {
       }
     expect([...seen].sort()).toEqual(['centipede', 'parasol', 'whippet']);
     // What is left is built, on a slip of ours.
-    expect(hullIds.filter((id) => ![ozan, row].some(({ dealer }) => [...dealer!.hulls, ...dealer!.also!.hulls].includes(id)))).toEqual(['abacus', 'windjammer']);
+    const sold = wayStations.flatMap(({ dealer }) => (dealer ? [...dealer.hulls, ...(dealer.also?.hulls ?? []), ...(dealer.deep?.hulls ?? [])] : []));
+    expect(hullIds.filter((id) => !sold.includes(id))).toEqual(['abacus', 'windjammer']);
+  });
+  it('of the far lanes are shown to a company of some rank, here and at the camps of Jupiter', () => {
+    const company = (account: number): Company => ({ name: 'Dust & Daughters', since: 0, account, day: 0, lines: [], weeks: [], news: [], made: 0 });
+    const far = wayStations.filter((stop) => stop.dealer?.deep), seen = new Set<string>();
+    expect(far.map((stop) => stop.name)).toEqual(['Mothball Row', 'Greek Camp', 'Trojan Camp']);
+    for (const stop of far) for (let month = 0; month < 12; month++) {
+      const now = { at: month * 30 * DAY, purse: 1_000 };
+      const small = shipsFor(moored(stop, { ...now, company: company(0) }), stop), large = shipsFor(moored(stop, { ...now, company: company(300_000) }), stop);
+      expect(small.some((ship) => hullClasses[ship.hull].deep)).toBe(false);
+      expect(large.slice(0, small.length)).toEqual(small);
+      expect(large).toHaveLength(small.length + stop.dealer!.deep!.ships);
+      expect(new Set(large.map((ship) => ship.name)).size).toBe(large.length);
+      for (const ship of large.slice(small.length)) { expect(hullClasses[ship.hull].deep).toBeDefined(); seen.add(ship.hull); }
+      expect(shipsFor(moored(stop, now), stop)).toEqual(small.slice(0, stop.dealer!.ships));
+    }
+    expect([...seen].sort()).toEqual(['albatross', 'dormouse', 'samovar', 'scarab']);
   });
   it('are bought, towed, made into something, and earn', () => {
     const game = moored(row);
@@ -279,9 +296,9 @@ describe('the old ships', () => {
     expect(tick(done, facts(44 * DAY)).log.filter((n) => n.text.startsWith('Marigold'))).toHaveLength(2);
   });
   it('pay for themselves in three to seven months', () => {
-    for (const stop of [ozan, row])
+    for (const stop of wayStations.filter((stop) => stop.dealer))
       for (const works of [yards, wind])
-        for (const hull of [...stop.dealer!.hulls, ...stop.dealer!.also!.hulls])
+        for (const hull of [...stop.dealer!.hulls, ...(stop.dealer!.also?.hulls ?? []), ...(stop.dealer!.deep?.hulls ?? [])])
           for (const sound of [35, 62, 90])
             for (const plan of plans({ hull, sound }, works)) {
               const price = hullClasses[hull].price * (0.55 + 0.006 * sound) * stop.dealer!.asks;
@@ -329,6 +346,6 @@ describe('the old ships', () => {
   it('each have a use for every kind of work, and a picture of it', () => {
     expect(new Set(hullIds.flatMap((hull) => hullClasses[hull].uses)).size).toBe(useIds.length);
     for (const use of useIds) expect(uses[use].does.endsWith('.')).toBe(true);
-    expect(hullPictures).toHaveLength(30);
+    expect(hullPictures).toHaveLength(38);
   });
 });

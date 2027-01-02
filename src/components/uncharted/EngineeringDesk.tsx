@@ -7,8 +7,8 @@ import { dressOf } from '~/engine/uncharted/windfall-look';
 import { benchHold, feed, hoursFor, make, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
 import { built, conditionOf, engineOf, systems, wearOf, works } from '~/lib/uncharted/engine-room';
 import { bunkerWord, conditionWord, driveWords, engineDesk, firstPick, readList, readSystems, roundsWord, torchWord, workWord, type EngineKey, type EnginePick } from '~/lib/uncharted/engine-desk';
-import { engineIn } from '~/lib/uncharted/engines';
-import { setPlain, torchHold } from '~/lib/uncharted/torch';
+import { engineIn, markOf } from '~/lib/uncharted/engines';
+import { feedName, setPlain, torchHold } from '~/lib/uncharted/torch';
 import { build, engineer, service, setDown, wentAft } from '~/lib/uncharted/engineering';
 import { faces, pipPortrait } from '~/lib/uncharted/faces';
 
@@ -99,7 +99,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         return {
           states: Object.fromEntries(systemIds.map((id) => [id, conditionOf(g, id)])) as Record<SystemId, ReturnType<typeof conditionOf>>,
           chosen: place, system: systemIds.find((id) => id === place), look: look(), built: engineOf(g).built, manned: !!engineer(g), job: desk().job?.at,
-          hums: hums(), dress: dressOf(g), engine: engineIn(g).id,
+          hums: hums(), dress: dressOf(g), engine: engineIn(g).id, mark: markOf(g),
         };
       });
     }).catch(() => { if (!dead) setFailed(true); });
@@ -178,8 +178,8 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
                   <Show when={id === 'drive' && torchWord(game())}>{(line) =>
                     <div class="uc-aft-torch">
                       <p>{torchHold(game()) ? line() + ' ' + torchHold(game()) : line()}</p>
-                      <button disabled={!!torchHold(game())} onClick={() => run((g) => (g.engines?.plain ? did(setPlain(g, false), 'The torch takes heavy ice again, as long as there is some aboard.') : did(setPlain(g, true), 'The torch runs plain from the next burn. The heavy ice stays in the hold.')))}>
-                        {game().engines?.plain ? 'Feed it heavy ice' : 'Run it plain'}
+                      <button disabled={!!torchHold(game())} onClick={() => run((g) => (g.engines?.plain ? did(setPlain(g, false), 'It takes ' + feedName(g) + ' again, as long as there is some aboard.') : did(setPlain(g, true), 'It runs plain from the next burn. The ' + feedName(g) + ' stays in the hold.')))}>
+                        {game().engines?.plain ? 'Feed it ' + feedName(game()) : 'Run it plain'}
                       </button>
                     </div>
                   }</Show>

@@ -5,7 +5,7 @@ import { livingSol } from '../world/system';
 import { voyageSol } from './lagrange';
 import { validWaypoint } from '../vessel/order-save';
 import { ESCORT_TANK, escortReserve, type Waypoint } from '../vessel/waypoint';
-import { flightSystem, shipSite, beltSite } from './ship-belt';
+import { flightSystem, voyageSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
 import { jobsSchema, type Jobs } from './ship-jobs';
@@ -28,7 +28,7 @@ import { storySchema, type Story } from '../story/story';
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
-const site = v.picklist(voyageSol.bodies.filter(shipSite).map((body) => body.id));
+const site = v.picklist(voyageSol.bodies.filter(voyageSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(TRANSFER_DRIVES), longCoast: v.boolean() };
 /** More than any tank a ship of ours carries. A save is read before anybody knows whose tank it was. */
 const TANK_MOST = 40_000;
@@ -39,8 +39,8 @@ const mass = v.object({
   dryKg: kg,
   tankKg: kg,
   cargoKg: kg,
-  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2.5))),
-  pace: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
+  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(4))),
+  pace: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(3))),
 });
 function validApproach(id: string, a: { kind: 'orbit' | 'sling'; altitude: number; speed: number }) {
   const body = voyageSol.bodies.find(b => b.id === id);

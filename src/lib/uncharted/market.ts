@@ -1,6 +1,7 @@
 import { dateAt } from './readings';
 import { towns } from './towns';
 import { DAY, pick, roll, townIds, type Game, type GoodsId, type TownId } from './types';
+import { talkedOf } from './far-ports';
 
 // Prices that move. Every port has something going on for some weeks now and
 // then: it builds, it runs short, or somebody filled its warehouse. Then it pays
@@ -138,6 +139,76 @@ export const happenings: Record<TownId, { up: Row[]; down: Row[] }> = {
       ['a run on the bank', 'flood', ['pgm', 'cobalt'], 'Everybody wants credits, and everybody has metal.'],
     ],
   },
+  callisto: {
+    up: [
+      ['a second roof', 'project', ['sections', 'glass'], 'Jupiter found the gap in the first one.'],
+      ['a storm in the belts', 'shortage', ['medicine', 'electronics'], 'Everybody’s badge went the same colour. It was not a good colour.'],
+      ['a ferry for Europa', 'project', ['alloy', 'ceramics', 'optics'], 'Europa has nothing to sell and a very good view of it.'],
+      ['a harvest under lamps', 'shortage', ['food', 'cells'], 'The lamps went out on a Sunday. Nobody noticed until the salad.'],
+      ['a drill for the deep ocean', 'project', ['machinery', 'drones'], 'There is a sea down there, under a hundred kilometres of reasons not to.'],
+    ],
+    down: [
+      ['a convoy from Ceres', 'flood', ['machinery', 'food'], 'Two in one month. People came out to look.'],
+      ['an unlucky skimmer', 'flood', ['helium3', 'plastics'], 'Her tanks are fine. It is only the skimmer that is for sale by the kilo.'],
+      ['a cleared warehouse', 'flood', ['filters', 'cells'], 'They had forgotten the door. Behind the door was the year before last.'],
+    ],
+  },
+  titan: {
+    up: [
+      ['a boat with a mast', 'project', ['alloy', 'metals'], 'She has a deck, a mast and a minibar. The sea is two metres deep there.'],
+      ['a flu in the lower town', 'shortage', ['medicine', 'filters'], 'One doctor, nine hundred noses.'],
+      ['a lighthouse', 'project', ['optics', 'glass', 'cells'], 'It reaches forty metres in the haze. They want another forty.'],
+      ['a late freighter', 'shortage', ['food', 'electronics'], 'Late by a year. She is still on the board as “delayed”.'],
+      ['a road to the south', 'project', ['drones', 'machinery', 'sections'], 'There is nothing in the south. Now one can go and see it.'],
+    ],
+    down: [
+      ['a good run on the clouds', 'flood', ['helium3', 'propellant'], 'The skimmers all came back. Nobody had planned for that.'],
+      ['an auction on the quay', 'flood', ['machinery', 'sections'], 'A mine went under. In this case, under the sea.'],
+      ['too much of one thing', 'flood', ['ceramics', 'metals'], 'The Assembly voted for it twice, by mistake.'],
+    ],
+  },
+  titania: {
+    up: [
+      ['a pump that stopped', 'shortage', ['machinery', 'alloy'], 'It had run for eleven years. It stopped during dinner.'],
+      ['a new tank farm', 'project', ['sections', 'metals'], 'The timetable says spring. It does not say which.'],
+      ['a cinema', 'project', ['optics', 'glass', 'electronics'], 'The window was very good, but there was only the one film.'],
+      ['empty tins', 'shortage', ['food', 'medicine'], 'Thirty people are looking at one tin. Nobody is saying anything.'],
+      ['skimmers for the far side', 'project', ['drones', 'plastics', 'cells'], 'The far side will be the near side in forty years, so there is time.'],
+    ],
+    down: [
+      ['a double delivery', 'flood', ['food', 'filters'], 'Longline sent it twice. The bill, too.'],
+      ['a good year for the wells', 'flood', ['helium3', 'ice'], 'Every tank is full, and the cook keeps some of it in the bath.'],
+      ['a laid-up liner', 'flood', ['electronics', 'glass'], 'She came for the view. She is staying for parts.'],
+    ],
+  },
+  triton: {
+    up: [
+      ['a long ship in the dock', 'project', ['alloy', 'machinery', 'sections'], 'She is home after eight years, and she has a list.'],
+      ['a geyser under the store', 'shortage', ['food', 'cells'], 'The store went up. It has not come down yet.'],
+      ['a crew that came in old', 'shortage', ['medicine', 'optics'], 'They left with good knees and good eyes.'],
+      ['dark engines', 'shortage', ['helium3', 'electronics'], 'Two long ships, and not enough to light one.'],
+      ['a tower for the geyser watch', 'project', ['metals', 'glass', 'drones'], 'The last tower was put too near. They learned a lot from it.'],
+    ],
+    down: [
+      ['a long ship sold for parts', 'flood', ['machinery', 'metals'], 'Her name has been taken off. Everybody still uses it.'],
+      ['a soft summer', 'flood', ['nitrogen', 'tholin'], 'The ground is coming off by itself.'],
+      ['an order from long ago', 'flood', ['plastics', 'filters'], 'It arrived. The man who signed for it has retired.'],
+    ],
+  },
+  pluto: {
+    up: [
+      ['a second window', 'project', ['glass', 'optics'], 'Eleven wardens, one window. There had been words.'],
+      ['a pump with a cough', 'shortage', ['machinery', 'filters'], 'They take turns sitting up with it.'],
+      ['the last of the tea', 'shortage', ['food', 'medicine'], 'The wardens do not panic. They have written a short note.'],
+      ['a better ear for the dark', 'project', ['electronics', 'drones'], 'The listening post has heard something. It was the kettle.'],
+      ['a lamp that flickers', 'shortage', ['helium3', 'cells'], 'Nobody has slept since Tuesday, and out here Tuesday lasts a while.'],
+    ],
+    down: [
+      ['two ships in one year', 'flood', ['food', 'plastics'], 'Two! There is a photograph of it.'],
+      ['a gift from a long ship', 'flood', ['electronics', 'optics'], 'She was lighter for leaving it, and they were too polite to ask.'],
+      ['a thaw on the heart', 'flood', ['nitrogen', 'comet-ice'], 'It went up half a degree. They opened a door and it came in.'],
+    ],
+  },
 };
 
 export interface Swing {
@@ -211,7 +282,7 @@ export const swingBehind = (game: Pick<Game, 'seed' | 'company' | 'at'>, town: T
 function between(game: Game, from: number, to: number): Swing[] {
   const opens = opensAt(game);
   if (game.at < opens) return [];
-  return townIds.flatMap((town) => ways.flatMap((way) => {
+  return talkedOf(game).flatMap((town) => ways.flatMap((way) => {
     const every = course[way].every * DAY, out: Swing[] = [];
     for (let n = Math.floor(from / every); n * every <= to; n++) {
       const one = swing(game.seed, town, way, n);

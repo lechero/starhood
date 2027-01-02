@@ -25,6 +25,7 @@ import { HOUR, cr, daysOf, type Deed, type Did, type Game, type PlaceId, type Ro
 import { Glyph } from '~/components/ui/icons';
 import { BeltDial, DialKey } from './BeltDial';
 import { BoardBlank } from './BoardHead';
+import { GangCall } from './Comets';
 import { Icon } from './icons';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
@@ -146,6 +147,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         }</For>
       </nav>
       <Show when={told()}><p class="uc-told" aria-live="polite">{told()}</p></Show>
+      <Show when={shown() !== 'goods'}><GangCall game={game()} open={open} /></Show>
 
       <Show when={shown() === 'goods'}><Resources deck={props.deck} ui={props.ui} run={run} /></Show>
       <Show when={shown() === 'scout'}>

@@ -6,7 +6,7 @@ import { payBerth } from './harbour';
 import { portRows } from './guide';
 import { charted } from './legs';
 import { MIN_TOLL } from '../world/encounters';
-import { PORTS } from '../world/ports';
+import { portOf } from '../world/ports';
 import { lying, ok, refusal } from './test-kit';
 import { keepers, placeName, townOn, towns } from './towns';
 import { furtherTownIds, lineIds, placeIds, townIds, type TownId } from './types';
@@ -25,7 +25,7 @@ describe('T1 and T12: nine port towns', () => {
     }
     expect(townOn('jupiter')).toBeUndefined();
     // Every id is one of the world's own ports, on the same body.
-    for (const id of townIds) expect(PORTS[id].bodyId, id).toBe(towns[id].world);
+    for (const id of townIds) expect(portOf(id).bodyId, id).toBe(towns[id].world);
   });
   it('has only places from the list of six, each with a name and a keeper', () => {
     for (const id of townIds) {
@@ -137,9 +137,9 @@ describe('T9: what each yard offers, and nothing else', () => {
       const q = repairQuote(game, id, 20);
       expect(q.points).toBe(20);
       expect(q.cost, id).toBeLessThan(MIN_TOLL);
-      // Two ports have nobody who mends a hull: the Aerostat and Psyche Deep.
+      // Three ports have nobody who mends a hull: the Aerostat, Psyche Deep and Pluto.
       if (!towns[id].places.includes('yard')) {
-        expect(['ishtar', 'psyche-deep']).toContain(id);
+        expect(['ishtar', 'psyche-deep', 'pluto']).toContain(id);
         expect(refusal(repair(game, id, 20))).toBe('Nobody at ' + towns[id].name + ' mends a hull.');
         continue;
       }

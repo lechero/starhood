@@ -1,8 +1,10 @@
-import type { Company, Gallery, RingBook } from './company-types';
+import type { CometId, SkyPart } from '../flight/comets';
+import type { Company, Gallery, RingBook, StarBook } from './company-types';
 import type { Reservation } from './convoys';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
 import type { OwnerId } from './owners';
+import type { Powers } from './powers-types';
 import type { CraftKind } from './ship';
 
 // What the Uncharted game keeps beside the flight: one plain object, saved
@@ -15,10 +17,14 @@ export const HOUR = 3_600;
 /** The four ports of the first release: where the story plays, and where crew are hired. */
 export const firstTownIds = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
 /** Every port she can call at. The ids are those of the world's own list (`src/lib/world/ports.ts`). */
-export const townIds = [...firstTownIds, 'ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const;
+export const townIds = [...firstTownIds, 'ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold', 'callisto', 'titan', 'titania', 'triton', 'pluto'] as const;
 /** The five that came after: none has a shipyard. */
 export const furtherTownIds = ['ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const satisfies readonly (typeof townIds)[number][];
 export type TownId = (typeof townIds)[number];
+/** The five beyond the belt, from Jupiter out. They are this game's alone: the world's own list does not have them. */
+export const farTownIds = ['callisto', 'titan', 'titania', 'triton', 'pluto'] as const satisfies readonly TownId[];
+export type FarTownId = (typeof farTownIds)[number];
+export type NearTownId = Exclude<TownId, FarTownId>;
 
 export const goodsIds = [
   'machinery',
@@ -49,6 +55,11 @@ export const goodsIds = [
   'medicine',
   'sections',
   'drones',
+  // What only the worlds beyond the belt have.
+  'helium3',
+  'nitrogen',
+  'tholin',
+  'comet-ice',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 
@@ -69,18 +80,20 @@ export type WorkId = (typeof workIds)[number];
 export const humParts = ['heard', 'opening', 'crack', 'quiet', 'sent', 'answer', 'told'] as const;
 export type HumPart = (typeof humParts)[number];
 
-/** What can stand on her drive mounts: the pair she was built with, and the four a yard sells. */
-export const engineIds = ['twins', 'lantern', 'hotfoot', 'hush', 'torch'] as const;
+/** What can stand on her drive mounts: the pair she was built with, and the five a yard sells. */
+export const engineIds = ['twins', 'lantern', 'hotfoot', 'hush', 'torch', 'bonfire'] as const;
 export type EngineId = (typeof engineIds)[number];
 /** Left out: she flies on the pair she was built with and has never owned another. */
 export interface EngineShed {
   fitted: EngineId;
   /** Every engine that is hers, the fitted one among them. The yards keep the rest. */
   owned: EngineId[];
-  /** Kilograms burned on the pod of heavy ice that is in the burner now. */
+  /** Kilograms burned on the pod of heavy ice or helium-3 that is in the burner now. */
   burnt?: number;
-  /** The captain keeps the heavy ice for sale: the torch runs plain. */
+  /** The captain keeps the heavy ice or the helium-3 for sale: the engine runs plain. */
   plain?: boolean;
+  /** How many steps each has been worked up. Left out: as it was bought. */
+  marks?: Partial<Record<EngineId, number>>;
 }
 
 export const lineIds = [
@@ -259,9 +272,41 @@ export interface BeltLog {
   /** Charts she sold: who bought, when, and for how much. */
   sold: Record<string, { to: OwnerId | 'register'; day: number; cr: number }>;
   /** Fuel tenders that go out to a reach, and the moment each is there. */
-  tenders: Record<string, { owner: OwnerId; from: number }>;
+  tenders: Record<string, { owner: OwnerId; from: number; ours?: boolean; crates?: number }>;
   /** The place in the belt she cast off from, while she is under way. */
   from?: string;
+}
+/** What the company does about comets: who listens, and who is out after one. */
+export interface CometLog {
+  /** Listening posts, and the moment each is in its place. */
+  posts: { part: SkyPart; from: number }[];
+  chase?: Chase;
+  /** How many were stopped, and how many of the crews came home with less. */
+  stopped: number;
+}
+export const engineWays = ['steam', 'torch'] as const;
+export const routeWays = ['straight', 'sun'] as const;
+export const mishapIds = ['crack', 'spin', 'offer', 'pay', 'jet'] as const;
+export type MishapId = (typeof mishapIds)[number];
+/** A gang that is out after a comet. */
+export interface Chase {
+  comet: CometId;
+  /** `out`: on its way there. `met`: it stands on the ice and asks what now. `haul`: the comet is being stopped. */
+  step: 'out' | 'met' | 'haul';
+  since: number;
+  /** When this step ends. For `met` it is how long the gang waits for an answer. */
+  due: number;
+  /** Somebody else was there first. */
+  owner?: OwnerId;
+  engine?: (typeof engineWays)[number];
+  route?: (typeof routeWays)[number];
+  place?: string;
+  /** The part of it that is boiled away by the end. */
+  lost?: number;
+  /** When each thing that goes wrong does so, and how long the gang waits for a word. */
+  ahead?: { id: MishapId; at: number }[];
+  ask?: { id: MishapId; until: number };
+  spent: number;
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
@@ -617,6 +662,8 @@ export interface Game {
   /** Provisions aboard, in days for one head. */
   provisions: number;
   short: boolean;
+  /** Everybody aboard has had a dose at Jupiter: see `deep-space.ts`. */
+  dose?: true;
   hull: number;
   hold: Lot[];
   cabins: Party[];
@@ -642,7 +689,11 @@ export interface Game {
   oldShips?: OldShip[];
   /** The company, from the day it is registered. */
   company?: Company;
+  /** What the powers think of the company, what it signed, and the other companies. */
+  powers?: Powers;
   ring?: RingBook;
+  /** What the company does about the stars. Left out: nothing yet. */
+  stars?: StarBook;
   shuttle?: {
     day: number;
     served: string[];
@@ -675,6 +726,7 @@ export interface Game {
   /** What her own crew has found round the worlds of the belt. */
   prospects?: Prospects;
   belt?: BeltLog;
+  comets?: CometLog;
   /** The engine room: what is worn, what is in hand and what has been built. Left out: nobody has wanted anything of it yet. */
   engineering?: Engineering;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */

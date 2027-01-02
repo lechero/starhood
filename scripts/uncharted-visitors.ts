@@ -6,12 +6,16 @@
 // Writes public/uncharted/visitors/<figure>-<a|b|c>.webp, and a square of the head
 // and shoulders next to it with -small in the name.
 //
+// The people who speak for the powers and the heads of the other companies are
+// dressed the same way, one each, into public/uncharted/envoys/<id>.webp:
+// --only=envoys makes those alone.
+//
 // The skin, the ink line, the metal and the two steps of shadow are the
 // painter's. Only the colours named under `figures` move, in OKLCH: the hue and
 // the strength become the new ones, and light and dark keep their distance.
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import sharp from 'sharp';
+import sharp, { type OutputInfo } from 'sharp';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith('--' + name + '='))?.split('=').slice(1).join('=');
@@ -165,6 +169,26 @@ const figures: Record<string, Part[]> = {
   ],
 };
 
+/** Who speaks for a power or runs another company: the figure, and a tone for each of its parts. */
+const envoys: Record<string, [figure: string, ...(Tone | undefined)[]]> = {
+  'hadiza-fairweather': ['shackleton', [.3, .02, 40], [.6, .085, 245]],
+  'torvald-nakagawa': ['defender', [.6, .012, 250], [.45, .13, 32]],
+  'anneke-sorrentino': ['takaran-picket', [.82, .03, 90], [.57, .014, 250]],
+  'oriel-castagna': ['clavius', [.45, .07, 45], [.72, .1, 190], [.36, .06, 215]],
+  'brannock-steyn': ['lodestone', [.55, .02, 60], [.5, .085, 62]],
+  'idris-bello': ['wayfarer', [.3, .012, 250], [.58, .1, 225]],
+  'ulrike-quist': ['intrepid', [.78, .07, 84], [.42, .03, 250]],
+  'tove-adeleke': ['verdancy', [.32, .03, 30], [.66, .13, 72], [.8, .05, 95]],
+  'keziah-marrable': ['jackdaw', [.34, .07, 30], [.42, .08, 145]],
+  'ansgar-olufemi': ['avendahl', [.8, .012, 60], [.55, .12, 2]],
+  'solveig-anand': ['aureole', [.25, .014, 275], [.55, .12, 48]],
+  'farrow-vanterpool': ['ev-01', [.55, .09, 70], [.56, .12, 128]],
+  'hollis-amundrud': ['brinicle', [.9, .01, 90], [.72, .012, 255]],
+  'imara-roke': ['tranquility', [.28, .03, 20], [.45, .14, 15]],
+  'ravindra-lisle': ['cruiser', [.25, .014, 275], [.3, .02, 275], [.72, .12, 88]],
+  'tamar-oduba': ['talus', [.3, .03, 40], [.6, .1, 238]],
+};
+
 /** Where the middle of the head is, from the left, and the chin, from the top. */
 const heads: Record<string, [middle: number, chin: number]> = {
   annealer: [.43, .31], aureole: [.55, .27], avendahl: [.55, .28], battleship: [.48, .28], brinicle: [.46, .3], capstan: [.57, .32], clavius: [.51, .34],
@@ -237,15 +261,10 @@ function dropScraps(px: Buffer, side: number) {
   for (let i = 0; i < piece.length; i++) if (piece[i] !== body) px[i * 4 + 3] = 0;
 }
 
-await mkdir(to, { recursive: true });
-const only = flag('only')?.split(',');
-const known = (await readdir(from)).map((f) => f.replace('.webp', ''));
-const missing = known.filter((f) => !figures[f]);
-if (missing.length) console.warn('No dress for ' + missing.join(', '));
-const sheet: Buffer[][] = [];
-let weight = 0;
-for (const [figure, parts] of Object.entries(figures)) {
-  if (only && !only.includes(figure)) continue;
+type Dress = (Tone | undefined)[];
+/** One figure in other colours, a picture for each dress. */
+async function dress(figure: string, dresses: Dress[]) {
+  const parts = figures[figure];
   const { data, info } = await sharp(join(from, figure + '.webp')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const count = info.width * info.height;
   const lch = Array.from({ length: count }, (_, i) => toLch(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]));
@@ -259,11 +278,10 @@ for (const [figure, parts] of Object.entries(figures)) {
     }
     return { mask, light: light / n, strong: strong / n };
   });
-  const row = [await sharp(data, { raw: info }).resize({ height: 300 }).png().toBuffer()];
-  for (const [k, letter] of ['a', 'b', 'c'].entries()) {
+  return { data, info, outs: dresses.map((tones) => {
     const out = Buffer.from(data);
-    parts.forEach((part, p) => {
-      const tone = part.to[k];
+    parts.forEach((_, p) => {
+      const tone = tones[p];
       if (!tone) return;
       const { mask, light, strong } = masks[p], gain = tone[0] / light;
       for (let i = 0; i < count; i++) {
@@ -276,20 +294,51 @@ for (const [figure, parts] of Object.entries(figures)) {
         for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(out[i * 4 + c] * (1 - w) + made[c] * w);
       }
     });
-    const picture = sharp(out, { raw: info }).resize({ height: HEIGHT, kernel: 'lanczos3' });
-    const { size } = await picture.clone().webp({ quality: 74, alphaQuality: 80, effort: 6 }).toFile(join(to, `${figure}-${letter}.webp`));
-    const side = Math.min(Math.round(heads[figure][1] * 1.5 * info.height), info.width);
-    const left = Math.min(info.width - side, Math.max(0, Math.round(heads[figure][0] * info.width - side / 2)));
-    const face = await sharp(out, { raw: info }).extract({ left, top: 0, width: side, height: side }).raw().toBuffer();
-    dropScraps(face, side);
-    const small = await sharp(face, { raw: { width: side, height: side, channels: 4 } }).resize(SMALL, SMALL, { kernel: 'lanczos3' })
-      .webp({ quality: 74, alphaQuality: 80, effort: 6 }).toFile(join(to, `${figure}-${letter}-small.webp`));
-    weight += size + small.size;
-    row.push(await picture.clone().resize({ height: 300 }).png().toBuffer());
+    return out;
+  }) };
+}
+/** Writes the figure and the square of the head. Gives back their weight. */
+async function write(folder: string, name: string, figure: string, out: Buffer, info: OutputInfo) {
+  const raw = { width: info.width, height: info.height, channels: 4 as const };
+  const { size } = await sharp(out, { raw }).resize({ height: HEIGHT, kernel: 'lanczos3' }).webp({ quality: 74, alphaQuality: 80, effort: 6 }).toFile(join(folder, name + '.webp'));
+  const side = Math.min(Math.round(heads[figure][1] * 1.5 * info.height), info.width);
+  const left = Math.min(info.width - side, Math.max(0, Math.round(heads[figure][0] * info.width - side / 2)));
+  const face = await sharp(out, { raw }).extract({ left, top: 0, width: side, height: side }).raw().toBuffer();
+  dropScraps(face, side);
+  const small = await sharp(face, { raw: { width: side, height: side, channels: 4 } }).resize(SMALL, SMALL, { kernel: 'lanczos3' })
+    .webp({ quality: 74, alphaQuality: 80, effort: 6 }).toFile(join(folder, name + '-small.webp'));
+  return size + small.size;
+}
+
+const only = flag('only')?.split(',');
+const known = (await readdir(from)).map((f) => f.replace('.webp', ''));
+const missing = known.filter((f) => !figures[f]);
+if (missing.length) console.warn('No dress for ' + missing.join(', '));
+const sheet: Buffer[][] = [];
+let weight = 0;
+const tall = (data: Buffer, info: OutputInfo) => sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).resize({ height: 300 }).png().toBuffer();
+if (!only?.includes('envoys')) await mkdir(to, { recursive: true });
+for (const [figure, parts] of Object.entries(figures)) {
+  if (only && !only.includes(figure)) continue;
+  const { data, info, outs } = await dress(figure, [0, 1, 2].map((k) => parts.map((part) => part.to[k])));
+  const row = [await tall(data, info)];
+  for (const [k, letter] of ['a', 'b', 'c'].entries()) {
+    weight += await write(to, figure + '-' + letter, figure, outs[k], info);
+    row.push(await tall(outs[k], info));
   }
   sheet.push(row);
 }
-console.log(`${sheet.length * 3} people, ${Math.round(weight / 1024)} kB, in ${to}`);
+if (!only || only.includes('envoys')) {
+  const folder = flag('out') ?? 'public/uncharted/envoys', rows: Buffer[] = [];
+  await mkdir(folder, { recursive: true });
+  for (const [id, [figure, ...tones]] of Object.entries(envoys)) {
+    const { info, outs } = await dress(figure, [tones]);
+    weight += await write(folder, id, figure, outs[0], info);
+    rows.push(await tall(outs[0], info));
+  }
+  while (rows.length) sheet.push(rows.splice(0, 4));
+}
+console.log(`${sheet.flat().length} pictures on the sheet, ${Math.round(weight / 1024)} kB written`);
 
 const path = flag('sheet');
 if (path) {
