@@ -6,7 +6,6 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   ShaderMaterial,
   SphereGeometry,
   Sprite,
@@ -347,7 +346,7 @@ function make(dot: Texture): PlayerHull {
   // The escort screen travels with Windfall in the ship view. Keep it
   // off the distant chart symbol and reuse its geometry on the next crossing.
   let formation: Group | undefined;
-  let formed = '', oldPaint: MeshStandardMaterial | undefined;
+  let formed = '';
   // Where each of them flies, in metres from Windfall: ahead and above first.
   const slots: [x: number, y: number, z: number][] = [[135, 115, 30], [-110, -115, -25], [85, -235, 95], [-190, 150, 60]];
   const convoy = (lead: string, wing: string): NonNullable<NonNullable<ReturnType<typeof windfallLook>['escorts']>['hulls']> => [
@@ -379,19 +378,21 @@ function make(dot: Texture): PlayerHull {
       vessel.position.set(...slots[i]);
       formation!.add(vessel);
     });
-    // Our own ships are as long as they are: each finds her place to one side of the one before her.
-    const out = [70, 70];
+    // Our own ships are as long as they are. Their bows stay behind her stern, so that she is always in sight, and each lies outside the one before her.
+    const out = [55, 55];
     escorts.ours?.forEach(({ name, hull: type, use }, i) => {
       const key = 'formation/ours/' + type + use;
       let geometry = shapes.get(key);
       if (!geometry) {
         geometry = companyHull({ hull: type, use, sound: 100 }, 0.6).rotateZ(-Math.PI / 2);
+        // The light of this view is in the paint of the hull, and that asks every corner whether it glows.
+        geometry.setAttribute('glow', new BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
         geometry.computeBoundingBox();
         shapes.set(key, geometry);
       }
-      const { min, max } = geometry.boundingBox!, side = i % 2, beam = max.y - min.y, vessel = new Mesh(geometry, (oldPaint ??= new MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.62 })));
+      const { min, max } = geometry.boundingBox!, side = i % 2, beam = max.y - min.y, vessel = new Mesh(geometry, material);
       vessel.name = name;
-      vessel.position.set(-40 - 70 * Math.floor(i / 2) - (min.x + max.x) / 2 - 0.1 * (max.x - min.x), (side ? -1 : 1) * (out[side] + beam / 2) - (min.y + max.y) / 2, -35 - 22 * i);
+      vessel.position.set(-115 - 75 * Math.floor(i / 2) - max.x, (side ? -1 : 1) * (out[side] + beam / 2) - (min.y + max.y) / 2, -35 - 22 * i);
       out[side] += beam + 45;
       formation!.add(vessel);
     });
@@ -535,7 +536,6 @@ function make(dot: Texture): PlayerHull {
     burns: () => scaled(engine, mark),
     dispose() {
       for (const made of shapes.values()) made.dispose();
-      oldPaint?.dispose();
       for (const { mesh: part } of worn.values()) part.geometry.dispose();
       worn.clear();
       for (const boat of fleet) boat.dispose();
