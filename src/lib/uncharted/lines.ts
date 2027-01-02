@@ -1,9 +1,9 @@
-import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, STORES, STORES_DEAR, swap } from './bays';
+import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, shelf, STORES, STORES_DEAR, swap } from './bays';
 import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
 import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
-import { DEPTH, glut, listPrice, push, sellsHere, wantsHere } from './goods';
+import { depthOf, glut, listPrice, push, sellsHere, storePrice, wantsHere } from './goods';
 import { leg } from './legs';
 import { hullClasses, working, type OldShip } from './old-hulls';
 import { digTo, riskOf } from './outposts';
@@ -84,12 +84,12 @@ const stayAt = (game: Game, place: string) => (isTownId(place) ? TOWN_DAYS : has
 export function laneSale(game: Game, town: TownId, goods: GoodsId, pods: number) {
   const base = listPrice(town, goods);
   if (!base || !wantsHere(town, goods)) return 0;
-  const pushed = (glut(game, town, goods) + (pods * PUSH) / 2) / (towns[town].depth ?? DEPTH);
+  const pushed = (glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
   return Math.round(pods * base * (1 - Math.max(-1, Math.min(1, pushed)) / 3) * (1 - CLERK));
 }
 /** What so many pods cost a line at a port that sells them. Buying more brings the price up. */
 function laneCost(game: Game, town: TownId, goods: GoodsId, pods: number) {
-  const pushed = (-glut(game, town, goods) + (pods * PUSH) / 2) / (towns[town].depth ?? DEPTH);
+  const pushed = (-glut(game, town, goods) + (pods * PUSH) / 2) / depthOf(town, goods);
   return Math.round(pods * listPrice(town, goods)! * (1 + Math.max(-1, Math.min(1, pushed)) / 3) * (1 + CLERK));
 }
 /** What a pod costs a line at a port. For a base it takes what the outfitters have as well, at their price. */
@@ -169,9 +169,12 @@ function leaveHere(game: Game, id: string, site: string, t: number): Game {
   // A drill without a shaft has a bunker and no store.
   const store = hasRoom(deed, 'shaft');
   for (const lot of line.cargo) {
-    if (!store || !(lot.for === site || (!lot.for && uses.has(lot.goods)))) { stay.push(lot); continue; }
+    // What is not meant for it goes as far as the shelf does. The rest is for a port.
+    const pods = !store ? 0 : lot.for === site ? lot.pods : !lot.for && uses.has(lot.goods) ? Math.max(0, Math.min(lot.pods, Math.floor(shelf(deed) - inStore(deed.gallery, lot.goods)))) : 0;
+    if (pods < lot.pods) stay.push({ ...lot, pods: lot.pods - pods, cost: Math.round((lot.cost * (lot.pods - pods)) / lot.pods) });
+    if (!pods) continue;
     const g = deed.gallery ?? { bays: [], store: {} };
-    deed = { ...deed, gallery: { ...g, store: put(g.store, lot.goods, lot.pods) } };
+    deed = { ...deed, gallery: { ...g, store: put(g.store, lot.goods, pods) } };
   }
   next = swap(next, begin(deed, t));
   return putLine(next, { ...lineOf(next, id)!, cargo: stay });
@@ -333,7 +336,7 @@ export function arrive(game: Game, id: string, dry = false): Game {
     const lots = line.cargo.map((c) => ({ ...c, lost: Math.floor(c.pods * LANE_SHARE) })), lost = lots.reduce((n, c) => n + c.lost, 0);
     if (lost) {
       line = { ...line, cargo: lots.map(({ lost: gone, ...c }) => ({ ...c, pods: c.pods - gone })).filter((c) => c.pods > 0) };
-      next = enterFor(putLine(next, line), id, 'lost', -lots.reduce((n, c) => n + c.lost * (listPrice('occator', c.goods) ?? 100), 0), t);
+      next = enterFor(putLine(next, line), id, 'lost', -lots.reduce((n, c) => n + c.lost * storePrice(c.goods), 0), t);
       next = tell(next, 'Raiders took ' + lost + ' pods off ' + ship.name + ' on the way to ' + placeName(game, line.to) + '. Nobody is hurt.', t, id);
     }
   }

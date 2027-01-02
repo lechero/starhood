@@ -2,7 +2,7 @@ import { kitWords } from './bases';
 import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } from './company-types';
 import { leftIn, rockUnder, siteOf } from './claims';
 import { papersFor } from './company';
-import { freePods, goodsNames, listPrice, ownPods, stow, unstow } from './goods';
+import { freePods, goodsNames, listPrice, ownPods, plantGoods, storePrice, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
 import { shareOf } from './rocks';
 import { goodsIn, hasRoom, kitPods, type Kit } from './rooms';
@@ -27,6 +27,8 @@ export interface BayKind {
   takes?: number;
   to?: GoodsId;
   gives?: number;
+  /** What goes in beside it, in pods a day. Without all of it the plant stands still. */
+  also?: Stock;
   /** What it uses up by the day, whatever is made. */
   uses?: Stock;
   /** How many a gallery takes of it. Left out: as many as fit. */
@@ -44,6 +46,15 @@ export const bays: Record<BayId, BayKind> = {
   kiln: { id: 'kiln', name: 'Kiln', kit: { machinery: 1, metals: 1 }, days: 4, power: -2, people: -1, from: ['basalt'], takes: 3, to: 'ceramics', gives: 3, does: 'Basalt in, heat tiles out.' },
   workshop: { id: 'workshop', name: 'Workshop', kit: { machinery: 3, metals: 2, electronics: 1 }, days: 8, power: -3, people: -2, from: ['metals'], takes: 3, to: 'machinery', gives: 2.2, does: 'Metals in, machinery out. Everything in the belt breaks, so it sells everywhere out here.' },
   slip: { id: 'slip', name: 'Slip', kit: { machinery: 6, metals: 8, electronics: 2 }, days: 14, power: -4, people: -3, most: 1, does: 'A hall open to space at one end. A hull can be built in it.' },
+  // Plants of the second step. Each wants something another kind of rock has, so they live on what our ships bring from base to base.
+  glassworks: { id: 'glassworks', name: 'Glassworks', kit: { machinery: 2, metals: 2 }, days: 5, power: -3, people: -1, from: ['basalt'], takes: 3, to: 'glass', gives: 2, does: 'Basalt in, glass out. The sheet mill and the vat house live on it.' },
+  cracker: { id: 'cracker', name: 'Cracker', kit: { machinery: 3, metals: 2 }, days: 6, power: -2, people: -1, from: ['tar'], takes: 2, to: 'plastics', gives: 2, does: 'Carbon tar in, plastics out, and a smell nobody gets used to.' },
+  furnace: { id: 'furnace', name: 'Alloy furnace', kit: { machinery: 3, metals: 4 }, days: 7, power: -4, people: -2, from: ['metals'], takes: 2, also: { cobalt: 0.4 }, to: 'alloy', gives: 1.6, does: 'Metals and a little cobalt in, hard alloy out.' },
+  sheetmill: { id: 'sheetmill', name: 'Sheet mill', kit: { machinery: 4, metals: 2, electronics: 2 }, days: 10, power: -2, people: -2, from: ['glass'], takes: 1.5, also: { metals: 0.5 }, to: 'sheet', gives: 1.4, does: 'Glass and a little metal in, solar sheet out. The further from the sun, the more they pay.' },
+  toolshop: { id: 'toolshop', name: 'Tool shop', kit: { machinery: 5, metals: 3, electronics: 1 }, days: 10, power: -3, people: -3, from: ['alloy'], takes: 1, also: { machinery: 0.5 }, to: 'bits', gives: 1.4, does: 'Hard alloy and machinery in, drill heads out. Every rock wears them out.' },
+  vats: { id: 'vats', name: 'Vat house', kit: { machinery: 3, filters: 4, electronics: 2 }, days: 12, power: -2, people: -3, from: ['food'], takes: 0.35, also: { glass: 0.15 }, to: 'medicine', gives: 0.42, does: 'Grown in glass, on beans. A pod in three days, and a town waits for each.' },
+  frameshop: { id: 'frameshop', name: 'Frame shop', kit: { machinery: 5, metals: 6, electronics: 1 }, days: 12, power: -4, people: -3, from: ['metals'], takes: 2.5, also: { plastics: 0.6 }, to: 'sections', gives: 1.3, does: 'Metals and plastics in, hull sections out. Only yards buy them.' },
+  droneshop: { id: 'droneshop', name: 'Drone shop', kit: { machinery: 3, metals: 2, electronics: 4 }, days: 12, power: -2, people: -3, from: ['machinery'], takes: 1, also: { electronics: 0.2 }, to: 'drones', gives: 1, does: 'Machinery and a few chips in, work drones out. They go where nobody wants to.' },
 };
 /** Pods a day from a deep drill, where the ore is not a rare one. */
 export const DRILL_RATE = 2;
@@ -59,6 +70,8 @@ export const HULL_DAYS = 40;
 /** Days of food, filters and cells a line brings where they are cheap, and where only an outfitter has them, and days of ore and metal for the plants. */
 export const STORES = 150, STORES_DEAR = 30;
 const STOCK = 40, OWN_STOCK = 8;
+/** Pods of a light input a ship brings at once, when that lasts longer than those days. */
+const FEED = 60;
 
 /** How many bays a rock has the size for. */
 export const galleryFor = (metres: number) => (metres < 180 ? 3 : metres < 350 ? 5 : 8);
@@ -249,8 +262,10 @@ export function dayAt(game: Game, deed: Deed, t: number): { deed: Deed; docking:
           pods -= lift;
           g = { ...g, store: put(g.store, goods, lift) };
         }
-        run = Math.min(run, (g.store[goods] ?? 0) / k.takes!);
-        g = { ...g, store: put(put(g.store, goods, -run * k.takes!), k.to, run * k.gives!) };
+        run = Math.min(run, (g.store[goods] ?? 0) / k.takes!, ...goodsIn(k.also ?? {}).map((more) => (g.store[more] ?? 0) / k.also![more]!));
+        let store = put(g.store, goods, -run * k.takes!);
+        for (const more of goodsIn(k.also ?? {})) store = put(store, more, -run * k.also![more]!);
+        g = { ...g, store: put(store, k.to, run * k.gives!) };
       }
       ran.set(bay, run);
     } else ran.set(bay, k.power < 0 ? light : 1);
@@ -275,14 +290,20 @@ export function flows(game: Game, deed: Deed) {
     const k = bays[bay.id];
     for (const goods of goodsIn(k.uses ?? {})) add(goods, 'out', k.uses![goods]!);
     if (bay.id === 'drill' && ore) add(ore, 'in', DRILL_RATE * shareOf(ore) * pace);
-    if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); }
+    if (k.from && k.to) { add(k.from.find((f) => f === ore) ?? k.from[0], 'out', k.takes! * pace); add(k.to, 'in', k.gives! * pace); for (const goods of goodsIn(k.also ?? {})) add(goods, 'out', k.also![goods]! * pace); }
   }
   return (Object.keys(out) as GoodsId[]).map((goods) => ({ goods, in: near0(out[goods]!.in), out: near0(out[goods]!.out), store: Math.floor(inStore(deed.gallery, goods)) }));
 }
+/** What people and reactors use up, next to what a plant takes in. */
+export const isEaten = (goods: GoodsId) => goods === 'food' || goods === 'filters' || goods === 'cells';
 /** What a base uses up before the next ship but one, in pods: what stays in store when a ship loads. */
 export function keeps(game: Game, deed: Deed, stores = STORES): Stock {
   const keep: Stock = {};
-  for (const { goods, in: comes, out } of flows(game, deed)) if (out > 0) keep[goods] = out * (goods === 'food' || goods === 'filters' || goods === 'cells' ? stores : comes > 0 ? OWN_STOCK : STOCK);
+  for (const { goods, in: comes, out } of flows(game, deed)) if (out > 0) {
+    // Plants of ours make a part of it, and our ships bring the rest.
+    const lack = Math.max(0, out - comes), feed = Math.min(lack * stores, Math.max(lack * STOCK, FEED));
+    keep[goods] = isEaten(goods) ? out * stores : Math.max(comes > 0 ? out * OWN_STOCK : 0, feed);
+  }
   for (const bay of deed.gallery?.bays ?? []) if (bay.ready === undefined) for (const goods of goodsIn(bays[bay.id].kit)) keep[goods] = (keep[goods] ?? 0) + bays[bay.id].kit[goods]!;
   // Parts for the next hull are put by, once there is a slip.
   if (hasBay(deed, 'slip', game.at) && !deed.gallery!.hull) for (const goods of goodsIn(HULL_KIT)) keep[goods] = (keep[goods] ?? 0) + HULL_KIT[goods]!;
@@ -300,7 +321,8 @@ export function needs(game: Game, deed: Deed, coming: Stock = {}, stores = STORE
     const pods = Math.ceil(want - inStore(deed.gallery, goods) - (coming[goods] ?? 0) - 1e-6);
     return pods > 0 ? [{ goods, pods }] : [];
   });
-  const rank = (goods: GoodsId) => (parts[goods] ? 0 : goods === 'food' ? 1 : goods === 'filters' || goods === 'cells' ? 2 : 3);
+  // Filters and cells are a few pods, and food for a long loop fills a hold.
+  const rank = (goods: GoodsId) => (parts[goods] ? 0 : goods === 'filters' || goods === 'cells' ? 1 : goods === 'food' ? 2 : 3);
   return rows.sort((a, b) => rank(a.goods) - rank(b.goods));
 }
 /** What a base can spare, in whole pods, with what lies in the bunker counted in. */
@@ -312,8 +334,13 @@ export function makes(game: Game, deed: Deed): { goods: GoodsId; pods: number }[
     return pods > 0 ? [{ goods, pods }] : [];
   });
 }
+/** What one base of ours has over, and another one wants for its plants. */
+export function feeds(game: Game, from: Deed, to: Deed): GoodsId[] {
+  const over = new Set(flows(game, from).filter((f) => f.in > f.out).map((f) => f.goods));
+  return flows(game, to).filter((f) => f.out > f.in && over.has(f.goods)).map((f) => f.goods);
+}
 /** What lies in a base, at list prices of the port that stands for the belt. */
-export const storeWorth = (deed: Deed) => Math.round((Object.entries(deed.gallery?.store ?? {}) as [GoodsId, number][]).reduce((n, [goods, pods]) => n + pods * (listPrice('occator', goods) ?? 100), 0));
+export const storeWorth = (deed: Deed) => Math.round((Object.entries(deed.gallery?.store ?? {}) as [GoodsId, number][]).reduce((n, [goods, pods]) => n + pods * storePrice(goods), 0));
 export const bayWorth = (deed: Deed) => (deed.gallery?.bays ?? []).filter((b) => b.ready !== undefined).reduce((n, b) => n + 250 * kitPods(bays[b.id].kit), 0);
 export const bayList = bayIds.map((id) => bays[id]);
 /** What a plant makes, next to what is dug. */

@@ -569,10 +569,10 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 | Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 60 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
-| Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters | no |
+| Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters, plastics | no |
 | Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
-| Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles | the deep belt |
-| Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells | no |
+| Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles, glass | the deep belt |
+| Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells, hard alloy | no |
 | Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
 
 "Under" is who runs the port. A port with no yard and no dock mends nothing.
@@ -726,6 +726,14 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Cobalt | pays 608 (the battery works) | pays 532 (the cell works) | pays 570 (turbine blades) | pays 285 (the cell plant) |
 | Pallasite | pays 1,948 (the jewellers) | · | pays 1,330 (the medal makers) | pays 808 (for the trip in) |
 | Heavy ice | pays 5,130 (the reactors) | pays 4,465 (the reactor school) | pays 4,085 (the long-haul drives) | pays 2,565 (the separators) |
+| Glass | · | pays 133 (domes) | pays 138 (greenhouses) | pays 119 (every window came by ship) |
+| Plastics | pays 247 (a million cups) | · | pays 238 (pipes for the farms) | pays 190 (hoses crack in the cold) |
+| Hard alloy | pays 257 (the tool rooms) | · | · | pays 276 (the rig fitters) |
+| Solar sheet | pays 589 (the ring wants light) | pays 551 (solar farms) | pays 570 (weak sun on Mars) | pays 627 (the sun is far) |
+| Drill heads | · | pays 532 (ice shafts at the pole) | · | pays 656 (every rock wears them out) |
+| Medicine | · | · | pays 1,283 (towns without a clinic) | pays 1,425 (nobody grows it here) |
+| Hull sections | pays 798 (the yards) | pays 827 (the slips) | pays 865 (the slips) | · |
+| Work drones | · | pays 665 (the slips are short-handed) | pays 703 (the farms) | pays 798 (hands are scarce) |
 
 The five further ports:
 
@@ -750,6 +758,14 @@ The five further ports:
 | Cobalt | · | pays 627 (hard steel) | pays 314 (the smelter) | pays 295 (nickel cobalt cells) | pays 399 (no questions) |
 | Pallasite | · | pays 1,188 (the olivine ovens) | pays 855 (for the trip in) | · | pays 1,235 (no questions) |
 | Heavy ice | · | pays 3,895 (the night reactor) | · | · | pays 3,135 (no questions) |
+| Glass | pays 143 (acid leaves glass alone) | · | costs 68 (basalt, twice melted) | pays 143 (the end of every lane) | pays 124 (no questions) |
+| Plastics | costs 137 (spun from the clouds) | · | pays 204 (belts for the crushers) | pays 219 (the shafts leak) | pays 200 (no questions) |
+| Hard alloy | · | pays 266 (furnace doors) | · | costs 210 (nickel and cobalt) | pays 304 (no questions) |
+| Solar sheet | pays 532 (light, so it can fly) | · | pays 665 (the works want light) | pays 703 (so far from the sun) | · |
+| Drill heads | · | pays 589 (hard rock) | pays 722 (three shifts of drills) | pays 779 (a world of metal) | pays 703 (no questions) |
+| Medicine | pays 1,330 (acid lungs) | · | pays 1,406 (nine hundred miners) | pays 1,568 (the last doctor left) | pays 1,520 (no questions) |
+| Hull sections | pays 846 (the raft grows) | · | · | · | pays 912 (no questions) |
+| Work drones | · | pays 817 (nobody works in that heat) | pays 836 (cheaper than a fourth shift) | pays 893 (nobody goes down there) | pays 855 (no questions) |
 
 ## Upgrades
 

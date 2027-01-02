@@ -236,7 +236,7 @@ describe('a base', () => {
     now = run(now, 400);
     expect(deedAt(now, site)!.gallery!.short).toContain('food');
     expect(peopleIn(deedAt(now, site)!, now.at)).toBe(6);
-    expect(needs(now, deedAt(now, site)!)[0].goods).toBe('food');
+    expect(needs(now, deedAt(now, site)!).slice(0, 2).map((n) => n.goods)).toEqual(['filters', 'food']);
     now = { ...now, inPort: true, world: 'ceres', hold: [{ goods: 'food', pods: 20 }, { goods: 'filters', pods: 5 }] };
     now = run(ok(leaveAt(ok(leaveAt(now, site, 'food', 20)), site, 'filters', 5)), 2);
     expect(deedAt(now, site)!.gallery!.short ?? []).not.toContain('food');

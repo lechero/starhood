@@ -53,6 +53,14 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Kiln | 1 machinery, 1 metals | 4 days | −2 | −1 | 3 basalt → 3 heat tiles |
 | Workshop | 3 machinery, 2 metals, 1 electronics | 8 days | −3 | −2 | 3 metals → 2.2 machinery |
 | Slip | 6 machinery, 8 metals, 2 electronics | 14 days | −4 | −3 | · |
+| Glassworks | 2 machinery, 2 metals | 5 days | −3 | −1 | 3 basalt → 2 glass |
+| Cracker | 3 machinery, 2 metals | 6 days | −2 | −1 | 2 carbon tar → 2 plastics |
+| Alloy furnace | 3 machinery, 4 metals | 7 days | −4 | −2 | 2 metals and 0.4 cobalt → 1.6 hard alloy |
+| Sheet mill | 4 machinery, 2 metals, 2 electronics | 10 days | −2 | −2 | 1.5 glass and 0.5 metals → 1.4 solar sheet |
+| Tool shop | 5 machinery, 3 metals, 1 electronics | 10 days | −3 | −3 | 1 hard alloy and 0.5 machinery → 1.4 drill heads |
+| Vat house | 3 machinery, 2 electronics, 4 air filters | 12 days | −2 | −3 | 0.35 food and 0.15 glass → 0.42 medicine |
+| Frame shop | 5 machinery, 6 metals, 1 electronics | 12 days | −4 | −3 | 2.5 metals and 0.6 plastics → 1.3 hull sections |
+| Drone shop | 3 machinery, 2 metals, 4 electronics | 12 days | −2 | −3 | 1 machinery and 0.2 electronics → 1 work drones |
 
 Plants run at the share of power, hands and ore there is. Hungry people work half a day, and nobody dies. A store holds 120 pods of a kind, and 240 with a vault; a plant whose shelf is full stops. A plant can be told to stand still: a workshop eats the metal the Ring is waiting for.
 

@@ -1,6 +1,6 @@
 import { callers, captainOf, type Captain } from './captains';
 import { fares } from './fares';
-import { goodsNames, listPrice } from './goods';
+import { commonWants, goodsNames, listPrice } from './goods';
 import { WINDOW_DAYS } from './jobs';
 import { jointJob } from './partners';
 import { duty, homePort } from './shipboard';
@@ -160,7 +160,7 @@ function makeLift(game: Game, town: TownId, period: number, n: number, earlier: 
     lack = visitorLacks[visit.berth][people ? 'people' : 'pods'];
     other = fleet.length && roll(...seed, 'mate') < 0.4 ? shipEnd(pick(fleet, ...seed, 'mate')) : stationEnd(pier(visit.station));
     party = people ? pick(homeFares, ...seed, 'party') : undefined;
-    load = people ? undefined : pick(inbound ? towns[town].wants : towns[town].sells, ...seed, 'goods');
+    load = people ? undefined : pick(inbound ? commonWants(town) : towns[town].sells, ...seed, 'goods');
     by = Math.min(end, visit.until);
   } else {
     const home = pier();
@@ -168,7 +168,7 @@ function makeLift(game: Game, town: TownId, period: number, n: number, earlier: 
     other = stationEnd(pier(home.key));
     lack = pick(people ? ferries : barges, ...seed, 'lack');
     party = people ? crews[home.role] ?? pick(homeFares, ...seed, 'party') : undefined;
-    load = people ? undefined : pick([...towns[town].sells, ...towns[town].wants], ...seed, 'goods');
+    load = people ? undefined : pick([...towns[town].sells, ...commonWants(town)], ...seed, 'goods');
   }
 
   // Work often begins where other work of the same board ends. One boat can fly both without coming home.
@@ -220,7 +220,7 @@ export function rushOn(game: Pick<Game, 'seed'>, town: TownId, day: number): Lif
   const people = roll(...seed, 'people') < 0.5;
   const lack = pick(rushes[people ? 'people' : 'pods'], ...seed, 'lack');
   const party: FareId | undefined = people ? pick(['engineers', 'survey'] as const, ...seed, 'party') : undefined;
-  const goods = people ? undefined : pick(towns[town].wants, ...seed, 'goods');
+  const goods = people ? undefined : pick(commonWants(town), ...seed, 'goods');
   const heads = party ? Math.min(wren.seats, fares[party].heads[0]) : 0;
   const pods = goods ? wren.pods : 0;
   const hours = Math.round((1.1 + farther(seed, from, to)) * 10) / 10;

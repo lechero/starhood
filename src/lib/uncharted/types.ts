@@ -40,6 +40,15 @@ export const goodsIds = [
   'cobalt',
   'pallasite',
   'deuterium',
+  // What the plants of a base make out of what other plants made.
+  'glass',
+  'plastics',
+  'alloy',
+  'sheet',
+  'bits',
+  'medicine',
+  'sections',
+  'drones',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 
