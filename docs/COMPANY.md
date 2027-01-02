@@ -174,6 +174,14 @@ By worth: the purse, the account, the ships, the bases and what is in store.
 
 The eighth chapter stays as it is. Its suggestions no longer end the story: chapter 9 opens once the first tug has paid. The last page of 13 adds up the whole flight, and the game goes on after it.
 
+## See it
+
+Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
+
+Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
+
+Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
+
 ## How it is built
 
 One plain object in the save, and functions from one game to the next, as everywhere in Uncharted. A save without a company stays valid. Bases are reckoned by whole days of the clock and ships by the second they arrive, in the order of time, so a long skip and many short ones end the same.
@@ -194,3 +202,8 @@ One plain object in the save, and functions from one game to the next, as everyw
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |
 | The tables of this page | `src/lib/uncharted/company-tables.ts` |
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |
+| What the page tells the 3D view about the company | `src/engine/uncharted/company-look.ts`, filled in `Frame.tsx`. `src/lib/uncharted/company-callers.ts` says which ships are where |
+| The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
+| Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station. A hull too large for a lane (`LANE_HOLDS`) gets one of the vast places, and one too large for those (`VAST_HOLDS`) fails the test |
+| Tugs, trains of pods and welding torches at a port | `src/engine/uncharted/port-hands.ts` |
+| The three great days | `src/lib/uncharted/company-moments.ts` for what counts as one, `Moments.tsx` for when it is shown, `castOff` in `shots.ts` and the film in `rock-view.ts` for the camera |

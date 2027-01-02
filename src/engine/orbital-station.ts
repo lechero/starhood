@@ -10,6 +10,7 @@ import {
   ShaderMaterial,
   Vector3,
   type Object3D,
+  type PerspectiveCamera,
 } from 'three';
 import type { Berth } from '../lib/flight/ship-docking';
 import { TAU } from '../lib/astro/constants';
@@ -23,6 +24,7 @@ import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import { stock, taken } from './shelf';
 import type { Port } from './ship-ports';
+import type { MapHit } from './ship-rendezvous';
 import { paneLights, ROUND, StationKit, strobe, type P } from './station-kit';
 import { makeMoored, stockMoored } from './moored-ships';
 
@@ -548,6 +550,8 @@ export interface StationPier {
   make: (material: ShaderMaterial) => {
     root: Object3D;
     update: (port: Port, berth?: Berth, elapsed?: number) => void;
+    /** What of it can be picked, and where in the picture that is. */
+    spots?: (camera: PerspectiveCamera, width: number, height: number) => MapHit[];
     dispose: () => void;
   };
 }
@@ -652,6 +656,8 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
       // At rest they look along -Y.
       if (Math.hypot(toSun.x, toSun.y) > 1e-6) heads.rotation.z = Math.atan2(toSun.x, -toSun.y);
     },
+    /** What about the pier can be picked, from the middle of the picture. */
+    spots: (camera: PerspectiveCamera, width: number, height: number) => berths?.spots?.(camera, width, height) ?? [],
     advance(dt: number, reduced: boolean) {
       if (reduced) return false;
       const { clock } = material.uniforms;
