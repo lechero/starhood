@@ -40,6 +40,7 @@ export function matchesDeparture(course: Course, order: Order) {
     course.mass?.tankKg === order.mass?.tankKg &&
     course.mass?.cargoKg === order.mass?.cargoKg &&
     course.mass?.trim === order.mass?.trim &&
+    course.mass?.pace === order.mass?.pace &&
     (order.destinationSlot === undefined || course.slot === order.destinationSlot) &&
     course.deltaV <= availableDeltaV(order.fuel, order.mass, course.drive) &&
     start.elapsed === order.state.elapsed &&

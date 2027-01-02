@@ -8,8 +8,8 @@ export const TRANSFER_DRIVES = [...LOW_DRIVES, ...DRIVE_SETTINGS] as const;
 /** Shared with the economy estimates and departure ranking. At low power
  * take the additional engine time mostly out of the coast. The square-root
  * floor leaves room to turn and brake even on a short lunar crossing. */
-export const cruiseSpeed = (range: number, drive: number) =>
-  range < 1e6 ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1);
+export const cruiseSpeed = (range: number, drive: number, pace = 1) =>
+  (range < 1e6 ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1)) * pace;
 export function transferDuration(range: number, drive: number, cruise = cruiseSpeed(range, drive)) {
   const limit = drive * G;
   return Math.max(range / cruise + cruise / limit, (drive < 1 ? 2.4 : 6) * Math.sqrt(range / limit), 600);

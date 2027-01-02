@@ -361,10 +361,10 @@ const burns: Record<string, number> = {
   'shackleton>occator': 0.68,
 };
 /** Her class as she left the builder, with a full hold and her four officers: the ship a posting reckons with. */
-const laden = { dryKg: magpie.dryKg, tankKg: magpie.tankKg, cargoKg: magpie.pods * POD_KG + 5 * HEAD_KG };
+export const classLoad = { dryKg: magpie.dryKg, tankKg: magpie.tankKg, cargoKg: magpie.pods * POD_KG + 5 * HEAD_KG };
 export function typicalBurn(from: TownId, to: TownId, game?: Pick<Game, 'epoch' | 'at'>, at?: number) {
   if (from === to) return 0;
   const jd = dateOf(game, at);
-  if (jd !== undefined) return burnOf(leg(towns[from].world, towns[to].world, jd).deltaV, laden) / laden.tankKg;
-  return burns[from + '>' + to] ?? burns[to + '>' + from] ?? burnOf(leg(towns[from].world, towns[to].world, USUAL_JD).deltaV, laden) / laden.tankKg;
+  if (jd !== undefined) return burnOf(leg(towns[from].world, towns[to].world, jd).deltaV, classLoad) / classLoad.tankKg;
+  return burns[from + '>' + to] ?? burns[to + '>' + from] ?? burnOf(leg(towns[from].world, towns[to].world, USUAL_JD).deltaV, classLoad) / classLoad.tankKg;
 }

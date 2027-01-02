@@ -14,12 +14,12 @@ import { usePlay, type Ui } from './play';
 /** How far off a stranger can see us, on every crossing, and the standing order that makes it less. */
 export function HeatReading(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, now } = usePlay(() => props.deck, () => props.ui);
-  const heat = createMemo(() => engineHeat(props.deck.status().course ?? undefined, sheet(game()).drives.at(-1)!, now()));
+  const heat = createMemo(() => engineHeat(props.deck.status().course ?? undefined, sheet(game()).plume, now()));
   const reach = () => shine(game(), cruiseBank(game()), false, heat());
   const warm = () => reach() > 1.2 * shine(game(), cruiseBank(game()), false, 0);
   const cooling = createMemo(() => {
     const course = props.deck.status().course;
-    const rating = sheet(game()).drives.at(-1)!;
+    const rating = sheet(game()).plume;
     return !!course && heat() > HOT && engineHeat(course, rating, now() + HOUR / 6) < heat();
   });
   const state = () => game().radar ? 'Radar on' : heat() > HOT ? (cooling() ? 'Engines cooling' : 'Engines hot')

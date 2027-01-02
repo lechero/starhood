@@ -1,6 +1,6 @@
 import { BufferAttribute, Matrix4, Mesh, Texture, Vector3, type Material, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Tier } from '~/lib/uncharted/types';
+import type { EngineId, Tier } from '~/lib/uncharted/types';
 import windfall from './windfall';
 import { dressLines, showWindfall, type WindfallLook } from './windfall-look';
 
@@ -93,6 +93,12 @@ describe('the Windfall in one piece', () => {
     expect(hull.min).toBeLessThan(3);
     expect(hull.max).toBeGreaterThan(239);
     // The fire and the dark inside her two drive bells stand free, where nobody sees past the lip.
+    expect(rest.filter((g) => g.max > 11.1)).toEqual([]);
+  }, 30_000);
+  it.each(['lantern', 'hotfoot', 'hush', 'torch'] as EngineId[])('has nothing that hangs loose with %s on her mounts and the last tier of every line', (engine) => {
+    const upgrades = Object.fromEntries(dressLines.map((id) => [id, 4 as Tier]));
+    const [hull, ...rest] = loose({ pods: 0, cradles: craft, upgrades, engine });
+    expect(hull.min).toBeLessThan(3);
     expect(rest.filter((g) => g.max > 11.1)).toEqual([]);
   }, 30_000);
   it('holds every pod she carries', () => {

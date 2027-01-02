@@ -6,13 +6,15 @@ import { Glyph } from '~/components/ui/icons';
 import { dressOf } from '~/engine/uncharted/windfall-look';
 import { benchHold, feed, hoursFor, make, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
 import { built, conditionOf, engineOf, systems, wearOf, works } from '~/lib/uncharted/engine-room';
-import { bunkerWord, conditionWord, engineDesk, firstPick, readList, readSystems, roundsWord, workWord, type EngineKey, type EnginePick } from '~/lib/uncharted/engine-desk';
+import { bunkerWord, conditionWord, driveWords, engineDesk, firstPick, readList, readSystems, roundsWord, torchWord, workWord, type EngineKey, type EnginePick } from '~/lib/uncharted/engine-desk';
+import { engineIn } from '~/lib/uncharted/engines';
+import { setPlain, torchHold } from '~/lib/uncharted/torch';
 import { build, engineer, service, setDown, wentAft } from '~/lib/uncharted/engineering';
 import { faces, pipPortrait } from '~/lib/uncharted/faces';
 
 import { goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { answerHum, heardHum, humCard, humNews, humState, type HumAsk, type HumCard as Tale, type HumChoice } from '~/lib/uncharted/hum';
-import { HOUR, systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
+import { HOUR, did, systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { holdDialog } from './held-dialog';
@@ -97,7 +99,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         return {
           states: Object.fromEntries(systemIds.map((id) => [id, conditionOf(g, id)])) as Record<SystemId, ReturnType<typeof conditionOf>>,
           chosen: place, system: systemIds.find((id) => id === place), look: look(), built: engineOf(g).built, manned: !!engineer(g), job: desk().job?.at,
-          hums: hums(), dress: dressOf(g),
+          hums: hums(), dress: dressOf(g), engine: engineIn(g).id,
         };
       });
     }).catch(() => { if (!dead) setFailed(true); });
@@ -168,10 +170,19 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
                     <i><Icon name={systemIcons[id]} size={21} /></i>
                     <span>
                       <b>{systems[id].name}<em>{conditionWord(game(), id)}</em></b>
+                      <Show when={id === 'drive'}><small class="uc-aft-engine">{driveWords(game()).name}</small></Show>
                       <span class="uc-wear" role="img" aria-label={'Wear ' + Math.round(wearOf(game(), id)) + ' of 100'}><i style={{ width: Math.max(1.5, Math.min(100, wearOf(game(), id))) + '%' }} /></span>
-                      <Show when={isOn('system', id)}><small>{systems[id].does}</small><small>{systems[id].wears}.</small></Show>
+                      <Show when={isOn('system', id)}><small>{id === 'drive' ? driveWords(game()).does : systems[id].does}</small><small>{id === 'drive' ? driveWords(game()).wears : systems[id].wears}.</small></Show>
                     </span>
                   </button>
+                  <Show when={id === 'drive' && torchWord(game())}>{(line) =>
+                    <div class="uc-aft-torch">
+                      <p>{torchHold(game()) ? line() + ' ' + torchHold(game()) : line()}</p>
+                      <button disabled={!!torchHold(game())} onClick={() => run((g) => (g.engines?.plain ? did(setPlain(g, false), 'The torch takes heavy ice again, as long as there is some aboard.') : did(setPlain(g, true), 'The torch runs plain from the next burn. The heavy ice stays in the hold.')))}>
+                        {game().engines?.plain ? 'Feed it heavy ice' : 'Run it plain'}
+                      </button>
+                    </div>
+                  }</Show>
                 </li>
               }</For>
             </ul>

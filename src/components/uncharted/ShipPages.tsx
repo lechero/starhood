@@ -161,7 +161,7 @@ export function HelmPage(props: PageProps & { where: string }) {
 export function TacticalPage(props: PageProps) {
   const { game, now } = usePlay(() => props.deck, () => props.ui);
   const s = () => sheet(game());
-  const heat = createMemo(() => engineHeat(props.deck.status().course ?? undefined, s().drives.at(-1)!, now()));
+  const heat = createMemo(() => engineHeat(props.deck.status().course ?? undefined, s().plume, now()));
   const reach = () => Math.round(shine(game(), cruiseBank(game()), false, heat()) / 100) * 100;
   const fitted = createMemo(() => equipmentIds.filter((id) => id !== 'rail' && game().equipment?.[id]));
   const points = createMemo((): [string, number][] => [...fightPoints(game(), s().hullPoints), ['Getting clear instead', runPoints(game())]]);

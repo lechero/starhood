@@ -76,6 +76,14 @@
 }
 .uc-part > button:disabled {color:#8b8e94;background:#202328;border-color:#494c54}
 .sd .uc-aft-cost,.uc-aft .uc-aft-cost {color:#ddbd90}
+.sd .uc-aft-engine,.uc-aft .uc-part .uc-aft-engine {color:#f0c98c}
+/* Under the drives: what the torch is fed. */
+.uc-aft-torch {display:flex;align-items:center;gap:11px;margin-top:5px;padding:9px 11px;border-radius:12px;background:#14161a;border:1px solid #d3d0c81f}
+.uc-aft-torch p {flex:1;min-width:0;margin:0;color:#d9d7d1;font:530 13px/1.4 var(--font-sans)}
+.uc-aft-torch button {
+  flex:none;min-height:44px;padding:0 12px;border-radius:11px;color:#e5e4df;background:#33363d;border:1px solid #92969c63;font:620 13px var(--font-sans);touch-action:manipulation;
+}
+.uc-aft-torch button:disabled {color:#8b8e94;background:#202328;border-color:#494c54}
 .uc-wear {display:block;height:5px;border-radius:5px;background:#3a3c43;overflow:hidden}
 .uc-wear i {display:block;height:100%;border-radius:5px;background:#c9c6be;transition:width .4s}
 .uc-part[data-state=worn] .uc-wear i {background:#ff9a45}

@@ -3,7 +3,8 @@ import { built, LOOP_SHARE } from './engine-room';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
-import { dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
+import { burnerOf, engineIn } from './engines';
+import { classLoad, dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { burnOf, leg } from './legs';
 import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
@@ -17,8 +18,11 @@ import { tonnes } from './readings';
 /** The same conservative estimate for Navigation, Pip and the harbour counter.
  * typicalBurn is a fraction of the original Magpie tank, even after a refit. */
 export function crossingSupplies(game: Game, from: TownId, to: TownId) {
-  const days = Math.ceil(typicalDays(from, to, game));
-  const fuelKg = Math.ceil(typicalBurn(from, to, game) * magpie.tankKg);
+  const engine = engineIn(game), own = engine.id === 'twins' ? undefined : burnerOf(game);
+  // Another engine than the builder's flies her own days, on her own fuel.
+  const way = own && leg(towns[from].world, towns[to].world, dateOf(game) ?? USUAL_JD, 1, own.pace);
+  const days = Math.ceil(way ? way.days : typicalDays(from, to, game));
+  const fuelKg = Math.ceil(way ? burnOf(way.deltaV, { ...classLoad, dryKg: classLoad.dryKg + engine.mass, trim: own!.gives }) : typicalBurn(from, to, game) * magpie.tankKg);
   const limit = sheet(game).provisionsDays;
   // Pip recommends one day in reserve. The port offers up to three spare.
   return { days, fuelKg, minimum: Math.min(days + 1, limit), stores: Math.min(days + 3, limit) };
@@ -31,7 +35,7 @@ export function gentlerCrossing(game: Game, mass: MassProfile, from: TownId, to:
   const jd = dateOf(game) ?? USUAL_JD;
   for (const drive of LOW_DRIVES.toReversed()) {
     if (drive >= below) continue;
-    const { days, deltaV } = leg(towns[from].world, towns[to].world, jd, drive);
+    const { days, deltaV } = leg(towns[from].world, towns[to].world, jd, drive, mass.pace);
     const fuelKg = burnOf(deltaV, mass, fuel, drive);
     if (fuelKg * 1.1 < fuel) return { drive, days, fuelKg };
   }

@@ -4738,7 +4738,7 @@ export function ShipDeck(props: {
       christen();
       // What she carries changed what she weighs: a course laid for the old load is solved again.
       const after = rides?.mass(session.extra);
-      if (before && after && (before.dryKg !== after.dryKg || before.tankKg !== after.tankKg || before.cargoKg !== after.cargoKg || before.trim !== after.trim))
+      if (before && after && (before.dryKg !== after.dryKg || before.tankKg !== after.tankKg || before.cargoKg !== after.cargoKg || before.trim !== after.trim || before.pace !== after.pace))
         session.nav.replan();
       refresh();
     },

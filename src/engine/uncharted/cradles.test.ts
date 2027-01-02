@@ -20,7 +20,7 @@ import {
   onCradleFlight,
   runOut,
 } from './cradles';
-import { windfallDress } from './windfall-dress';
+import { dressLine, windfallDress } from './windfall-dress';
 import { dressLines, type Dress } from './windfall-look';
 import { makeWren, wrenCard, wrenLoads, wrenOnPath } from './wren';
 
@@ -127,9 +127,11 @@ describe('the way out of a cradle and back', () => {
   });
 
   it('keeps the craft clear of the ship all the way, whatever the yards have added', () => {
-    const full = Object.fromEntries(dressLines.map((line) => [line, 3])) as Dress;
+    const full = Object.fromEntries(dressLines.map((line) => [line, 4])) as Dress;
     const hull = classHull(displayDesign('Magpie', registry.Magpie.hold), paint, 'display', 8).vertices,
-      dress = windfallDress(full, paint)!.attributes.position.array;
+      dress = windfallDress(full, paint)!.attributes.position.array,
+      // The widest bells she can hang, and the boxes round the coldest.
+      bells = (['hotfoot', 'hush', 'torch'] as const).map((id) => dressLine('drive', 3, paint, id).attributes.position.array);
     // A Wren with any load, as a box about her middle: half her length, her width and her height.
     const boat = makeWren();
     let [long, wide, high] = [0, 0, 0];
@@ -153,7 +155,7 @@ describe('the way out of a cradle and back', () => {
       for (let t = 0; t <= 1.0001; t += 0.05) {
         const { at, heading } = onCradlePath(cradle, 'launch', t),
           [cos, sin] = [Math.cos(heading), Math.sin(heading)];
-        for (const points of [hull, dress])
+        for (const points of [hull, dress, ...bells])
           for (let i = 0; i < points.length; i += 3) {
             const dz = points[i + 2] - at[2];
             if (Math.abs(dz) >= box[2]) continue;

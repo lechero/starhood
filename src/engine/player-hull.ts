@@ -5,6 +5,26 @@ import type { DeckStatus, Port } from './ship-ports';
 import type { ColliderLoop } from './uncharted/collider-loop';
 import type { EarthRing } from './uncharted/earth-ring';
 
+/**
+ * How a main drive looks as it burns, for a hull that does not burn as Aurora
+ * does. The colours are light added to what is behind, red, green and blue.
+ */
+export interface DriveLook {
+  /** How far off the keel each plume starts, in the units of her bells: a hull scales it with the rest of her. */
+  at: readonly number[];
+  /** The cloud round the plume, and its heart. */
+  sheath: readonly [number, number, number];
+  core: readonly [number, number, number];
+  /** Half the width at the bell, and how much wider it grows for each unit of its length. Aurora's are 6 and 0.14. */
+  mouth: number;
+  flare: number;
+  /** Its length, as a share of what Aurora's would be. */
+  reach: number;
+  /** The glow in the bell: its colour, and its size beside Aurora's. */
+  lamp: number;
+  size: number;
+}
+
 /** A small boat in the same foreground and metre scale as the player hull. */
 export interface TenderFrame {
   status: DeckStatus;
@@ -52,6 +72,8 @@ export interface PlayerHull {
    * her lamps idling lit.
    */
   bells?: (drive: number) => number;
+  /** Only for a hull that can change her engine: how the one she has now burns. Nothing: as Aurora does. */
+  burns?: () => DriveLook | undefined;
   dispose: () => void;
 }
 export interface PlayerHullSpec {

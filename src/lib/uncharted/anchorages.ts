@@ -334,7 +334,7 @@ export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: numbe
   ];
   for (const end of ends)
     for (const drive of [...LOW_DRIVES, 1]) {
-      const { days, deltaV } = leg(stop.id, end.to, jd, drive);
+      const { days, deltaV } = leg(stop.id, end.to, jd, drive, mass.pace);
       const fuelKg = Math.ceil(burnOf(deltaV, mass, mass.tankKg, drive) * 1.1);
       if (!days || fuelKg > mass.tankKg) continue;
       const late = days > provisionsDays;

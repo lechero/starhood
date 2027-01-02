@@ -1,10 +1,11 @@
 import { Matrix4 } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { System, Work } from '../../lib/uncharted/engine-room';
-import type { SystemId, WorkId } from '../../lib/uncharted/types';
+import type { EngineId, SystemId, WorkId } from '../../lib/uncharted/types';
 import { HullBuilder } from '../aurora/mesh';
 import { amber, at, bell, drum, green, lamp, pearl, point, quality, shade, sides, silver, slab, slate, steel, tube, turn, white, type Ctx } from '../classes/kit';
 import { drawPassage, drawRadiator, drawTank, magpieBells, magpiePassage, onRadiator } from '../classes/magpie';
+import { drawEngine } from './engine-bells';
 import { armRail, drawArmPart, drawParkedArm, drawRail } from '../classes/magpie-arm';
 
 // What the engineer looks after, drawn where it stands in a Magpie, for the
@@ -24,19 +25,27 @@ export const coupling = { s: 42, y: 15, r: 5.2 };
 const feed = { y: 5.6, z: -2.4 };
 const brass = shade(amber, -0.3);
 
+/** The chamber behind a bell, its jacket of pipes, and the thrust cone to the coupling. */
+function chamber(c: Ctx, y: number) {
+  turn(c, y, 0, [[20.5, 3.6], [23, 5.4], [26, 6], [31, 6], [34, 4.8], [36, 3]], silver, { seg: 20, coat: (_s, i) => (i % 4 === 1 ? steel : silver) });
+  for (const s of [24.5, 28.5, 32]) turn(c, y, 0, [[s - 0.5, 5.9], [s - 0.5, 6.7], [s + 0.5, 6.7], [s + 0.5, 5.9]], c.paint, { seg: 20 });
+  turn(c, y, 0, [[36, 2.6], [41, 4.6]], slate, { seg: 12 });
+}
+/** The ring a drive is bolted to. It stays when the engine goes. */
+function mount(c: Ctx, y: number) {
+  turn(c, y, 0, [[41, 3.4], [41, 5.2], [43, 5.2], [43, 3.4]], steel, { seg: 20 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    c.b.box(at(43.2), y + 4.4 * Math.cos(a), 4.4 * Math.sin(a), 0.5, 0.8, 0.8, amber);
+  }
+}
+
 const draw: Record<SystemId, (c: Ctx) => void> = {
   drive(c) {
     for (const y of magpieBells.y) {
       bell(c, y, magpieBells.r, { root: magpieBells.root });
-      // The chamber behind the bell, its jacket of pipes, and the thrust cone to the coupling.
-      turn(c, y, 0, [[20.5, 3.6], [23, 5.4], [26, 6], [31, 6], [34, 4.8], [36, 3]], silver, { seg: 20, coat: (_s, i) => (i % 4 === 1 ? steel : silver) });
-      for (const s of [24.5, 28.5, 32]) turn(c, y, 0, [[s - 0.5, 5.9], [s - 0.5, 6.7], [s + 0.5, 6.7], [s + 0.5, 5.9]], c.paint, { seg: 20 });
-      turn(c, y, 0, [[36, 2.6], [41, 4.6]], slate, { seg: 12 });
-      turn(c, y, 0, [[41, 3.4], [41, 5.2], [43, 5.2], [43, 3.4]], steel, { seg: 20 });
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        c.b.box(at(43.2), y + 4.4 * Math.cos(a), 4.4 * Math.sin(a), 0.5, 0.8, 0.8, amber);
-      }
+      chamber(c, y);
+      mount(c, y);
     }
   },
   reactor(c) {
@@ -92,6 +101,21 @@ const draw: Record<SystemId, (c: Ctx) => void> = {
   },
 };
 export const systemMesh = (id: SystemId) => made(draw[id]);
+/** The drives as they are today: the pair she was built with, or what a yard has hung in its place, at a tier of the drive line. */
+export const driveMesh = (engine: EngineId, tier: number) => (engine === 'twins' ? systemMesh('drive') : made((c) => {
+  drawEngine(c, engine, tier);
+  for (const y of magpieBells.y) mount(c, y);
+  if (engine !== 'torch') return magpieBells.y.forEach((y) => chamber(c, y));
+  // One chamber for the one bell, with an arm to each coupling, and the flask its heavy ice is fed from.
+  turn(c, 0, 0, [[20.5, 6], [23, 8.4], [27, 9], [32, 9], [36, 6.4], [38.5, 3]], silver, { seg: 24, coat: (_s, i) => (i % 4 === 1 ? steel : silver) });
+  for (const s of [24.5, 28.5, 32]) turn(c, 0, 0, [[s - 0.6, 8.8], [s - 0.6, 9.8], [s + 0.6, 9.8], [s + 0.6, 8.8]], c.paint, { seg: 24 });
+  for (const side of sides) {
+    tube(c, point(30, side * 8.6, 0), point(40.5, side * 13.4, 0), 1.5, white, { seg: 8 });
+    tube(c, point(23, side * 7.6, 0), point(40.5, side * 12.6, 2.6), 0.9, white, { seg: 6 });
+  }
+  drum(c, 23, 33, 0, 12.4, 2.5, white, { seg: 16, head: 1.5 });
+  tube(c, point(25, 0, 10.4), point(25, 0, 8), 0.8, amber, { glow: 0.8, seg: 6 });
+}));
 /** The way fore and aft, which the engineer walks. */
 export const passageMesh = () => made((c) => drawPassage(c));
 

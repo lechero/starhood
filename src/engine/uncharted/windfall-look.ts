@@ -1,5 +1,5 @@
 import type { Load } from '../../lib/uncharted/pods';
-import type { LineId, Tier } from '../../lib/uncharted/types';
+import type { EngineId, LineId, Tier } from '../../lib/uncharted/types';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
 
 // What shows on Windfall's hull: how full her racks are, what hangs in her
@@ -20,8 +20,10 @@ export interface WindfallLook {
   cradles: readonly (CradleLook | undefined)[];
   /** Boats already drawn in the orbital flight scene. */
   flying?: readonly number[];
-  /** The tier of each line a yard has fitted, 0 to 3. A line left out stands at 0. */
+  /** The tier of each line a yard has fitted, 0 to 3, and 4 where there is one of its kind. A line left out stands at 0. */
   upgrades?: Readonly<Partial<Record<LineId, Tier>>>;
+  /** The engine on her mounts. Left out: the pair she was built with. */
+  engine?: EngineId;
   /** Hull points left as a share of what her frame has: 1 is whole. Left out: whole. */
   hull?: number;
   /** A shield is fitted. */
@@ -45,12 +47,18 @@ export const dressLines = [
   'cradles',
   'lines',
   'bunker',
+  'computer',
+  'cooling',
+  'sickbay',
+  'arm',
 ] as const satisfies readonly LineId[];
 export type DressLine = (typeof dressLines)[number];
 /** The tier of every line that shows, none left out. */
 export type Dress = Record<DressLine, Tier>;
+/** The lines with a fourth tier, of which there is one. */
+export const lateLines: readonly DressLine[] = ['tanks', 'frame', 'cabins'];
 export function dressOf(look: Pick<WindfallLook, 'upgrades'>): Dress {
-  const tier = (line: DressLine): Tier => Math.max(0, Math.min(3, Math.floor(look.upgrades?.[line] ?? 0))) as Tier;
+  const tier = (line: DressLine): Tier => Math.max(0, Math.min(lateLines.includes(line) ? 4 : 3, Math.floor(look.upgrades?.[line] ?? 0))) as Tier;
   return Object.fromEntries(dressLines.map((line) => [line, tier(line)])) as Dress;
 }
 
@@ -74,6 +82,7 @@ export function lookKey(look: WindfallLook) {
     look.escorts?.hulls?.map(({ name, hull, paint }) => name + '=' + hull + paint).join(','),
     look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
+    look.engine ?? 'twins',
     hurtOf(look.hull),
     look.shield ? 'shield' : '',
     look.crawler === undefined ? '' : 'crawler' + look.crawler,

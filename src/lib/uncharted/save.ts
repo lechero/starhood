@@ -17,7 +17,7 @@ import { craftKinds, isShuttle } from './ship';
 import { MAX_PLAN } from './shuttle-roster';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
+import { engineIds, equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -197,7 +197,11 @@ export const gameSchema = v.object({
     world: id, since: count, period: v.pipe(n, v.gtValue(0)),
     u: v.tuple([n, n, n]), v: v.tuple([n, n, n]),
   })),
-  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3])),
+  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
+  engines: v.optional(v.pipe(v.object({
+    fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
+    burnt: v.optional(count), plain: v.optional(v.boolean()),
+  }), v.check((shed) => shed.owned.includes(shed.fitted)))),
   craft: v.array(
     v.object({
       kind: v.picklist(Object.keys(craftKinds) as (keyof typeof craftKinds)[]),

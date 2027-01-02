@@ -10,6 +10,7 @@ import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPa
 import { companyDue, settleCompany } from './company-clock';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
+import { burnerOf } from './engines';
 import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
 import { seePrices, usedPods } from './goods';
 import { fleetNews } from './fleet-news';
@@ -30,7 +31,8 @@ import { dropOf } from './shuttle-flight';
 import { flyPlan, waitsFor } from './shuttle-plan';
 import { BURN_MARGIN, lastHome, runsOf, shoreBoat } from './shuttle-roster';
 import { advanceStory, SCRIPT } from './story';
-import { sheet } from './upgrades';
+import { sheet, valueOf } from './upgrades';
+import { iceHold } from './torch';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type Lot, type TownId } from './types';
 import { dateOf, townOn, towns, USUAL_JD } from './towns';
 import { crewSay, say } from './words';
@@ -94,16 +96,17 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: numb
 
 /** What she weighs with all she carries: the planner flies her on this. */
 export function massOf(game: Game): MassProfile {
-  const s = sheet(game);
+  const s = sheet(game), burner = burnerOf(game);
   return {
     dryKg: s.dryKg + fittedKg(game),
     tankKg: s.tankKg,
     cargoKg: usedPods(game) * POD_KG + heads(game) * HEAD_KG + stockKg(game),
-    trim: built(game, 'collar') ? Math.round((trim(game) + COLLAR_TRIM) * 1000) / 1000 : trim(game),
+    trim: Math.round((trim(game) + (built(game, 'collar') ? COLLAR_TRIM : 0) + valueOf(game, 'computer') / 100) * burner.gives * 1000) / 1000,
+    ...(burner.pace === 1 ? {} : { pace: burner.pace }),
   };
 }
 export const sameMass = (a: MassProfile, b: MassProfile) =>
-  a.dryKg === b.dryKg && a.tankKg === b.tankKg && a.cargoKg === b.cargoKg && a.trim === b.trim;
+  a.dryKg === b.dryKg && a.tankKg === b.tankKg && a.cargoKg === b.cargoKg && a.trim === b.trim && a.pace === b.pace;
 
 // Waiting for a burn keeps the previous berth or holding orbit. A delay
 // alongside a captain must not create a port call or spoil a nonstop fare.
@@ -160,7 +163,7 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
   const days = ask.seconds / DAY;
   const limit = sheet(game).provisionsDays;
   if (days > limit && !(moored && (townOn(ask.to) || (darkAt(game, ask.from) && stopAt(game, ask.to))))) return daysOf(Math.ceil(days)) + '. She carries provisions for ' + limit + '.';
-  return farHold(game, ask);
+  return iceHold(game, ask.fuelKg) ?? farHold(game, ask);
 }
 /**
  * A world with no port sells nothing, so she must carry the way back: stores
@@ -324,7 +327,7 @@ function underWay(game: Game, au: number, transfer?: GameFacts['transfer']): Gam
   const day = dayOf(game.at);
   let next = game;
   if (next.hunt) {
-    const rating = sheet(next).drives.at(-1)!;
+    const rating = sheet(next).plume;
     next = playHunt(next, next.at, (at) => engineHeat(transfer?.course, rating, at));
   }
   if (next.raids.day < day && !next.meeting && !next.hunt) {

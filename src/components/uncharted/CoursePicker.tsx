@@ -78,7 +78,7 @@ export function CoursePicker(props: CoursePickerProps) {
   const mass = createMemo(() => massOf(game()));
   const day = createMemo(() => Math.floor(status().voyage.epoch + status().now / DAY));
   const rough = (world: string): Trip => {
-    const { days, deltaV } = leg(status().reference, world, day());
+    const { days, deltaV } = leg(status().reference, world, day(), 1, mass().pace);
     return { seconds: days * DAY, fuelKg: burnOf(deltaV, mass(), aboard()) };
   };
   const named = (id: string, name: string, solved: Partial<WorldRow> & { short?: number; reason?: string }): Row => {

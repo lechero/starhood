@@ -475,7 +475,7 @@ const wellsOf = (gravity: Propagator, order: Order): [number, number] =>
 
 /** How long Auto takes for a trip, from the range between the worlds. */
 function usualDuration(order: Order, range: number) {
-  return transferDuration(range, order.drive, order.cruiseKmS) * (order.longCoast ? (range < 1_000_000 ? 1.5 : 2) : 1);
+  return transferDuration(range, order.drive, order.cruiseKmS ?? cruiseSpeed(range, order.drive, order.mass?.pace)) * (order.longCoast ? (range < 1_000_000 ? 1.5 : 2) : 1);
 }
 
 function departureArcs(order: Order): PortArcs {
@@ -966,7 +966,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     const to = gravity.layout.indexOf(plan.assist ? companion(origin, target)! : target) * 3;
     const hostVelocity = gravity.velocity(offset, start.elapsed);
     const range = norm(subtract(gravity.position(to), start.position));
-    const cruise = cruiseSpeed(range, drive);
+    const cruise = cruiseSpeed(range, drive, order.mass?.pace);
     const span = plan.assist ? flybyApproach(drive) : order.timing
       ? order.timing.burn + order.timing.coast + order.timing.brake : plan.duration ?? range / cruise;
     gravity.seek(start.elapsed + span);

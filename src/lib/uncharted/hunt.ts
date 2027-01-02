@@ -7,6 +7,7 @@ import { shakeOff } from './raiders';
 import { magpie } from './ship';
 import { HOT } from './thermal';
 import { cr, did, HOUR, no, roll, type Did, type Game, type Hunt, type Meeting } from './types';
+import { valueOf } from './upgrades';
 import { say } from './words';
 
 // A raider on our trail, in the day or so before she has us. She works in
@@ -80,7 +81,8 @@ export function reading(game: Game, engines: Engines = stopped, at = game.hunt?.
   // Points an hour. The deeper we are inside her reach the better she reads us.
   const trail = seen ? 3 + 7 * Math.min(1, (reach / h.km - 1) / 1.5) : lured ? -3 : -1.3;
   const fix = (h.burning ? (game.equipment?.suite ? 15 : 9) : 0) + (scouted ? 18 : 0);
-  const bank = dark ? 100 / sealedFor(game) : -dumpPerHour;
+  // Better coolers empty the bank sooner once the radiators are open.
+  const bank = dark ? 100 / sealedFor(game) : (-dumpPerHour * valueOf(game, 'cooling')) / 100;
   return {
     h, heat, hot, dark, signature, reach, lured, seen, scouted, named, ranged: h.fix >= RANGED,
     trail, fix, bank,
