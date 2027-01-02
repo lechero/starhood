@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
-import { foil, level, oval, spin, type Form, type P2, type Rib } from '../../aurora/surfaces';
+import { block, foil, level, oval, spin, type Form, type P2, type Rib } from '../../aurora/surfaces';
 import type { HullBuilder } from '../../aurora/mesh';
 import { ease } from '../../hull-kit';
 import { gunLength } from '../../gun-points';
@@ -40,6 +40,19 @@ export const unit = (v: Vec3): Vec3 => {
 export const chance = (a: number, b: number) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return v - Math.floor(v);
+};
+
+/** A paint between two others, a little lighter or darker than both if asked. */
+export const blend = (a: number, c: number, t: number, light = 1) =>
+  [16, 8, 0].reduce((hex, k) => {
+    const v = (((a >> k) & 255) * (1 - t) + ((c >> k) & 255) * t) * light;
+    return hex | (Math.min(255, Math.round(v)) << k);
+  }, 0);
+/** A paint off a row of paints, for a place from 0 to 1. */
+export const ramp = (paints: number[], t: number, light = 1) => {
+  const at = Math.min(0.9999, Math.max(0, t)) * (paints.length - 1),
+    i = Math.floor(at);
+  return blend(paints[i], paints[i + 1], at - i, light);
 };
 
 /**
@@ -266,9 +279,9 @@ export function veins(
   c: [P2, P2],
   face: number,
   n: number,
-  o: { from?: number; to?: number; width?: number; heat?: number; paint?: number } = {},
+  o: { from?: number; to?: number; width?: number; heat?: number } = {},
 ) {
-  const { from = 0.16, to = 0.93, width = 0.05, heat = 1, paint = copper } = o,
+  const { from = 0.16, to = 0.93, width = 0.05, heat = 1 } = o,
     steps = Math.max(3, Math.round(8 * level()));
   const at = (p: number, q: number): P2 => {
     const u = [0, 1].map((k) => a[0][k] + (a[1][k] - a[0][k]) * q),
@@ -284,8 +297,8 @@ export function veins(
           w = width * (0.35 + v);
         return [on(x, y - w, face, 0.012), on(x, y, face, 0.045), on(x, y + w, face, 0.012)];
       });
-      const warm = heat * Math.max(0, 1 - q(j + 0.5) * 1.35);
-      b.patch(ends, warm > 0.45 ? flame : warm > 0.05 ? ember : paint, warm * 1.5);
+      const warm = heat * Math.max(0, 1 - q(j + 0.5) * 1.1);
+      b.patch(ends, ramp([0x3a2018, 0x8a3212, ember, flame], warm), 1.3 * warm ** 1.4);
     }
   }
 }
@@ -293,7 +306,7 @@ export function veins(
 // A drive, in layers from the outside in: a brass band, a shroud of petals
 // with a toothed lip, a hot lining, a ring of vanes, the plasma and the plug
 // that stands in it.
-export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 12, length = 1.25 } = {}) {
+export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11, length = 1.25 } = {}) {
   const fine = level() > 0.6,
     n = fine ? petals * 4 : 12;
   spin(
@@ -432,40 +445,43 @@ export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass,
     );
 }
 
-// A landing shoe on a short, thick leg: three toes ahead and a heel. The leg
-// is drawn up as far as it goes in flight, and she stands on it as it is.
-export function claw(b: HullBuilder, [x, y, top]: Vec3, ground: number, s: number, size = 1) {
-  const sole = ground + 0.07 * size,
-    foot: Vec3 = [x, y + s * 0.16 * size, sole + 0.1 * size];
-  tube(b, [[x, y, top + 0.3], [x, y, top], foot], [0.3 * size, 0.27 * size, 0.2 * size], iron, { n: 14, up: [1, 0, 0] });
+// A landing shoe on a short, thick leg. The leg is drawn up as far as it goes
+// in flight, and she stands on it as it is. The pad is split ahead into two
+// blunt prongs, so that it grips a deck rail.
+export function shoe(b: HullBuilder, [x, y, top]: Vec3, ground: number, s: number, size = 1) {
+  const k = size,
+    sole = ground + 0.09 * k;
+  tube(b, [[x, y, top + 0.35], [x, y, top - 0.02], [x, y, sole + 0.1 * k]], [0.34 * k, 0.3 * k, 0.24 * k], iron, { n: 12, up: [1, 0, 0] }); // prettier-ignore
   spin(
     b,
-    [x, foot[1] - s * 0.05 * size, (top + sole) / 2 - 0.05],
+    [x, y, (top + sole) / 2],
     [
-      [0.21 * size, 0.12],
-      [0.25 * size, 0.1],
-      [0.25 * size, -0.02],
-      [0.21 * size, -0.04],
+      [0.28 * k, 0.1],
+      [0.33 * k, 0.07],
+      [0.33 * k, -0.05],
+      [0.28 * k, -0.08],
     ],
     brass,
-    { axis: 'z', n: 14 },
+    { axis: 'z', n: 12 },
   );
-  const toe = (angle: number, reach: number, width: number) => {
-    const c = Math.cos(angle),
-      d = Math.sin(angle) * s;
-    const at = (out: number, up: number): Vec3 => [x + c * out * size, foot[1] + d * out * size, sole + up * size];
+  // The brace that takes the push of a hard stop.
+  tube(b, [[x - 0.95 * k, y, top + 0.06], [x - 0.12 * k, y, sole + 0.16 * k]], [0.1 * k, 0.1 * k], graphite, { n: 8 });
+  block(b, x - 0.22 * k, y, sole, 1.25 * k, 0.72 * k, 0.18 * k, graphite, { n: 12, round: 5 });
+  for (const w of [-0.2, 0.2]) {
     tube(
       b,
-      [at(-0.1, 0.1), at(0.2, 0.12), at(reach * 0.62, 0.05), at(reach * 0.9, 0), at(reach, -0.03)],
-      [width, width, width * 0.86, width * 0.6, 0].map((v) => v * size),
-      (k) => (k > 2 ? bone : graphite),
-      { n: 10, flat: 0.62 },
+      [
+        [x + 0.1 * k, y + w * k, sole + 0.02 * k],
+        [x + 0.62 * k, y + w * 1.15 * k, sole + 0.02 * k],
+        [x + 0.9 * k, y + w * 1.25 * k, sole + 0.05 * k],
+        [x + 1.06 * k, y + w * 1.25 * k, sole + 0.12 * k],
+      ],
+      [0.16 * k, 0.15 * k, 0.1 * k, 0],
+      (j) => (j > 1 ? bone : graphite),
+      { n: 8, flat: 0.6 },
     );
-  };
-  toe(0, 1.05, 0.17);
-  toe(0.7, 0.86, 0.14);
-  toe(-0.7, 0.86, 0.14);
-  toe(Math.PI, 0.62, 0.16);
+  }
+  block(b, x - 0.22 * k, y + s * 0.37 * k, sole, 0.8 * k, 0.06, 0.1 * k, amber, { n: 6 });
 }
 
 /** Someone in a chair, looking ahead: a helmet, shoulders, arms and the seat behind. */

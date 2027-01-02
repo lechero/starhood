@@ -1,35 +1,38 @@
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, HullBuilder } from '../../aurora/mesh';
-import { block, body, coarse, level, spin, wing, type P2 } from '../../aurora/surfaces';
+import { block, body, coarse, foil, level, spin, wing, type P2, type Rib } from '../../aurora/surfaces';
 import { ease, stops } from '../../hull-kit';
 import { shutDoors } from '../bay-kit';
 import { dragon } from '../plans/dragon';
 import type { HullOptions } from '../types';
 import {
   across,
+  add,
   amber,
+  blend,
   blued,
   bone,
   brass,
   cannon,
   chance,
-  claw,
   coal,
   copper,
   crew,
   decal,
   drive,
   ember,
-  flame,
   graphite,
   iron,
   lamp,
+  mix,
   openBay,
   pitch,
   plate,
   plum,
+  ramp,
   rust,
   sailOf,
+  shoe,
   skinOf,
   stencil,
   straw,
@@ -43,19 +46,20 @@ const sides = [1, -1];
 // Head, neck, shoulders and engine deck in one sweep: station, half beam,
 // crown, keel, and how square the crown and the keel are.
 const hull = [
-  [-10.7, 3.15, 0.95, -0.75, 3, 3],
-  [-9, 3.5, 1.3, -0.95, 2.8, 3],
+  [-10.7, 3.15, 0.5, -0.7, 3, 3],
+  [-9.2, 3.45, 0.86, -0.92, 2.8, 3],
+  [-7.6, 3.55, 1.42, -1, 2.7, 3],
   [-6, 3.45, 1.78, -1.05, 2.6, 3],
   [-3, 3.05, 2.02, -1.15, 2.5, 3],
   [0, 2.42, 1.94, -1.1, 2.4, 2.8],
   [2.5, 1.66, 1.66, -0.85, 2.3, 2.6],
-  [4.8, 1.1, 1.4, -0.5, 2.3, 2.5],
-  [7, 0.93, 1.22, -0.36, 2.3, 2.5],
-  [8.6, 1.08, 1.1, -0.5, 2.5, 2.8],
-  [10, 1.1, 0.85, -0.7, 2.7, 3],
-  [11.6, 0.84, 0.42, -0.78, 2.9, 3],
-  [12.8, 0.52, 0.02, -0.7, 2.9, 3],
-  [13.35, 0.32, -0.22, -0.6, 2.9, 3],
+  [5, 1.02, 1.5, -0.38, 2.3, 2.5],
+  [7.6, 0.84, 1.4, -0.16, 2.3, 2.5],
+  [9.5, 1.04, 1.24, -0.36, 2.5, 2.8],
+  [11, 1.1, 0.96, -0.62, 2.7, 3],
+  [12.7, 0.84, 0.48, -0.74, 2.9, 3],
+  [13.9, 0.52, 0.06, -0.68, 2.9, 3],
+  [14.42, 0.32, -0.2, -0.58, 2.9, 3],
 ];
 // The trunk under her: the throat ahead and the weapons bays behind it. Its
 // floor and its walls are flat where the doors are.
@@ -68,19 +72,19 @@ const trunk = [
 ];
 // The canopy: station, half width and height over the hull.
 const canopy = [
-  [7.35, 0, 0],
-  [7.9, 0.5, 0.3],
-  [8.8, 0.74, 0.56],
-  [9.7, 0.74, 0.56],
-  [10.5, 0.56, 0.38],
-  [11.25, 0, 0],
+  [8.35, 0, 0],
+  [8.9, 0.5, 0.3],
+  [9.8, 0.74, 0.56],
+  [10.7, 0.74, 0.56],
+  [11.5, 0.56, 0.38],
+  [12.25, 0, 0],
 ];
 const sail: Sail = {
   edge: [
-    [0.7, 8.6, 0.36, 0.1],
-    [1.1, 7, 0.4, 0.34],
-    [1.7, 5.1, 0.48, 0.7],
-    [2.6, 3.4, 0.64, 0.95],
+    [0.7, 6.9, 0.4, 0.1],
+    [1.1, 5.9, 0.44, 0.34],
+    [1.7, 4.7, 0.5, 0.7],
+    [2.6, 3.35, 0.64, 0.95],
     [4, 1.9, 1.02, 0.92],
     [5.4, 0.75, 1.5, 0.74],
     [6.4, -0.3, 1.68, 0.6],
@@ -97,6 +101,8 @@ const sail: Sail = {
     [12.9, -12.9, 1.5],
   ],
 };
+// Steel that has been hot, from the cool end at the neck to the drives.
+const heat = [0x3b3c42, 0x63402f, copper, 0x9c5228, rust, plum, blued];
 const engines: [y: number, x: number, r: number][] = [
   [0, -10.75, 0.98],
   [1.86, -10.55, 0.86],
@@ -118,7 +124,7 @@ function airframe(openBays: boolean) {
     b,
     hull,
     (x, up) =>
-      x > 12.7
+      x > 13.8
         ? coal
         : up < 0.24
           ? coal
@@ -126,17 +132,17 @@ function airframe(openBays: boolean) {
             ? fine
               ? coal
               : copper
-            : x < -9.6
-              ? plum
-              : x > 8 && up > 0.8
+            : x < -8.6 && up > 0.4
+              ? iron
+              : x > 9 && up > 0.8
                 ? iron
                 : graphite,
-    { n: 44, step: 0.34, fore: 0.22, capAft: coal },
+    { n: 40, step: 0.45, fore: 0.22, capAft: coal },
   );
-  const duct = body(b, trunk, (_, up) => (up < 0.1 || up > 0.9 ? coal : iron), { n: 44, step: 0.5, aft: 0.3 });
+  const duct = body(b, trunk, (_, up) => (up < 0.1 || up > 0.9 ? coal : iron), { n: 40, step: 0.7, aft: 0.3 });
 
   // Every cut comes before the parts that are laid on the hull.
-  const plan = stops(canopy, 0.5, 7.75, 10.95).map((x): P2 => [x, ease(canopy, x)[1] - 0.05]);
+  const plan = stops(canopy, 0.5, 8.75, 11.95).map((x): P2 => [x, ease(canopy, x)[1] - 0.05]);
   const floor = 0.06;
   if (fine) b.cutWell([...plan, ...plan.map(([x, y]): P2 => [x, -y]).reverse()], floor);
   if (openBays) for (const bay of dragon.bays) openBay(b, bay);
@@ -147,24 +153,24 @@ function airframe(openBays: boolean) {
 
   if (fine) {
     // The neck is armored in collars, each one under the edge of the next.
-    for (let i = 0; i < 6; i++) {
-      const x = 4.35 + i * 0.52;
-      plate(b, skin, 1, [x, x + 0.64], [0.34, 1.66], i % 2 ? graphite : iron, { lift: 0.1, fore: 0.03, nu: 14, round: 0.12, edge: 0.05 }); // prettier-ignore
+    for (let i = 0; i < 7; i++) {
+      const x = 4.45 + i * 0.58;
+      plate(b, skin, 1, [x, x + 0.7], [0.3, 1.7], blend(iron, graphite, 0.35 + 0.5 * chance(i, 3)), { lift: 0.11, fore: 0.02, nu: 12, round: 0.14, edge: 0.05 }); // prettier-ignore
     }
     // Heat scales from the shoulders to the engine deck. They overlap like
     // tiles, and what the reactor cannot put through the wings leaves under
     // their aft edges. The color is that of steel that has been hot.
-    const rows = 19;
+    const rows = 21;
     for (let j = 0; j < rows; j++) {
-      const x = -6.9 + j * 0.6,
+      const x = -8.1 + j * 0.6,
         near = 1 - j / (rows - 1);
       for (let i = -4; i <= 4; i++) {
         const u = 1 + (i + (j % 2 ? 0.5 : 0)) * 0.094;
         if (Math.abs(u - 1) > 0.385) continue;
         const pick = chance(j * 1.7, Math.abs(u - 1) * 37),
-          tone = near > 0.86 ? [blued, plum, blued] : near > 0.62 ? [plum, rust, copper] : near > 0.2 ? [copper, rust, copper, straw] : [rust, iron, copper]; // prettier-ignore
-        const hot = near > 0.45 && near < 0.9 && Math.abs(u - 1) < 0.3;
-        plate(b, skin, 1, [x - 0.3, x + 0.56], [u - 0.045, u + 0.045], tone[Math.floor(pick * tone.length)], {
+          tone = ramp(heat, near + 0.16 * (pick - 0.5), 0.84 + 0.3 * chance(j, Math.abs(u - 1) * 53)),
+          hot = near > 0.4 && near < 0.92 && Math.abs(u - 1) < 0.3;
+        plate(b, skin, 1, [x - 0.3, x + 0.56], [u - 0.045, u + 0.045], tone, {
           lift: 0.11 + 0.03 * pick,
           fore: 0.015,
           round: 0.2,
@@ -188,10 +194,10 @@ function airframe(openBays: boolean) {
           [x + 4.4, r * 0.62, r * 0.9, -r * 0.5, 2, 2],
           [x + 5.3, r * 0.2, r * 0.55, 0, 2, 2],
         ],
-        (at, up) => (at < x + 0.5 ? plum : at < x + 1 ? blued : up > 0.34 ? graphite : coal),
-        { y, z: 0.12 + (off ? 0 : 0.2), n: 28, step: 0.45, fore: 0.1 },
+        (at, up) => (at < x + 0.5 ? plum : at < x + 1.1 ? blued : up > 0.34 ? graphite : coal),
+        { y, z: 0.12 + (off ? 0 : 0.2), n: 24, step: 1, fore: 0.1 },
       );
-      drive(b, [x, y, 0.12 + (off ? 0 : 0.2)], r * 0.94, { petals: r > 0.8 ? 14 : 12 });
+      drive(b, [x, y, 0.12 + (off ? 0 : 0.2)], r * 0.94, { petals: r > 0.8 ? 11 : 9 });
       // Gills over each combustion chamber.
       if (fine)
         for (let i = 0; i < 4; i++)
@@ -201,17 +207,7 @@ function airframe(openBays: boolean) {
   for (const s of sides) {
     flank(b, s, fine);
     pinion(b, s, fine);
-    // Two canted fins with a bone leading edge.
-    wing(
-      b,
-      [
-        { le: [-5.6, s * 2.5, 0.9], te: [-10.1, s * 2.62, 0.9], t: 0.5 },
-        { le: [-7.6, s * 3.2, 2.5], te: [-10.9, s * 3.28, 2.5], t: 0.32 },
-        { le: [-9.9, s * 3.95, 4.3], te: [-12, s * 4, 4.3], t: 0.14 },
-      ],
-      (span, chord) => (chord < 0.06 ? bone : span > 0.9 ? brass : chord > 0.74 ? iron : graphite),
-      { m: 12, cut: 0.4, tip: 0.12 },
-    );
+    fin(b, s, fine);
   }
   for (const at of dragon.guns) cannon(b, at, { r: 0.33 });
   return b.geometry();
@@ -223,13 +219,44 @@ function throat(b: HullBuilder, ring: Vec3[]) {
   const mid = -1.53;
   const at = (scale: number, reach: number, rake = 0.5): Vec3[] =>
     ring.map(([x, y, z]) => [x + reach + rake * (z - mid), y * scale, mid + (z - mid) * scale]);
-  const deep = (scale: number, x: number): Vec3[] => ring.map(([, y, z]) => [x, y * scale, mid + (z - mid) * scale]);
-  const tones = [iron, bone, bone, bone, bone, coal, coal, pitch, rust, pitch];
+  const deep = (scale: number, x: number, low = mid): Vec3[] =>
+    ring.map(([, y, z]) => [x, y * scale, low + (z - mid) * scale]);
+  const tones = [iron, bone, bone, bone, bone, coal, iron, coal, pitch];
   b.shell(
-    [ring, at(1, 0.34), at(1, 0.34), at(1.015, 0.5), at(0.985, 0.6), at(0.93, 0.56), at(0.88, 0.3), deep(0.8, 3.4), deep(0.72, 1.9), deep(0.6, 1.8), deep(0, 1.85)], // prettier-ignore
+    [ring, at(1, 0.34), at(1, 0.34), at(1.015, 0.5), at(0.985, 0.6), at(0.93, 0.56), at(0.88, 0.3), deep(0.78, 3.4, -1.62), deep(0.68, 1.7, -1.74), deep(0, 1.7, -1.74)], // prettier-ignore
     (j) => tones[j],
-    { glow: (j) => (j === 8 ? 1.1 : j === 7 ? 0.05 : 0) },
   );
+  // Two fans at the end of the duct, lit from behind by the heat of the plant.
+  for (const s of sides) {
+    const [y, z] = [s * 0.6, -1.74];
+    spin(
+      b,
+      [1.76, y, z],
+      [
+        [0.58, 0.04],
+        [0.5, 0.06],
+        [0.2, 0],
+      ],
+      (k) => (k ? ember : brass),
+      { n: 24, glow: (k) => (k ? 0.9 : 0) },
+    );
+    spin(
+      b,
+      [1.78, y, z],
+      [
+        [0.2, 0],
+        [0.17, 0.2],
+        [0, 0.34],
+      ],
+      iron,
+      { n: 12 },
+    );
+    for (let i = 0; i < (level() > 0.6 ? 14 : 0); i++) {
+      const a = (Math.PI * 2 * i) / 14,
+        blade = (r: number, turn: number, x: number): Vec3 => [x, y + r * Math.cos(a + turn), z + r * Math.sin(a + turn)];
+      b.quad(blade(0.18, 0, 1.94), blade(0.52, -0.1, 1.9), blade(0.52, 0.2, 1.8), blade(0.18, 0.34, 1.82), iron);
+    }
+  }
   if (level() < 0.6) return;
   for (const y of [-1.05, -0.35, 0.35, 1.05])
     wing(
@@ -245,8 +272,8 @@ function throat(b: HullBuilder, ring: Vec3[]) {
   wing(
     b,
     [
-      { le: [6, 0, -0.5], te: [3.6, 1.1, -0.56], t: 0.12 },
-      { le: [6, 0, -0.5], te: [3.6, -1.1, -0.56], t: 0.12 },
+      { le: [6, 0, -0.36], te: [3.6, 1.1, -0.56], t: 0.12 },
+      { le: [6, 0, -0.36], te: [3.6, -1.1, -0.56], t: 0.12 },
     ],
     coal,
     { up: [0, 0, 1], m: 4, cut: 0.6, tip: 0 },
@@ -281,7 +308,7 @@ function head(b: HullBuilder, fine: boolean, plan: P2[], floor: number) {
   const blue = 0x1672a6,
     sky = 0x53cafa;
   if (!fine) {
-    pane(7.4, 11.2, 0, Math.PI, blue, 0);
+    pane(8.4, 12.2, 0, Math.PI, blue, 0);
   } else {
     // The well: its walls, the floor, and the coaming round its edge.
     const rim = [...plan, ...plan.map(([x, y]): P2 => [x, -y]).reverse()];
@@ -293,54 +320,49 @@ function head(b: HullBuilder, fine: boolean, plan: P2[], floor: number) {
       b.quad([x0, -y0, floor + 0.03], [x0, y0, floor + 0.03], [x1, y1, floor + 0.03], [x1, -y1, floor + 0.03], coal);
     }
     // Pilot and gunner side by side, the weapons officer behind and above.
-    crew(b, [9.62, 0.35, 0.3], graphite);
-    crew(b, [9.62, -0.35, 0.3], graphite);
-    crew(b, [8.5, 0, 0.56], rust, lamp);
+    crew(b, [10.62, 0.35, 0.34], graphite);
+    crew(b, [10.62, -0.35, 0.34], graphite);
+    crew(b, [9.5, 0, 0.64], rust, lamp);
     // Consoles, lit from below.
-    b.box(10.28, 0, 0.34, 0.24, 0.9, 0.42, coal);
-    for (const y of [-0.34, 0, 0.34]) b.box(10.15, y, 0.5, 0.03, 0.26, 0.15, y ? amber : sky, 0.9);
-    b.box(9.1, 0, 0.5, 0.1, 0.5, 0.5, coal);
-    b.box(9.04, 0, 0.72, 0.02, 0.44, 0.18, sky, 0.8);
+    b.box(11.28, 0, 0.4, 0.24, 0.9, 0.42, coal);
+    for (const y of [-0.34, 0, 0.34]) b.box(11.15, y, 0.56, 0.03, 0.26, 0.15, y ? amber : sky, 0.9);
+    b.box(10.1, 0, 0.56, 0.1, 0.5, 0.5, coal);
+    b.box(10.04, 0, 0.78, 0.02, 0.44, 0.18, sky, 0.8);
     for (const s of sides) {
-      b.box(9.3, s * 0.62, 0.42, 1.5, 0.1, 0.12, coal);
-      for (let i = 0; i < 5; i++) b.box(8.75 + i * 0.27, s * 0.61, 0.485, 0.14, 0.05, 0.02, i % 2 ? amber : sky, 0.8);
+      b.box(10.3, s * 0.62, 0.48, 1.5, 0.1, 0.12, coal);
+      for (let i = 0; i < 5; i++) b.box(9.75 + i * 0.27, s * 0.61, 0.545, 0.14, 0.05, 0.02, i % 2 ? amber : sky, 0.8);
     }
     // The frame: a sill all round, three hoops, and a beam along the top.
     const arch = (x: number, r: number, paint: number) =>
       tube(b, Array.from({ length: 15 }, (_, i) => glass(x, 0.02 + ((Math.PI - 0.04) * i) / 14)), Array(15).fill(r), paint, { n: 8, up: [1, 0, 0] }); // prettier-ignore
     for (const s of sides) {
-      const run = (a: number, r: number, paint: number, from = 7.4, to = 11.2) => {
+      const run = (a: number, r: number, paint: number, from = 8.4, to = 12.2) => {
         const xs = Array.from({ length: 19 }, (_, i) => from + ((to - from) * i) / 18);
         tube(b, xs.map((x) => glass(x, s > 0 ? a : Math.PI - a)), xs.map(() => r), paint, { n: 8 });
       };
       run(0.02, 0.055, brass);
-      run(0.98, 0.032, iron, 7.5, 11.1);
-      // Glass is clear, so only what it mirrors is drawn.
-      for (const [x0, x1] of [
-        [8.1, 8.2],
-        [9.22, 9.38],
-        [10.3, 10.37],
-      ])
-        pane(x0, x1, s > 0 ? 0.3 : Math.PI - 0.3, s > 0 ? 0.92 : Math.PI - 0.92, sky, 0.5);
+      run(0.98, 0.032, iron, 8.5, 12.1);
+      // Glass is clear, so only a thin line of what it mirrors is drawn.
+      for (const x of [9.62, 10.72]) pane(x, x + 0.045, s > 0 ? 0.2 : Math.PI - 0.2, s > 0 ? 0.9 : Math.PI - 0.9, sky, 0);
     }
-    arch(7.95, 0.05, iron);
-    arch(9.08, 0.06, iron);
-    arch(10.14, 0.055, iron);
+    arch(8.95, 0.05, iron);
+    arch(10.08, 0.06, iron);
+    arch(11.14, 0.055, iron);
     // The roof is tinted: a strong sun stands over it.
-    pane(7.4, 9.02, 0.98, Math.PI - 0.98, blue, 0);
-    pane(9.14, 10.08, 0.98, Math.PI - 0.98, blue, 0.06);
-    pane(10.2, 11.2, 0.98, Math.PI - 0.98, blue, 0);
+    pane(8.4, 10.02, 0.98, Math.PI - 0.98, blue, 0);
+    pane(10.14, 11.08, 0.98, Math.PI - 0.98, blue, 0.06);
+    pane(11.2, 12.2, 0.98, Math.PI - 0.98, blue, 0);
   }
   for (const s of sides) {
     // Cheek plates with the slit of a wide sensor between them.
-    plate(b, skin, s, [10.3, 12.5], [0.56, 0.74], graphite, { lift: 0.07, nx: 4, nu: 3 });
-    plate(b, skin, s, [9.2, 12.6], [0.26, 0.47], iron, { lift: 0.08, nx: 5, nu: 3 });
-    decal(b, skin, s, [10.7, 12.35], [0.49, 0.54], amber, { lift: 0.03, glow: 1.5, nu: 1 });
+    plate(b, skin, s, [11.3, 13.6], [0.56, 0.74], graphite, { lift: 0.07, nx: 4, nu: 3 });
+    plate(b, skin, s, [10.2, 13.7], [0.26, 0.47], iron, { lift: 0.08, nx: 5, nu: 3 });
+    decal(b, skin, s, [11.7, 13.45], [0.49, 0.54], amber, { lift: 0.03, glow: 1.5, nu: 1 });
     // Two long aerials raked back from the brow.
-    const root = skin(8.9, 0.72, s);
+    const root = skin(9.9, 0.72, s);
     tube(
       b,
-      [[root[0] + 0.5, root[1] * 0.92, root[2] - 0.1], root, [7.4, s * 1.3, 1.45], [6.1, s * 1.5, 1.72], [5.1, s * 1.56, 1.86]], // prettier-ignore
+      [[root[0] + 0.5, root[1] * 0.92, root[2] - 0.1], root, [8.4, s * 1.28, 1.62], [7.1, s * 1.46, 1.94], [6, s * 1.5, 2.1]], // prettier-ignore
       [0.05, 0.13, 0.1, 0.055, 0],
       (k) => (k > 1 ? bone : iron),
       { n: 10, flat: 0.8 },
@@ -348,7 +370,7 @@ function head(b: HullBuilder, fine: boolean, plan: P2[], floor: number) {
   }
   spin(
     b,
-    [10.5, 0, -0.66],
+    [11.5, 0, -0.66],
     [
       [0.3, 0.06],
       [0.34, -0.02],
@@ -378,20 +400,27 @@ function flank(b: HullBuilder, s: number, fine: boolean) {
       [3.5, 0.44, 0.44, -0.44],
     ],
     (x, up) => (x > 3 ? iron : up > 0.55 ? graphite : coal),
-    { y: s * 2.5, z: -0.3, n: 24, crown: 2.2, step: 0.5, aft: 0.1, capFore: coal },
+    { y: s * 2.5, z: -0.3, n: 20, crown: 2.2, step: 0.9, aft: 0.1, capFore: coal },
   );
-  for (const x of [2.3, -6.35]) claw(b, [x, s * 1.5, x > 0 ? -2.45 : -2.3], -3.12, s, 1);
+  for (const x of [2.3, -6.35]) shoe(b, [x, s * 1.34, x > 0 ? -2.45 : -2.3], -3.2, s, 1.3);
   if (!fine) return;
   // Armor on the trunk, clear of the bay doors.
   plate(b, box, s, [0.1, 2.9], [0.44, 0.66], graphite, { lift: 0.05, nx: 3 });
   plate(b, box, s, [3.05, 4.5], [0.4, 0.68], bone, { lift: 0.05, nx: 3 });
   plate(b, box, s, [-6.1, -3.1], [0.44, 0.66], graphite, { lift: 0.05, nx: 4 });
   for (let i = 0; i < 4; i++) decal(b, box, s, [3.3 + i * 0.28, 3.44 + i * 0.28], [0.43, 0.65], rust, { rake: 0.3, lift: 0.066 }); // prettier-ignore
+  // A thin brass line round the belly doors, for the crew that loads them.
+  for (const [x0, x1, y0, y1] of [
+    [-4.66, -0.14, 0.78, 0.83],
+    [-4.66, -4.61, 0, 0.83],
+    [-0.19, -0.14, 0, 0.83],
+  ])
+    b.quad([x0, s * y0, -2.515], [x1, s * y0, -2.515], [x1, s * y1, -2.515], [x0, s * y1, -2.515], brass);
   // A hatch in the neck, with the handles beside it.
-  decal(b, skin, s, [5.2, 5.9], [0.3, 0.33], amber, { glow: 0.4 });
+  decal(b, skin, s, [10.3, 11], [0.2, 0.23], amber, { glow: 0.4 });
   // Attitude jets: one on the cheek and one at the shoulder.
   for (const [x, u] of [
-    [8.1, 0.45],
+    [9, 0.45],
     [-8.4, 0.38],
   ]) {
     const at = skin(x, u, s);
@@ -417,7 +446,7 @@ function flank(b: HullBuilder, s: number, fine: boolean) {
 // carry the coolant, and the skin between them is the radiator.
 function pinion(b: HullBuilder, s: number, fine: boolean) {
   const { rib, trail, on, lead } = sailOf(sail, s);
-  const ys = stops([[0.7], [3.5], [6.4], [9.8], [12.9]], 0.3 / level()).sort((a, c) => a - c);
+  const ys = stops([[0.7], [3.5], [6.4], [9.8], [12.9]], 0.36 / level()).sort((a, c) => a - c);
   const ribs = ys.map(rib),
     far = [0];
   const centre = (i: number) => ribs[i].le.map((v, k) => (v + ribs[i].te[k]) / 2);
@@ -432,12 +461,12 @@ function pinion(b: HullBuilder, s: number, fine: boolean) {
     ribs,
     (span, chord, upper) => {
       const y = out(span);
-      if (chord < 0.04) return y > 2.4 ? bone : iron;
+      if (chord < 0.04) return y > 6.2 ? bone : iron;
       if (y < 3.5) return upper ? graphite : coal;
       if (chord > 0.94) return iron;
-      return upper ? (fine ? pitch : rust) : coal;
+      return upper ? (fine ? pitch : 0x5a2c1a) : coal;
     },
-    { up: [0, 0, 1], m: 16, cut: 9, tip: 0.1 },
+    { up: [0, 0, 1], m: 14, cut: 9, tip: 0.1 },
   );
   const wrist: P2 = [lead(6.4) - 0.5, 6.35];
   const ends: P2[] = [
@@ -452,15 +481,15 @@ function pinion(b: HullBuilder, s: number, fine: boolean) {
         girth = [0.3, 0.27, 0.24][i];
       const radii = Array.from({ length: n + 1 }, (_, k) => 0.04 + (girth - 0.04) * (1 - k / n) ** 0.8);
       const path = across(on, wrist, end, face, n).map(([x, y, z], k): Vec3 => [x, y, z - face * radii[k] * 0.25]);
-      tube(b, path, radii, (k) => (k > n - 2 ? bone : k % 4 === 3 ? brass : graphite), { n: 10, flat: 0.62 });
+      tube(b, path, radii, (k) => (k > n - 2 ? bone : k === 1 ? brass : blend(graphite, iron, k / n)), { n: 8, flat: 0.62 });
     }
     // The arm, from the shoulder to the wrist.
-    const arm = Array.from({ length: 10 }, (_, k) => 2.7 + (3.7 * k) / 9);
+    const arm = Array.from({ length: 13 }, (_, k) => 1.5 + (4.9 * k) / 12);
     tube(
       b,
-      arm.map((y) => on(lead(y) - 0.55, y, face, -0.16)),
-      arm.map((_, k) => 0.46 - 0.014 * k),
-      (k) => (k % 3 === 2 ? brass : graphite),
+      arm.map((y, k) => on(lead(y) - 0.5 - (k ? 0 : 0.3), y, face, -0.16)),
+      arm.map((_, k) => (k ? Math.min(0.46, 0.2 + 0.09 * k) - 0.008 * k : 0)),
+      (k) => (k % 5 === 4 ? iron : graphite),
       { n: 14, flat: 0.72 },
     );
   }
@@ -494,8 +523,33 @@ function pinion(b: HullBuilder, s: number, fine: boolean) {
     veins(b, on, line(ends[0]), line(ends[1]), face, 7, { from: 0.17, heat });
     veins(b, on, line(ends[1]), line(ends[2]), face, 7, { from: 0.17, heat });
   }
-  // Her number on the shoulder of the wing.
-  const at = (along: number, up: number): Vec3 => on(-5.9 + up * 1.1, 2.5 * 1 + 0.95 - along * 0.62 * s * s, 1, 0.02);
-  stencil(b, '07', at, bone);
-  void flame;
+}
+
+// Two canted fins with a bone leading edge, and her number on the outer face.
+function fin(b: HullBuilder, s: number, fine: boolean) {
+  const ribs: Rib[] = [
+    { le: [-5.6, s * 2.5, 0.9], te: [-10.1, s * 2.62, 0.9], t: 0.5 },
+    { le: [-7.6, s * 3.2, 2.5], te: [-10.9, s * 3.28, 2.5], t: 0.32 },
+    { le: [-9.9, s * 3.95, 4.3], te: [-12, s * 4, 4.3], t: 0.14 },
+  ];
+  const { up } = wing(
+    b,
+    ribs,
+    (span, chord) =>
+      chord < 0.06 ? bone : span > 0.93 ? brass : span > 0.8 ? copper : chord > 0.74 ? iron : graphite,
+    { m: 12, cut: 0.4, tip: 0.12 },
+  );
+  if (!fine) return;
+  const [low, high] = ribs;
+  // The fins lean out, so one face of each looks up and the other looks abeam.
+  for (const face of [1, -1]) {
+    const on = (chord: number, span: number): Vec3 => {
+      const le = mix(low.le, high.le, span),
+        te = mix(low.te, high.te, span);
+      return add(mix(le, te, chord), up, face * ((low.t + (high.t - low.t) * span) * foil(chord) + 0.015));
+    };
+    // Whoever reads it has the bow at the left on one face and at the right on the other.
+    const aft = s > 0 === face < 0;
+    stencil(b, '07', (along, high) => on(aft ? 0.3 + along * 0.24 : 0.68 - along * 0.24, 0.42 + high * 0.5), bone);
+  }
 }

@@ -21,12 +21,12 @@ export const dragon: CraftPlan = {
   name: 'Dragon',
   faction: 'Alliance',
   kind: 'Strike craft',
-  role: 'A heavy hitter for targets a fighter cannot hurt. Her crew rides at the end of a long armored neck, her wings are radiators, and three bays hold her weapons. No drawing of her is known, so this design is our own.',
+  role: 'A heavy hitter for targets a fighter cannot hurt. Her crew rides at the end of a long armored neck, her wings are radiators, and three bays hold her weapons. No drawing or description of her is known: her shape, her size and her place in the Alliance are our own.',
   color: 0xff9a4d,
-  metres: 54,
+  metres: 55,
   basis: 'ours',
   sources: [],
-  mesh: 26.5,
+  mesh: 27.54,
   guns: pair(4, 0, -0.3, 2.5),
   weapon: {
     name: 'Two heavy plasma guns',
@@ -59,5 +59,5 @@ export const dragon: CraftPlan = {
   ],
   outline: [50, 0, 20, 10, 0, 24, -40, 48, -38, 30, -46, 0],
   wide: true,
-  ready: false,
+  ready: true,
 };
