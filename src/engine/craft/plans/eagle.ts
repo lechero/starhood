@@ -46,6 +46,7 @@ export const eagle: CraftPlan = {
       doors: 'split',
       stations: 1,
       size: 'XS',
+      module: 'bay-rack',
     },
   ],
   outline: [50, 0, 36, 4, 33, 8, 11, 14, -23, 23, -28, 24, -32, 9, -38, 11, -45, 16, -50, 8, -43, 8, -38, 4, -38, 0],

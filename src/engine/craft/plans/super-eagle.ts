@@ -15,6 +15,8 @@ const belly = (side: 1 | -1): WeaponBay => ({
   doors: 'split',
   stations: 1,
   size: 'XS',
+  module: side > 0 ? 'bay-rack' : 'bay-railpod',
+  paint: 0x474f5b,
 });
 // In the flat wall of each cheek, behind the intake. The duct has gone inboard by then.
 const cheek = (side: 1 | -1): WeaponBay => ({
@@ -28,6 +30,8 @@ const cheek = (side: 1 | -1): WeaponBay => ({
   doors: 'split',
   stations: 1,
   size: 'XS',
+  module: side > 0 ? 'bay-swarm' : 'bay-decoy',
+  paint: 0x3a4558,
 });
 
 export const superEagle: CraftPlan = {

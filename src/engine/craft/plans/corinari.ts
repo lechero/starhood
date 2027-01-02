@@ -45,6 +45,8 @@ export const corinari: CraftPlan = {
       doors: 'split',
       stations: 1,
       size: 'XS',
+      module: 'bay-rack',
+      paint: 0x30353d,
     },
     {
       id: 'bay-aft',
@@ -57,6 +59,8 @@ export const corinari: CraftPlan = {
       doors: 'split',
       stations: 1,
       size: 'XS',
+      module: 'bay-rack',
+      paint: 0x30353d,
     },
   ],
   outline: [

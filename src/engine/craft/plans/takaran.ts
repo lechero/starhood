@@ -40,6 +40,8 @@ export const takaran: CraftPlan = {
       doors: 'split',
       stations: 1,
       size: 'XS',
+      module: 'bay-swarm',
+      paint: 0xb9c0cf,
     },
   ],
   outline: [

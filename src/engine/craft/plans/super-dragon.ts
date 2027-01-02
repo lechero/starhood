@@ -4,7 +4,7 @@ import type { CraftPlan, WeaponBay } from '../types';
 const sided = (side: 1 | -1) => (side > 0 ? 'port' : 'starboard');
 const named = (side: 1 | -1) => (side > 0 ? 'Port' : 'Starboard');
 // Two rooms in line in the keel trunk, as wide as it allows.
-const keel = (id: string, name: string, x: number): WeaponBay => ({
+const keel = (id: string, name: string, x: number, module: string): WeaponBay => ({
   id,
   name,
   at: [x, 0, -3.1],
@@ -15,6 +15,8 @@ const keel = (id: string, name: string, x: number): WeaponBay => ({
   doors: 'split',
   stations: 1,
   size: 'S',
+  module,
+  paint: 0x11161d,
 });
 // The outer wall of each throat trunk, under the wing.
 const flank = (side: 1 | -1): WeaponBay => ({
@@ -28,6 +30,8 @@ const flank = (side: 1 | -1): WeaponBay => ({
   doors: 'fold',
   stations: 1,
   size: 'S',
+  module: 'bay-rotary',
+  paint: 0x2a313b,
 });
 // On top of each gun horn, where the rounds leave upward.
 const shoulder = (side: 1 | -1): WeaponBay => ({
@@ -41,6 +45,8 @@ const shoulder = (side: 1 | -1): WeaponBay => ({
   doors: 'slide',
   stations: 1,
   size: 'XS',
+  module: 'bay-swarm',
+  paint: 0x444d59,
 });
 
 // No drawing and no description of her was found, so every figure here is
@@ -70,8 +76,8 @@ export const superDragon: CraftPlan = {
   gun: { name: 'Horn rail', part: 'rail-xs' },
   pylon: [-40, 90, 12],
   bays: [
-    keel('keel-fore', 'Forward keel bay', -0.4),
-    keel('keel-aft', 'After keel bay', -4.8),
+    keel('keel-fore', 'Forward keel bay', -0.4, 'bay-lance'),
+    keel('keel-aft', 'After keel bay', -4.8, 'bay-torpedo'),
     flank(1),
     flank(-1),
     shoulder(1),
@@ -87,6 +93,8 @@ export const superDragon: CraftPlan = {
       doors: 'slide',
       stations: 1,
       size: 'XS',
+      module: 'bay-decoy',
+      paint: 0x11161d,
     },
   ],
   // Traced from the built hull, seen from above.

@@ -13,6 +13,8 @@ const flank = (side: 1 | -1): WeaponBay => ({
   doors: 'fold',
   stations: 1,
   size: 'XS',
+  module: side > 0 ? 'bay-rack' : 'bay-decoy',
+  paint: 0x2a313b,
 });
 
 // No drawing and no description of her was found, so every figure here is
@@ -53,6 +55,8 @@ export const dragon: CraftPlan = {
       doors: 'split',
       stations: 2,
       size: 'S',
+      module: 'bay-torpedo',
+      paint: 0x2a313b,
     },
     flank(1),
     flank(-1),

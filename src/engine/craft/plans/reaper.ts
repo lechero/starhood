@@ -38,6 +38,8 @@ export const reaper: CraftPlan = {
     doors: 'fold' as const,
     stations: 1,
     size: 'S' as const,
+    module: 'bay-rotary',
+    paint: 0xc8c9b4,
   })),
   outline: [
     50, 3, 47, 5, 42, 6, 46, 8, 46, 10, 34, 11, 27, 14, 20, 17, 12, 19, 11, 21, 10, 23, 0, 24, -6, 26, -15, 34, -9, 35,

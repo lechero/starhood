@@ -1,12 +1,12 @@
 import type { Object3D } from 'three';
+import { galleryBays } from '../craft/bays/gallery';
 import type { CraftId } from '../craft/plans';
 import type { CraftPlan } from '../craft/types';
 import type { Skin } from '../finish/finish';
 
-// The place kept in the gallery for a demonstration of the weapons bays. The
-// page works without one. To fill it, set `bayDemo.make` in this file, and the
-// page shows the controls by itself when a craft stands on her raised post.
-// Nothing else in the gallery needs an edit. docs/craft/carrier.md says more.
+// The demonstration of the weapons bays in the gallery. The page shows its
+// controls by itself when a craft with bays stands on her raised post, and
+// works without them when `make` is left out. docs/craft/carrier.md says more.
 
 export type BayStage = {
   id: CraftId;
@@ -36,4 +36,4 @@ export type BayDemo = {
 export const bayDemo: {
   /** Builds the demonstration for a craft, or nothing if she has no bays. */
   make?: (stage: BayStage) => BayDemo | undefined;
-} = {};
+} = { make: galleryBays };

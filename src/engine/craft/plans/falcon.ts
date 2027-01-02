@@ -13,6 +13,8 @@ const bellyBay = (side: 1 | -1): WeaponBay => ({
   doors: 'split',
   stations: 1,
   size: 'XS',
+  module: side > 0 ? 'bay-rack' : 'bay-decoy',
+  paint: 0x353a43,
 });
 
 export const falcon: CraftPlan = {

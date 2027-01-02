@@ -12,8 +12,10 @@ const strikeBay = (side: 1 | -1): WeaponBay => ({
   width: 2.2,
   depth: 1.5,
   doors: 'split',
-  stations: 2,
+  stations: 1,
   size: 'S',
+  module: 'bay-rotary',
+  paint: 0x2c313a,
 });
 const cheekBay = (side: 1 | -1): WeaponBay => ({
   id: side > 0 ? 'cheek-port' : 'cheek-starboard',
@@ -26,6 +28,8 @@ const cheekBay = (side: 1 | -1): WeaponBay => ({
   doors: 'split',
   stations: 1,
   size: 'XS',
+  module: side > 0 ? 'bay-rack' : 'bay-decoy',
+  paint: 0x2c313a,
 });
 
 export const superFalcon: CraftPlan = {
