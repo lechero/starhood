@@ -23,7 +23,9 @@ const boat = finishMaterial({ metres: 42, unit: 0.29 }); // 0.29 modeling units 
 
 The seams are cut to a true depth too. `relief` makes them deeper. The ships of Expeditionary Force have it at 100, so that every edge catches as much light as the finish allows and the plates of a dark hull show from afar.
 
-The depth is right only when a unit of the hull is a unit of the picture. Do not scale the root of a ship down, or every seam gets deeper by as much.
+The depth is right only when a unit of the hull is a unit of the picture. Do not scale the root of a ship down, or every seam gets deeper by as much. The stage has to for the ships of the Frontiers Saga, so `stageCoat` in `src/engine/craft/coat.ts` gives every small craft a very low `relief`.
+
+`loose` is for a hull whose faces are wound either way, as a part and its mirror image often are. Without it a marking that is wound inside out lies in the shade of the hull it is painted on. The small craft and the Simurgh have it.
 
 ## A coat for a fleet
 

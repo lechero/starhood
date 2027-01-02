@@ -115,6 +115,16 @@ function shaderOf(marks: Partial<Finish>) {
   finishMaterial({ metres: 800, ...marks }).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
   return shader;
 }
+it('looks for the shade outside a hull whose faces are wound either way, before three does', () => {
+  const turned = 'transformedNormal=-transformedNormal;',
+    { vertexShader } = shaderOf({ loose: true });
+  expect(vertexShader).toContain(turned);
+  expect(vertexShader.indexOf(turned)).toBeLessThan(vertexShader.indexOf('#include <shadowmap_vertex>'));
+  // The light on the face itself has read the normal by then.
+  expect(vertexShader.indexOf(turned)).toBeGreaterThan(vertexShader.indexOf('#include <normal_vertex>'));
+  expect(shaderOf({}).vertexShader).not.toContain(turned);
+});
+
 describe('the marks on a ship', () => {
   const signs = { scarred: 'burnt', hides: 'ripple', flickers: 'floor(position/9.)' } as const;
   it('costs a ship nothing that she does not have', () => {

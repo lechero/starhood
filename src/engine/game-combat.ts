@@ -25,7 +25,7 @@ import {
 import { ports, type Patrol } from '~/lib/game/patrol';
 import { flak } from './aurora/exercise';
 import { flakTemplate } from './aurora/flak';
-import { eagleParts, makeEagle } from './aurora/eagles';
+import { eagleParts, jets as fighterJets, makeEagle } from './aurora/eagles';
 import { deckScale } from './aurora/airframes';
 import { slidingDoor } from './aurora/flight-deck';
 import { cells, defenses, muzzles, quadRise, plasmaPorts, tubes, turrets } from './aurora/fittings';
@@ -126,12 +126,10 @@ export function gameCombat(ship: Group, material: Material) {
     const { root: craft, rig } = makeEagle(parts, material);
     craft.name = 'Patrol Eagle ' + (i + 1);
     root.add(craft);
-    for (const y of [-1.72, 1.72]) {
-      const lamp = new Sprite(jets);
-      lamp.position.set(-7, y, 0);
-      lamp.scale.setScalar(8);
-      craft.add(lamp);
-    }
+    const lamp = new Sprite(jets);
+    lamp.position.fromArray(fighterJets.eagle.main);
+    lamp.scale.setScalar(8);
+    craft.add(lamp);
     const trail = contrail();
     root.add(trail.line);
     return { craft, trail, rig };

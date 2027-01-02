@@ -39,6 +39,12 @@ export type Finish = {
   gloss?: number;
   /** What stands on the plating. */
   clutter?: Clutter;
+  /**
+   * Her faces are wound either way, as a part and its mirror image often are.
+   * A shadow is looked up a little way out from the skin, and for a face wound
+   * inside out that is under it: a marking would lie in the shade of the hull.
+   */
+  loose?: boolean;
 } & Marks;
 
 /** How a fleet keeps its ships. */
@@ -57,6 +63,7 @@ export function finishMaterial({
   grown = false,
   gloss = 0,
   relief = 1,
+  loose = false,
   scarred = false,
   hides = false,
   flickers = false,
@@ -113,6 +120,11 @@ export function finishMaterial({
           #endif
           vFace=objectNormal; vShip=(home*vec4(transformed,1.)).xyz; vOut=mat3(home)*objectNormal; vGlow=glow;${flickers ? flickering : ''}
         }`,
+      )
+      .replace(
+        '#include <shadowmap_vertex>',
+        `${loose ? 'if(dot(transformedNormal,mvPosition.xyz)>0.)transformedNormal=-transformedNormal;' : ''}
+        #include <shadowmap_vertex>`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -277,7 +289,7 @@ export function finishMaterial({
       .replace('#include <opaque_fragment>', `${hides ? hidden : ''}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () =>
-    ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine, grown, relief, scarred, hides, flickers].join();
+    ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine, grown, relief, loose, scarred, hides, flickers].join();
   const free = material.dispose.bind(material);
   return Object.assign(material, {
     /** What a battle, a stealth skin or a bad lamp does to her. */

@@ -6,6 +6,7 @@ import { HullBuilder } from '../aurora/mesh';
 import { cargoFrame, droneBay, dropBlock, fighterBay, shipDock, room, shuttleBay, troopBay } from './parts/bays';
 import { blackDraws } from './parts/black-ship';
 import { coolantLoop, radiator } from './parts/cooling';
+import { craftModule, craftModules } from './parts/craft-bays';
 import { buoy, disruptor, ftlDrive, preciseDrive } from './parts/drives';
 import { baffles, decoys, flareBox, shipsMind, tacLink } from './parts/electronics';
 import { plasmaGun, pulseGun } from './parts/energy';
@@ -122,6 +123,9 @@ const draws: Record<string, Draw> = {
   'autocannon-50': (pen, part, fixed) => autocannon(pen, part.length, fixed),
   pdl: (pen, part) => laser(pen, part.length),
   'pdl-grid': (pen, part) => laserGrid(pen, part.length),
+  ...Object.fromEntries(
+    Object.keys(craftModules).map((id): [string, Draw] => [id, (pen, part) => craftModule(pen, id, part.length)]),
+  ),
   ...blackDraws,
 };
 

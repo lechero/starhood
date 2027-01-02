@@ -27,10 +27,10 @@ describe('the parts catalog', () => {
 
   it('takes every reach from the one table', () => {
     for (const { effect, id } of components)
-      if ('reach' in effect) {
+      if ('reach' in effect && effect.reach) {
         expect(partReach[effect.reach], id).toBeGreaterThan(0);
         // Light and particles arrive as they are fired, so a beam has no speed.
-        const beam = /^(laser|particle|pulse-beam)/.test(id);
+        const beam = /^(laser|particle|pulse-beam|bay-lance)/.test(id);
         if (effect.kind === 'gun')
           if (beam) expect(partSpeed[effect.reach], id).toBeUndefined();
           else expect(partSpeed[effect.reach], id).toBeGreaterThan(0);
@@ -69,8 +69,9 @@ describe('the parts catalog', () => {
     for (const [id, strength] of Object.entries(was)) expect(partById(id)!.rating).toBe(strength);
   });
 
-  it('leaves the lance, the A1 and the guns of a Prime out of the shops', () => {
-    expect(components.some((c) => /lance|supernova|prime|a1\b/i.test(c.id + c.name))).toBe(false);
+  it('leaves the lance of the Nidhogg, the A1 and the guns of a Prime out of the shops', () => {
+    // The plasma lance of a small craft is our own, and has nothing but the word in common with hers.
+    expect(components.some((c) => c.id !== 'bay-lance' && /lance|supernova|prime|a1\b/i.test(c.id + c.name))).toBe(false);
     expect(components.filter((c) => c.bound).map((c) => c.id)).toEqual([
       'mac-spinal',
       'trap-rack',
@@ -86,8 +87,7 @@ describe('the parts catalog', () => {
         const choice = loose.filter((c) => c.mounts.includes(mount) && sizes.indexOf(c.size) <= sizes.indexOf(size));
         if (choice.length < 2) lonely.push(`${size} ${mount}`);
       }
-    // Known gap: nothing that needs doors is under five meters.
-    expect(lonely).toEqual(['XS bay']);
+    expect(lonely).toEqual([]);
   });
 
   it('loads software only where the part it changes is aboard', () => {

@@ -1,4 +1,15 @@
-import { AdditiveBlending, Box3, Group, Mesh, PlaneGeometry, Sprite, SpriteMaterial, type Texture, type Material } from 'three';
+import {
+  AdditiveBlending,
+  Box3,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  Sprite,
+  SpriteMaterial,
+  type BufferGeometry,
+  type Texture,
+  type Material,
+} from 'three';
 import { plumeMaterial } from './ship-effects';
 import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
@@ -19,10 +30,15 @@ import {
 } from './capitals';
 import { makePetrel } from './aurora/petrel';
 import { petrelMetres } from './aurora/airframes';
-import { eagleGeometry } from './aurora/eagles';
-import { interceptorGeometry } from './aurora/interceptors';
+import { bayPose } from './craft/bays/poses';
+import { bayRig, type BayShow } from './craft/bays/rig';
+import { watches } from './craft/bays/timeline';
+import { craftGeometry } from './craft/hulls';
+import { craftPlans, isCraftId, ofCraft, type CraftId } from './craft/plans';
 import { karuzara } from './karuzara';
 import { canonFleet, type CanonHull } from './canon-fleet';
+import { simurghGeometry } from './carrier/hull';
+import { drives as simurghDrives, lips as simurghLips, metres as simurghMetres } from './carrier/ship';
 import type { Changes } from '../lib/fitting/locker';
 import { wornParts } from './fitting/worn';
 import { fleetRange } from './fleet-range';
@@ -47,19 +63,18 @@ import { seiikiGeometry } from './seiiki';
 import { merchantPlans } from './uncharted/merchant-plans';
 import { merchantGeometry } from './uncharted/merchant-ships';
 
-export const lineupMetresPerUnit = modelMetres.falcon / 400;
+// The row and its camera were laid out for 39 m to 400 units.
+export const lineupMetresPerUnit = 39 / 400;
 
 export function aircraft(hull: Craft) {
   const geometry =
-    hull === 'eagle'
-      ? eagleGeometry()
-      : hull === 'jung'
-        ? jungFighterGeometry()
-        : hull === 'seiiki'
-          ? seiikiGeometry()
-          : isJungCraft(hull)
-            ? jungGeometry(hull)
-            : interceptorGeometry(hull);
+    hull === 'jung'
+      ? jungFighterGeometry()
+      : hull === 'seiiki'
+        ? seiikiGeometry()
+        : isJungCraft(hull)
+          ? jungGeometry(hull)
+          : craftGeometry(hull);
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
@@ -78,6 +93,8 @@ export function hullGeometry(hull: Hull) {
     case 'vigil':
     case 'wayfarer':
       return frigateGeometry(hull);
+    case 'simurgh':
+      return simurghGeometry();
     default:
       return canonGeometry(hull);
   }
@@ -124,6 +141,8 @@ export function makeCapital(
   dot: Texture,
   /** Makes the paint for a hull of so many meters, with so many modeling units to one. */
   paint: (metres: number, unit: number) => Material = () => auroraMaterial(),
+  /** The same for the rooms behind her bay doors, and what is in them. */
+  lining: (metres: number, unit: number) => Material = () => auroraMaterial(),
 ) {
   const base = ship.hull === 'karuzara' ? karuzara() : undefined;
   const root = base?.root ?? new Group();
@@ -180,6 +199,9 @@ export function makeCapital(
   } else if (body && isCanon(ship.hull)) {
     const x = nozzles[ship.hull] ?? -201;
     for (const [y, z, r] of plumes[ship.hull]) for (const s of [-1, 1]) light(body, x, s * y, z, r);
+  } else if (body && ship.hull === 'simurgh') {
+    const k = 1 / metresPerModelUnit;
+    for (const [y, z, r] of simurghDrives) for (const s of [-1, 1]) light(body, (simurghLips - 3) * k, s * y * k, z * k, r * 3.4 * k);
   } else if (body && jung) {
     // A drive on the keel line has one halo. The others are mirrored.
     for (const [y, z, r, x = jung.lips] of jung.drives) for (const s of y ? [-1, 1] : [1]) light(body, x, s * y, z, r);
@@ -188,10 +210,36 @@ export function makeCapital(
   let lineup: Group | undefined;
   let range: ReturnType<typeof fleetRange> | undefined;
   let worn: ReturnType<typeof wornParts> | undefined;
+  // Her hull with the skin open over the bays, and the doors in the holes. Only for who looks.
+  let opened: { hull: BufferGeometry; rig: ReturnType<typeof bayRig>; lining: Material } | undefined;
+  const plan = !ship.merchant && isCraftId(ship.hull) ? craftPlans[ship.hull] : undefined,
+    displayScale: number = geometry?.userData.displayScale ?? 1;
+  function openBays(show: BayShow | undefined, reduced: boolean) {
+    if (!body || !geometry || !plan?.bays.length) return;
+    if (show && !opened) {
+      const inside = lining(ship.span, 1 / metresPerModelUnit),
+        hull = craftGeometry(ship.hull as CraftId, { openBays: true }).scale(displayScale, displayScale, displayScale);
+      opened = {
+        hull,
+        rig: bayRig(plan, displayScale, inside, hull),
+        lining: inside,
+      };
+      body.add(opened.rig.root);
+    }
+    if (!opened) return;
+    body.geometry = show ? opened.hull : geometry;
+    opened.rig.root.visible = !!show;
+    if (show) opened.rig.update(show, reduced);
+  }
   return {
     root,
     metresPerModelUnit,
-    pose(detail: Detail, close: boolean): Pose {
+    pose(detail: Detail, close: boolean, show?: BayShow): Pose {
+      const bay = detail === 'Doors' && plan?.bays.find(({ id }) => id === show?.bay);
+      if (bay && show) {
+        const fires = watches(show.seconds);
+        return opened?.rig.pose(bay.id, fires) ?? bayPose(bay, displayScale, fires);
+      }
       if (!ship.merchant) return inspectionPose(ship.hull, detail, close);
       const { mount, range } = merchantPlans[ship.merchant];
       if (detail === 'Battery') return [...mount, 0.62, 0.86, range];
@@ -234,7 +282,8 @@ export function makeCapital(
       }
       worn?.dress(changes);
     },
-    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
+    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0, show?: BayShow) {
+      openBays(detail === 'Doors' ? show : undefined, reduced);
       if (detail === 'Weapons' && !ship.merchant && isArmed(ship.hull) && !range) {
         range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
         root.add(range.root);
@@ -250,7 +299,7 @@ export function makeCapital(
           for (const c of craft) {
             if (!isCraft(c.hull)) continue;
             const m = new Mesh(aircraft(c.hull), skin);
-            m.scale.setScalar(c.span / modelMetres.falcon);
+            m.scale.setScalar(c.span / (400 * lineupMetresPerUnit));
             m.rotation.z = Math.PI / 2;
             m.name = c.name;
             lineup.add(m);
@@ -282,7 +331,7 @@ export function makeCapital(
         reference.scale.setScalar(metresPerUnit / metresPerModelUnit);
         const beam = ship.merchant ? bounds?.max.y : isCanon(ship.hull)
           ? Math.max(...canonFleet[ship.hull].stations.map(([half]) => half)) * 0.4
-          : jung && bounds
+          : (jung || ship.hull === 'simurgh') && bounds
             ? bounds.max.y
             : undefined;
         const clear = beam === undefined ? undefined : abeam(beam, metresPerModelUnit);
@@ -292,6 +341,12 @@ export function makeCapital(
       if (reference) reference.visible = enabled;
     },
     dispose() {
+      if (opened && body && geometry) {
+        body.geometry = geometry;
+        opened.rig.dispose();
+        opened.hull.dispose();
+        opened.lining.dispose();
+      }
       base?.dispose();
       worn?.dispose();
       root.removeFromParent();
@@ -314,13 +369,21 @@ function abeam(beam: number, metres: number) {
 }
 
 type Pose = [x: number, y: number, z: number, azimuth: number, polar: number, distance: number];
-type Views = Record<Exclude<Detail, 'Section' | 'Weapons'>, Pose> & { Section?: Pose };
+type Views = Record<Exclude<Detail, 'Section' | 'Weapons' | 'Doors'>, Pose> & { Section?: Pose; Doors?: undefined };
 const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [0, 0, 0, 0, 0.03, 2840],
+  Scale: [0, 0, 0, 0, 0.03, Math.max(2840, (1.3 * rowOfCraft) / lineupMetresPerUnit)],
 });
+// The row of all small craft in meters, with 4 m between them: their beams from their
+// plans, and 92 m for the Jung craft, the Seiiki and the Petrel. The camera stands
+// back for it, so that the whole row fits across a phone as well.
+const rowOfCraft = craft.reduce((row, { hull }) => {
+  if (!isCraftId(hull)) return row;
+  const { outline, metres } = craftPlans[hull];
+  return row + 4 + (metres * 2 * Math.max(...outline.filter((_, i) => i % 2))) / 100;
+}, 92 + 4 * 4);
 // Aurora stands abeam of the inspected ship, so the wide view is centred between the
 // two and stands back far enough for the longer of them.
 const jungBeam = (hull: (typeof jungShips)[number]) => {
@@ -387,10 +450,7 @@ const views: Record<Hull, Views> = {
     Bays: [-96, 0, 34, -2.3, 0.86, 300],
     Scale: [0, -1100, 0, 0, 0.06, 11800],
   },
-  eagle: fighterViews(true),
-  corinari: fighterViews(),
-  takaran: fighterViews(),
-  falcon: fighterViews(true),
+  ...ofCraft(({ wide, views }) => ({ ...fighterViews(wide), ...views })),
   jung: fighterViews(true),
   // Her glazing is on the nose and her drives are in the stern.
   seiiki: { ...fighterViews(true), Battery: [128, 0, 30, 0.5, 1.0, 300], Bays: [-150, 0, 6, -2.5, 1.16, 520] },
@@ -412,6 +472,12 @@ const views: Record<Hull, Views> = {
     Bays: [84, -60, 2, -0.5, 1.2, 170],
     Scale: [0, -260, 0, 0, 0.06, 1560],
   },
+  simurgh: {
+    Hull: [0, 0, 2, 0.66, 0.98, 640],
+    Battery: [104, 0, 2, 0.62, 1.02, 150],
+    Bays: [24, -52, 2, 1.04, 1.3, 150],
+    Scale: scalePose(92, simurghMetres / 400),
+  },
   ...jungViews,
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
@@ -431,17 +497,16 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
       if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];
       if (hull === 'battleship') return [116, -24, 8, 0.66, 1.1, 170];
+      if (hull === 'simurgh') return [112, -17, 4, 0.66, 1.12, 84];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
-      if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];
       if (hull === 'defender') return [22, -32, 36, 0.66, 1.16, 84];
       if (hull === 'intrepid') return [30, -40, 40, 0.66, 1.14, 88];
       if (hull === 'cruiser') return [-20, -71, 34, 0.66, 1.14, 84];
-      if (hull === 'falcon') return [124, -84, 6, 0.73, 1.17, 209];
-      return [101, -44, 8, 0.78, 1.15, 214];
+      return (isCraftId(hull) && craftPlans[hull].views?.muzzle) || [101, -44, 8, 0.78, 1.15, 214];
     }
     if (hull === 'ton-emora') return [0, 0, -18, 0.17, 0.55, 1350];
-    return [isFighter(hull) ? 124 : 84, 0, 1, -0.23, 0.86, hull === 'falcon' || hull === 'eagle' ? 925 : 844];
+    return [isFighter(hull) ? 124 : 84, 0, 1, -0.23, 0.86, isCraftId(hull) && craftPlans[hull].wide ? 925 : 844];
   }
   return views[hull][detail] ?? views[hull].Hull;
 }

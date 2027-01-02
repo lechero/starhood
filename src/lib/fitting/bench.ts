@@ -278,6 +278,11 @@ function more(e: Effect): string[] {
       return [e.beds + ' beds'];
     case 'garden':
       return ['feeds ' + e.feeds];
+    case 'decoy':
+      return [
+        'fools ' + e.packs + (e.packs === 1 ? ' missile' : ' missiles'),
+        ...(e.jams ? [text(e.jams * 100) + '% of seekers lose her'] : []),
+      ];
     case 'field':
       return ['keeps the air in'];
     default:
@@ -293,7 +298,11 @@ export function figuresOf(part: Component): string[] {
       : e.kind === 'defense'
         ? ['stops ' + e.stops + ' at once']
         : e.kind === 'launcher'
-          ? [e.holds + (e.holds === 1 ? ' round' : ' rounds')]
+          ? [
+              e.holds + (e.holds === 1 ? ' round' : ' rounds'),
+              ...(e.tubes > 1 ? [e.tubes + ' at a time'] : []),
+              ...(e.seen ? [text((1 - e.seen) * 100) + '% harder to stop'] : []),
+            ]
           : e.kind === 'magazine'
             ? ['+' + e.missiles + ' rounds']
             : e.kind === 'shield'
@@ -306,7 +315,7 @@ export function figuresOf(part: Component): string[] {
                       ...(e.plume ? ['drive seen at ' + text(e.plume * 100) + '% of the range'] : []),
                     ]
                   : e.kind === 'sensor'
-                    ? ['+' + e.gain * 100 + '% sensor reach']
+                    ? ['+' + e.gain * 100 + '% sensor reach', ...(e.aim ? ['+' + text(e.aim * 100) + '% aim'] : [])]
                     : e.kind === 'hold'
                       ? ['room for ' + e.count + ' ' + (e.takes === 'ship' && e.count > 1 ? 'ships' : e.takes)]
                       : more(e);

@@ -77,8 +77,9 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
   for (const [geometry, limit] of [
     [explorerGeometry(), 45000],
     [explorerSymbol(), 2500],
-    [eagleGeometry(), 16000],
-    // A parked row draws the same airframe through fewer points.
+    // Close up, then as she flies off the deck. A parked row draws the same airframe through fewer points.
+    [eagleGeometry(), 30000],
+    [eagleGeometry(false, 0.65), 16000],
     [eagleGeometry(false, 0.45), 6500],
     [petrelGeometry(), 15000],
   ] as const) {
@@ -103,7 +104,7 @@ it('loads pre-refit saves with Eagles and keeps the larger Falcon out of the tub
     for (const { escort, spare } of deck.fighters) {
       expect(escort.root.name.toLowerCase()).toContain(model);
       expect(spare.root.name).toBe('Reserve ' + escort.root.name);
-      expect(escort.root.children.slice(2, 4).every((p) => p.visible === (model === 'eagle'))).toBe(true);
+      expect(escort.root.children.slice(2, 6).every((p) => p.visible === (model === 'eagle'))).toBe(true);
       expect((escort.root.children[0] as Mesh).geometry).toBe((spare.root.children[0] as Mesh).geometry);
     }
   }

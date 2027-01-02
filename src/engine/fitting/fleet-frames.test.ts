@@ -77,7 +77,7 @@ describe('mounts for every ship Starhood has', () => {
   });
 
   it('lets a captain refit Aurora and the ships under her flag', () => {
-    expect(refitShips).toEqual(['aurora', 'vigil', 'wayfarer', 'defender', 'intrepid', 'scout', 'ev-01']);
+    expect(refitShips).toEqual(['aurora', 'vigil', 'wayfarer', 'defender', 'intrepid', 'scout', 'ev-01', 'simurgh']);
     for (const id of refitShips) expect(refitShip(id)!.frame.hardpoints.some((p) => !p.builtIn && drawn(p))).toBe(true);
     expect(refitShip('avendahl')).toBeUndefined();
   });

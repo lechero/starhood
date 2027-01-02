@@ -116,6 +116,12 @@ export const partReach = {
   mine: 500,
   disruptor: 60_000,
   disruptorBuoy: 15_000,
+  // Modules for the bays of small craft: a dart burns out early, a torpedo that
+  // is let go cold has to be let go near, and a plasma lance spreads until it
+  // only warms what it meets.
+  dart: 2000,
+  coldDrop: 4000,
+  lance: 10_000,
   // The Black Ship. Kinetic point defense stays close, a counter missile goes
   // out to meet a volley, and light arrives as it is fired.
   flak: 1500,
@@ -189,6 +195,7 @@ export const hullDrives = {
   'ev-01': { g: 1.1, deltaV: 32 },
   defender: { g: 0.48, deltaV: 18 },
   intrepid: { g: 0.4, deltaV: 16 },
+  simurgh: { g: 0.55, deltaV: 20 },
   // The captain's own trader on the uncharted run: one g all day, this in a hurry.
   magpie: { g: 1.5, deltaV: 28 },
 } satisfies Record<string, Drive>;

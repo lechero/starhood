@@ -1,16 +1,15 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Fighter } from './capital-table';
+import * as carrier from './carrier/ship';
+import { ofCraft } from './craft/plans';
+import { pair } from './craft/pair';
 import type { JungCraft } from './jung-fleet';
 
 // Where the guns of our own ships sit, in the units of each model. Numbers
 // only: the fitting rules and the encyclopedia read them without any 3D code.
-const flanks = [-1, 1];
-export const pair = (x: number, y: number, z: number, spacing: number): Vec3[] => flanks.map((s) => [x, y + s * spacing, z]);
+export { pair };
 export const fighterGuns: Record<Exclude<Fighter, JungCraft>, Vec3[]> = {
-  eagle: pair(2.24, 0, 0.03, 1.72),
-  corinari: pair(3.37, 0, 0.08, 4),
-  takaran: pair(2.51, 0, -0.04, 1.72),
-  falcon: flanks.flatMap((s) => pair(4.94, 3.92 * s, 0.21, 0.43)),
+  ...ofCraft((plan) => [...plan.guns]),
   // Two bores inside the one shrouded muzzle on the sheet.
   jung: pair(5.558, 0, -0.588, 0.13),
 };
@@ -57,5 +56,10 @@ export const bastionGuns: Vec3[] = [
 ];
 export const bastionReach = 34.4;
 export const bastionSpacing = 5.4;
+// The Simurgh's four twin batteries, each pivot at the middle of its mount.
+const perMetre = 400 / carrier.metres;
+export const simurghGuns = carrier.battery.map(([x, y, z]): Vec3 => [x * perMetre, y * perMetre, (z + Math.sign(z) * 4.4) * perMetre]);
+export const simurghReach = carrier.batteryReach * perMetre;
+export const simurghSpacing = carrier.batterySpacing * perMetre;
 export const cannonReach = 2.62;
 export const platformRails = pair(200.8, 0, 0, 11);

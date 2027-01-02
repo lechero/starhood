@@ -18,7 +18,8 @@ export function batteryFor(model: string, fits?: Fits) {
     const { fit } = loadoutOf(ship, fits?.[ship.id]);
     for (const point of ship.frame.hardpoints) {
       const part = partById(fit[point.id] ?? '');
-      if (!part) continue;
+      // A module behind bay doors does not count here yet: these battles know guns and racks that are always out.
+      if (!part || point.indoors) continue;
       const e = part.effect;
       if (e.kind === 'launcher' && e.rounds.includes('torpedo')) tubes = true;
       if (e.kind !== 'gun') continue;

@@ -1,6 +1,7 @@
 import { isOpen } from '../encyclopedia/universes';
 import { bays } from './components/bays';
 import { blackParts } from './components/black-ship';
+import { craftBays } from './components/craft-bays';
 import { electronics, upgrades, type Upgrade } from './components/electronics';
 import { fleetGuns, guns } from './components/guns';
 import { launchers } from './components/launchers';
@@ -21,6 +22,7 @@ export const components: readonly Component[] = [
   ...machinery,
   ...electronics,
   ...bays,
+  ...craftBays,
   ...blackParts,
 ];
 const byId = new Map(components.map((part) => [part.id, part]));

@@ -67,6 +67,16 @@ function symbol(hull: Hull) {
       if (hull === 'wayfarer') for (const x of [-4, 3, 10]) b.box(x, s * 6, 1, 6, 5, 5, color);
       else if (s === 1) b.box(0, 0, 5, 4, 22, 4, color, 1);
     }
+  } else if (hull === 'simurgh') {
+    // Her lane down the middle, and a wing of five broad feathers on each side.
+    b.box(0, 0, 0, 40, 3.6, 1.8, 0xe6eef9);
+    b.box(0, 0, 1, 39, 1.9, 0.3, 0x2b3a52);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) b.box(-6.2 - i * 1.5, s * (2.8 + i * 1.35), 0.2 + i * 0.16, 22 - i * 2.9, 1.25, 1, i % 2 ? 0xb9c6d8 : 0xe6eef9);
+      for (let i = 0; i < 5; i++) b.box(5 - i * 2.95, s * (2.8 + i * 1.35), 0.2 + i * 0.16, 1, 0.9, 0.8, 0x79edff, 1.6);
+      b.box(-19.3, s * 4.4, 0.2, 1, 3, 1, 0x68eaff, 2);
+    }
+    b.box(0.2, -1.8, 1.7, 2.4, 0.9, 1.6, 0xffd7a1, 0.6);
   } else if (isCanon(hull)) {
     // Trace the measured outline at every fourth station.
     const { stations } = canonFleet[hull];

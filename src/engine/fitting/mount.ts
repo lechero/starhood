@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { partById, type Component } from '../../lib/fitting/components';
 import type { Frame, Hardpoint, Loadout } from '../../lib/fitting/hardpoints';
+import { CLEAR } from '../craft/bays/trapeze';
 import { capModel, partModel, turningModel, type Turning } from './parts';
 import type { Detail } from './shapes';
 
@@ -28,8 +29,11 @@ export function seat(point: Hardpoint, scale: number) {
     .setPosition(...point.at);
 }
 
-/** What the hull's own mesh does not show already. */
-export const drawn = (point: Hardpoint) => !point.builtIn && point.mount !== 'internal';
+/** What the hull's own mesh does not show already. A module behind doors is drawn by craft/bays/rig.ts. */
+export const drawn = (point: Hardpoint) => !point.builtIn && !point.indoors && point.mount !== 'internal';
+/** A module fires from outside the doors, where its trapeze holds it. */
+const lowered = (point: Hardpoint, scale: number): Hardpoint =>
+  point.indoors ? { ...point, at: point.at.map((v, k) => v + point.up[k] * CLEAR * scale) as Vec3 } : point;
 /** A few guns get their full model on any hull, since the camera can go right up to them. Rows of
  * small ones on a giant get the cheap one. */
 const FEW = 12;
@@ -41,10 +45,10 @@ export function barrels(body: Body, loadout: Loadout): Barrel[] {
   const scale = unitsPerMetre(body.length);
   return body.hardpoints.flatMap((point) => {
     const part = partById(loadout.fit[point.id] ?? '');
-    if (!part || !(drawn(point) || (point.builtIn && ['turret', 'fixed'].includes(point.mount)))) return [];
+    if (!part || !(drawn(point) || point.indoors || (point.builtIn && ['turret', 'fixed'].includes(point.mount)))) return [];
     // A turret that is part of the hull is noted where its shots leave.
     if (point.builtIn && point.mount === 'turret') return [{ point, part, at: point.at, facing: point.facing }];
-    const matrix = seat(point, scale),
+    const matrix = seat(lowered(point, scale), scale),
       // Both models of a part have their muzzles in the same places.
       { muzzles, hatches } = partModel(part, point.mount, 'far');
     // A barrel shoots the way its part looks, and a missile cell straight out of its door.
