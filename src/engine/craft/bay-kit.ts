@@ -1,23 +1,31 @@
-import { black, navy, steel, type HullBuilder } from '../aurora/mesh';
+import { Matrix4 } from 'three';
+import { HullBuilder, black } from '../aurora/mesh';
+import { leafFace, leafPose, leafWidth, leavesOf, type LeafPose } from './bays/doors';
+import { bayFrame, roomOf } from './bays/frame';
 import type { WeaponBay } from './types';
 
 // The one way a hull and her weapons bays meet. A hull shuts a bay with
 // `shutDoors`, so a craft on a chart or in a parked row needs nothing more.
 // With `openBays` she leaves the doors off and the skin open, and what moves
-// is built here: the room, its doors and the modules inside.
+// is built in bays/: the room, its doors and the modules inside. The shut
+// doors here are the moving ones at rest, so nobody sees the one become the
+// other. docs/craft/weapons-bays.md is the guide.
 
-/** Shut doors, flush with the skin: two leaves, a seam between them and a dark joint round the edge. */
-export function shutDoors(b: HullBuilder, { at: [x, y, z], out, length, width }: WeaponBay) {
-  const [, side, up] = out;
-  // The doors lie in the plane across `out`: under or over the hull, or on a flank.
-  const flat = Math.abs(up) >= Math.abs(side);
-  const leaf = (along: number, across: number, lift: number, l: number, w: number, paint: number) =>
-    flat
-      ? b.box(x + along, y + across, z + Math.sign(up) * lift, l, w, 0.03, paint)
-      : b.box(x + along, y + Math.sign(side) * lift, z + across, l, 0.03, w, paint);
-  leaf(0, 0, 0, length + 0.12, width + 0.12, black);
-  for (const s of [-1, 1]) {
-    leaf(0, (s * width) / 4, 0.02, length, width / 2 - 0.03, steel);
-    leaf(0, (s * width) / 4, 0.03, length * 0.82, width / 4, navy);
-  }
+/** The place of a leaf in the space of the bay. */
+export const leafMatrix = ({ side, y, z, turn }: LeafPose) => {
+  const place = new Matrix4().makeRotationX(turn).setPosition(0, y, z);
+  return side > 0 ? place : place.multiply(new Matrix4().makeRotationZ(Math.PI));
+};
+
+/** Shut doors, flush with the skin: the leaves, the seams between them and a dark joint round the edge. */
+export function shutDoors(b: HullBuilder, bay: WeaponBay) {
+  const room = roomOf(bay),
+    frame = bayFrame(bay);
+  const joint = new HullBuilder();
+  joint.box(0, 0, -0.01, room.l + 0.1, room.w + 0.1, 0.032, black);
+  b.graft(joint, frame);
+  const leaf = new HullBuilder();
+  leafFace(leaf, room, leafWidth(bay.doors, room), bay.doors !== 'slide');
+  for (const each of leavesOf(bay.doors))
+    b.graft(leaf, frame.clone().multiply(leafMatrix(leafPose(bay.doors, room, each, 0))));
 }

@@ -59,7 +59,7 @@ function carriers(): Map<string, string[]> {
 function factsOf(part: Component): Fact[] {
   const { effect } = part;
   const ours = (label: string, value: string | number, unit?: string): Fact => ({ label, value, unit, tier: 'ours' });
-  const reach = effect.kind === 'gun' ? gunReach(effect) : 'reach' in effect ? partReach[effect.reach] : undefined;
+  const reach = effect.kind === 'gun' ? gunReach(effect) : 'reach' in effect && effect.reach ? partReach[effect.reach] : undefined;
   const material = partRecipes[part.id]?.cost;
   return [
     ours('Mount', 'Size ' + part.size + ', ' + part.mounts.map((m) => mountNames[m]).join(' or ')),

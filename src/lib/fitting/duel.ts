@@ -13,7 +13,8 @@ import type { Ship } from './locker';
 // reads it a few hundred thousand times. Nothing in live play is settled here.
 // The figures of a part come from battle.ts and its ranges from
 // lib/flight/ranges.ts. The constants below are the rest, and all are ours.
-// Sensors and baffles do not count here: a head start of a minute changed nothing.
+// The reach of sensors and baffles do not count here: a head start of a minute
+// changed nothing. A sensor pod that lays the guns does.
 
 /** Points of hull in a ship of 300 m. It goes with the root of the length, so two slugs in one hole end a battleship. */
 const HULL = 150;
@@ -29,6 +30,8 @@ const ROUND = 100;
 const LEAN = 0.2;
 /** Heavy slugs wait until the field is down to this share, as long as other guns can wear it down. */
 const HOLD = 0.3;
+/** Seconds after which nobody saves her only torpedo any longer. */
+const PATIENCE = 300;
 /** Seconds that a hole stays open, and what the next heavy slug through it is worth: it reaches the reactor. */
 const HOLE = 60,
   DEEP = 3;
@@ -38,6 +41,8 @@ const AIM = 0.8;
 const STOP = 0.85;
 /** The chance that a seeker stays with a ship of 300 m as built. A quicker ship shakes off more of them. */
 const CATCH = 0.5;
+/** What noise on every band takes from the aim of a gun, as a share of what it takes from a seeker. */
+const BLUR = 0.25;
 /** A field that climbs draws this many times its power. The guns go short while it does. */
 const SURGE = 3;
 /** The share of her power that a ship puts in her drive while she changes the range. */
@@ -109,6 +114,7 @@ const engines: Record<Ammo, number | undefined> = {
   'missile-nuclear': ENGINES.missile.speed,
   'missile-singularity': ENGINES.missile.speed,
   torpedo: ENGINES.torpedo.speed,
+  'swarm-dart': ENGINES.missile.speed,
   'strike-drone': ENGINES.drone.speed,
   slug: undefined,
   sabot: undefined,
@@ -182,7 +188,7 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend, strik
     /** Rounds in the magazines, for whichever launcher is empty first. */
     spare: battle.missiles - battle.launchers.reduce((n, l) => n + l.holds, 0),
     decoys: battle.decoys,
-    inbound: [] as { at: number; count: number; round: Ammo; meets: number }[],
+    inbound: [] as { at: number; count: number; round: Ammo; meets: number; seen: number }[],
   };
 }
 type Party = ReturnType<typeof muster>;
@@ -295,17 +301,17 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
           me.burner = undefined;
         }
         const quick = me.nimble * (now < me.burns ? me.battle.burner!.times : 1);
-        for (const { count, round, meets } of salvos) {
+        for (const { count, round, meets, seen } of salvos) {
           let beams = me.battle.stops * (1 + mindAt(me.battle, me.strain).defense),
             through = 0;
           for (let n = 0; n < count; n++) {
-            if (beams >= 1 && beams-- && roll() < STOP) continue;
+            if (beams >= 1 && beams-- && roll() < STOP * seen) continue;
             // On a set course nothing turns after her, and no decoy leads it astray.
             if (meets) {
               if (roll() < meets) through++;
               continue;
             }
-            if (roll() > CATCH / quick) continue;
+            if (roll() > ((CATCH * (rounds[round].agile ?? 1)) / quick) * (1 - (me.battle.jams ?? 0))) continue;
             if (me.decoys > 0 && me.decoys--) continue;
             through++;
           }
@@ -321,7 +327,8 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       const charge = me.arms ? Math.min(1, Math.max(0, rest / me.arms)) : 1;
       me.strain += strainOf(1, me.shield < me.battle.shield.strength, false);
       const { aim } = mindAt(me.battle, me.strain);
-      const sure = (1 + aim + linkAim(me.battle, me.friend, them.battle, range)) * aimAt(me.battle, them.battle);
+      const sure = (1 + aim + (me.battle.lays ?? 0) + linkAim(me.battle, me.friend, them.battle, range)) *
+        aimAt(me.battle, them.battle) * (1 - BLUR * (them.battle.jams ?? 0));
       const quiet = me.away || lost[i];
       let shots = 0;
       const worn = them.shield <= HOLD * them.battle.shield.strength;
@@ -345,7 +352,10 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         if (roll() < chance * sure) blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
       }
       for (const tube of me.tubes) {
-        if (now < tube.ready || !opens(tube.door, me.view) || me.warmth.waits || quiet) continue;
+        if (now < tube.ready || range > (tube.reach ?? Infinity)) continue;
+        if (!opens(tube.door, me.view) || me.warmth.waits || quiet) continue;
+        // Whoever has one torpedo keeps it until the field is down, as long as her guns can see to that.
+        if (tube.holds === 1 && tube.rounds[0] === 'torpedo' && !worn && bearing.length && now < PATIENCE) continue;
         // A seeker needs something to hold on to. A field under fire lights up, and then it has that.
         const { heat } = them.battle;
         const way = heat && now >= me.holds ? sentAt(heat, them.warmth, range, shown(them, now)) : 'lock';
@@ -366,7 +376,7 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         tube.left += fresh - count;
         tube.ready = now + tube.cycle;
         const [round] = tube.rounds;
-        them.inbound.push({ at: now + range / engines[round]!, count, round, meets });
+        them.inbound.push({ at: now + range / engines[round]!, count, round, meets, seen: tube.seen ?? 1 });
         shots += shotHeat(tube.part);
       }
       if (me.battle.heat) me.warmth = warm(me.battle.heat, me.warmth, 1, shots);

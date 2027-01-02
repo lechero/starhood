@@ -87,9 +87,13 @@ const pylons = (at: Vec3, up: Vec3 = DOWN): MountRow => ({
   mirror: at[1] !== 0,
 });
 
+/** The bow, as far as it lies in the plane of the doors. */
+const ahead = ([x, y, z]: Vec3): Vec3 => (Math.abs(x) > 0.99 ? [0, 0, 1] : [1 - x * x, -x * y, -x * z]);
+
 // A craft's guns, her pylons and her weapons bays. The bays are written in
-// the units of her own builder, and a frame in 400 to her length.
-function craftRows({ gun, guns, pylon, bays, mesh }: CraftPlan): MountRow[] {
+// the units of her own builder, and a frame in 400 to her length. What is in a
+// bay comes out through the doors and looks to the bow.
+export function craftRows({ gun, guns, pylon, bays, mesh }: CraftPlan): MountRow[] {
   const unit = 400 / mesh;
   return [
     ...own('gun', gun.name, gun.part, guns),
@@ -102,7 +106,8 @@ function craftRows({ gun, guns, pylon, bays, mesh }: CraftPlan): MountRow[] {
         mount: 'bay',
         at: at.map((v) => v * unit) as Vec3,
         up: out,
-        facing: out,
+        facing: ahead(out),
+        indoors: true,
         ...(module ? { part: module } : {}),
       }),
     ),

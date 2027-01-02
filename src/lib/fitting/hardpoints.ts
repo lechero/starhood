@@ -30,6 +30,8 @@ export type Hardpoint = {
   group?: string;
   /** Part of the ship. It is shown and it is never taken off. */
   builtIn?: true;
+  /** A weapons bay of a small craft: its part stands in a room behind doors, and any module of its size goes in. */
+  indoors?: true;
 };
 
 /** What the bare hull offers, before any part is on her. */
@@ -239,6 +241,7 @@ export type MountRow = {
   /** The name of the row that this mount is one of, when each has a place of its own. */
   group?: string;
   builtIn?: true;
+  indoors?: true;
 };
 
 const unit = (v: Vec3): Vec3 => {
@@ -272,6 +275,7 @@ export function layout(rows: readonly MountRow[]): { hardpoints: Hardpoint[]; st
           ...(row.mount === 'turret' ? { arc: row.arc ?? 120 } : {}),
           ...(row.group || count > 1 ? { group: row.group ?? title } : {}),
           ...(row.builtIn ? { builtIn: true as const } : {}),
+          ...(row.indoors ? { indoors: true as const } : {}),
         });
         if (row.part) standard.fit[id] = row.part;
       }
@@ -297,9 +301,13 @@ export function frameOf(name: string, length: number, rows: readonly MountRow[],
   const bare: Frame = { name, length, power: 0, cooling: 0, mass: 0, hardpoints };
   const sum = totals(bare, standard, lookup);
   const free = { power: 0, heat: 0, mass: 0 };
-  for (const point of hardpoints)
-    if (!standard.fit[point.id] && !point.builtIn)
-      for (const key of ['power', 'heat', 'mass'] as const) free[key] += reserve[point.size][key];
+  for (const point of hardpoints) {
+    const part = lookup(standard.fit[point.id] ?? '');
+    if (point.builtIn || (part && !point.indoors)) continue;
+    // A bay is made for every module of its size, whichever one she carries as built.
+    for (const key of ['power', 'heat', 'mass'] as const)
+      free[key] += Math.max(0, reserve[point.size][key] - (part?.[key] ?? 0));
+  }
   const offer = (used: number, more: number) => Math.max(used / STANDARD_USE, used + more);
   const spare = (wanted: number, supplied: number) => Math.max(2, Math.ceil(wanted - supplied));
   const frame: Frame = {

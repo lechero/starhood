@@ -1,20 +1,26 @@
 // Fights fits of equal cost on the same hull against each other and prints who
 // wins. Run it after a change to a part's figures:
 //   node --import tsx scripts/balance.ts [fights for each pair]
+//   node --import tsx scripts/balance.ts bays [fights for each pair]
+// The second one tries the modules in the weapons bays of a small craft, each
+// against every other one and against larger ships. It takes half a minute.
 //
 // There are far more fits than can all meet, so it takes a sample and lets the
 // weaker half drop out, round after round. The last ones are the contenders: they
 // meet a few hundred times each, and the table is theirs. The first round is
 // printed too, because a good fit always looks better among poor ones.
+import { bedBays, bedPlan } from '../src/engine/craft/bays/test-bed';
+import { craftRows } from '../src/engine/fitting/fleet-frames';
 import { classShip } from '../src/lib/fitting/class-frames';
 import { loose, partById } from '../src/lib/fitting/components';
 import { LONGEST, duel } from '../src/lib/fitting/duel';
-import { faults, mates, type Loadout } from '../src/lib/fitting/hardpoints';
+import { faults, frameOf, mates, type Loadout } from '../src/lib/fitting/hardpoints';
 import { forSale, priceOf } from '../src/lib/fitting/recipes';
 import type { Class } from '../src/lib/flight/registry';
 import { pick, random } from '../src/lib/world/random';
 
-const FIGHTS = Number(process.argv[2] ?? 200);
+const bays = process.argv[2] === 'bays';
+const FIGHTS = Number(process.argv[bays ? 3 : 2] ?? (bays ? 150 : 200));
 /** A hull, and what a captain may spend on her, give or take a twentieth. */
 const hulls: [Class, number][] = [
   ['Frigate', 16_000],
@@ -29,7 +35,8 @@ type Fit = { loadout: Loadout; added: string[]; price: number; score: number; me
 const rate = (f: Fit) => f.score / f.met;
 const percent = (n: number) => `${Math.round(100 * n)}%`;
 
-for (const [hull, budget] of hulls) {
+if (bays) tryBays();
+else for (const [hull, budget] of hulls) {
   const ship = classShip(hull);
   const roll = random(`fits:${hull}`);
   // Only parts that count in a fight, and those that feed or cool them.
@@ -107,4 +114,45 @@ for (const [hull, budget] of hulls) {
       .map(([id, n]) => `${partById(id)!.name} ${percent(n)}`)
       .join(', ')}.`,
   );
+}
+
+/** One bay, one module in it, and everything else as built: what does each module win? */
+function tryBays() {
+  const metres = 41;
+  /** A frigate with a laser on every free turret: what a volley meets when somebody expects it. */
+  const guarded = (() => {
+    const ship = classShip('Frigate'),
+      fit = { ...ship.standard.fit };
+    for (const p of ship.frame.hardpoints) if (p.mount === 'turret' && !fit[p.id]) fit[p.id] = 'pdl';
+    return { ...ship, standard: { fit } };
+  })();
+  const foes = { 'a frigate': classShip('Frigate'), 'a guarded frigate': guarded, 'a cruiser': classShip('Cruiser') };
+  for (const size of ['XS', 'S'] as const) {
+    const bay = { ...bedBays.find((b) => b.size === size)!, module: undefined };
+    const ship = frameOf('Craft', metres, craftRows({ ...bedPlan, metres, bays: [bay] }), partById);
+    const modules = ['', ...loose.filter((p) => p.id.startsWith('bay-') && p.size === size).map((p) => p.id)];
+    const name = (id: string) => partById(id)?.name ?? 'Empty';
+    const worn = (id: string) => ({ fit: { ...ship.standard.fit, ...(id ? { [bay.id]: id } : {}) } });
+    const wins = (id: string, foe: Parameters<typeof duel>[0][1], key: string) => {
+      let score = 0,
+        harm = 0;
+      for (let n = 0; n < FIGHTS; n++) {
+        const { winner, left } = duel([{ ship, loadout: worn(id) }, foe], START, `${id}:${key}:${n}`);
+        score += winner === 0 ? 1 : winner === null ? 0.5 : 0;
+        harm += 1 - left[1];
+      }
+      return [score / FIGHTS, harm / FIGHTS];
+    };
+    console.log(`\n### One bay of size ${size} on a craft of ${metres} m, ${FIGHTS} fights for each pair\n`);
+    console.log(`| Wins against | Price | ${modules.map(name).join(' | ')} | ${Object.keys(foes).join(' | ')} |`);
+    console.log(`| --- |${' ---: |'.repeat(1 + modules.length + Object.keys(foes).length)}`);
+    for (const id of modules) {
+      const same = modules.map((other) => percent(wins(id, { ship, loadout: worn(other) }, other)[0]));
+      const larger = Object.entries(foes).map(([key, foe]) => {
+        const [won, harm] = wins(id, { ship: foe }, key);
+        return `${percent(won)}, hull down ${percent(harm)}`;
+      });
+      console.log(`| ${name(id)} | ${id ? priceOf(id).toLocaleString('en-US') : 0} | ${[...same, ...larger].join(' | ')} |`);
+    }
+  }
 }
