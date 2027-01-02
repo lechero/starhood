@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { groundRows, moonRows } from './moon-guide';
 import { bayHold, balance, bays, dayAt, flows, galleryFor, orderBay, peopleIn } from './bays';
 import { bedUnder, buyClaim, listing, officeOf, priceOf, siteOf, sites } from './claims';
 import type { Bay, BayId } from './company-types';
@@ -233,6 +235,13 @@ describe('the mass driver', () => {
     expect(thrown(aimed, AT + DAY)).toBe(aimed);
     expect(driverWords(aimed, only(aimed))!.ships).toBe(true);
     expect(openBay(only(ok(aimDriver(aimed, 'moon/procellarum', 'port'))), 'massdriver', AT)).not.toHaveProperty('aim');
+  });
+});
+
+describe('the guide', () => {
+  test('has the moons and the ground on them as the rules have them', () => {
+    const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
+    for (const row of [...moonRows(), ...groundRows()]) expect(guide, row).toContain(row);
   });
 });
 

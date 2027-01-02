@@ -487,7 +487,7 @@ Buying a claim opens its paper in **Deeds**. Choose a site there to print the de
 
 Under **Finds** the registrar puts a rock on paper that your own crew found and cored. See Rocks nobody has filed below.
 
-Three ports have a claims office. See Claims below for the sites and a worked example.
+Three ports have a claims office. See Claims below for the sites and a worked example. Four more let the ground of their moons to a company: see Ground on a moon.
 
 - **Occator Exchange**: the registrar keeps every paper, from the ground of Ceres to the deep belt.
 - **Rheasilvia Works**: the registrar of the deep belt keeps the five papers beside Vesta, Pallas and Psyche and shows three of them.
@@ -1374,6 +1374,60 @@ Those that fall with the planets are the easy ones. One that comes the other way
 
 **What is real here.** Three comets on the chart are real: Encke and Churyumov–Gerasimenko, which come round every few years, and Bernardinelli–Bernstein, which is about 120 km across and is nearest to the Sun in January 2031. They move on their measured orbits, and so do Halley, Sedna, Eris, Haumea and Makemake in the Belt view. Nobody can stop those three: two have little ice left and one is far too large. The twelve in the table are made up, but they fall as real ones do, in the time that Barker's equation gives. Real comets do have two tails, a straight one of gas and a bent one of dust, and both point away from the Sun and not back along the way. The districts of the Kuiper belt are real as well: the rocks in step with Neptune, the ones nothing has touched, the white pieces of Haumea and the edge at 48 AU. So are the red colour, the pairs of lumps and the sizes. What is made up is how rich they are, and the engines. No kettle or torch like that has been built.
 
+### Ground on a moon
+
+Once you have a company, four ports show one more door on their ring: **Ground**. Behind it somebody lets the ground of the moons that the port looks after. Shackleton Port has our own Moon, Phobos Yard has Phobos and Deimos, Valhalla Landing has Callisto, Ganymede and Io, and Kraken Harbour has Titan and Enceladus. They let to companies only, because a hole on a moon is there for good and somebody has to answer for it. Titania and Triton have a port and no such office.
+
+A deed there is a deed like any other. You read the paper, buy an assay, dig, raise a rig, cut rooms and bays, hire a tug and send a line, all in the places you know. **Look at the ground** shows you the place before you pay for it. What is different is the moon:
+
+| Moon | Port | You weigh | Noon to noon | Of a sun field’s power | One habitat holds | Fuel to bring up 30 pods | The tug keeps | Mass driver |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Moon | Shackleton Port | 0.17 g | 29.5 days | all of it | 6 | 129 cr | 2/5 | yes |
+| Phobos | Phobos Yard | 0.0006 g | 8 h | 2/3 | 6 | 0 cr | 1/6 | no |
+| Deimos | Phobos Yard | 0.0003 g | 30 h | 2/3 | 6 | 0 cr | 1/6 | no |
+| Callisto | Valhalla Landing | 0.13 g | 16.7 days | 1/3 | 8 | 160 cr | 2/5 | yes |
+| Ganymede | Valhalla Landing | 0.15 g | 7.2 days | 1/3 | 4 | 190 cr | 2/5 | yes |
+| Io | Valhalla Landing | 0.18 g | 42 h | 1/3 | 2 | 171 cr | 2/5 | yes |
+| Titan | Kraken Harbour | 0.14 g | 15.9 days | none | 6 | 27 cr | 1/6 | no |
+| Enceladus | Kraken Harbour | 0.01 g | 33 h | none | 6 | 11 cr | 1/5 | no |
+
+- **The Moon** has two buyers within a day’s flight. Its night lasts two weeks, and every sun field stops for it. A reactor works on, and so does a field on a peak by the south pole that is hardly ever in the dark. The ice lies in craters where the Sun has never been, and no field works there at all.
+- **Phobos and Deimos** weigh nothing to speak of, so lifting is free and a tug keeps little. A drill pushes itself off the ground, and digs at half its pace until you cut a shaft to hold it.
+- **Callisto** lies outside the belts of Jupiter. Eight people live in a habitat there, and a town earns twice as much at its dock. There is little to dig but ice.
+- **Ganymede** has better ground and the belts reach it, so a habitat holds four. Uruk Furrows is the exception: the moon is a magnet, and there it keeps them off.
+- **Io** kills in a day. Two people live there at most, and **work drones** do the rest: one does the work of two and lasts 60 days. The ground is warm and gives power for nothing once there is a shaft.
+- **Titan** has air, thicker than ours. A tug flies on it, takes twice the load and keeps a sixth. No light comes through the haze, and a base has to live on a reactor. Methane sells for little, so a tug pays at once and a base only if something near it burns what it digs.
+- **Enceladus** has heavy ice in its cracks, and warmth with it. It is also the smallest ground there is.
+
+| Ground | On | Where | Ore | Grade | Deed | What is odd about it |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gerlache Light | The Moon | 89° S, 68° W | Basalt | D | 9,500 cr | nearly always in the Sun |
+| Cabeus Floor | The Moon | 85° S, 36° W | Water ice | C | 17,000 cr | never in the Sun, a deep drill gets 40% |
+| Haworth Cold | The Moon | 87° S, 5° W | Water ice | B | 26,000 cr | never in the Sun, a deep drill gets 40% |
+| Tranquillity Sands | The Moon | 9° N, 31° E | Ilmenite | B | 21,000 cr | a deep drill gets 70% |
+| Littrow Edge | The Moon | 22° N, 29° E | Ilmenite | C | 12,500 cr | a deep drill gets 70% |
+| Procellarum Flats | The Moon | 18° N, 57° W | Basalt | B | 12,000 cr | · |
+| Stickney Rim | Phobos | 1° N, 49° W | Carbon tar | C | 12,000 cr | a deep drill gets 45% |
+| Limtoc Hollow | Phobos | 11° S, 54° W | Carbon tar | D | 7,000 cr | a deep drill gets 45% |
+| Kepler Ridge | Phobos | 45° S, 4° E | Iron-nickel | C | 19,000 cr | a deep drill gets 35% |
+| Swift Hollow | Deimos | 13° N, 2° E | Hydrated ore | C | 7,500 cr | · |
+| Lofn Bright | Callisto | 57° S, 22° W | Water ice | D | 4,500 cr | · |
+| Asgard Rings | Callisto | 32° N, 140° W | Water ice | B | 15,000 cr | · |
+| Galileo Regio | Ganymede | 36° N, 138° W | Iron-nickel | A | 52,000 cr | a deep drill gets 50% |
+| Uruk Furrows | Ganymede | 1° N, 160° W | Hydrated ore | B | 16,000 cr | the belts do not reach it |
+| Pele’s Fall | Io | 19° S, 105° E | Sulfur | A | 24,000 cr | warm ground, +8 power |
+| Loki’s Shore | Io | 13° N, 51° E | Basalt | A | 30,000 cr | warm ground, +10 power |
+| Kraken Narrows | Titan | 67° N, 43° E | Liquid methane | B | 9,000 cr | · |
+| Ligeia Shore | Titan | 79° N, 112° E | Liquid methane | A | 17,000 cr | · |
+| Cairo Crack | Enceladus | 82° S, 150° W | Heavy ice | C | 20,000 cr | warm ground, +4 power, a deep drill gets 60% |
+| Damascus Crack | Enceladus | 79° S, 75° E | Heavy ice | B | 41,000 cr | warm ground, +7 power, a deep drill gets 60% |
+
+The port sells its tenants what a base lives on, a tenth over its own price: food, filters, cells, metals, machinery, electronics and drones. No other base gets any of it. Without that, nobody could live at Jupiter, where no port sells air filters.
+
+A base on a moon with weight and no air can have a **mass driver**, which throws its ore to the port without a ship. See [COMPANY.md](COMPANY.md#the-mass-driver).
+
+**What is real here.** The moons are as JPL has them: size, gravity, the speed to get away, the length of the day, how far off their planet hangs and how large it looks. So is the dose of radiation in a day out in the open. The figures for the moons of Jupiter go back to the Galileo probe. The places are real and lie where the atlas has them. The rim of de Gerlache is in the Sun 86% of the time, a rocket stage did bring up water at Cabeus in 2009, and there is ilmenite in the sand of Tranquillity. Pele and Loki are volcanoes, and the cracks of Enceladus do blow out its sea. The phase of our Moon is the true one for the day. What is made up is how rich each paper is, what a habitat holds, the hour of the day on the other moons, and the iron under Kepler Ridge. Only our Moon has its nights one by one. On the others light and dark are averaged into what a sun field gives. Fuel is charged for the way up and not for the way down.
+
 ### Plants and resources
 
 The **Resources** page of the **Belt** board lists everything the belt is dug for, who pays most for it, and what it can become. A hold carries the same number of pods whatever is in them, so it can pay to refine first. The plants work at the berth, for a fee on every pod that goes in.
@@ -1438,6 +1492,8 @@ Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
 A base of the company stands there too, bay by bay, with the ships that call at it. [COMPANY.md](COMPANY.md#see-it) has the rest.
+
+Ground on a moon is seen from the ground. The horizon is as near as it really is there, the planet hangs over it at its true size, and the Sun stands where the day has it. Choose **Ground**, **Sky**, **Mass driver** and the other names at the top as on a rock.
 
 ## Past Sol
 
@@ -1605,6 +1661,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The Belt view | `belt-chart.ts` has the orbits, `src/engine/uncharted/belt-view.ts` draws them, `BeltView.tsx`, `BeltDial.tsx` and `Scouting.tsx` are the keys and cards, and `ReachPods` in `StationPods.tsx` is the ring at the buoys |
 | The prospecting desk | `prospect-desk.ts` says what Pip and the keys do, `ProspectDesk.tsx` shows it, `src/engine/uncharted/prospect-view.ts` draws it with `vein-model.ts` and `landers.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
+| Ground on a moon | `src/lib/uncharted/moons.ts` has what is true of each moon, `moon-sites.ts` the papers, `moon-works.ts` what the one does to the other, `moon-office.ts` who lets it, `moon-words.ts` what they say, `moon-store.ts` what a port sells its tenants, `mass-driver.ts` the driver, `moon-guide.ts` the tables above |
+| A moon base in the main view | `moon-ground.ts` is the lie of the land, `moon-look.ts` its sky and colours, `moon-site-look.ts` what stands there. `src/engine/uncharted/moon-view.ts`, `moon-soil.ts`, `moon-plants.ts` and `moon-works.ts` draw it, and `MoonVisit.tsx` puts it on the page |
 | A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts`, `rock-ground.ts` and `rock-works.ts` draw it |
 | Pip’s next step in port, aboard and ashore, outside the story | `port-step.ts` |
 | The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
