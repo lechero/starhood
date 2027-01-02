@@ -23,6 +23,7 @@ import type { VisitorBerth } from '../../lib/uncharted/visitors';
 import { companyCraft, companyParts } from './company-craft';
 import { companyLook } from './company-look';
 import { roads } from './company-places';
+import { portHands, torches, torchesAt } from './port-hands';
 import { pointTraffic, trafficParts } from './point-traffic';
 import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
@@ -169,9 +170,9 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const passing = pointTraffic();
       const paint = hullMaterial();
       // Our own ships take an arm that nobody lies at, or stand off ahead of her.
-      const ours = companyCraft(paint);
-      root.add(dock, ships, passing.root, ours.root);
-      let oursAt = '', oursSeen = 0;
+      const ours = companyCraft(paint), hands = portHands(paint);
+      root.add(dock, ships, passing.root, ours.root, hands.root);
+      let oursAt = '', oursSeen = 0, lit: BufferGeometry | undefined, sparks: P[] = [];
       // Every coat of paint is a shape of its own. One is made when a ship
       // that wears it first docks, and kept for the next.
       const coats = new Map<string, BufferGeometry>();
@@ -226,12 +227,23 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       function company(port: Port, berth: string | undefined, elapsed: number, traders: readonly Arm[], lighters: readonly Arm[]) {
         const look = companyLook(), key = facilityKey(port), now = performance.now(), dt = oursSeen ? (now - oursSeen) / 1000 : 0;
         oursSeen = now;
-        if (key !== oursAt) ours.clear();
+        if (key !== oursAt) {
+          ours.clear();
+          hands.clear();
+        }
         oursAt = key;
         if (berth) ours.yield(berth as Arm);
         // Without a clock nothing is to move, and the game says what time it is.
-        ours.update(look?.at(port.id) ?? [], roads[lagrangePoint(port.id) ? 'way' : 'port'], elapsed || (look?.now ?? 0), dt, !elapsed, (arm) =>
+        const clock = elapsed || (look?.now ?? 0);
+        ours.update(look?.at(port.id) ?? [], roads[lagrangePoint(port.id) ? 'way' : 'port'], clock, dt, !elapsed, (arm) =>
           arm !== berth && !(guests.trader && traders.includes(arm)) && !(guests.lighter && lighters.includes(arm)));
+        // The torches burn on the station itself, which hangs the pier on.
+        const station = (root.parent as Mesh | null)?.geometry;
+        if (station && station !== lit && station.getAttribute('position')) {
+          lit = station;
+          sparks = torches(station, torchesAt(port));
+        }
+        hands.update({ craft: ours, seconds: ours.seconds, clock, dt, still: !elapsed, calls: look && look.calls(port.id), sparks });
         trader.visible = guests.trader && !traders.some(ours.has);
         lighter.visible = guests.lighter && !lighters.some(ours.has);
       }
@@ -280,7 +292,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
           passing.update(port, elapsed);
-          if (elapsed === undefined) ours.root.visible = false;
+          ours.root.visible = hands.root.visible = elapsed !== undefined;
           for (const { path } of workboats) path.visible = !lagrangePoint(port.id);
           if (elapsed === undefined) return;
           moor(port);
@@ -313,6 +325,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         spots: (camera, width, height) => ours.spots(camera, width, height, (ship) => FIELD_MARK + 'line/' + ship),
         dispose() {
           ours.dispose();
+          hands.dispose();
           passing.dispose();
           dock.geometry.dispose();
           for (const geometry of coats.values()) geometry.dispose();

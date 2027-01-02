@@ -1,4 +1,5 @@
 import { BufferAttribute, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, type Vector3 } from 'three';
+import { writer } from './fresh-buffer';
 
 // Names beside things in the scene, all in one draw. They keep their size on
 // the screen, and nothing stands in front of them: a ship behind a station is
@@ -20,6 +21,7 @@ export function nameTags(accent = '#3fd0bd') {
   shape.setAttribute('at', at);
   shape.setAttribute('tag', tag);
   shape.instanceCount = 0;
+  const places = writer(at), kinds = writer(tag);
   const material = new ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
     uniforms: { map: { value: map }, view: { value: new Vector2(1, 1) } },
@@ -81,12 +83,13 @@ export function nameTags(accent = '#3fd0bd') {
       const n = Math.min(MOST_TAGS, list.length);
       for (let i = 0; i < n; i++) {
         const { name, at: p, ink = 1 } = list[i], { row, wide } = rowOf(name);
-        at.setXYZ(i, p.x, p.y, p.z);
-        tag.setXYZ(i, row, wide, ink);
+        places.put(i, p.x, p.y, p.z);
+        kinds.put(i, row, wide, ink);
       }
       shape.instanceCount = n;
       mesh.visible = n > 0;
-      at.needsUpdate = tag.needsUpdate = true;
+      places.send(n);
+      kinds.send(n);
     },
     dispose() {
       shape.dispose();

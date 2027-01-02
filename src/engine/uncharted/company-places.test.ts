@@ -23,6 +23,7 @@ import { apart, FAST, fitsArm, gazeOf, passages, piers, PLAIN, roads, roadsOff, 
 import { girthOf } from './hull-girth';
 import { makeScouts } from './scouts';
 import { SLIP_REACH, slipPlace } from './slip-works';
+import { portHands, spit, torches, torchesAt, TRACK, tracks } from './port-hands';
 import { patrols, lap, roundOf } from './navy-patrol';
 import { follow } from './navy-routes';
 import { pointRounds } from './point-rounds';
@@ -100,6 +101,15 @@ describe('where the company lies', () => {
       for (const place of [...seats.port, ...seats.way]) for (const box of swept(place)) for (const way of ways) expect(box.intersectsBox(way), place.at + ' ' + arm).toBe(false);
     }
   });
+  it('leaves the trains a track of their own', () => {
+    for (const rails of trains) {
+      for (const place of [...piers, ...seats.port, ...seats.way]) for (const box of swept(place)) expect(box.clone().expandByScalar(4).intersectsBox(rails), place.at.join()).toBe(false);
+      for (const arm of merchantArms) {
+        const { x, y, z } = dockPose(highport, arm, windfallHull.halfBeam);
+        for (const way of [new Box3(new Vector3(x - 75, y - approachMetres(arm) - 34, z - 21), new Vector3(x + 75, y + 34, z + 23)), new Box3(new Vector3(x - 75, y - 30, z - 21), new Vector3(x + 9000, y + 30, z + 23))]) expect(way.intersectsBox(rails), arm).toBe(false);
+      }
+    }
+  });
   it('comes in at the very second and stands still there', () => {
     for (const place of [...piers, ...seats.port, ...seats.way]) {
       expect(wayOut(place, 0).burn + new Vector3(...wayOut(place, 0).off).length()).toBe(0);
@@ -118,7 +128,7 @@ function field() {
   const cells = new Map<string, { p: Vector3; r: number; who: string }[]>();
   return {
     add(p: Vector3, r: number, who: string) {
-      if (p.x < -500 || p.x > 4400 || Math.abs(p.y) > 1400 || Math.abs(p.z) > 1400) return;
+      if (p.x < -TRACK - 200 || p.x > 4400 || Math.abs(p.y) > 1400 || Math.abs(p.z) > 1400) return;
       const key = [at(p.x), at(p.y), at(p.z)].join(), here = cells.get(key);
       if (here) here.push({ p: p.clone(), r, who });
       else cells.set(key, [{ p: p.clone(), r, who }]);
@@ -153,12 +163,19 @@ function solid(root: Object3D, add: (p: Vector3, r: number, who: string) => void
   });
 }
 
+/** All the room of a train, from one end of its track to the other. */
+const trains = Object.values(tracks).map(([y, z]) => new Box3(new Vector3(-TRACK, y - 4, z - 4), new Vector3(TRACK, y + 4, z + 4)));
 describe('what is in the way of them', () => {
   const lanes = (list: readonly Place[]) => list.map((place) => ({ place, boxes: place.arm ? along(place) : swept(place) })), arms = lanes(piers), ours = { port: lanes(seats.port), way: lanes(seats.way) };
   it.each([...stations])('is nothing of the station at %s, nor of anybody who flies round it', (kind, port) => {
     const all = field();
-    const g = stationGeometry(port, false, true, 0.5, pier.setback), p = g.getAttribute('position');
+    const g = stationGeometry(port, false, true, 0.5, pier.setback), p = g.getAttribute('position'), corner = [0, 1, 2].map(() => new Vector3());
     for (let i = 0; i < p.count; i++) all.add(point.fromBufferAttribute(p, i), 2, 'the station');
+    // A large plate has nothing between its corners, so there it is looked at more closely.
+    for (let i = 0; i < g.index!.count; i += 3) {
+      const [a, b, c] = corner.map((v, k) => v.fromBufferAttribute(p, g.index!.getX(i + k))), n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 40);
+      for (let j = 0; n > 1 && j <= n; j++) for (let k = 0; j + k <= n; k++) all.add(point.set(0, 0, 0).addScaledVector(a, j / n).addScaledVector(b, k / n).addScaledVector(c, 1 - (j + k) / n), 2, 'the station');
+    }
     g.dispose();
     const moored = makeMoored(new ShaderMaterial());
     moored.show(port);
@@ -182,6 +199,7 @@ describe('what is in the way of them', () => {
         }
       }
     for (const { place, boxes } of [...ours[kind.endsWith('/port') ? 'port' : 'way'], ...arms]) for (const box of boxes) expect(all.hits(box, 4).slice(0, 3), 'from ' + place.at).toEqual([]);
+    for (const rails of trains) expect(all.hits(rails, 4).slice(0, 3), 'a train').toEqual([]);
   });
   it('is not the Navy, nor the Ring', () => {
     const all = field(), spot = { setXYZW: (_: number, x: number, y: number, z: number) => { point.set(x, y, z); } }, turn = { setXYZW() {} };
@@ -245,14 +263,15 @@ describe('the company at the pier', () => {
       const gone = nine.map((s, i) => ({ ...s, left: 420 + i * 11 }));
       for (const arm of merchantArms) {
         for (const [list, from, to] of [[fleet, 20, 330], [gone, 340, 700]] as const) {
-          showCompany({ at: () => list, now: 0 });
+          showCompany({ at: () => list, calls: () => 3, now: 0 });
           for (let t = from; t < to; t += 2.5) {
             berths.update(highport, arm, t);
             berths.root.updateMatrixWorld(true);
-            const [, ships] = berths.root.children, ours = berths.root.children.at(-1)!;
-            const hulls = ours.children.filter((o) => o.name.startsWith('Ship ')).map((o) => ({ name: o.name, box: new Box3().setFromObject(o.children[0]) }));
+            const [, ships] = berths.root.children, ours = berths.root.children.at(-2)!;
+            const hulls = ours.children.filter((o) => o.name.startsWith('Ship ')).map((o) => ({ name: o.name, box: new Box3().setFromObject(o) }));
             const others: { name: string; box: Box3 }[] = [];
             ships.traverseVisible((o) => { if (o instanceof Mesh) others.push({ name: o.name || o.parent!.name, box: new Box3().setFromObject(o) }); });
+            for (const ship of others) for (const rails of trains) if (ship.box.intersectsBox(rails)) throw new Error(`a train meets ${ship.name} at ${t}, Windfall at ${arm}`);
             const { x, y, z } = dockPose(highport, arm, windfallHull.halfBeam);
             others.push({ name: 'Windfall', box: new Box3(new Vector3(x - 72, y - 22, z - 21), new Vector3(x + 72, y + 21, z + 22)) });
             for (const [i, one] of hulls.entries()) {
@@ -271,7 +290,7 @@ describe('the company at the pier', () => {
     const [a, b] = ['a', 'b'].map((id) => craft.craft.get(id)!);
     expect(a.place.arm).toBe('arm-c');
     expect(b.place.arm).toBeUndefined();
-    expect(new Box3().setFromObject(a.body.children[0]).max.y).toBeCloseTo(armContacts['arm-c'][1]);
+    expect(new Box3().setFromObject(a.body).max.y).toBeCloseTo(armContacts['arm-c'][1]);
     // Windfall wants the arm: she goes to another, and nobody is at two.
     craft.yield('arm-c');
     craft.update([ship('a'), ship('b', 'ox')], roads.port, 1001, 0.016, false, (arm: Arm) => arm !== 'arm-c' && arm !== 'arm-a');
@@ -319,7 +338,7 @@ describe('the company at the pier', () => {
     for (const [id, one] of craft.craft) {
       at.copy(one.now).applyMatrix4(camera.matrixWorldInverse);
       if (at.z > 0) continue;
-      const { x, y } = new Box3().setFromObject(one.body.children[0]).getCenter(at).project(camera);
+      const { x, y } = new Box3().setFromObject(one.body).getCenter(at).project(camera);
       const hull = hits.find((h) => h.id === id)!;
       expect(Math.abs(hull.x - x * 720)).toBeLessThan(hull.w / 2);
       expect(Math.abs(hull.y + y * 450)).toBeLessThan(hull.h / 2);
@@ -334,11 +353,71 @@ describe('the company at the pier', () => {
     let draws = 0, corners = 0;
     craft.root.traverse((o) => { if ((o as Mesh).geometry) { draws++; corners += (o as Mesh).geometry.getAttribute('position').count; } });
     expect(craft.craft.size).toBe(9);
-    expect(draws).toBeLessThanOrEqual(2 * 9 + 3);
+    expect(draws).toBeLessThanOrEqual(9 + 4);
     expect(corners).toBeLessThan(60_000);
     craft.clear();
-    expect(craft.root.children.length).toBe(3);
+    expect(craft.root.children.length).toBe(4);
     craft.dispose();
+  });
+});
+
+describe('the hands of the port', () => {
+  const ship = (id: string, hull: HullId, more: Partial<Caller> = {}): Caller => ({ id, name: id, hull, use: 'freighter', sound: 90, ...more });
+  const seen = (mesh: InstancedMesh) => Array.from({ length: mesh.count }, (_, i) => { mesh.getMatrixAt(i, m); return new Vector3().setFromMatrixPosition(m); });
+  it('keep to the lane of the ship they load, and never touch her', () => {
+    const craft = companyCraft(new MeshBasicMaterial()), hands = portHands(new MeshBasicMaterial()), [pods, tugs] = hands.root.children as InstancedMesh[];
+    const list = [ship('a', 'ox', { left: 500 }), ship('b', 'mule', { left: 90_000 }), ship('c', 'cathedral', { left: 90_000 })];
+    for (let t = 0; t < 700; t += 1) {
+      craft.update(list, roads.port, t, 1, false, () => false);
+      hands.update({ craft, seconds: t, clock: t, dt: 1, still: false });
+      craft.root.updateMatrixWorld(true);
+      const hulls = [...craft.craft.values()].map((one) => ({ box: new Box3().setFromObject(one.body), lane: swept(one.place)[0], small: one.ship.hull !== 'cathedral' }));
+      for (const at of [...seen(pods), ...seen(tugs)]) {
+        // Far out the lanes go on, and the boxes of this test do not.
+        if (at.x > 4000) continue;
+        const own = hulls.find(({ lane }) => lane.clone().expandByScalar(12).containsPoint(at));
+        expect(own?.small, at.toArray().map(Math.round).join()).toBe(true);
+        expect(own!.box.distanceToPoint(at)).toBeGreaterThan(4);
+      }
+    }
+    // Hers was loaded and she is gone. The other's is not, and nobody fits beside the largest.
+    expect(craft.craft.has('a')).toBe(false);
+    expect(tugs.count).toBe(2);
+    expect(pods.count).toBeGreaterThan(10);
+    hands.dispose();
+    craft.dispose();
+  });
+  it('run more trains where more of our lines call, in few draws', () => {
+    const craft = companyCraft(new MeshBasicMaterial()), hands = portHands(new MeshBasicMaterial()), [pods, tugs] = hands.root.children as InstancedMesh[], camera = new PerspectiveCamera();
+    const run = (calls: number, seconds = 30, still = false) => hands.update({ craft, seconds, clock: 1, dt: 0.1, still, calls, sparks: [[0, 200, 0]] });
+    run(3);
+    // Nobody knows yet from which side they will be seen.
+    expect(pods.count).toBe(0);
+    camera.position.set(0, -1, 1);
+    camera.lookAt(0, 0, 0);
+    craft.root.children[1].onBeforeRender(undefined as never, undefined as never, camera, undefined as never, undefined as never, undefined as never);
+    craft.update([], roads.port, 1, 0);
+    const trains = [0, 1, 3, 9].map((calls) => { run(calls); return tugs.count; });
+    expect(trains).toEqual([1, 2, 4, 4]);
+    expect(hands.root.children.length).toBe(3);
+    expect(pods.geometry.index!.count * pods.count + tugs.geometry.index!.count * tugs.count).toBeLessThan(60_000);
+    for (const at of seen(pods)) expect([at.y, at.z]).toEqual([...tracks.low]);
+    hands.dispose();
+    craft.dispose();
+  });
+  it('weld on what stands still, and most of all in a yard', () => {
+    for (const [, port] of stations) {
+      const g = stationGeometry(port, false, true, 0.5, pier.setback), many = torchesAt(port), at = torches(g, many);
+      expect(at.length).toBe(many);
+      expect(torches(g, many)).toEqual(at);
+      g.dispose();
+    }
+    expect(torchesAt(highport)).toBeGreaterThan(10);
+    // Each of them rests, and each of them works.
+    for (let n = 0; n < 16; n++) {
+      const lit = Array.from({ length: 400 }, (_, i) => spit(i * 0.1, n));
+      expect(lit.some(Boolean) && !lit.every(Boolean)).toBe(true);
+    }
   });
 });
 

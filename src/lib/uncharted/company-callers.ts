@@ -53,3 +53,5 @@ export const callersAt = (game: Game, world: string) =>
   kept(game, world, () => callers(game, (place) => place === world || (!!asTown(place) && worldAt(place) === world), (place) => place === world || (!!asTown(place) && worldAt(place) === world)));
 /** Ours at a rock. */
 export const callersOff = (game: Game, site: string) => kept(game, 'site/' + site, () => callers(game, (place) => place === site, (place) => place === site));
+/** How many lines of ours call at the port of a world, or at a way station. */
+export const callsAt = (game: Game, world: string) => (game.company?.lines ?? []).filter((line) => line.stops.some(({ at }) => at === world || (!!asTown(at) && worldAt(at) === world))).length;

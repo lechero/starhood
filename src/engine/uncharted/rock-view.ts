@@ -133,6 +133,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   sun.shadow.mapSize.setScalar(light ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.16;
+  let odd = false;
   const fill = new HemisphereLight(0x9fc4ff, 0x2a2f3a, 0.3),
     // What the world overhead throws back of the sun.
     shine = new DirectionalLight(0xbfd2ea, 0.34);
@@ -512,18 +513,21 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         if (v.z < 1) hits.push({ id: BASE_HIT, x: (v.x * rect.width) / 2, y: (-v.y * rect.height) / 2, w: r, h: slip ? r * 1.7 : r });
       }
 
-    const surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
+    const stays = !!(moving || settling || lighting || skip), surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
     const px = renderer.getPixelRatio() * rect.height;
     for (const d of [s.dust, s.spray]) d.uniforms.px.value = px * 1.3;
     renderer.setViewport(rect.left - whole.left, whole.bottom - rect.bottom, rect.width, rect.height);
     try {
       renderer.shadowMap.enabled = true;
+      // On a phone the shadows are drawn on every other frame. A frame that may be the last one for a while has its own.
+      sun.shadow.autoUpdate = !light;
+      sun.shadow.needsUpdate = (reduced && !stays) || (odd = !odd);
       renderer.render(scene, camera);
     } finally {
       renderer.shadowMap.enabled = shadows;
       renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     }
-    if (moving || settling || lighting || skip) return true;
+    if (stays) return true;
     // The scouts are never still.
     return !reduced && 'ambient';
   };

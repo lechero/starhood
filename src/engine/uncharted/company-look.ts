@@ -6,6 +6,8 @@ import type { Caller } from '../../lib/uncharted/company-callers';
 export interface CompanyLook {
   /** Ours at the port of a world or at the way station of a balance point. The list stays the same until something changes. */
   at: (world: string) => readonly Caller[];
+  /** How many lines of ours call there. */
+  calls: (world: string) => number;
   /** The second it is, for who wants nothing to move: the scene has no clock then. */
   now: number;
 }

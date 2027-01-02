@@ -78,7 +78,7 @@ import { BeltBoard } from './BeltBoard';
 import { BasesPage } from './BasesPage';
 import { CompanyPage } from './CompanyPage';
 import { openAt } from './company-open';
-import { callersAt } from '~/lib/uncharted/company-callers';
+import { callersAt, callsAt } from '~/lib/uncharted/company-callers';
 import { pressing } from '~/lib/uncharted/company-views';
 import { LinesPage } from './LinesPage';
 import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
@@ -1168,7 +1168,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // Our own ships, where she lies: at a berth, standing off, or on their way in and out.
   createEffect(
     () => ({ game: game(), now: now() }),
-    ({ game: g, now: at }) => showCompany({ at: (world) => callersAt(g, world), now: at }),
+    ({ game: g, now: at }) => showCompany({ at: (world) => callersAt(g, world), calls: (world) => callsAt(g, world), now: at }),
   );
   /** The captain is in the engine room. Whoever calls, hunts or hails brings them forward again. */
   const aft = createMemo(() => props.ui.board() === 'engine' && !props.ui.ashore() && !bridge() && !game().meeting && !hunted(game()) && !game().signal && !props.deck.preview());
