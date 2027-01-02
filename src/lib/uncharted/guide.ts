@@ -114,6 +114,13 @@ export const lineRows = () =>
     );
   });
 
+/** The fourth tiers, which a yard fits for more than money. */
+export const lateRows = () =>
+  lineIds.flatMap((id) => {
+    const { name, late } = lines[id];
+    return late ? [row(late.name, name, figure(lines[id], late.step), n(late.price) + ' cr · +' + n(late.mass) + ' kg · ' + late.hours + ' h', needWords(late.needs))] : [];
+  });
+
 /** What a yard asks beside money. */
 const needWords = (needs?: Needs) => [
   needs?.rank ? 'the rank “' + ranks[needs.rank].name + '”' : '',

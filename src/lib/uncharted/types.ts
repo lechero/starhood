@@ -87,9 +87,14 @@ export const lineIds = [
   'lines',
   'tooling',
   'bunker',
+  'computer',
+  'cooling',
+  'sickbay',
+  'arm',
 ] as const;
 export type LineId = (typeof lineIds)[number];
-export type Tier = 0 | 1 | 2 | 3;
+/** The fourth is one of a kind, and few lines have it: see `late` in `upgrades.ts`. */
+export type Tier = 0 | 1 | 2 | 3 | 4;
 
 export const ledgerKinds = [
   'Fare',

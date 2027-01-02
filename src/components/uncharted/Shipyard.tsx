@@ -8,7 +8,7 @@ import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
 import { equipment, fitEquipment, fitHold, instruments, km } from '~/lib/uncharted/equipment';
 import { HOUR, cr, engineIds, equipmentIds, type EngineId, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
-import { depts, figure, lines, offerOf, sheet, type Line } from '~/lib/uncharted/upgrades';
+import { depts, figure, lines, offerOf, sheet, stepAt, type Line } from '~/lib/uncharted/upgrades';
 import { buyCraft, craftOn, craftSale, fitDrill, fitEngine, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
@@ -30,6 +30,7 @@ const tabs = [
 const symbols: Record<LineId, IconName> = {
   drive: 'wren', tanks: 'fuel', provisions: 'provisions', frame: 'hull', mounts: 'raider', reactor: 'settings',
   hold: 'pod', cabins: 'cabin', cradles: 'cradle', lines: 'bench', tooling: 'yard', bunker: 'decks',
+  computer: 'route', cooling: 'radiators', sickbay: 'crew', arm: 'arm',
 };
 const departments = depts.map(name => ({ name, parts: Object.values(lines).filter(line => line.dept === name) }));
 
@@ -154,10 +155,10 @@ function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; on
       <header><Icon name={symbols[props.part.id]} size={23} /><strong>{props.part.name}</strong></header>
       <div class="uc-tier-step">
         Tier {offer().tier}
-        <For each={[1, 2, 3]}>{n => <i data-fitted={n <= offer().tier} data-next={n === offer().next} />}</For>
+        <For each={props.part.late ? [1, 2, 3, 4] : [1, 2, 3]}>{n => <i data-fitted={n <= offer().tier} data-next={n === offer().next} />}</For>
       </div>
       <div class="uc-rating">
-        <Show when={offer().next} fallback={figure(props.part, props.part.steps[offer().tier])}>
+        <Show when={offer().next} fallback={figure(props.part, stepAt(props.part, offer().tier))}>
           {offer().from} → {figure(props.part, offer().to!)}
         </Show>
       </div>

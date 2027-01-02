@@ -439,7 +439,7 @@ The rail turret replaces the chin chain gun and can reach a raider before her gu
 
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
-- **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
+- **Upgrades**: sixteen lines, three tiers each, and a fourth on three of them (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
 - **Engines**: another pair, or the one great bell, on her drive mounts (see [Engines](#engines)).
 - **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
 - **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 500 cr.
@@ -770,8 +770,29 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
 | Tooling | Engineering | level 0 | level 1 · 1,300 cr · +60 kg · 6 h | level 2 · 4,800 cr · +120 kg · 24 h | level 3 · 16,000 cr · +180 kg · 72 h | a yard |
 | Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
+| Course computer | Helm | 0 % more from a tonne | 2 % more from a tonne · 1,900 cr · +40 kg · 6 h | 4 % more from a tonne · 6,000 cr · +80 kg · 24 h | 7 % more from a tonne · 18,000 cr · +120 kg · 72 h | a yard |
+| Cooling | Tactical | 100 % cooling | 140 % cooling · 1,700 cr · +120 kg · 6 h | 200 % cooling · 5,400 cr · +240 kg · 24 h | 300 % cooling · 17,000 cr · +400 kg · 72 h | a yard |
+| Sick bay | Operations | 0 beds | 1 bed · 1,600 cr · +150 kg · 6 h | 2 beds · 5,000 cr · +250 kg · 24 h | 4 beds · 16,000 cr · +400 kg · 72 h | a yard |
+| Cargo arm | Engineering | 100 % pace | 140 % pace · 1,500 cr · +90 kg · 6 h | 200 % pace · 4,900 cr · +180 kg · 24 h | 300 % pace · 15,000 cr · +300 kg · 72 h | a yard |
 
 Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
+
+What the last four do:
+
+- The **course computer** takes a little more out of every tonne, so each course burns less. At tier 3 it also adds 11 points to the odds of getting clear of a raider.
+- **Cooling** darkens her engines sooner after a burn, and in a hunt it empties the heat bank faster, so the radiators can be sealed again.
+- A **sick bay** is worth 5% more on a fare for every bed, and short rations no longer cost the crew a point at their desks.
+- The **cargo arm** loads and unloads in less time: at tier 3 in a third of it.
+
+Three lines have a fourth tier. There is one of each, only a yard of tier 3 fits it, and money alone does not buy it:
+
+| | Line | Goes to | Price | Asks for |
+| --- | --- | --- | --- | --- |
+| Slip-built tanks | Tanks | 30 t | 42,000 cr · +1,300 kg · 120 h | a slip of our own |
+| Belt-metal prow | Frame | 180 hull points | 45,000 cr · +1,900 kg · 120 h | 16 pods of metals, 4 pods of heat tiles |
+| The saloon | Cabins | 16 cabins | 48,000 cr · +900 kg · 120 h | the rank “A house” |
+
+Goods it asks for come out of our own hold, and the yard keeps them. A slip has to stand at work in one of our bases, wherever that is.
 
 ### Engines
 

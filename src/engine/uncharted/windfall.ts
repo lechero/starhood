@@ -389,7 +389,7 @@ function make(dot: Texture): PlayerHull {
     vent.root.visible = hurt >= 3;
     shielded = !!look.shield;
 
-    const cradles = cradleCount[dress.cradles],
+    const cradles = cradleCount[Math.min(3, dress.cradles)],
       states = fleet.map((_, i) => (i < cradles ? look.cradles[i] : undefined)),
       held = states.map((state) => (state && state !== 'away' ? state : undefined));
     fleet.forEach((boat, i) => {

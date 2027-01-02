@@ -1,11 +1,12 @@
-import { burnerOf, engineIn, type Engine } from './engines';
+import { burnerOf, engineIn, type Engine, type Needs } from './engines';
 import { equipmentMass } from './equipment';
 import { magpie } from './ship';
 import type { Plume } from './thermal';
 import type { Game, LineId, Tier, TownId } from './types';
 import { towns } from './towns';
 
-// Twelve lines in four departments, three tiers each. A line grows at a yard and nowhere else, so
+// Sixteen lines in four departments, three tiers each, and a fourth on a few
+// of them that is one of a kind. A line grows at a yard and nowhere else, so
 // nothing can be bought twice. Parts on mounts (guns, shield, plating,
 // sensors) are not here: they are fitted on the bench. Nor is the engine,
 // which is a choice and no step: `engines.ts`.
@@ -27,6 +28,18 @@ export interface Line {
   word: string;
   /** What changes on the hull, tier by tier. */
   seen: [string, string, string];
+  /** The fourth tier, where there is one. Money alone does not buy it. */
+  late?: Late;
+}
+export interface Late {
+  name: string;
+  step: number;
+  mass: number;
+  price: number;
+  hours: number;
+  needs: Needs;
+  word: string;
+  seen: string;
 }
 
 export const hoursOnSlip: [number, number, number] = [6, 24, 72];
@@ -43,6 +56,11 @@ export const lines: Record<LineId, Line> = {
     price: [1_500, 4_600, 15_000],
     word: 'Saddle tanks on the spine. More reach, and more to pay for at every harbour office.',
     seen: ['one pair of saddle tanks', 'two pairs of saddle tanks', 'tanks the length of the spine'],
+    late: {
+      name: 'Slip-built tanks', step: 30, mass: 1_300, price: 42_000, hours: 120, needs: { slip: true },
+      word: 'No yard rolls a tank this long. Ours does, on our own slip, and the yard only hangs it.',
+      seen: 'a pair of long tanks under the spine',
+    },
   },
   provisions: {
     id: 'provisions', dept: 'Helm', name: 'Provisions', unit: 'days', steps: [120, 160, 200, 260], mass: [100, 200, 350],
@@ -55,6 +73,11 @@ export const lines: Record<LineId, Line> = {
     price: [1_700, 5_200, 17_000],
     word: 'Ribs and doubled plates. She takes a hit she could not take before, and stops a little slower.',
     seen: ['ribs along the spine', 'doubled plates on the cabin', 'a belt of plate round the stern'],
+    late: {
+      name: 'Belt-metal prow', step: 180, mass: 1_900, price: 45_000, hours: 120, needs: { goods: { metals: 16, ceramics: 4 } },
+      word: 'Bring the metal yourself. I have seen what the yards are sold, and you have a smelter.',
+      seen: 'a prow of dark belt metal',
+    },
   },
   mounts: {
     id: 'mounts', dept: 'Tactical', name: 'Gun mounts', unit: 'mounts', one: 'mount', steps: [2, 3, 4, 5], mass: [120, 300, 480],
@@ -79,6 +102,11 @@ export const lines: Record<LineId, Line> = {
     price: [1_200, 4_000, 13_000],
     word: 'A cabin ring behind the bridge. Fares pay well and eat your provisions.',
     seen: ['two more cabin windows', 'a cabin ring behind the bridge', 'a second cabin ring'],
+    late: {
+      name: 'The saloon', step: 16, mass: 900, price: 48_000, hours: 120, needs: { rank: 2 },
+      word: 'Four suites and a room with a view. People who can pay for it want to know whose house it is.',
+      seen: 'a glazed saloon on the roof behind the bridge',
+    },
   },
   cradles: {
     id: 'cradles', dept: 'Operations', name: 'Cradles', unit: 'cradles', steps: [2, 3, 4, 4], mass: [200, 400, 700],
@@ -104,11 +132,40 @@ export const lines: Record<LineId, Line> = {
     word: 'Bins beside the bench. More material aboard means longer between exchanges.',
     seen: ['bins beside the bench', 'a second row of bins', 'bins on both sides'],
   },
+  computer: {
+    id: 'computer', dept: 'Helm', name: 'Course computer', unit: '% more from a tonne', steps: [0, 2, 4, 7], mass: [40, 80, 120],
+    price: [1_900, 6_000, 18_000],
+    word: 'It counts while the pilot looks out of the window. Less fuel on every course, and a quicker way out of trouble.',
+    seen: ['a star tracker on the brow', 'a second tracker', 'a tracking dish behind the bridge'],
+  },
+  cooling: {
+    id: 'cooling', dept: 'Tactical', name: 'Cooling', unit: '% cooling', steps: [100, 140, 200, 300], mass: [120, 240, 400],
+    price: [1_700, 5_400, 17_000],
+    word: 'Her engines are dark again sooner after a burn. So is she, and that is the idea.',
+    seen: ['coolers along the radiator roots', 'a header along each radiator tip', 'pipes over both faces of the radiators'],
+  },
+  sickbay: {
+    id: 'sickbay', dept: 'Operations', name: 'Sick bay', unit: 'beds', one: 'bed', steps: [0, 1, 2, 4], mass: [150, 250, 400],
+    price: [1_600, 5_000, 16_000],
+    word: 'Passengers pay more for a ship with a bed they hope not to need. And a crew on short rations keeps its hands steady.',
+    seen: ['a white module on her port cheek', 'a longer one', 'a second one to starboard'],
+  },
+  arm: {
+    id: 'arm', dept: 'Engineering', name: 'Cargo arm', unit: '% pace', steps: [100, 140, 200, 300], mass: [90, 180, 300],
+    price: [1_500, 4_900, 15_000],
+    word: 'The berth fee is the same for a fast arm and a slow one. Your days are not.',
+    seen: ['lamps along the arm’s rail', 'a parts crane on the after deck', 'a second crane'],
+  },
 };
 export const depts: Dept[] = ['Helm', 'Tactical', 'Operations', 'Engineering'];
 
 export const tierOf = (game: Pick<Game, 'upgrades'>, line: LineId): Tier => game.upgrades[line] ?? 0;
-export const valueOf = (game: Pick<Game, 'upgrades'>, line: LineId) => lines[line].steps[tierOf(game, line)];
+/** The number of a line at a tier, the fourth among them. */
+export const stepAt = (line: Line, tier: number) => (tier > 3 ? line.late?.step ?? line.steps[3] : line.steps[tier]);
+const massAt = (line: Line, tier: number) => (tier > 3 ? line.late?.mass ?? 0 : line.mass[tier - 1]);
+/** How far a line goes. */
+export const topOf = (line: Line): Tier => (line.late ? 4 : 3);
+export const valueOf = (game: Pick<Game, 'upgrades'>, line: LineId) => stepAt(lines[line], tierOf(game, line));
 
 /** Her numbers as she is now, with every tier fitted. */
 export interface Sheet {
@@ -139,7 +196,7 @@ export function sheet(game: Pick<Game, 'upgrades' | 'equipment'> & Partial<Pick<
   const drives: number[] = [];
   for (let g = 1; g <= top + 1e-9; g += 0.5) drives.push(g);
   let dryKg: number = magpie.dryKg + engine.mass + equipmentMass(game);
-  for (const line of Object.values(lines)) for (let t = 1; t <= tierOf(game, line.id); t++) dryKg += line.mass[t - 1];
+  for (const line of Object.values(lines)) for (let t = 1; t <= tierOf(game, line.id); t++) dryKg += massAt(line, t);
   return {
     dryKg,
     tankKg: valueOf(game, 'tanks') * 1000,
@@ -156,7 +213,7 @@ export function sheet(game: Pick<Game, 'upgrades' | 'equipment'> & Partial<Pick<
     tooling: valueOf(game, 'tooling'),
     bunkerKg: valueOf(game, 'bunker'),
     engine,
-    plume: { rating: top, heat: burnerOf(game).heat },
+    plume: { rating: top, heat: burnerOf(game).heat, cooling: valueOf(game, 'cooling') / 100 },
   };
 }
 
@@ -166,11 +223,12 @@ export const offerOf = (game: Pick<Game, 'upgrades'>, town: TownId, id: LineId) 
 export function offerAt(game: Pick<Game, 'upgrades'>, { yard, name }: { yard: number; name: string }, id: LineId) {
   const line = lines[id];
   const tier = tierOf(game, id);
-  if (tier >= 3) return { line, tier, hold: 'Fitted as far as it goes.' };
-  const next = (tier + 1) as 1 | 2 | 3;
+  if (tier >= topOf(line)) return { line, tier, hold: 'Fitted as far as it goes.' };
+  const next = (tier + 1) as 1 | 2 | 3 | 4;
+  const late = next === 4 ? line.late : undefined;
   const small = line.dept === 'Operations' || line.dept === 'Engineering';
   const hold =
-    yard < next || (yard === 1 && !small)
+    yard < Math.min(3, next) || (yard === 1 && !small)
       ? yard === 1
         ? next === 1
           ? 'The outfitter fits Operations and Engineering only. That is a job for a yard.'
@@ -183,11 +241,13 @@ export function offerAt(game: Pick<Game, 'upgrades'>, { yard, name }: { yard: nu
     line,
     tier,
     next,
-    price: line.price[next - 1],
-    hours: hoursOnSlip[next - 1],
-    from: line.steps[tier],
-    to: line.steps[next],
-    addsKg: line.mass[next - 1],
+    /** One of a kind: what it is called, and what it asks beside money. */
+    late,
+    price: late?.price ?? line.price[next - 1],
+    hours: late?.hours ?? hoursOnSlip[next - 1],
+    from: stepAt(line, tier),
+    to: stepAt(line, next),
+    addsKg: massAt(line, next),
     hold,
     at: name,
   };

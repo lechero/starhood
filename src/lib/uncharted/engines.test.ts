@@ -81,7 +81,7 @@ describe('what an engine is to the ship', () => {
     expect(game.engines).toBeUndefined();
     expect('pace' in massOf(game)).toBe(false);
     expect(massOf(game)).toEqual(massOf({ ...game, engines: { fitted: 'twins', owned: ['twins'] } }));
-    expect(sheet(game)).toMatchObject({ dryKg: 8_000, drives: [1, 1.5], plume: { rating: 1.5, heat: 1 } });
+    expect(sheet(game)).toMatchObject({ dryKg: 8_000, drives: [1, 1.5], plume: { rating: 1.5, heat: 1, cooling: 1 } });
   });
   it('turns her rating and her weight', () => {
     for (const engine of engineList) {
@@ -168,7 +168,7 @@ describe('the Torch and its heavy ice', () => {
 
 describe('saves', () => {
   it('reads one from before the engines, and keeps them in one from after', () => {
-    for (const game of [lying('highport'), wearing('hotfoot'), feedTorch(wearing('torch', { upgrades: { tanks: 3 } }), 5_000)])
+    for (const game of [lying('highport'), wearing('hotfoot'), feedTorch(wearing('torch', { upgrades: { tanks: 4 } }), 5_000)])
       expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(JSON.parse(JSON.stringify(game)));
     expect(readGame(JSON.parse(JSON.stringify(wearing('hush', { engines: { fitted: 'hush', owned: ['twins'] } }))))).toBeUndefined();
   });

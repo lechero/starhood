@@ -192,7 +192,7 @@ export const gameSchema = v.object({
     world: id, since: count, period: v.pipe(n, v.gtValue(0)),
     u: v.tuple([n, n, n]), v: v.tuple([n, n, n]),
   })),
-  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3])),
+  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3, 4])),
   engines: v.optional(v.pipe(v.object({
     fitted: v.picklist(engineIds), owned: v.pipe(v.array(v.picklist(engineIds)), v.maxLength(engineIds.length)),
     burnt: v.optional(count), plain: v.optional(v.boolean()),

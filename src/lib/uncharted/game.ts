@@ -31,7 +31,7 @@ import { dropOf } from './shuttle-flight';
 import { flyPlan, waitsFor } from './shuttle-plan';
 import { BURN_MARGIN, lastHome, runsOf, shoreBoat } from './shuttle-roster';
 import { advanceStory, SCRIPT } from './story';
-import { sheet } from './upgrades';
+import { sheet, valueOf } from './upgrades';
 import { iceHold } from './torch';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type Lot, type TownId } from './types';
 import { dateOf, townOn, towns, USUAL_JD } from './towns';
@@ -101,7 +101,7 @@ export function massOf(game: Game): MassProfile {
     dryKg: s.dryKg + fittedKg(game),
     tankKg: s.tankKg,
     cargoKg: usedPods(game) * POD_KG + heads(game) * HEAD_KG + stockKg(game),
-    trim: Math.round((trim(game) + (built(game, 'collar') ? COLLAR_TRIM : 0)) * burner.gives * 1000) / 1000,
+    trim: Math.round((trim(game) + (built(game, 'collar') ? COLLAR_TRIM : 0) + valueOf(game, 'computer') / 100) * burner.gives * 1000) / 1000,
     ...(burner.pace === 1 ? {} : { pace: burner.pace }),
   };
 }

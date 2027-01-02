@@ -3,6 +3,7 @@ import { pay, note } from './money';
 import { magpie } from './ship';
 import { did, no, roll, dayOf, cr, stations, type Did, type Game, type LineId, type Mate, type Station, type TownId } from './types';
 import { towns } from './towns';
+import { valueOf } from './upgrades';
 import { answer, hireSay, say } from './words';
 
 // Four officers who know more than their captain, twelve people looking for
@@ -97,11 +98,14 @@ export const startingCrew = (): Mate[] =>
 
 export const mateAt = (game: Pick<Game, 'crew'>, station: Station) =>
   game.crew.filter((m) => m.station === station).sort((a, b) => b.skill - a.skill)[0];
-/** The skill at a desk, 0 when nobody stands the watch. Short rations cost a point. */
-export function skill(game: Pick<Game, 'crew' | 'short'>, station: Station) {
+/** Who is aboard, and what a yard has fitted that helps them. */
+type Hands = Pick<Game, 'crew' | 'short'> & Partial<Pick<Game, 'upgrades'>>;
+const fitted = (game: Hands, line: LineId) => valueOf({ upgrades: game.upgrades ?? {} }, line);
+/** The skill at a desk, 0 when nobody stands the watch. Short rations cost a point, unless a steward or a sick bay sees to it. */
+export function skill(game: Hands, station: Station) {
   const mate = mateAt(game, station);
   if (!mate) return 0;
-  const eased = game.short && !mateAt(game, 'steward') ? 1 : 0;
+  const eased = game.short && !mateAt(game, 'steward') && !game.upgrades?.sickbay ? 1 : 0;
   return Math.max(0, mate.skill - eased);
 }
 export const has = (game: Pick<Game, 'crew'>, id: string) => game.crew.some((m) => m.id === id);
@@ -118,13 +122,15 @@ export function trim(game: Pick<Game, 'crew' | 'short'>) {
 }
 /** Buying and selling: 1.5% better a point. */
 export const haggle = (game: Pick<Game, 'crew' | 'short'>) => 0.015 * skill(game, 'operations');
-/** A job pays 2% more a point. A steward adds 4% a point to a fare. */
-export const jobBonus = (game: Pick<Game, 'crew' | 'short'>, fare = false) =>
-  0.02 * skill(game, 'operations') + (fare ? 0.04 * skill(game, 'steward') : 0);
-/** Loading is 10% faster a point, and slow with nobody at the desk. A second trolley under the arm takes a fifth off. */
-export const loadingPace = (game: Pick<Game, 'crew' | 'short'> & WithEngine) => {
+/** What a bed in the sick bay adds to a fare. */
+export const BED_BONUS = 0.05;
+/** A job pays 2% more a point. A steward adds 4% a point to a fare, and a sick bay 5% a bed. */
+export const jobBonus = (game: Hands, fare = false) =>
+  0.02 * skill(game, 'operations') + (fare ? 0.04 * skill(game, 'steward') + BED_BONUS * fitted(game, 'sickbay') : 0);
+/** Loading is 10% faster a point, and slow with nobody at the desk. A second trolley under the arm takes a fifth off, and a yard makes the arm itself quicker. */
+export const loadingPace = (game: Hands & WithEngine) => {
   const s = skill(game, 'operations');
-  return (s ? 1 / (1 + 0.1 * s) : 1.5) * (built(game, 'trolley') ? TROLLEY_PACE : 1);
+  return (s ? 1 / (1 + 0.1 * s) : 1.5) * (built(game, 'trolley') ? TROLLEY_PACE : 1) * 100 / fitted(game, 'arm');
 };
 /** Repairs and the bench are 10% faster a point. */
 export const workPace = (game: Pick<Game, 'crew' | 'short'>, inYard = false) =>
@@ -141,8 +147,8 @@ export function fightPoints(game: Pick<Game, 'crew' | 'short' | 'hull' | 'upgrad
   if (gunner) parts.push([gunner.name + ' on the second gun', 4 + 2 * gunner.skill]);
   return parts;
 }
-/** Points on the odds of getting clear. */
-export const runPoints = (game: Pick<Game, 'crew' | 'short'>) => 4 * skill(game, 'helm');
+/** Points on the odds of getting clear: 4 for a point of skill, and what the course computer finds. */
+export const runPoints = (game: Hands) => 4 * skill(game, 'helm') + Math.round(1.5 * fitted(game, 'computer'));
 /** The chance in a day under way that something small fails: less with a good engineer, more with every worn system. */
 export const breakdownChance = (game: Pick<Game, 'crew' | 'short'> & WithEngine) => (skill(game, 'engineer') >= 3 ? 0.0075 : 0.015) + wornChance(game);
 

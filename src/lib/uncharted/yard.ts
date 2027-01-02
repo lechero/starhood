@@ -94,6 +94,8 @@ export function fitEngine(game: Game, town: TownId, id: EngineId): Did {
 export function upgrade(game: Game, town: TownId, id: LineId): Did {
   const offer = offerOf(game, town, id);
   if (offer.hold || !offer.next) return no(answer(game, town, 'yard', offer.next ? 'bigger' : 'done', offer.hold ?? 'Fitted as far as it goes.'));
+  const lacks = needHold(game, offer.late?.needs);
+  if (lacks) return no(answer(game, town, 'yard', 'short', lacks));
   const fitted = fitLine(game, towns[town].name, offer);
   if ('no' in fitted) return no(answer(game, town, 'yard', 'short', fitted.no));
   return did(fitted.game, answer(game, town, 'yard', 'upgraded', fitted.say));
@@ -102,12 +104,14 @@ export function upgrade(game: Game, town: TownId, id: LineId): Did {
 /** Pay for the next tier of a line and put her on the slip for it, whoever's slip it is. */
 export function fitLine(game: Game, workshop: string, offer: ReturnType<typeof offerOf>): Did {
   const id = offer.line.id;
-  if (offer.hold || !offer.next) return no(offer.hold ?? 'Fitted as far as it goes.');
+  const hold = offer.hold ?? needHold(game, offer.late?.needs);
+  if (hold || !offer.next) return no(hold ?? 'Fitted as far as it goes.');
   const paid = pay(game, 'Refit', say.booking('refit', { part: offer.line.name, tier: offer.next, town: workshop }), offer.price!);
   if ('no' in paid) return paid;
   let next: Game = {
     ...paid.game,
     upgrades: { ...game.upgrades, [id]: offer.next },
+    hold: bring(game, offer.late?.needs),
     busy: { until: busyUntil(game, offer.hours!), what: 'On the slip: ' + offer.line.name.toLowerCase() },
     tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
   };
