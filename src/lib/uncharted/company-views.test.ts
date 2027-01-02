@@ -169,7 +169,7 @@ describe('a line', () => {
     expect(loadsFor(game, ship, [newStop('occator'), newStop(site)], 1)).toEqual(['makes', 'iron-nickel']);
     expect(loadsFor(game, ship, [newStop('occator'), newStop('highport')], 0)[0]).toBe('trade');
     // A tender is asked for nothing she cannot take.
-    expect(loadsFor(game, { use: 'tanker' }, stops, 1)).toEqual(['ring', 'makes']);
+    expect(loadsFor(game, { hull: 'pelican', use: 'tanker' }, stops, 1)).toEqual(['ring', 'makes']);
     const order = withLoad(withLoad(stops[1], 'ring'), 'ring');
     expect(order.loads).toEqual(['makes', 'ring']);
     for (const load of loadsFor(game, ship, stops, 0)) expect(loadName(load)).toBeTruthy();

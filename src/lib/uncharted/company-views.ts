@@ -187,7 +187,7 @@ export function firstLoop(game: Game): Stop[] {
   return [newStop(port), newStop(other)];
 }
 /** What she can be told to load at one stop of a loop. What is ordered already stays on the list. */
-export function loadsFor(game: Game, ship: Pick<OldShip, 'use'>, stops: readonly Stop[], i: number): Load[] {
+export function loadsFor(game: Game, ship: Pick<OldShip, 'hull' | 'use'>, stops: readonly Stop[], i: number): Load[] {
   const stop = stops[i], town = asTown(stop.at), list: Load[] = [];
   if (town || stop.at === BEST) {
     if (stops.some((s) => s.at !== BEST && !asTown(s.at))) list.push('needs');

@@ -18,6 +18,7 @@ import { LineLoop } from './LineLoop';
 import { usePlay } from './play';
 import { showPart } from './RingMenu';
 import type { PageProps } from './ShipPages';
+import { ShipTrim } from './ShipTrim';
 import './company.css';
 
 /** Every old ship of ours, and the line she flies. */
@@ -120,6 +121,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
           <div><dt>The last loop</dt><dd><Show when={props.line.last} fallback="She is on her first">{(last) => <><b data-sign={signOf(last().cr)}>{signed(last().cr)}</b> in {daysOf(last().days)}</>}</Show></dd></div>
           <div><dt>This loop so far</dt><dd><b data-sign={signOf(props.line.sum)}>{signed(props.line.sum)}</b></dd></div>
         </dl>
+        <ShipTrim ship={props.ship} />
         <ol class="uc-co-stops" aria-label="Her stops">
           <For each={props.line.stops} keyed={false}>{(stop, i) =>
             <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + loadsWords(stop().loads) : 'Loads nothing'}</small></span></li>
@@ -168,6 +170,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
             }</For>
           </div>
         }</Show>
+        <ShipTrim ship={props.ship} />
         <button class="uc-counter-action" data-quiet onClick={() => edit(plans()?.[0]?.stops ?? firstLoop(game()))}><Icon name="lines" size={17} />Another line</button>
       </Show>
     </Show>

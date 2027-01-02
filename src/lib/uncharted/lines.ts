@@ -5,7 +5,7 @@ import { enterFor, lineOf, putLine, tell } from './company-books';
 import { BEST, type Cargo, type Line, type Load, type Stock, type Stop } from './company-types';
 import { DEPTH, glut, listPrice, push, sellsHere, wantsHere } from './goods';
 import { leg } from './legs';
-import { hullClasses, working, type OldShip } from './old-hulls';
+import { hullClasses, working, type OldShip, type Trim } from './old-hulls';
 import { digTo, riskOf } from './outposts';
 import { PATROLLED_AU } from './raiders';
 import { RING_TOWN, ringLeft, ringPays, supply } from './ring-orders';
@@ -19,16 +19,15 @@ import { daysOf, goodsIds, roll, townIds, DAY, type Game, type GoodsId, type Tow
 // the worlds are on the day, so the same loop takes five months in one year
 // and eight in the next.
 
-/** Pods a Mule carries on a line. A larger hull carries by her size, and a tender half as much again. */
-export const HAUL = 100;
-const TANK = 1.5;
+/** Pods a Mule carries on a line. What the others carry, and how fast, is in the row of their class. */
+export const HAUL = hullClasses.mule.trim!.pods;
 export const tankGoods: GoodsId[] = ['ice', 'hydrate', 'propellant', 'deuterium'];
 export const STOPS_MOST = 4;
-/** Old engines: a twentieth of a g. It is the distance that counts. */
+/** The engine of a Mule: a twentieth of a g. The other classes take her days and divide them by their pace, so it is still the distance that counts. */
 const DRIVE = 0.05;
 const TOWN_DAYS = 2, BASE_DAYS = 2, DOCK_DAYS = 1, LOCAL_DAYS = 0.5;
-/** Credits a day for her crew and for a cutter beside her, and what a loading clerk keeps of a price. */
-export const WAGE = 12, ESCORT = 20;
+/** Credits a day for a cutter beside her, and what a loading clerk keeps of a price. */
+export const ESCORT = 20;
 const CLERK = 0.05;
 /** Nobody fills a hold for less than this a pod. */
 const MARGIN = 6;
@@ -39,10 +38,11 @@ export const LANE_RISK = 0.08, LANE_SHARE = 1 / 3;
 
 const isTownId = (place: string): place is TownId => (townIds as readonly string[]).includes(place);
 export const asTown = (place: string): TownId | undefined => (isTownId(place) ? place : undefined);
-export const sizeOf = (ship: Pick<OldShip, 'hull'>) => hullClasses[ship.hull].size;
-export const carries = (ship: Pick<OldShip, 'hull' | 'use'>) => Math.round(HAUL * sizeOf(ship) * (ship.use === 'tanker' ? TANK : 1));
+/** How she flies: her class. A platform has no such row, and never asks. */
+export const trimOf = (ship: Pick<OldShip, 'hull'>): Trim => hullClasses[ship.hull].trim ?? hullClasses.mule.trim!;
+export const carries = (ship: Pick<OldShip, 'hull'>) => trimOf(ship).pods;
 export const canFly = (ship: Pick<OldShip, 'use'>) => ship.use === 'freighter' || ship.use === 'tanker';
-export const takesGoods = (ship: Pick<OldShip, 'use'>, goods: GoodsId) => ship.use !== 'tanker' || tankGoods.includes(goods);
+export const takesGoods = (ship: Pick<OldShip, 'hull' | 'use'>, goods: GoodsId) => ship.use !== 'tanker' || tankGoods.includes(goods);
 export const aboard = (line: Pick<Line, 'cargo'>) => line.cargo.reduce((n, c) => n + c.pods, 0);
 const aboardOf = (line: Pick<Line, 'cargo'>, goods: GoodsId) => line.cargo.reduce((n, c) => n + (c.goods === goods && !c.for ? c.pods : 0), 0);
 export const shipOf = (game: Pick<Game, 'oldShips'>, id: string) => game.oldShips?.find((s) => s.id === id);
@@ -58,10 +58,10 @@ export function placeName(game: Game, place: string) {
 /** A port, or ground of ours with a drill on it. */
 export const stands = (game: Game, place: string) => place === BEST || isTownId(place) || !!deedAt(game, place)?.outpost;
 
-/** Days between two stops for a ship that casts off at a moment. */
-export function daysBetween(game: Game, from: string, to: string, at: number) {
+/** Days between two stops for a ship that casts off at a moment. Without a pace they are those of a Mule. */
+export function daysBetween(game: Game, from: string, to: string, at: number, pace = 1) {
   const a = worldAt(from), b = worldAt(to);
-  return a === b ? LOCAL_DAYS : leg(a, b, dateOf(game, at) ?? USUAL_JD, DRIVE).days;
+  return (a === b ? LOCAL_DAYS : leg(a, b, dateOf(game, at) ?? USUAL_JD, DRIVE).days) / pace;
 }
 const auOf = (place: string) => (isTownId(place) ? towns[place].au : (Object.values(towns).find((t) => t.world === siteOf(place)?.near)?.au ?? 2.77));
 /** Whether raiders may come on a leg, and how likely. Eyes at a base on either end make it half. */
@@ -72,11 +72,11 @@ export function legRisk(game: Game, line: Pick<Line, 'escort'>, from: string, to
 }
 /** What a leg costs: her crew for the days of it and of the stop before, and fuel, which is free where a still of ours stands. */
 export function legCost(game: Game, ship: OldShip, line: Pick<Line, 'escort'>, from: string, days: number, stay: number, at: number) {
-  const size = sizeOf(ship), town = asTown(from);
-  const fuel = hasBay(deedAt(game, from), 'still', at) ? 0 : Math.round(size * (40 + 3 * days) * ((town ? towns[town].fuelPerTonne : 90) / 80));
-  return { wages: Math.round((WAGE * size + (line.escort ? ESCORT : 0)) * (days + stay)), fuel };
+  const trim = trimOf(ship), town = asTown(from);
+  const fuel = hasBay(deedAt(game, from), 'still', at) ? 0 : Math.round(trim.fuel * (40 + 3 * days) * ((town ? towns[town].fuelPerTonne : 90) / 80));
+  return { wages: Math.round((trim.wage + (line.escort ? ESCORT : 0)) * (days + stay)), fuel };
 }
-const stayAt = (game: Game, place: string) => (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
+const stayAt = (game: Game, place: string, trim: Trim) => trim.turn * (isTownId(place) ? TOWN_DAYS : hasRoom(deedAt(game, place), 'dock') ? DOCK_DAYS : BASE_DAYS);
 
 // ── Prices ─────────────────────────────────────────────────────────────
 
@@ -178,13 +178,14 @@ function leaveHere(game: Game, id: string, site: string, t: number): Game {
 }
 /** Days of stores a base must have from now to last until the ship after this one: her way there, and once round her loop. */
 function storesFor(game: Game, line: Line, site: string, t: number, least = STORES) {
+  const trim = trimOf(shipOf(game, line.ship)!);
   const n = line.stops.length, at = Math.max(0, line.next);
   let days = 0, there = 0;
   // The best port on the day could be any of them, so it is left out.
   for (let i = 1, from = line.to; i <= n; i++) {
     const to = line.stops[(at + i) % n].at;
     if (to === BEST) continue;
-    days += daysBetween(game, from, to, t) + stayAt(game, from);
+    days += daysBetween(game, from, to, t, trim.pace) + stayAt(game, from, trim);
     if (to === site && !there) there = days;
     from = to;
   }
@@ -195,7 +196,7 @@ interface Lots { goods: GoodsId; pods: number; cr: number }
 /** What to buy here for the ports further on, with prices as far down as our own ships have pushed them. Where the next port is hers to choose, for the one that pays best for the days there and back. */
 function bestLots(game: Game, ship: OldShip, on: Pick<Line, 'stops'>, town: TownId, t: number, room: number, funds: number, has: Cargo[]): Lots[] {
   const open = openEnd(on), ports = (open ? [...new Set([...townsOn(on), ...game.tally.visited])] : townsOn(on)).filter((p) => p !== town);
-  const days = new Map(ports.map((p) => [p, daysBetween(game, town, p, t)]));
+  const { pace, turn } = trimOf(ship), days = new Map(ports.map((p) => [p, daysBetween(game, town, p, t, pace)]));
   const goods = goodsIds.filter((g) => sellsHere(town, g) && takesGoods(ship, g) && !has.some((c) => c.goods === g && c.from === town));
   const fill = (to: TownId[]): { lots: Lots[]; rate: number } => {
     const lots: Lots[] = [];
@@ -212,7 +213,7 @@ function bestLots(game: Game, ship: OldShip, on: Pick<Line, 'stops'>, town: Town
       left -= laneCost({ ...game, at: t }, town, next.goods, next.pods);
     }
     const cr = lots.reduce((n, l) => n + l.cr, 0);
-    return { lots, rate: open ? cr / (2 * (days.get(to[0])! + TOWN_DAYS)) : cr };
+    return { lots, rate: open ? cr / (2 * (days.get(to[0])! + TOWN_DAYS * turn)) : cr };
   };
   if (!ports.length) return [];
   return (open ? ports.map((p) => fill([p])) : [fill(ports)]).sort((a, b) => b.rate - a.rate)[0].lots;
@@ -286,7 +287,7 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
 }
 
 /** Where a stop turns out to be on the day she sails. A free stop goes to the port that pays most a day of the trip. */
-export function pick(game: Game, line: Pick<Line, 'cargo' | 'stops'>, stop: Stop, from: string, at: number): string | undefined {
+export function pick(game: Game, line: Pick<Line, 'cargo' | 'stops'>, stop: Stop, from: string, at: number, { pace, turn }: Trim = hullClasses.mule.trim!): string | undefined {
   if (stop.at !== BEST) return stands(game, stop.at) ? stop.at : undefined;
   // What was paid for a cargo counts against it, so nobody carries goods to a port that is near and pays too little.
   const gain = (town: TownId) => line.cargo.reduce((n, c) => {
@@ -296,7 +297,7 @@ export function pick(game: Game, line: Pick<Line, 'cargo' | 'stops'>, stop: Stop
   }, 0);
   const known = game.tally.visited.filter((t) => t !== from);
   return known.map((t) => {
-    const cr = gain(t), days = 2 * (daysBetween(game, from, t, at) + TOWN_DAYS);
+    const cr = gain(t), days = 2 * (daysBetween(game, from, t, at, pace) + TOWN_DAYS * turn);
     return { t, rate: cr > 0 ? cr / days : cr - days };
   }).sort((a, b) => b.rate - a.rate)[0]?.t;
 }
@@ -313,11 +314,11 @@ export function firstStop(game: Game, stops: Stop[], from: string, at: number) {
 }
 /** She casts off for her next stop. */
 export function sail(game: Game, id: string, from: string, at: number, stay: number, begin?: number): Game {
-  const line = lineOf(game, id)!, ship = shipOf(game, id)!, n = line.stops.length;
+  const line = lineOf(game, id)!, ship = shipOf(game, id)!, trim = trimOf(ship), n = line.stops.length;
   for (let i = 1; i <= n; i++) {
-    const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at);
+    const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at, trim);
     if (!to || to === from) continue;
-    const left = at + stay * DAY, days = daysBetween(game, from, to, left), cost = legCost(game, ship, line, from, days, stay, at);
+    const left = at + stay * DAY, days = daysBetween(game, from, to, left, trim.pace), cost = legCost(game, ship, line, from, days, stay, at);
     // Round once more: what the last loop brought is settled when she leaves its first stop. What was paid for the cargo aboard belongs to the next one.
     const round = next <= line.next && line.next >= 0, held = round ? line.cargo.reduce((cost, c) => cost + c.cost, 0) : 0;
     return putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
@@ -346,7 +347,7 @@ export function arrive(game: Game, id: string, dry = false): Game {
   }
   const now = lineOf(next, id)!;
   if (now.rest) return tell(putLine(next, { ...now, laid: true }), ship.name + ' lies at ' + placeName(next, now.to) + ', as you asked.', t, id);
-  return sail(next, id, now.to, t, stayAt(next, now.to));
+  return sail(next, id, now.to, t, stayAt(next, now.to, trimOf(ship)));
 }
 
 /** Where she is, for a page or a chart: between two stops, or at one. */

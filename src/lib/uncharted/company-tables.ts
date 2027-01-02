@@ -1,6 +1,7 @@
 import { bayList, type BayKind } from './bays';
 import { ranks } from './company';
 import { goodsNames } from './goods';
+import { hullClasses, hullIds } from './old-hulls';
 import { ringPays, stages } from './ring-orders';
 import { goodsIn, type Kit } from './rooms';
 import { cr, daysOf } from './types';
@@ -17,3 +18,8 @@ export const bayRows = () => bayList.map((k) => '| ' + [k.name, low(k.kit), days
 export const stageRows = () => stages.map((s) => '| ' + [s.name, low(s.wants), cr(s.prize)].join(' | ') + ' |');
 export const payRow = () => goodsIn(ringPays).map((g) => goodsNames[g].toLowerCase() + ' ' + ringPays[g]).join(', ');
 export const rankRows = () => ranks.map((r) => '| ' + [r.name, r.worth ? cr(r.worth) : '·', r.lines, r.papers].join(' | ') + ' |');
+/** How each class flies a line. Berths stand for pods where she takes people. */
+export const trimRows = () => hullIds.flatMap((id) => {
+  const { name, trim, uses, suits } = hullClasses[id];
+  return trim ? ['| ' + [name, trim.pods + (uses.includes('freighter') || uses.includes('tanker') ? ' pods' : ' berths'), '× ' + trim.pace, cr(trim.wage), '× ' + trim.fuel, '× ' + trim.turn, suits].join(' | ') + ' |'] : [];
+});

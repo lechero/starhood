@@ -18,6 +18,7 @@ import { openAbout } from './company-open';
 import { CounterOrder, ReturnOrder } from './CounterTools';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { ShipTrim } from './ShipTrim';
 import './way-trades.css';
 import './company.css';
 
@@ -184,6 +185,10 @@ export function WayDealer(props: TradeProps) {
                 <span><b>{job().name}</b> {cr(job().price)} of work · then {cr(job().earns)} a day</span>
               }</For>
             </div>
+            <Show when={game().company && kind().trim}>
+              <div class="uc-oldship-uses"><small>On a line of ours, where a Mule is 1. {kind().suits}</small></div>
+              <ShipTrim ship={offer()} />
+            </Show>
             <div class="uc-lot-size" role="group" aria-label="Where she is towed">
               <For each={ways()} keyed={(tow) => tow.works}>{(tow) =>
                 <button aria-pressed={way().works === tow().works ? 'true' : 'false'} onClick={() => { setWorks(tow().works); }}>{tow().name}<small>{daysOf(tow().days)} · {cr(tow().fee)}</small></button>

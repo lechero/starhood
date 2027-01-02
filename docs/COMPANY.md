@@ -5,7 +5,7 @@ The second half of [Uncharted](UNCHARTED.md). The first eight chapters end with 
 Three rules hold everywhere:
 
 1. **It works while she flies.** Every order can be given by radio, from anywhere. What is needed arrives in the company's own ships.
-2. **The orbits decide.** A line is as long as the worlds are far apart on the day. Ceres to Mars takes 45 to 118 days, whatever the engine.
+2. **The orbits decide.** A line is as long as the worlds are far apart on the day. Ceres to Mars takes a Mule 45 to 118 days. A faster ship takes fewer, and a good month is still twice as good as a bad one.
 3. **Nothing is lost for good.** A ship, a deed, a base and its people are never lost. What goes wrong costs time, cargo or money.
 
 ## The company and its account
@@ -31,11 +31,22 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 | **Trade** | What this port sells and a later stop pays more for, with the price as far down as our own ships have pushed it. She never trades at a loss. |
 | One kind of goods | As much as fits |
 
-- A Mule carries 100 pods, and the larger hulls by their size. A tender carries only ice, hydrated ore, propellant and heavy ice, and half as much again of it.
-- A stop takes two days at a port and at a base, and one at a base with a dock. Wages are 12 cr a day for a Mule, and fuel goes by the days. At a base with a still it is free.
+- What she carries and how fast she flies goes by her class: see [the table](#classes). A tender carries only ice, hydrated ore, propellant and heavy ice.
+- A stop takes a Mule two days at a port and at a base, and one at a base with a dock. Fuel goes by the days. At a base with a still it is free.
 - What a line sells pushes the price of that port, as the captain's own sales do, but four times less. Two ships on one short lane feel it.
 - Past 1.9 AU a leg with cargo is raided once in twelve times: a third of the cargo is taken, never the ship. A beacon or a watch room at the base halves that. A cutter beside her, for 20 cr a day, ends it.
 - Before a line is given the page says what it will bring in. That is the company itself run ahead on a copy, not a formula, and the best three loops are suggested.
+
+## Classes
+
+Speed, fuel and time at a stop are those of a Mule, times so much. What a class earns when she is hired out goes by her size and not by this table.
+
+| Class | Carries | Speed | Crew a day | Fuel | Time at a stop | Good for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mule | 100 pods | × 1 | 12 cr | × 1 | × 1 | A bit of everything, anywhere. |
+| Pelican | 195 pods | × 0.95 | 14 cr | × 0.9 | × 1 | Ice and propellant, and little else. |
+| Starling | 60 berths | × 1.4 | 34 cr | × 1.5 | × 1 | People, between two ports that like each other. |
+| Ox | 200 pods | × 1 | 24 cr | × 2 | × 1 | Twice what a Mule does, and twice the bill. |
 
 ## Bays
 

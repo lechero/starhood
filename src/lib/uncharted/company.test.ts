@@ -5,10 +5,11 @@ import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lin
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
 import { bySoon, forecast, suggestLines } from './company-plans';
-import { bayRows, payRow, rankRows, stageRows } from './company-tables';
+import { bayRows, payRow, rankRows, stageRows, trimRows } from './company-tables';
 import { BEST, bayIds, type Stop } from './company-types';
 import { newGame } from './game';
-import { aboard, carries, daysBetween } from './lines';
+import { aboard, carries, daysBetween, legCost, trimOf } from './lines';
+import { hullClasses, hullIds } from './old-hulls';
 import { fleetPay } from './old-ships';
 import { giveRing, ringClosed, ringLeft, ringRows, stages } from './ring-orders';
 import { regionIds, rockOf, rocksIn } from './rocks';
@@ -93,6 +94,17 @@ describe('a line', () => {
     const { game } = company();
     const days = Array.from({ length: 30 }, (_, i) => daysBetween(game, 'occator', 'phobos-yard', game.at + i * 30 * DAY));
     expect(Math.max(...days)).toBeGreaterThan(2 * Math.min(...days));
+  });
+  test('and on the ship: a faster one takes fewer days, and a bad month is as bad for her', () => {
+    const { game } = company();
+    const trip = (hull: 'mule' | 'starling', month: number) => daysBetween(game, 'occator', 'phobos-yard', game.at + month * 30 * DAY, hullClasses[hull].trim!.pace);
+    for (let month = 0; month < 30; month++) expect(trip('mule', month) / trip('starling', month)).toBeCloseTo(hullClasses.starling.trim!.pace);
+  });
+  test('a Mule and an Ox fly as they did before the classes differed', () => {
+    const { game } = company(), line = {}, mule = game.oldShips![0], ox = { ...mule, hull: 'ox' as const };
+    expect([trimOf(mule), trimOf(ox)]).toEqual([{ pods: 100, pace: 1, wage: 12, fuel: 1, turn: 1 }, { pods: 200, pace: 1, wage: 24, fuel: 2, turn: 1 }]);
+    expect(legCost(game, ox, line, 'highport', 50, 2, game.at).wages).toBe(2 * legCost(game, mule, line, 'highport', 50, 2, game.at).wages);
+    expect(hullIds.filter((id) => !hullClasses[id].trim)).toEqual(['cathedral']);
   });
   test('a free stop goes where the day pays best', () => {
     const { game, site } = company();
@@ -331,5 +343,5 @@ test('worth counts what is owned, and a charter does not change it by much', () 
 });
 test('the document says what the rules say', () => {
   const doc = readFileSync('docs/COMPANY.md', 'utf8');
-  for (const row of [...bayRows(), ...stageRows(), ...rankRows(), payRow()]) expect(doc, row).toContain(row);
+  for (const row of [...bayRows(), ...stageRows(), ...rankRows(), ...trimRows(), payRow()]) expect(doc, row).toContain(row);
 });

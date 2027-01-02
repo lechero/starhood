@@ -138,6 +138,19 @@ export function plans(ship: Pick<OldShip, 'hull' | 'sound'>, stop: WayStation) {
     };
   });
 }
+/** How a ship flies a line of ours, for a card. Nothing for a class that flies none. */
+export function trimFacts(ship: Pick<OldShip, 'hull'>) {
+  const { trim, uses: able } = hullClasses[ship.hull];
+  if (!trim) return [];
+  const berths = !able.some((use) => use === 'freighter' || use === 'tanker');
+  return [
+    { name: 'Carries', text: trim.pods + (berths ? ' berths' : ' pods') },
+    { name: 'Speed', text: '× ' + trim.pace },
+    { name: 'Crew a day', text: cr(trim.wage) },
+    { name: 'Fuel', text: '× ' + trim.fuel },
+    { name: 'At a stop', text: '× ' + trim.turn },
+  ];
+}
 /** What she earns in a day. */
 export const perDay = (ship: Pick<OldShip, 'hull' | 'use'>) =>
   ship.use ? Math.round(uses[ship.use].earns * hullClasses[ship.hull].size) : 0;

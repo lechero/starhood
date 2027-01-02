@@ -9,6 +9,19 @@ export type HullId = (typeof hullIds)[number];
 export const useIds = ['freighter', 'tanker', 'liner', 'greenhouse', 'laboratory', 'drydock', 'habitat'] as const;
 export type UseId = (typeof useIds)[number];
 
+/** How a ship flies a line of ours. */
+export interface Trim {
+  /** The pods she carries, or the berths of a liner. */
+  pods: number;
+  /** Her speed between two worlds, where a Mule's is one. */
+  pace: number;
+  /** Credits a day for her crew. */
+  wage: number;
+  /** What she burns, where a Mule burns one. */
+  fuel: number;
+  /** The time she takes at a stop, where a Mule takes one. */
+  turn: number;
+}
 export interface HullClass {
   name: string;
   /** What she was. */
@@ -20,6 +33,10 @@ export interface HullClass {
   price: number;
   /** What can be made of her. */
   uses: UseId[];
+  /** How she flies a line. Left out: she stays where she is put. */
+  trim?: Trim;
+  /** What she is good for, in a line. */
+  suits?: string;
   /** What the dealer says. One of them is true. */
   lore: string[];
 }
@@ -31,6 +48,8 @@ export const hullClasses: Record<HullId, HullClass> = {
     size: 1,
     price: 4_200,
     uses: ['freighter', 'laboratory'],
+    trim: { pods: 100, pace: 1, wage: 12, fuel: 1, turn: 1 },
+    suits: 'A bit of everything, anywhere.',
     lore: [
       'Thirty years on the Moon run, and only ever late.',
       'One careful owner, and then eleven more.',
@@ -44,6 +63,8 @@ export const hullClasses: Record<HullId, HullClass> = {
     size: 1.3,
     price: 6_000,
     uses: ['tanker', 'greenhouse'],
+    trim: { pods: 195, pace: 0.95, wage: 14, fuel: 0.9, turn: 1 },
+    suits: 'Ice and propellant, and little else.',
     lore: [
       'She flew water, so the tanks are clean. Cleaner than the crew was.',
       'Two spheres are new. Ask me which two.',
@@ -57,6 +78,8 @@ export const hullClasses: Record<HullId, HullClass> = {
     size: 1.15,
     price: 5_200,
     uses: ['liner', 'laboratory'],
+    trim: { pods: 60, pace: 1.4, wage: 34, fuel: 1.5, turn: 1 },
+    suits: 'People, between two ports that like each other.',
     lore: [
       'The ballroom still has its chandelier. It hangs sideways.',
       'A minister was sick in cabin nine.',
@@ -70,6 +93,8 @@ export const hullClasses: Record<HullId, HullClass> = {
     size: 2,
     price: 9_500,
     uses: ['freighter', 'greenhouse', 'drydock'],
+    trim: { pods: 200, pace: 1, wage: 24, fuel: 2, turn: 1 },
+    suits: 'Twice what a Mule does, and twice the bill.',
     lore: [
       'You could drop her on a rock. They did, twice.',
       'There is still ore in the corners. I throw it in for free.',
