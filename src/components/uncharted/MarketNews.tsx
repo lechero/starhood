@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { marketRows, type MarketRow } from '~/lib/uncharted/company-views';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { opensAt, swingSign } from '~/lib/uncharted/market';
+import { listed } from '~/lib/uncharted/partners';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { dateAt } from '~/lib/uncharted/readings';
 import { towns } from '~/lib/uncharted/towns';
@@ -44,7 +45,7 @@ function Event(props: { game: Game; row: MarketRow; here: boolean }) {
         <For each={props.row.rows} keyed={(r) => r.goods}>{(r) => <li data-ours={!!r().ours}><img src={freightOf(r().goods).small} alt="" />{goodsNames[r().goods]}</li>}</For>
       </ul>
       <p>{props.row.word}</p>
-      <Show when={ours().length && props.row.by > 1}><p class="uc-market-ours">We make {ours().join(' and ')}.</p></Show>
+      <Show when={ours().length && props.row.by > 1}><p class="uc-market-ours">We make {listed(ours())}.</p></Show>
     </li>
   );
 }

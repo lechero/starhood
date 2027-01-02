@@ -7,6 +7,7 @@ import type { BayId, Stock, Want } from '~/lib/uncharted/company-types';
 import { baseView, bayRows, callersAt, growWords, handOvers, liesBy, sizedName, wantedAt } from '~/lib/uncharted/company-views';
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
+import { listed } from '~/lib/uncharted/partners';
 import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
@@ -150,7 +151,7 @@ function Vital(props: { icon: IconName; name: string; have: number; want: number
 /** Parts that are still to come, where they are sold, and who brings them. */
 function Wanted(props: PartProps & { lines: () => void }) {
   const wanted = createMemo(() => wantedAt(props.game(), props.deed));
-  const callers = createMemo(() => callersAt(props.game(), props.deed.site).map((ship) => ship.name).join(' and '));
+  const callers = createMemo(() => listed(callersAt(props.game(), props.deed.site).map((ship) => ship.name)));
   return (
     <>
       <Show when={wanted().length}>
