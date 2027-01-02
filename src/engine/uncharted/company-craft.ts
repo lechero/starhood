@@ -6,7 +6,7 @@ import type { Arm } from '../../lib/flight/ship-docking';
 import type { MapHit } from '../ship-rendezvous';
 import { stock, taken } from '../shelf';
 import { bellsOf, companyHull, hullKey, nameBoards, type Bell } from './company-hull';
-import { apart, fitsArm, gazeOf, passages, piers, wayOut, type Gaze, type Place } from './company-places';
+import { apart, fitsArm, gazeOf, isVast, passages, piers, wayOut, type Gaze, type Place } from './company-places';
 import { lampCloud, writer } from './fresh-buffer';
 import { beats, liveLamps } from './live-lamps';
 import { nameTags } from './name-tags';
@@ -153,7 +153,8 @@ export function companyCraft(paint: Material) {
   }
   function placeFor(shape: Shape, roads: readonly Place[], free: (arm: Arm) => boolean) {
     const used = [...craft.values()].map((c) => c.place), open = (p: Place) => used.every((u) => apart(p, u));
-    return piers.find((p) => open(p) && free(p.arm!) && fitsArm(shape.fore - shape.aft, shape.wide, shape.deck + shape.keel)) ?? roads.find(open);
+    const size = [shape.fore - shape.aft, shape.wide, shape.deck + shape.keel] as const, large = isVast(...size);
+    return piers.find((p) => open(p) && free(p.arm!) && fitsArm(...size)) ?? roads.find((p) => !!p.vast === large && open(p));
   }
   /** At an arm her middle is over the clamp and her side meets it. In the roads her stern is at the place. */
   function rest({ aft, fore, port, deck, keel }: Shape, { at: [x, y, z], arm }: Place, to: Vector3) {

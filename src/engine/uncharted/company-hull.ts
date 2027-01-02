@@ -58,7 +58,9 @@ export function nameBoards(name: string, geometry: BufferGeometry): BufferGeomet
   if (!bars.length) return;
   const girth = girthOf(geometry), long = girth.bow - girth.stern, mid = girth.stern + long * 0.56;
   const near = girth.slices.filter((s) => Math.abs(s.at - mid) < long * 0.2);
-  const side = Math.max(...near.map((s) => s.side)), deck = Math.max(...near.map((s) => s.deck)), keel = Math.max(...near.map((s) => s.keel));
+  const most = (of: 'side' | 'deck' | 'keel') => Math.max(...near.map((s) => s[of])), usual = near.map((s) => s.side).sort((a, b) => a - b)[near.length >> 1];
+  // Yards and rings stand out from her hull, and masts from her deck. A name goes on the hull, and none goes over the masts.
+  const side = most('side') > usual * 1.6 ? usual : most('side'), masts = most('deck') > side * 2.5, deck = masts ? side : most('deck'), keel = masts ? Math.min(side, most('keel')) : most('keel');
   // The mark stands before the name, and there is a margin all round.
   const cells = wide + 7, cell = Math.min((long * 0.4) / cells, (Math.min(deck + keel, side * 2.4) * 0.62) / 7);
   const xyz: number[] = [], rgb: number[] = [], index: number[] = [], tone = new Color();
@@ -67,7 +69,7 @@ export function nameBoards(name: string, geometry: BufferGeometry): BufferGeomet
     (u, v, out) => [side + out, mid + u, (deck - keel) / 2 + v],
     (u, v, out) => [-v, mid + u, deck + out],
   ];
-  for (const put of boards) {
+  for (const put of masts ? boards.slice(0, 2) : boards) {
     const quad = (corners: [number, number][], out: number, color: number) => {
       const n = xyz.length / 3;
       tone.set(color);

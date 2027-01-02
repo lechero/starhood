@@ -130,6 +130,11 @@ const LIGHTS = 12;
 /** How bright the lamps of a base are as it becomes a town: out, a few tries, and on. */
 export const lightsOn = (seconds: number) => (seconds < 1.3 ? 0.03 : seconds < 2.8 ? (Math.sin(seconds * 31) * Math.sin(seconds * 13) > 0.1 ? 0.75 : 0.08) : 1);
 
+/** Where our ships lie off a rock: behind it, wherever one stands. */
+function lanesOff(form: Parameters<typeof roadsOff>[0], back: number) {
+  const list = roadsOff(form, back);
+  return { low: list, high: list, lee: list, under: list };
+}
 export function rockView(el: HTMLElement, read: () => RockPicture | undefined, wake: () => void) {
   const light = handheld();
   const scene = new Scene(),
@@ -194,9 +199,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const scale = roomScale(rock.metres), base = based ? makeBase(form, on, scale) : undefined;
     if (base) root.add(base.root);
     // Our ships stand off behind it, in the light of this sun.
-    const hull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12, side: DoubleSide }), lanes = roadsOff(form, based ? SLIP_REACH : 0);
+    const hull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12, side: DoubleSide }), lanes = lanesOff(form, based ? SLIP_REACH : 0);
     return {
-      rock, form, root, based, base, plots: on, hull, lanes: { low: lanes, high: lanes, lee: lanes, under: lanes }, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, based, base, plots: on, hull, lanes, reach: based ? SLIP_REACH : 0, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
@@ -341,7 +346,16 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         s.slip = undefined;
       }
       if (bay) {
-        if (!s.slip) s.root.add((s.slip = makeSlip(form, kind, s.base.skin, s.base.lamps.material)).root);
+        if (!s.slip) {
+          s.root.add((s.slip = makeSlip(form, kind, s.base.skin, s.base.lamps.material)).root);
+          // Behind a slip that reaches farther, they lie farther off.
+          const back = Math.max(SLIP_REACH, s.slip.place.back);
+          if (back !== s.reach) {
+            s.reach = back;
+            s.lanes = lanesOff(form, back);
+            s.ships?.clear();
+          }
+        }
         // The day she flies she is on no list of the base any more.
         const goes = filmed?.kind === 'hull' && !look.base.hull ? liftOff(film, s.slip.place.height) : undefined;
         s.slip.set(bay.state === 'cut' ? bay.share : 1, bay.state === 'runs', goes ? { name: filmed!.name, share: 1 } : look.base.hull, goes?.up, goes?.burns);

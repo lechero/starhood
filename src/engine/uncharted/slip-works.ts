@@ -42,7 +42,7 @@ export function slipPlace(form: RockForm, girth: Girth) {
   return { y, floor, wide, front, back, foot: floor + 5, height: girth.bow - girth.stern };
 }
 export type SlipPlace = ReturnType<typeof slipPlace>;
-/** No slip reaches farther behind the rig, whatever stands on it: our ships fly behind that. */
+/** How far a slip reaches behind the rig: our ships fly behind that. One with a hull of many masts stands farther back, and says so itself. */
 export const SLIP_REACH = PAD + 140;
 
 /** Seconds of a hull that leaves her slip: she waits, goes up on her thrusters, and lights her engine when that is clear of everybody. */

@@ -125,6 +125,6 @@ One plain object in the save, and functions from one game to the next, as everyw
 | Time: who is settled in which order | `src/lib/uncharted/company-clock.ts` |
 | What the page tells the 3D view about the company | `src/engine/uncharted/company-look.ts`, filled in `Frame.tsx`. `src/lib/uncharted/company-callers.ts` says which ships are where |
 | The works of a base, one shape a bay | `src/engine/uncharted/base-works.ts`, and `slip-works.ts` for the slip. A bay without a shape of its own is a plain module |
-| Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station |
+| Our ships at a station: where they lie, how they come and go | `src/engine/uncharted/company-places.ts` for berths and lanes, `company-craft.ts` draws them. `company-places.test.ts` flies every class along every lane, past every port, pier and way station. A hull too large for a lane (`LANE_HOLDS`) gets one of the vast places, and one too large for those (`VAST_HOLDS`) fails the test |
 | Tugs, trains of pods and welding torches at a port | `src/engine/uncharted/port-hands.ts` |
 | The three great days | `src/lib/uncharted/company-moments.ts` for what counts as one, `Moments.tsx` for when it is shown, `castOff` in `shots.ts` and the film in `rock-view.ts` for the camera |

@@ -19,7 +19,7 @@ import { makeBase } from './base-works';
 import { companyCraft } from './company-craft';
 import { bellsOf, companyHull, nameBoards } from './company-hull';
 import { showCompany } from './company-look';
-import { apart, FAST, fitsArm, gazeOf, passages, piers, PLAIN, roads, roadsOff, seenOffAt, SIGHT, wayOut, type Gaze, type Place } from './company-places';
+import { apart, FAST, fitsArm, gazeOf, isVast, LANE_HOLDS, passages, piers, PLAIN, roads, roadsOff, seenOffAt, SIGHT, VAST_HOLDS, wayOut, type Gaze, type Place } from './company-places';
 import { girthOf } from './hull-girth';
 import { makeScouts } from './scouts';
 import { SLIP_REACH, slipPlace } from './slip-works';
@@ -46,22 +46,25 @@ for (const { id } of lagrangePoints)
   }
 for (const world of stationWorlds) for (const port of facilitiesFor(world)) if (!stations.has(designFor(port) + '/port')) stations.set(designFor(port) + '/port', port);
 
-const sizes = hullIds.map((hull) => {
-  const g = companyHull({ hull, use: 'freighter', sound: 90 }, 0.5);
+/** Every hull in everything she can be, and as the yard has her. */
+const shapes = hullIds.flatMap((hull) => [undefined, ...hullClasses[hull].uses].map((use) => {
+  const g = companyHull({ hull, use, sound: 90 }, 0.5);
   g.computeBoundingBox();
   const { min, max } = g.boundingBox!;
-  return { hull, long: max.y - min.y, beam: max.x - min.x, deep: max.z - min.z };
-});
-const most = { long: Math.max(...sizes.map((s) => s.long)), beam: Math.max(...sizes.map((s) => s.beam)), deep: Math.max(...sizes.map((s) => s.deep)) };
+  return { hull, use, long: max.y - min.y, beam: max.x - min.x, deep: max.z - min.z };
+}));
+const vast = shapes.filter((s) => isVast(s.long, s.beam, s.deep)), sizes = shapes.filter((s) => !vast.includes(s));
+/** What a place promises to hold is what is looked at, whoever lies there. */
+const room = ([long, beam, deep]: readonly [number, number, number]) => ({ long, beam, deep }), giant = room(VAST_HOLDS), most = room(LANE_HOLDS);
 const held = sizes.filter((s) => fitsArm(s.long, s.beam, s.deep));
 /** The room a ship takes at a moment of her way: her own box, at the place her middle has. */
-const boxAt = (place: Place, out: number, { long, beam, deep } = most) => {
+const boxAt = (place: Place, out: number, { long, beam, deep } = place.vast ? giant : most) => {
   const { off } = wayOut(place, out), at = new Vector3(...place.at).add(new Vector3(...off));
   if (place.arm) at.y -= beam / 2;
   else at.x += long / 2;
   return new Box3().setFromCenterAndSize(at, new Vector3(long, beam, deep));
 };
-const along = (place: Place) => Array.from({ length: 161 }, (_, i) => boxAt(place, i / 160, place.arm ? { long: 125, beam: 58, deep: 34 } : most)).filter((box) => box.min.x < 4200);
+const along = (place: Place) => Array.from({ length: 161 }, (_, i) => boxAt(place, i / 160, place.arm ? { long: 125, beam: 58, deep: 34 } : undefined)).filter((box) => box.min.x < 4200);
 
 /** All the room of a lane: one box for the roads, and for an arm a few more as she slides in. */
 const swept = (place: Place) => {
@@ -74,12 +77,16 @@ describe('where the company lies', () => {
   it('has an arm for every small hull, and room in the roads for the largest', () => {
     expect(held.map((s) => s.hull)).toEqual(expect.arrayContaining(['mule', 'pelican', 'starling']));
     expect(held.every((s) => hullClasses[s.hull as HullId].metres <= 130)).toBe(true);
-    expect(most.long).toBeLessThan(460);
+    for (const s of vast) expect([s.long < giant.long, s.beam < giant.beam, s.deep < giant.deep], s.hull + ' ' + s.use).toEqual([true, true, true]);
     // With every arm taken and only the largest hulls there is still a place for each of nine, whichever way we look.
     for (const kind of ['port', 'way'] as const) for (const gaze of gazes) {
       const used: Place[] = [];
-      for (const place of roads[kind][gaze]) if (used.every((u) => apart(u, place))) used.push(place);
+      for (const place of roads[kind][gaze]) if (!place.vast && used.every((u) => apart(u, place))) used.push(place);
       expect(used.length, kind + ' ' + gaze).toBeGreaterThanOrEqual(9);
+      // The same for nine with masts or a ring.
+      const wide = roads[kind][gaze].filter((place) => place.vast);
+      expect(wide.length).toBeGreaterThanOrEqual(9);
+      for (const [i, a] of wide.entries()) for (const b of wide.slice(i + 1)) expect(apart(a, b), [a.at, b.at].join(' and ')).toBe(true);
     }
   });
   it('gives each a lane that no other crosses', () => {
@@ -224,10 +231,14 @@ const rocks = [solidRocks[0], solidRocks[solidRocks.length >> 1], solidRocks.at(
 describe('the lanes off a rock', () => {
   it.each(rocks)('run clear of a rock of %s, its slip, its boats and each other', (_name, rock) => {
     const bare = rockForm(rock), on = plots(bare, rock.metres), form = terraced(bare, on), lanes = roadsOff(form, SLIP_REACH).map((place) => ({ place, box: swept(place)[0] }));
-    for (const hull of hullIds) expect(slipPlace(form, girthOf(companyHull({ hull, use: 'freighter', sound: 100 }, 0.5))).back).toBeLessThanOrEqual(SLIP_REACH);
+    // Only a hull too large for the roads may have a slip that reaches farther, and then the lanes move with it.
+    for (const hull of new Set(sizes.map((s) => s.hull))) if (!vast.some((s) => s.hull === hull && s.use === 'freighter')) expect(slipPlace(form, girthOf(companyHull({ hull, use: 'freighter', sound: 100 }, 0.5))).back, hull).toBeLessThanOrEqual(SLIP_REACH);
     const used: Place[] = [];
-    for (const { place } of lanes) if (used.every((u) => apart(u, place))) used.push(place);
+    for (const { place } of lanes) if (!place.vast && used.every((u) => apart(u, place))) used.push(place);
     expect(used.length).toBeGreaterThanOrEqual(9);
+    const wide = lanes.filter(({ place }) => place.vast);
+    expect(wide.length).toBeGreaterThanOrEqual(9);
+    for (const [i, a] of wide.entries()) for (const b of wide.slice(i + 1)) expect(apart(a.place, b.place) && !a.box.intersectsBox(b.box), [a.place.at, b.place.at].join(' and ')).toBe(true);
     const nearest = Math.min(...lanes.map(({ box }) => box.min.y));
     for (let i = 0; i < 400; i++) {
       const a = i * 2.399, z = 1 - (2 * i + 1) / 400, r = Math.sqrt(1 - z * z);
