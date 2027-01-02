@@ -21,7 +21,7 @@ Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at 
 | Eagle | 17 m | Folding wingtips and carrier catapult |
 | Corinari | 21 m | Forward-swept fixed wings, paired gun pods and carrier catapult |
 | Takaran | 23 m | Fixed delta, twin drives and carrier catapult |
-| Falcon | 39 m | Wide field spines and its own tunnel at Karuzara |
+| Falcon | 23 m | Measured on the author’s drawings ([sources](craft/falcon.md)). Her own tunnel at Karuzara |
 | Jung fighter | 14 m | Hostile type, shown for recognition. It cannot be fitted |
 
 At berth, select a carrier fighter. If the patrol is out, choose **Recover wing to refit**, wait for **Secured**, then **Return to hangar**. Select **Equip on Aurora**. Both bays change together, including the reserves. **Launch fighters** runs the selected wing through the bow tubes. A power or equipment hold opens the relevant circuit. Saves from before this feature default to Eagles.

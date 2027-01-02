@@ -1,4 +1,6 @@
+import type { BufferGeometry } from 'three';
 import { expect, it } from 'vitest';
+import { falconGeometry } from './aurora/falcon';
 import { rounds } from './aurora/ordnance-flight';
 import { canonFleet } from './canon-fleet';
 import { modelMetres } from './capitals';
@@ -84,8 +86,16 @@ it('keeps the size ladder the books imply', () => {
   expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
   // A gunboat is smaller than a frigate and larger than a scout ship.
   expect(jungMetres['jung-gunboat']).toBeGreaterThan(canonFleet.scout.metres);
-  // A comm drone is smaller than a Falcon and larger than a missile.
-  expect(jungMetres['jung-drone']).toBeLessThan(modelMetres.falcon);
+  // The author ranks small craft by floor space: a comm drone takes less than
+  // a Falcon and more than a missile. Ours is longer than both.
+  const floor = (mesh: BufferGeometry, metres: number) => {
+    mesh.computeBoundingBox();
+    const { min, max } = mesh.boundingBox!;
+    return (metres ** 2 * (max.y - min.y)) / (max.x - min.x);
+  };
+  expect(floor(jungGeometry('jung-drone'), jungMetres['jung-drone'])).toBeLessThan(
+    floor(falconGeometry(0.4), modelMetres.falcon),
+  );
   expect(jungMetres['jung-drone']).toBeGreaterThan(rounds.Missiles.length);
   expect(jungMetres['jung-bomber']).toBeGreaterThan(modelMetres.falcon);
 });

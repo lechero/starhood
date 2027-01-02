@@ -121,7 +121,8 @@ export function plate(
   paint: number,
   o: { rise?: number; skirt?: number; glow?: number; cut?: number } = {},
 ) {
-  const rise = o.rise ?? 0.015,
+  // A skin of few cells strays further from the true surface under a plate.
+  const rise = (o.rise ?? 0.015) * (level() < 0.6 ? 2.5 : 1),
     cut = o.cut ?? 0.55;
   const nu = cells(Math.max(gapOf(p, q), gapOf(s, r)), cut),
     nv = cells(Math.max(gapOf(p, s), gapOf(q, r)), cut);
@@ -211,47 +212,78 @@ export const part = (build: (b: HullBuilder) => void) => {
   return made;
 };
 
+/** How high the skin stands over a flat place on it, in the terms of that place. */
+export function skinOver(side: Side, place: Matrix4) {
+  const e = place.elements;
+  const over = (x: number, y: number, z: number) => {
+    const at = (k: number) => e[k] * x + e[4 + k] * y + e[8 + k] * z + e[12 + k];
+    return (at(2) - side.at(at(0), at(1))) / e[10];
+  };
+  return (x: number, y: number) => {
+    let z = 0;
+    for (let i = 0; i < 4; i++) z -= over(x, y, z);
+    return z;
+  };
+}
+
 /** The walls and the floor of an opening in the skin, built about the middle of its mouth, +Z out. */
 export function well(
   b: HullBuilder,
   length: number,
   width: number,
   depth: number,
-  o: { lip?: number; wall?: number; floor?: number; slats?: number; slat?: number; lean?: number; glow?: number } = {},
+  o: {
+    lip?: number;
+    wall?: number;
+    floor?: number;
+    slats?: number;
+    slat?: number;
+    lean?: number;
+    glow?: number;
+    /** How high the skin stands at a place in the mouth, so that the lip follows it. */
+    skin?: (x: number, y: number) => number;
+  } = {},
 ) {
   const l = length / 2,
     w = width / 2,
-    lip = o.lip ?? 0.06;
-  const ring = (z: number, grow = 0): Vec3[] => [
-    [-l - grow, -w - grow, z],
-    [l + grow, -w - grow, z],
-    [l + grow, w + grow, z],
-    [-l - grow, w + grow, z],
-    [-l - grow, -w - grow, z],
-  ];
+    lip = o.lip ?? 0.03,
+    skin = o.skin ?? (() => 0);
+  const nl = cells(length, 0.4),
+    nw = cells(width, 0.4);
+  // Once round the mouth, a step at a time.
+  const round = (grow: number, z: (x: number, y: number) => number): Vec3[] => {
+    const at = (x: number, y: number): Vec3 => [x, y, z(x, y)];
+    const [p, q] = [l + grow, w + grow];
+    return [
+      ...Array.from({ length: nl }, (_, i) => at(mix(-p, p, i / nl), -q)),
+      ...Array.from({ length: nw }, (_, i) => at(p, mix(-q, q, i / nw))),
+      ...Array.from({ length: nl }, (_, i) => at(mix(p, -p, i / nl), q)),
+      ...Array.from({ length: nw + 1 }, (_, i) => at(-p, mix(q, -q, i / nw))),
+    ];
+  };
+  const stands = (by: number) => (x: number, y: number) => skin(x, y) + by;
+  const strip = (from: Vec3[], to: Vec3[], paint: number) =>
+    from.slice(1).forEach((_, i) => b.quad(from[i], from[i + 1], to[i + 1], to[i], paint));
   // A coaming round the mouth hides the cut edge of the skin.
-  for (const [from, to] of [
-    [ring(-0.12, 0.09), ring(lip, 0.09)],
-    [ring(lip, 0.09), ring(lip)],
-  ])
-    for (let i = 0; i < 4; i++) b.quad(from[i], from[i + 1], to[i + 1], to[i], black);
-  const mouth = ring(lip),
-    base = ring(-depth);
-  for (let i = 0; i < 4; i++) b.quad(mouth[i], mouth[i + 1], base[i + 1], base[i], o.wall ?? navy);
-  b.quad(base[0], base[1], base[2], base[3], o.floor ?? black, o.glow);
+  const rim = round(0, stands(lip)),
+    base = round(0, () => -depth);
+  strip(round(0.1, stands(-0.03)), round(0.07, stands(lip)), black);
+  strip(round(0.07, stands(lip)), rim, black);
+  strip(rim, base, o.wall ?? navy);
+  b.quad([-l, -w, -depth], [l, -w, -depth], [l, w, -depth], [-l, w, -depth], o.floor ?? black, o.glow);
   const n = Math.round((o.slats ?? 0) * (level() < 0.6 ? 0.5 : 1)),
     lean = o.lean ?? 0.5;
   for (let i = 0; i < n; i++) {
     const x = -l + ((i + 0.5) * length) / n,
       reach = Math.min(0.3, depth * 0.6),
       t = Math.min(0.05, length / n / 4);
-    const edge = (dx: number, z: number): [Vec3, Vec3] => [
-      [x + dx, -w, z],
-      [x + dx, w, z],
+    const edge = (dx: number, sink: number): [Vec3, Vec3] => [
+      [x + dx, -w, skin(x, -w) - sink],
+      [x + dx, w, skin(x, w) - sink],
     ];
-    const [a, c] = edge(reach * lean * 0.5, lip - 0.05),
-      [d, e] = edge(-reach * lean * 0.5, lip - 0.05 - reach),
-      [f, g] = edge(reach * lean * 0.5 - t, lip - 0.05);
+    const [a, c] = edge(reach * lean * 0.5, 0.03),
+      [d, e] = edge(-reach * lean * 0.5, 0.03 + reach),
+      [f, g] = edge(reach * lean * 0.5 - t, 0.03);
     b.quad(a, c, e, d, o.slat ?? navy);
     b.quad(a, c, g, f, o.slat ?? navy);
   }
@@ -267,6 +299,18 @@ export function fan(
     ring = o.ring ?? black,
     n = o.n ?? 28,
     hub = (o.hub ?? 0.2) * radius;
+  if (level() < 0.6) {
+    // From afar: a dark ring, and a lit disc sunk in it.
+    const at = (r: number, z: number) =>
+      Array.from({ length: 9 }, (_, i): Vec3 => {
+        const a = (Math.PI * i) / 4;
+        return [r * Math.cos(a), r * Math.sin(a), z];
+      });
+    b.patch([at(radius * 1.1, 0.04), at(radius * 0.97, 0.04), at(radius * 0.94, -depth)], ring);
+    b.patch([at(radius * 0.96, -depth * 0.6), at(hub, -depth * 0.6)], o.blade ?? 0x39424f);
+    b.patch([at(hub, 0.04), at(0, 0.06)], ice, 0.5);
+    return;
+  }
   spin(
     b,
     [0, 0, 0],
@@ -292,7 +336,7 @@ export function fan(
     o.light ?? black,
     { axis: 'z', n, glow: o.glow ?? 0 },
   );
-  const blades = level() < 0.6 ? 7 : (o.blades ?? 20);
+  const blades = o.blades ?? 20;
   for (let i = 0; i < blades; i++) {
     const a = (2 * Math.PI * i) / blades,
       twist = (r: number) => 0.16 * (1.6 - r / radius) + 0.05;
@@ -343,6 +387,14 @@ export function emitter(b: HullBuilder, length: number, width: number, tint: num
       [-gx, -gy + c, z],
     ];
   };
+  if (level() < 0.6) {
+    const [low, high] = [-0.04, h].map((z): Vec3[] => [[-l, -w, z], [l, -w, z], [l, w, z], [-l, w, z]]);
+    low.forEach((p, i) => b.quad(p, low[(i + 1) % 4], high[(i + 1) % 4], high[i], coat));
+    b.quad(high[0], high[1], high[2], high[3], coat);
+    const lit = high.map(([x, y]): Vec3 => [x * 0.76, y * 0.44, h + 0.01]);
+    b.quad(lit[0], lit[1], lit[2], lit[3], tint, 1.9);
+    return;
+  }
   const wall = (from: Vec3[], to: Vec3[], paint: number, glow = 0) =>
     from.forEach((p, i) => b.quad(p, from[(i + 1) % 8], to[(i + 1) % 8], to[i], paint, glow));
   const foot = ring(l + 0.06, w + 0.06, -0.06),
@@ -353,7 +405,6 @@ export function emitter(b: HullBuilder, length: number, width: number, tint: num
   wall(shoulder, lip, coat);
   wall(lip, lens, black);
   for (let i = 1; i < 7; i += 2) b.quad(lens[0], lens[i], lens[i + 1], lens[(i + 2) % 8], tint, 1.9);
-  if (level() < 0.6) return;
   // Two clamps over the lens, and the feed at its after end.
   for (const s of [-1, 1]) b.box(s * l * 0.4, 0, h + 0.03, 0.07, width * 0.92, 0.07, trim);
   b.box(-l - 0.16, 0, 0.03, 0.26, width * 0.42, 0.11, trim);

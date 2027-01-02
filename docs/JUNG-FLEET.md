@@ -40,7 +40,7 @@ From the books, second-hand: that Jung ships carry rail guns, missiles and shiel
 | Yard tug | 150 m | 0.10× | Mostly drive |
 | Gunboat | 120 m | 0.08× | The author puts a gunboat between a scout ship and a frigate. The scout is 90 m |
 | Orbital bomber | 44 m | 0.03× | A crew of four and one bomb bay |
-| Comm drone | 38 m | 0.03× | The author puts comm drones between a missile and a Falcon. Those are 36 m and 39 m here |
+| Comm drone | 38 m | 0.03× | The author puts comm drones below a Falcon by floor space. Ours takes 310 m², and a Falcon 515 m² |
 
 **Every length is our choice.** No length, beam or crew figure from the author was found for any Jung ship. If one is ever published, change `jungMetres` in `src/engine/jung-fleet.ts` and everything else follows.
 

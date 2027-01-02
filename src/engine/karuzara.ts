@@ -2,7 +2,7 @@ import { Group, Mesh, type BufferGeometry, type Material } from 'three';
 import { auroraMaterial, HullBuilder, ice } from './aurora/mesh';
 import { metresPerUnit, sides } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
-import { interceptorGeometry } from './aurora/interceptors';
+import { falconGeometry } from './aurora/falcon';
 import { frigateGeometry } from './frigates';
 import { karuzaraRock, stoneMaterial } from './karuzara-rock';
 import { modelMetres, type Detail, type FieldTest } from './capitals';
@@ -84,14 +84,15 @@ export function karuzara() {
   add('Hangar supports', hangarSupports(bay, floor));
   // The rows stand deep in the rock, so they are built coarser than the
   // Falcon on duty, which flies out past the camera.
-  const falcon = interceptorGeometry('falcon', 0.4),
-    lead = interceptorGeometry('falcon');
+  const falcon = falconGeometry(0.4, { gear: true }),
+    lead = falconGeometry();
   falcon.computeBoundingBox();
   const scale = modelMetres.falcon / (unit * (falcon.boundingBox!.max.x - falcon.boundingBox!.min.x));
   function craft(x: number, y: number, angle: number, airframe = falcon) {
     const f = add('Falcon', airframe, skin);
     f.rotation.z = angle;
-    f.position.set(bay[0] + x, bay[1] + y, bay[2] + 0.16);
+    // Her wheels reach 3 m under her, and the pads are 0.11 high.
+    f.position.set(bay[0] + x, bay[1] + y, bay[2] + 0.11 + 3 / unit);
     f.scale.setScalar(scale);
     return f;
   }
@@ -100,14 +101,20 @@ export function karuzara() {
   const duty = craft(0, 1.52, -Math.PI / 2, lead);
   duty.name = 'Duty Falcon';
   const jets = new HullBuilder();
-  for (const s of sides)
+  // The two drive slots, and the engines over and under them.
+  for (const [y, z, r] of [
+    [1.6, -0.1, 0.4],
+    [-1.6, -0.1, 0.4],
+    [0, 1.62, 0.56],
+    [0, -1.28, 0.5],
+  ])
     jets.lathe(
       0,
-      s * 3.92,
-      0,
+      y,
+      z,
       [
-        [0.68, 0],
-        [0.5, -1.7],
+        [r, 0],
+        [r * 0.74, -1.7],
         [0.02, -4.5],
       ],
       ice,
@@ -116,8 +123,8 @@ export function karuzara() {
       12,
     );
   const plumes = new Mesh(jets.geometry(), skin);
-  plumes.name = 'Twin exhaust';
-  plumes.position.x = -8.77;
+  plumes.name = 'Exhaust';
+  plumes.position.x = -11.3;
   duty.add(plumes);
   let t = 0;
   return {

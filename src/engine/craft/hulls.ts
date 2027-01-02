@@ -1,5 +1,6 @@
 import type { BufferGeometry } from 'three';
 import { eagleGeometry } from '../aurora/eagles';
+import { falconGeometry } from '../aurora/falcon';
 import { interceptorGeometry } from '../aurora/interceptors';
 import { cobraGeometry } from './hulls/cobra';
 import { dragonGeometry } from './hulls/dragon';
@@ -16,7 +17,7 @@ const builders: Record<CraftId, (options: HullOptions) => BufferGeometry> = {
   'super-eagle': superEagleGeometry,
   corinari: ({ detail }) => interceptorGeometry('corinari', detail),
   takaran: ({ detail }) => interceptorGeometry('takaran', detail),
-  falcon: ({ detail }) => interceptorGeometry('falcon', detail),
+  falcon: ({ detail, openBays }) => falconGeometry(detail, { openBays }),
   'super-falcon': superFalconGeometry,
   dragon: dragonGeometry,
   'super-dragon': superDragonGeometry,

@@ -16,6 +16,7 @@ import {
   scribe,
   smax,
   smin,
+  skinOver,
   smooth,
   stationsThrough,
   well,
@@ -62,9 +63,11 @@ const noseHalf = [
   [7.85, 2.04],
   [9, 1.5],
   [10.2, 0.94],
-  [11, 0.56],
-  [11.35, 0.32],
-  [11.5, 0.05],
+  [10.9, 0.63],
+  [11.2, 0.46],
+  [11.38, 0.3],
+  [11.47, 0.15],
+  [11.5, 0.02],
 ];
 const lead = (y: number) => across(P.root, P.tipLead, y);
 const trail = (y: number) => (y > P.flap[1] ? across(P.flap, P.tipTrail, y) : across(P.stern, P.flap, y));
@@ -89,9 +92,11 @@ const lines = [
   [7.6, 1.08, 0.56, 1.42, 0.9, -0.84, 1.45],
   [9, 0.84, 0.62, 1.04, 0.72, -0.71, 1],
   [10.3, 0.56, 0.66, 0.62, 0.45, -0.53, 0.6],
-  [11, 0.42, 0.6, 0.44, 0.3, -0.38, 0.36],
-  [11.35, 0.32, 0.5, 0.33, 0.2, -0.24, 0.2],
-  [11.5, 0.17, 0.4, 0.17, 0.1, -0.02, 0.1],
+  [10.9, 0.45, 0.6, 0.47, 0.3, -0.4, 0.4],
+  [11.2, 0.37, 0.5, 0.38, 0.22, -0.27, 0.28],
+  [11.38, 0.28, 0.45, 0.28, 0.16, -0.14, 0.18],
+  [11.47, 0.19, 0.4, 0.19, 0.1, 0.01, 0.1],
+  [11.5, 0.11, 0.4, 0.11, 0.1, 0.09, 0.1],
 ];
 const line = (x: number) => ease(lines, clamp(x, -11.5, 11.5));
 // The blunt side of the nose stands taller than the leading edge behind it.
@@ -102,8 +107,11 @@ const brow = [
   [8.1, 0.34],
   [9, 0.4],
   [10.3, 0.36],
-  [11.1, 0.26],
-  [11.5, 0.05],
+  [10.9, 0.3],
+  [11.2, 0.22],
+  [11.38, 0.13],
+  [11.47, 0.06],
+  [11.5, 0.01],
 ];
 const wingAt = (x: number, y: number) => {
   const off = Math.max(Math.abs(y), P.root[1]),
@@ -166,6 +174,9 @@ const hullTone = 0x4b5059,
   seamTone = 0x12151b,
   trim = 0x8663da;
 
+/** True for the craft that stand far off in a hangar: then the fittings are left away. */
+const afar = () => level() < 0.6;
+
 const mirrored = (line: Plan[], s: number) => line.map(([x, y]): Plan => [x, s * y]);
 const four = (corners: Plan[], s: number) => mirrored(corners, s) as [Plan, Plan, Plan, Plan];
 
@@ -196,7 +207,7 @@ function cockpit(b: HullBuilder) {
   const nt = Math.max(4, Math.round(7 * level()));
   const across = Array.from({ length: 2 * nt + 1 }, (_, i) => i / nt - 1);
   const shell = xs.map((x) => across.map((t) => pane(x, t)));
-  if (level() < 0.6) {
+  if (afar()) {
     b.shell(shell, (_, i) => (Math.abs(i - nt + 0.5) > nt - 1 ? black : 0x1672a6), { open: true });
     return;
   }
@@ -252,7 +263,7 @@ function cockpit(b: HullBuilder) {
       );
       b.patch(
         run.map((x) => [0.09, 0.2].map((t) => pane(x, s * t))),
-        0x16587f,
+        0x114463,
       );
     }
   }
@@ -279,14 +290,16 @@ function cockpit(b: HullBuilder) {
       b,
       [x - 0.16, 0, z + 0.78],
       [
-        [0, -0.17],
-        [0.13, -0.11],
-        [0.17, 0],
-        [0.13, 0.12],
-        [0, 0.18],
+        [0, -0.18],
+        [0.11, -0.15],
+        [0.16, -0.07],
+        [0.175, 0.02],
+        [0.155, 0.1],
+        [0.1, 0.16],
+        [0, 0.19],
       ],
-      (k, i) => (k === 1 || k === 2 ? (i < 3 || i > 8 ? 0x1672a6 : zinc) : zinc),
-      { axis: 'z', n: 12 },
+      (k, i) => (k > 0 && k < 4 && (i < 4 || i > 11) ? 0x1672a6 : zinc),
+      { axis: 'z', n: 16 },
     );
     block(b, x + 0.66, 0, z + 0.2, 0.3, 0.84, 0.34, 0x202733, { n: 10 });
     for (const y of [-0.27, 0, 0.27])
@@ -318,10 +331,10 @@ function turret(b: HullBuilder) {
       [x + 1.05, 0.12, -0.4, -0.72],
     ],
     lowTone,
-    { n: 20, step: 0.4, crown: 2.2, belly: 2.6, fore: 0.05, aft: 0.05 },
+    { n: 20, step: afar() ? 1.2 : 0.4, crown: 2.2, belly: 2.6, ...(!afar() && { fore: 0.05, aft: 0.05 }) },
   );
   // A collar, and the ball in it with the slot its barrels move in.
-  spin(
+  if (!afar()) spin(
     b,
     [x, 0, z + 0.02],
     [
@@ -333,7 +346,7 @@ function turret(b: HullBuilder) {
     black,
     { axis: 'z', n: 28 },
   );
-  const n = 9;
+  const n = afar() ? 4 : 9;
   spin(
     b,
     [x, 0, z],
@@ -344,10 +357,17 @@ function turret(b: HullBuilder) {
     (k) => (k === n - 1 ? steel : gunmetal),
     { axis: 'z', n: 28 },
   );
-  block(b, x + 0.36, 0, z - 0.16, 0.6, 0.72, 0.46, black, { n: 10 });
-  block(b, x + 0.52, 0, z - 0.16, 0.34, 0.6, 0.34, iron, { n: 10 });
+  if (!afar()) {
+    block(b, x + 0.36, 0, z - 0.16, 0.6, 0.72, 0.46, black, { n: 10 });
+    block(b, x + 0.52, 0, z - 0.16, 0.34, 0.6, 0.34, iron, { n: 10 });
+  }
   for (const [gx, gy, gz] of falcon.guns) {
     const end = gunLength;
+    if (afar()) {
+      b.box(gx + end / 2, gy, gz, end, 0.17, 0.17, navy);
+      b.box(gx + end - 0.2, gy, gz, 0.4, 0.24, 0.24, steel);
+      continue;
+    }
     spin(
       b,
       [gx, gy, gz],
@@ -369,7 +389,6 @@ function turret(b: HullBuilder) {
       (k) => (k >= 11 ? ice : k === 6 || k === 7 ? steel : k > 8 ? black : navy),
       { n: 14, glow: (k) => (k >= 11 ? 1.5 : 0) },
     );
-    if (level() < 0.6) continue;
     for (let i = 0; i < 4; i++)
       spin(
         b,
@@ -385,7 +404,7 @@ function turret(b: HullBuilder) {
       );
   }
   // The gunner's sight on the port cheek.
-  spin(
+  if (!afar()) spin(
     b,
     [x + 0.34, 0.44, z - 0.02],
     [
@@ -407,7 +426,8 @@ function stern(b: HullBuilder, rim: Vec3[]) {
   const z0 = -0.1,
     at = P.rim,
     face = at + 0.1;
-  b.shell(
+  if (afar()) b.shell([rim, rim, drawnIn(rim, at, 0, z0)], black);
+  else b.shell(
     [
       rim,
       drawnIn(rim, at - 0.12, 0.995, z0),
@@ -432,6 +452,11 @@ function stern(b: HullBuilder, rim: Vec3[]) {
     const frame = (x: number, grow: number) => [corner(0, 0, x, grow), corner(1, 0, x, grow), corner(1, 1, x, grow), corner(0, 1, x, grow)];
     const tube = (from: Vec3[], to: Vec3[], paint: number, glow = 0) =>
       from.forEach((p, i) => b.quad(p, from[(i + 1) % 4], to[(i + 1) % 4], to[i], paint, glow));
+    if (afar()) {
+      const fire = frame(at - 0.03, -0.04);
+      b.quad(fire[0], fire[1], fire[2], fire[3], blue, 1.6);
+      continue;
+    }
     // Three lips, one inside the other, and the fire behind them.
     tube(frame(face, 0.07), frame(at - 0.1, 0.05), steel);
     tube(frame(at - 0.1, 0.05), frame(at - 0.1, 0), zinc);
@@ -444,7 +469,7 @@ function stern(b: HullBuilder, rim: Vec3[]) {
     const core = heart(0.14);
     b.quad(core[0], core[1], core[2], core[3], ice, 1.9);
     // Upright vanes stand in the jet.
-    const vanes = level() < 0.6 ? 3 : 8;
+    const vanes = 8;
     for (let i = 1; i <= vanes; i++) {
       const u = i / (vanes + 1),
         t = 0.012;
@@ -457,7 +482,6 @@ function stern(b: HullBuilder, rim: Vec3[]) {
       b.quad(d, e, g, f, 0x232a35);
       b.quad(a, c, k, h, 0x232a35);
     }
-    if (level() < 0.6) continue;
     // Actuators and plates on the face between the drives and the rim.
     for (const [y, z, l] of [
       [2.1, 0.62, 0.5],
@@ -473,7 +497,7 @@ function stern(b: HullBuilder, rim: Vec3[]) {
   b.graft(
     part((f) => {
       fan(f, 0.66, { ...tone, depth: 0.5, blades: 22, n: 32 });
-      spin(
+      if (!afar()) spin(
         f,
         [0, 0, 0],
         [
@@ -494,7 +518,7 @@ function stern(b: HullBuilder, rim: Vec3[]) {
   b.graft(
     part((f) => {
       fan(f, 0.6, { ...tone, depth: 0.5, blades: 20, n: 32 });
-      spin(
+      if (!afar()) spin(
         f,
         [0, 0, 0],
         [
@@ -540,13 +564,13 @@ function lift(b: HullBuilder, s: number) {
         [x + long * 0.95, 0.1, roof, roof - 0.28],
       ],
       (_, up) => (up < 0.1 ? iron : lowTone),
-      { y: s * y, n: 20, step: 0.45, crown: 2.2, belly: 4.6, aft: 0.04, fore: 0.04 },
+      { y: s * y, n: 20, step: afar() ? 0.9 : 0.45, crown: 2.2, belly: 4.6, ...(!afar() && { aft: 0.04, fore: 0.04 }) },
     );
     b.graft(
       part((f) => fan(f, r * 0.94, { blades: 24, depth: 0.1, hub: 0.24, blade: 0x56606e, light: 0x0b1018 })),
       facing([x, s * y, low - 0.06], [0, 0, -1], [1, 0, 0]),
     );
-    if (level() < 0.6) continue;
+    if (afar()) continue;
     roundel(b, { at: () => low - 0.012, out: -1 }, [x, s * y], r * 1.13, r * 1.06, 0xb98a2e, { rise: 0 });
   }
 }
@@ -570,9 +594,15 @@ function gear(b: HullBuilder, s: number) {
   } of legs) {
     const hip = bellyAt(x, y),
       axle = ground + r;
+    if (afar()) {
+      b.box(x, s * y, (hip + axle) / 2, 0.24, 0.24, hip - axle + 0.3, steel);
+      spin(b, [x, s * y, axle], [[0, -tread - 0.1], [r, -tread], [r, tread], [0, tread + 0.1]], 0x14171c, { axis: 'y', n: 20 });
+      continue;
+    }
+    const place = footing(belly, x, s * y);
     b.graft(
-      part((f) => well(f, 2, 0.7, 0.5, { floor: 0x10151d })),
-      footing(belly, x, s * y),
+      part((f) => well(f, 2, 0.7, 0.5, { skin: skinOver(belly, place), floor: 0x10151d })),
+      place,
     );
     spin(
       b,
@@ -644,7 +674,7 @@ const gearDoors = (b: HullBuilder, s: number) => {
 const channel = { y: 1.92, fore: 2.2, aft: -8.4, count: 8 };
 function field(b: HullBuilder, s: number) {
   const { y, fore, aft, count } = channel;
-  if (level() >= 0.6) {
+  if (!afar()) {
     plate(b, top, four([[aft, y - 0.34], [fore, y - 0.34], [fore + 0.5, y + 0.34], [aft, y + 0.34]], s), 0x1a2029, { rise: 0.014 });
     for (const d of [-0.36, 0.36]) scribe(b, top, mirrored([[aft - 0.05, y + d], [fore + (d > 0 ? 0.55 : 0.05), y + d]], s), 0.05, gunmetal, { rise: 0.05 });
     // The bus that feeds them.
@@ -661,7 +691,7 @@ function field(b: HullBuilder, s: number) {
   }
   for (const [x, v] of [
     [3.2, 4.9],
-    [-0.6, 7.7],
+    [-2.35, 8.9],
     [-6.1, 9.45],
   ] as Plan[])
     post(top, [x, v], 0.7, 0.36, ice, Math.atan2(8.65, -11.3));
@@ -676,6 +706,9 @@ function field(b: HullBuilder, s: number) {
 function livery(b: HullBuilder, s: number) {
   const up = (line: Plan[], wide = 0.05, paint = seamTone) => scribe(b, top, mirrored(line, s), wide, paint);
   const under = (line: Plan[], wide = 0.05, paint = seamTone) => scribe(b, belly, mirrored(line, s), wide, paint);
+  // A hoop over something round needs short steps, or it cuts through the skin.
+  const hoop = (side: Side, x: number, wide: number) =>
+    scribe(b, side, mirrored([[x, 0], [x, wide]], s), 0.04, seamTone, { cut: 0.09, rise: 0.026 });
   // Along the leading edge, a set distance in from it.
   const inFrom = (d: number, y: number): Plan => [lead(y) - d, y];
   // The flap: the small delta within the large one, free on its edges.
@@ -691,7 +724,7 @@ function livery(b: HullBuilder, s: number) {
   // Armor ahead of it.
   plate(b, top, four([inFrom(0.75, 4.2), inFrom(0.75, 6.1), [-1.55, 6.05], [-1.55, 4.2]], s), plateTone, { rise: 0.035, skirt: seamTone });
   plate(b, top, four([inFrom(0.75, 8), inFrom(0.75, 9.85), [-6.9, 9.85], [-3.6, 8.55]], s), plateTone, { rise: 0.035, skirt: seamTone });
-  if (level() < 0.6) return;
+  if (afar()) return;
   up([inFrom(0.5, 2.6), inFrom(0.5, 10.1)]);
   up([[P.seam - 20.5 + 0, P.seam - 0.06] as Plan, [trail(P.seam) + 0.05, P.seam - 0.06]].map(([, y], i): Plan => [i ? trail(y) + 0.05 : lead(y) - 0.1, y]), 0.06, black);
   for (const [x, from, to] of [
@@ -719,10 +752,7 @@ function livery(b: HullBuilder, s: number) {
   ]);
   // Hoops round the spine, where its skin comes off the engine.
   for (const x of [2.6, 0.9, -1, -3.1, -5.3, -7.4, -8.9])
-    up([
-      [x, 0],
-      [x, line(x)[4] * 1.02],
-    ], 0.045);
+    hoop(top, x, line(x)[4] * 1.02);
   // A hatch on the flank of the engine, as on the render.
   plate(b, top, four([[-5.25, 0.86], [-4.5, 0.86], [-4.5, 1.1], [-5.25, 1.1]], s), black, { rise: 0.03 });
   // Belly joints.
@@ -747,10 +777,7 @@ function livery(b: HullBuilder, s: number) {
   ]);
   under([inFrom(0.45, 3.4), inFrom(0.45, 10)]);
   for (const x of [1.6, -0.8, -3.2, -5.6, -8, -9.8])
-    under([
-      [x, 0],
-      [x, 0.92],
-    ], 0.04);
+    hoop(belly, x, 0.92);
   // Paint. A violet slash and two bars on each wing, and warnings at the slots.
   const slash = (d: number, w: number, paint: number) =>
     plate(b, top, four([inFrom(d, 6.45), inFrom(d + w, 6.45), inFrom(d + w - 0.3, 7.65), inFrom(d - 0.3, 7.65)], s), paint, { rise: 0.022 });
@@ -836,15 +863,16 @@ export function falconGeometry(detail = 1, options: FalconOptions = {}) {
 }
 function airframe({ openBays = false, gear: down = false }: FalconOptions) {
   const b = new HullBuilder();
-  const close = level() >= 0.6;
-  const marks = [P.rim, P.stern[0], -10.4, engineEnd, engineEnd, engineEnd, P.flap[0], P.tipTrail[0], trail(P.seam), lead(P.seam), P.root[0], 8.35, 10.6, 11.15, 11.4, 11.5];
+  const close = !afar();
+  const marks = [P.rim, P.stern[0], engineEnd, P.flap[0], trail(P.seam), lead(P.seam), P.root[0], 10.3, 11.2, 11.5];
+  if (close) marks.push(-10.4, P.tipTrail[0], 8.35, 10.6, 10.9, 11.05, 11.3, 11.38, 11.44, 11.475);
   const marked = [...new Set(marks)].sort((a, c) => a - c);
   // The end of the upper engine is a wall, with a crease before it and behind.
-  const stations = stationsThrough(marked, 0.5).flatMap((x) => (x === engineEnd ? [x, x, x, x] : [x]));
+  const stations = stationsThrough(marked, close ? 0.5 : 1).flatMap((x) => (x === engineEnd ? [x, x, x, x] : [x]));
   const rings = blendedSkin(b, {
     stations,
     half,
-    bulge: (x) => (x > P.root[0] ? 0.06 : x < -10.9 ? mix(0.03, 0.34, smooth((-10.9 - x) / 0.35)) : x < P.tipTrail[0] ? 0.015 : x < lead(P.seam) ? 0 : 0.1),
+    bulge: (x) => (x > P.root[0] ? Math.min(0.06, half(x) * 0.5) : x < -10.9 ? mix(0.03, 0.34, smooth((-10.9 - x) / 0.35)) : x < P.tipTrail[0] ? 0.015 : x < lead(P.seam) ? 0 : 0.1),
     lanes: (x) => {
       const w = half(x);
       return [Math.min(line(x)[4] * 1.13, w * 0.5), Math.min(3.5, w * 0.78)];
@@ -859,7 +887,7 @@ function airframe({ openBays = false, gear: down = false }: FalconOptions) {
       if (zone === 'belly') return lane === 0 && x < 4.6 ? iron : lowTone;
       return lane === 0 && x < 3.4 ? plateTone : hullTone;
     },
-    counts: [8, 8, 10, 4],
+    counts: close ? [8, 8, 10, 4] : [9, 6, 8, 5],
   });
   // Every cut comes before what is laid on the skin: see HullBuilder.geometry.
   const openings = close
@@ -872,8 +900,8 @@ function airframe({ openBays = false, gear: down = false }: FalconOptions) {
     const place = footing(side, x, s * y, s * heading),
       e = place.elements;
     const axis = (k: number): Vec3 => [e[4 * k], e[4 * k + 1], e[4 * k + 2]];
-    b.cutRoom([e[12], e[13], e[14]], axis(0), axis(1), axis(2), length, width, 0.34);
-    return { place, length, width, side };
+    b.cutRoom([e[12], e[13], e[14]], axis(0), axis(1), axis(2), length, width, 0.45);
+    return { place, length, width, side, skin: skinOver(side, place) };
   });
   if (close) {
     const outline = [3.95, 4.5, 5.5, 6.9, 8.2, 9.3, 9.95].map((x): [number, number] => [x, ease(glass, x)[1] - 0.03]);
@@ -888,12 +916,12 @@ function airframe({ openBays = false, gear: down = false }: FalconOptions) {
   if (openBays)
     for (const { at, out, length, width } of falcon.bays) b.cutRoom(at, [1, 0, 0], [0, 1, 0], out, length, width, 0.6);
 
-  for (const { place, length, width, side } of mouths)
+  for (const { place, length, width, side, skin } of mouths)
     b.graft(
       part((f) =>
         side === top
-          ? well(f, length, width, 0.42, { slats: 9, slat: 0x2b3340, floor: 0x0a0e15 })
-          : well(f, length, width, 0.5, { slats: 13, slat: gunmetal, floor: 0x0a0e15, lean: 1.3 }),
+          ? well(f, length, width, 0.42, { skin, slats: 9, slat: 0x2b3340, floor: 0x0a0e15 })
+          : well(f, length, width, 0.5, { skin, slats: 13, slat: gunmetal, floor: 0x0a0e15, lean: 1.3 }),
       ),
       place,
     );
