@@ -86,7 +86,8 @@ import { homecoming, RIM, type Homecoming, type Stage } from './homecoming';
 import { SAW } from './prospect';
 import { stageProspect } from './prospect-scene';
 import { dice } from './rock-shapes';
-import type { Picture, Stores } from './stores';
+import type { Picture } from '~/engine/picture';
+import type { Stores } from './stores';
 
 const CYAN = [0.5, 0.86, 1],
   WHITE = [0.92, 0.98, 1],
