@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { newGame } from './game';
 import { aimAt, skyOver, skyWords } from './moon-look';
-import { LAKE, landOf, moonForm, PADS, RAIL, railLong, ROUTE } from './moon-ground';
+import { bankOf, LAKE, landOf, moonForm, PADS, RAIL, railLong, ROUTE } from './moon-ground';
 import { moonAlt, moonLook, moonShot, moonWords, skyAt } from './moon-site-look';
 import { moonSite, moonSites } from './moon-sites';
 import { moons } from './moons';
@@ -28,6 +28,16 @@ describe('the lie of the land', () => {
       for (let d = 0; d < Math.min(600, railLong(s)); d += 20) expect(Math.abs(at(d + 20) - at(d)), 'the rail').toBeLessThan(3);
     });
   }
+  test('soil is heaped round every building, and no higher between two of them', () => {
+    for (const s of moonSites) {
+      const form = moonForm(s), bare = moonForm(s), heap = bankOf(s);
+      form.bank(form.plots.map((_, i) => i));
+      let most = 0;
+      for (let x = -80; x <= 80; x += 4) for (let y = -44; y <= 80; y += 4) most = Math.max(most, form.high(x, y) - bare.high(x, y));
+      expect(most, s.id).toBeLessThan(heap * 1.5 + 0.01);
+      if (heap) expect(most, s.id).toBeGreaterThan(heap * 0.7);
+    }
+  });
   test('is the same every time it is made, and never a hole without a floor', () => {
     for (const s of moonSites) {
       const a = moonForm(s), b = moonForm(s);

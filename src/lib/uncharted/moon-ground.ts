@@ -168,12 +168,16 @@ export function moonForm(s: MoonSite): MoonForm {
   let banks: Plot[] = [];
   const at = (x: number, y: number, z: number): V3 => {
     const p = level.at(x, y, z);
-    if (heap && Math.hypot(p[0], p[1]) < 190) for (const plot of banks) {
+    if (!heap || Math.hypot(p[0], p[1]) > 190) return p;
+    // Two heaps that meet are one heap, and hardly higher than the larger of them.
+    let over = 0;
+    for (const plot of banks) {
       const dx = p[0] - plot.at[0], dy = p[1] - plot.at[1], q = Math.hypot(dx, dy) / plot.r;
       if (q < 0.9 || q > 2.2) continue;
       const before = (dx * plot.front[0] + dy * plot.front[1]) / (q * plot.r || 1);
-      p[2] += heap * (1 - smooth(0.15, 0.62, before)) * smooth(0.9, 1.22, q) * (1 - smooth(1.34, 2.2, q)) * (0.86 + 0.28 * noise(p[0] / 7, p[1] / 7));
+      over += (heap * (1 - smooth(0.15, 0.62, before)) * smooth(0.9, 1.22, q) * (1 - smooth(1.34, 2.2, q))) ** 4;
     }
+    if (over) p[2] += over ** 0.25 * (0.86 + 0.28 * noise(p[0] / 7, p[1] / 7));
     return p;
   };
   const form = { half, at }, high = (x: number, y: number) => groundAt(form, [x, y, TOP])[2] - TOP - (x * x + y * y) / (2 * R);
