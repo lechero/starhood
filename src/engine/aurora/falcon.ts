@@ -150,9 +150,11 @@ const topAt = (x: number, y: number, tail = false) => {
   let z = smax(roof, upperWing(x, y), mix(0.75, 0.12, smooth((x - 7) / 3)));
   // The upper engine ends ahead of the stern, over the after deck.
   if (x > engineEnd || (x === engineEnd && !tail)) {
-    const foot = crown - 0.35,
+    // The rib starts deep enough under the roof that the fillet has died away.
+    const k = 0.16,
+      foot = crown - fall * (Math.hypot(wide * 1.12, 0.5) - 0.5) - k,
       rise = crest(off / (wide * 1.12), 2.5, 0.72);
-    if (rise > 0) z = smax(z, foot + (spine - foot) * rise, 0.16);
+    if (rise > 0) z = smax(z, foot + (spine - foot) * rise, k);
   }
   return z;
 };

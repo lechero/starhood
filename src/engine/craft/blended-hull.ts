@@ -49,6 +49,8 @@ export type Blended = {
   belly: (x: number, y: number, tail: boolean) => number;
   coat: Coat;
   counts?: [spine: number, body: number, wing: number, edge: number];
+  /** How much closer the cells between the two lanes stand at their ends, from 0 to 1. */
+  gather?: (x: number) => number;
 };
 
 /** The skin itself. It gives back its sections, so that a stern can carry on from the first. */
@@ -60,7 +62,9 @@ export function blendedSkin(b: HullBuilder, o: Blended) {
     // Close together where the spine stands steep, and again at the edge.
     return [
       ...Array.from({ length: ns }, (_, i) => spine * Math.sin((Math.PI * i) / (2 * ns))),
-      ...Array.from({ length: nb }, (_, i) => mix(spine, body, i / nb)),
+      ...Array.from({ length: nb }, (_, i) =>
+        mix(spine, body, mix(i / nb, (1 - Math.cos((Math.PI * i) / nb)) / 2, o.gather?.(x) ?? 0)),
+      ),
       ...Array.from({ length: nw + 1 }, (_, i) => mix(body, half, 1 - (1 - i / nw) ** 1.35)),
     ];
   };

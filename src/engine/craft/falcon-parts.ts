@@ -111,10 +111,6 @@ export function cockpit(b: HullBuilder, canopy: Canopy) {
         run.map((x) => [0.84, 0.97].map((t) => pane(x, s * t))),
         0x0e3e5c,
       );
-      b.patch(
-        run.map((x) => [0.09, 0.2].map((t) => pane(x, s * t))),
-        0x114463,
-      );
     }
   }
   // The tub: walls down from the sill, a floor, and two seats in tandem.
