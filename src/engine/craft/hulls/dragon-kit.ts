@@ -118,6 +118,8 @@ export type Plate = {
   sink?: number;
   /** The aft edge, when what lies under the plate shines out below it. */
   rim?: { paint: number; glow: number };
+  /** The fore edge lies under another plate, so it is left open. */
+  tuck?: boolean;
 };
 export function plate(
   b: HullBuilder,
@@ -128,7 +130,7 @@ export function plate(
   paint: number,
   o: Plate,
 ) {
-  const { lift, fore = lift, round = 0, nx = 1, nu = 2, edge = 0.07, glow = 0, sink = -0.03, rim } = o;
+  const { lift, fore = lift, round = 0, nx = 1, nu = 2, edge = 0.07, glow = 0, sink = -0.03, rim, tuck } = o;
   const inner = (n: number, e: number) => Array.from({ length: n + 1 }, (_, i) => e + ((1 - 2 * e) * i) / n);
   const e = Math.min(0.3, edge / Math.max(0.05, x1 - x0));
   // Share of the way across, and of the full height.
@@ -142,9 +144,15 @@ export function plate(
   const along: [number, number][] = [
     [0, -1],
     [0.004, 0.6],
-    ...inner(nx, e).map((v): [number, number] => [v, 1]),
-    [0.996, 0.6],
-    [1, -1],
+    ...(tuck
+      ? [e, 1].map((v): [number, number] => [v, 1])
+      : [
+          ...inner(nx, e).map((v): [number, number] => [v, 1]),
+          ...([
+            [0.996, 0.6],
+            [1, -1],
+          ] as [number, number][]),
+        ]),
   ];
   const rings = along.map(([t, h]) =>
     across.map(([v, w]): Vec3 => {
@@ -175,12 +183,7 @@ export function decal(
   b.patch(
     Array.from({ length: nx + 1 }, (_, j) =>
       Array.from({ length: nu + 1 }, (_, i) =>
-        skin(
-          x0 + ((x1 - x0) * j) / nx + ((o.rake ?? 0) * i) / nu,
-          u0 + ((u1 - u0) * i) / nu,
-          side,
-          o.lift ?? 0.016,
-        ),
+        skin(x0 + ((x1 - x0) * j) / nx + ((o.rake ?? 0) * i) / nu, u0 + ((u1 - u0) * i) / nu, side, o.lift ?? 0.016),
       ),
     ),
     paint,
@@ -188,26 +191,30 @@ export function decal(
   );
 }
 
-/** A pipe, a spar or a horn along a path. `flat` squeezes it along `up`. */
+/**
+ * A pipe, a spar or a horn along a path. `flat` squeezes it along `up`. One
+ * that is half sunk in a skin says which `half` shows: 1 is up and -1 down.
+ */
 export function tube(
   b: HullBuilder,
   path: Vec3[],
   radii: number[],
   paint: number | ((k: number, i: number) => number),
-  o: { n?: number; flat?: number; up?: Vec3; glow?: number | ((k: number, i: number) => number) } = {},
+  o: { n?: number; flat?: number; half?: number; up?: Vec3; glow?: number | ((k: number, i: number) => number) } = {},
 ) {
-  const n = Math.max(5, Math.round((o.n ?? 10) * Math.min(1, level() + 0.2))),
+  const n = 2 * Math.max(3, Math.round(((o.n ?? 10) / 2) * Math.min(1, level() + 0.2))),
     up = o.up ?? [0, 0, 1];
   const rings = path.map((p, k) => {
     const way = unit(add(path[Math.min(path.length - 1, k + 1)], path[Math.max(0, k - 1)], -1)),
       side = unit(cross(up, way)),
       top = cross(way, side);
-    return Array.from({ length: n }, (_, i): Vec3 => {
-      const a = (2 * Math.PI * i) / n;
+    return Array.from({ length: o.half ? n / 2 + 2 : n }, (_, i): Vec3 => {
+      // A half pipe reaches a little past level on both sides.
+      const a = o.half ? o.half * ((Math.PI * 1.2 * i) / (n / 2 + 1) - Math.PI * 0.1) : (2 * Math.PI * i) / n;
       return add(add(p, side, radii[k] * Math.cos(a)), top, radii[k] * Math.sin(a) * (o.flat ?? 1));
     });
   });
-  b.shell(rings, paint, { glow: o.glow });
+  b.shell(rings, paint, { open: !!o.half, glow: o.glow });
 }
 
 /** A ball, for helmets, joints and sensor eyes. */
@@ -282,7 +289,7 @@ export function veins(
   o: { from?: number; to?: number; width?: number; heat?: number } = {},
 ) {
   const { from = 0.16, to = 0.93, width = 0.05, heat = 1 } = o,
-    steps = Math.max(3, Math.round(8 * level()));
+    steps = face > 0 ? 6 : 3;
   const at = (p: number, q: number): P2 => {
     const u = [0, 1].map((k) => a[0][k] + (a[1][k] - a[0][k]) * q),
       v = [0, 1].map((k) => c[0][k] + (c[1][k] - c[0][k]) * q);
@@ -295,7 +302,8 @@ export function veins(
       const ends = [q(j), q(j + 1)].map((v) => {
         const [x, y] = at(p, v),
           w = width * (0.35 + v);
-        return [on(x, y - w, face, 0.012), on(x, y, face, 0.045), on(x, y + w, face, 0.012)];
+        // The cooler pipes below lie flat.
+        return [on(x, y - w, face, 0.012), ...(face > 0 ? [on(x, y, face, 0.045)] : []), on(x, y + w, face, 0.012)];
       });
       const warm = heat * Math.max(0, 1 - q(j + 0.5) * 1.1);
       b.patch(ends, ramp([0x3a2018, 0x8a3212, ember, flame], warm), 1.3 * warm ** 1.4);
@@ -313,16 +321,14 @@ export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11,
     b,
     [x, y, z],
     [
-      [r * 1.02, 0.5],
+      [r * 1.02, 0.46],
       [r * 1.08, 0.42],
-      [r * 1.08, 0.42],
-      [r * 1.08, 0.18],
       [r * 1.08, 0.18],
       [r * 1.01, 0.1],
       [r * 1.01, 0.02],
     ],
-    (k) => (k === 2 ? brass : k > 3 ? coal : iron),
-    { n: 32 },
+    (k) => (k < 2 ? brass : coal),
+    { n: 24 },
   );
   // The shroud. Every petal is one tooth of the lip, with a dark slot beside it.
   const ring = (radius: number, at: number, tooth: number): Vec3[] =>
@@ -345,7 +351,19 @@ export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11,
   b.shell(
     shroud,
     (k, i) =>
-      k === 4 ? straw : k > 5 ? (k === 6 ? rust : ember) : fine && i % 4 === 3 ? pitch : k > 1 ? plum : k ? blued : iron,
+      k === 4
+        ? straw
+        : k > 5
+          ? k === 6
+            ? rust
+            : ember
+          : fine && i % 4 === 3
+            ? pitch
+            : k > 1
+              ? plum
+              : k
+                ? blued
+                : iron,
     { glow: (k) => (k === 6 ? 0.25 : k === 7 ? 0.8 : 0) },
   );
   const floor = x - length * 0.3;
@@ -390,7 +408,7 @@ export function drive(b: HullBuilder, [x, y, z]: Vec3, r: number, { petals = 11,
 
 // A heavy gun. The breech stands at the point the plan names and the muzzle
 // one gun's length ahead of it, where the weapons range lets a shot begin.
-export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass, coil = flame } = {}) {
+export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass, coil = flame, n = 20 } = {}) {
   const fine = level() > 0.6,
     L = gunLength;
   if (!fine) {
@@ -426,8 +444,20 @@ export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass,
       [0, L - 0.4],
     ],
     (k, i) =>
-      k >= 2 && k < 6 ? trim : k < 8 ? (i % 4 ? graphite : coal) : k === 15 || k === 16 ? trim : k > 19 ? coil : k > 11 ? iron : graphite,
-    { n: 20, glow: (k) => (k > 19 ? 0.5 * (k - 19) : 0) },
+      k >= 2 && k < 6
+        ? trim
+        : k < 8
+          ? i % 4
+            ? graphite
+            : coal
+          : k === 15 || k === 16
+            ? trim
+            : k > 19
+              ? coil
+              : k > 11
+                ? iron
+                : graphite,
+    { n, glow: (k) => (k > 19 ? 0.5 * (k - 19) : 0) },
   );
   // The coils round the barrel, hot between shots.
   for (let i = 0; i < 4; i++)
@@ -441,7 +471,7 @@ export function cannon(b: HullBuilder, [x, y, z]: Vec3, { r = 0.3, trim = brass,
         [r * 0.56, 0.035],
       ],
       i % 2 ? coil : iron,
-      { n: 16, glow: i % 2 ? 1.1 : 0 },
+      { n: n - 4, glow: i % 2 ? 1.1 : 0 },
     );
 }
 
@@ -465,7 +495,16 @@ export function shoe(b: HullBuilder, [x, y, top]: Vec3, ground: number, s: numbe
     { axis: 'z', n: 12 },
   );
   // The brace that takes the push of a hard stop.
-  tube(b, [[x - 0.95 * k, y, top + 0.06], [x - 0.12 * k, y, sole + 0.16 * k]], [0.1 * k, 0.1 * k], graphite, { n: 8 });
+  tube(
+    b,
+    [
+      [x - 0.95 * k, y, top + 0.06],
+      [x - 0.12 * k, y, sole + 0.16 * k],
+    ],
+    [0.1 * k, 0.1 * k],
+    graphite,
+    { n: 8 },
+  );
   block(b, x - 0.22 * k, y, sole, 1.25 * k, 0.72 * k, 0.18 * k, graphite, { n: 12, round: 5 });
   for (const w of [-0.2, 0.2]) {
     tube(
