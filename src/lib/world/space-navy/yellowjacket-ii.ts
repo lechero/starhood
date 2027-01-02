@@ -11,5 +11,5 @@ export const yellowjacketII: SpaceNavySheet = {
   armament: 'Two cannons and eight missiles',
   before: 'yellowjacket',
   room: { beam: 26, up: 8, down: 6 },
-  ready: false,
+  ready: true,
 };
