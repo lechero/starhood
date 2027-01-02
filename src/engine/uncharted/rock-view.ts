@@ -17,14 +17,18 @@ import { disposeModel } from '../outposts/parts';
 import { shipOrbit } from '../ship-transit';
 import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
+import type { Caller } from '~/lib/uncharted/company-callers';
+import { mapHit, type MapHit } from '../ship-rendezvous';
 import { makeBase } from './base-works';
+import { companyCraft, type CompanyCraft } from './company-craft';
+import { roadsOff } from './company-places';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
 import { makeLanders } from './landers';
 import { clamp, ease, groundMesh } from './rock-ground';
 import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
 import { makeScouts } from './scouts';
-import { makeSlip, type Slip } from './slip-works';
+import { makeSlip, SLIP_REACH, type Slip } from './slip-works';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -38,7 +42,7 @@ const UP = new Vector3(0, 0, 1),
   // Where she lies with us aboard: behind whoever looks at the rock first.
   SHIP = new Vector3(-0.5, -0.82, 0.28).normalize(),
   AXLE = new Vector3(0.12, 0.74, 0.66).normalize();
-const FOV = 42;
+const FOV = 42, SHIP_HIT = 'ship:', BASE_HIT = 'base';
 
 // ── Loose stones ───────────────────────────────────────────────────────
 
@@ -108,6 +112,9 @@ function makeDust(count: number, tint: string) {
 export interface RockPicture {
   look: SiteLook;
   shot: SiteShot;
+  /** Our own ships that lie here, come in or leave, and the second it is. */
+  ships: readonly Caller[];
+  now: number;
   /** While hours go by at once: how far through them it is, and how many. */
   skip?: { share: number; hours: number };
   /** Screen pixels taken up over and under the picture, by what lies on it. */
@@ -150,7 +157,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   /** The drone the camera stands beside, which way is up there, and how far the camera has leaned that way. */
   let watched: ReturnType<ReturnType<typeof makeLanders>['facing']> | undefined;
   const upright = new Quaternion(), lean = new Quaternion(), back_ = new Quaternion(), aim = new Matrix4();
-  const was = new Vector3(), pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
+  /** What can be tapped, from the middle of the picture. */
+  let hits: MapHit[] = [];
+  const toCamera = new Vector3(), was = new Vector3(), pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
 
   function build(rock: Rock, based: boolean) {
     // The ground is made level for the works of a base, before the first of them is cut.
@@ -173,8 +182,10 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     scene.add(root);
     const scale = roomScale(rock.metres), base = based ? makeBase(form, on, scale) : undefined;
     if (base) root.add(base.root);
+    // Our ships stand off behind it, in the light of this sun.
+    const hull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12, side: DoubleSide }), lanes = roadsOff(form, based ? SLIP_REACH : 0);
     return {
-      rock, form, root, based, base, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, based, base, plots: on, hull, lanes: { low: lanes, high: lanes, lee: lanes, under: lanes }, ships: undefined as CompanyCraft | undefined, slip: undefined as Slip | undefined, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
@@ -184,6 +195,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         landers.dispose();
         this.slip?.dispose();
         base?.dispose();
+        this.ships?.root.removeFromParent();
+        this.ships?.dispose();
+        hull.dispose();
         this.tug?.flare.material.dispose();
         pods.dispose();
         loose.dispose();
@@ -312,6 +326,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         s.slip.set(bay.state === 'cut' ? bay.share : 1, bay.state === 'runs', look.base.hull);
       }
     }
+    // ── Our ships: behind the rock, each at the second her line says ──
+    if (picture.ships.length && !s.ships) s.root.add((s.ships = companyCraft(s.hull)).root);
+    s.ships?.update(picture.ships, s.lanes, picture.now, Math.min(dt, 0.1), reduced, () => false);
     const cut = look.cutting;
     s.cut.root.visible = !!cut;
     if (cut) {
@@ -481,6 +498,20 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     } else lamps[1].intensity = 0;
     last = 1;
 
+    hits = s.ships?.spots(camera, rect.width, rect.height, (ship) => SHIP_HIT + ship) ?? [];
+    if (look.base)
+      for (const [i, plot] of s.plots.entries()) {
+        const slip = i === s.plots.length - 1 && s.slip?.place, bay = look.base.bays.some((b) => b.plot === i && b.state !== 'waits');
+        if (!bay && !slip) continue;
+        // The works as a ball, if they are on this side of the ground.
+        if (slip) v.set(0, slip.y, slip.floor + slip.height / 2);
+        else v.set(...plot.at).addScaledVector(w.set(...plot.up), 6);
+        if (!slip && w.dot(toCamera.copy(camera.position).sub(v)) < 0) continue;
+        const r = ((slip ? slip.height * 0.3 : plot.r) / Math.tan((FOV * Math.PI) / 360) / camera.position.distanceTo(v)) * rect.height;
+        v.project(camera);
+        if (v.z < 1) hits.push({ id: BASE_HIT, x: (v.x * rect.width) / 2, y: (-v.y * rect.height) / 2, w: r, h: slip ? r * 1.7 : r });
+      }
+
     const surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
     const px = renderer.getPixelRatio() * rect.height;
     for (const d of [s.dust, s.spray]) d.uniforms.px.value = px * 1.3;
@@ -498,6 +529,11 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   };
   return {
     render,
+    /** What is at a point of the screen: a ship of ours, or the works of the base. */
+    at(x: number, y: number): { ship: string } | 'base' | undefined {
+      const box = el.getBoundingClientRect(), id = mapHit(hits, x - box.left - box.width / 2, y - box.top - box.height / 2)?.id;
+      return id?.startsWith(SHIP_HIT) ? { ship: id.slice(SHIP_HIT.length) } : id ? 'base' : undefined;
+    },
     dispose() {
       resize.disconnect();
       input.dispose();

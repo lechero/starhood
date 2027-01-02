@@ -2,9 +2,11 @@ import { BackSide, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshDepthMat
 import { groundAt } from '~/lib/uncharted/base-ground';
 import type { HullId } from '~/lib/uncharted/old-hulls';
 import { PAD, type RockForm, type V3 } from '~/lib/uncharted/rock-form';
-import { oldHullGeometry } from '../old-hulls';
 import { Parts, sides, type XYZ } from '../outposts/parts';
-import { beats, Yard } from './base-works';
+import { Yard } from './base-works';
+import { companyHull } from './company-hull';
+import { girthOf, STEP, type Girth } from './hull-girth';
+import { beats } from './live-lamps';
 import { nameBars } from './name-board';
 
 // The slip of a base, in metres: a hall open to the sky behind the rig, a mast
@@ -14,35 +16,11 @@ import { nameBars } from './name-board';
 
 const steel = 0x8d9dae, slate = 0x33424f, hullTone = 0x5d6f80, dark = 0x141d27, yellow = 0xe0a02c, pale = 0xd5dee6, lamp = 0xfff0cf, amber = 0xffa53a, red = 0xff5140, gold = 0xffdf9c;
 
-/** How far a hull reaches from her own axis, in slices from the stern to the bow: to both sides, to the deck and to the keel. */
-export interface Girth { stern: number; bow: number; slices: { at: number; side: number; deck: number; keel: number }[]; side: number; deck: number; keel: number }
-const STEP = 7;
-export function girthOf(g: BufferGeometry): Girth {
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox!, p = g.attributes.position, n = Math.ceil((max.y - min.y) / STEP);
-  const slices = Array.from({ length: n }, (_, i) => ({ at: min.y + (i + 0.5) * STEP, side: 0, deck: 0, keel: 0 }));
-  // Long plates have corners only at their ends, so every edge is walked and not only its corners.
-  const index = g.index!, note = (x: number, y: number, z: number) => {
-    const s = slices[Math.min(n - 1, Math.max(0, Math.floor((y - min.y) / STEP)))];
-    s.side = Math.max(s.side, Math.abs(x));
-    s.deck = Math.max(s.deck, z);
-    s.keel = Math.max(s.keel, -z);
-  };
-  for (let i = 0; i < index.count; i++) {
-    const a = index.getX(i), b = index.getX(i % 3 === 2 ? i - 2 : i + 1), long = Math.ceil(Math.abs(p.getY(a) - p.getY(b)) / STEP) || 1;
-    for (let k = 0; k <= long; k++) {
-      const t = k / long;
-      note(p.getX(a) + (p.getX(b) - p.getX(a)) * t, p.getY(a) + (p.getY(b) - p.getY(a)) * t, p.getZ(a) + (p.getZ(b) - p.getZ(a)) * t);
-    }
-  }
-  return { stern: min.y, bow: max.y, slices, side: Math.max(max.x, -min.x), deck: max.z, keel: -min.z };
-}
-
 const hulls = new Map<HullId, { geometry: BufferGeometry; girth: Girth; users: number }>();
 function hullOf(kind: HullId) {
   let found = hulls.get(kind);
   if (!found) {
-    const geometry = oldHullGeometry(kind, { use: 'freighter', sound: 100 }, 0.7);
+    const geometry = companyHull({ hull: kind, use: 'freighter', sound: 100 }, 0.7);
     hulls.set(kind, (found = { geometry, girth: girthOf(geometry), users: 0 }));
   }
   found.users++;
@@ -62,6 +40,8 @@ export function slipPlace(form: RockForm, girth: Girth) {
   return { y, floor, wide, front, back, foot: floor + 5, height: girth.bow - girth.stern };
 }
 export type SlipPlace = ReturnType<typeof slipPlace>;
+/** No slip reaches farther behind the rig, whatever stands on it: our ships fly behind that. */
+export const SLIP_REACH = PAD + 140;
 
 /** Nothing of her is there over `built`, and the last plates before it are put on one at a time. */
 function cutAt(built: { value: number }) {

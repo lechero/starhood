@@ -5,7 +5,8 @@ import { hullIds } from '~/lib/uncharted/old-hulls';
 import { PAD, rockForm, roomScale } from '~/lib/uncharted/rock-form';
 import { regionIds, rockOf, rocksIn } from '~/lib/uncharted/rocks';
 import { oldHullGeometry } from '../old-hulls';
-import { girthOf, makeSlip, slipPlace } from './slip-works';
+import { girthOf } from './hull-girth';
+import { makeSlip, slipPlace } from './slip-works';
 
 const rocks = regionIds.slice(0, 4).flatMap((region) => rocksIn({ seed: 7 }, region)).map((id) => rockOf(id)!).filter((rock) => rock.solid);
 const skin = new MeshStandardMaterial(), lamps = new MeshBasicMaterial();

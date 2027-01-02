@@ -2,11 +2,13 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { RockStage } from '~/engine/uncharted/rock-view';
+import { callersOff } from '~/lib/uncharted/company-callers';
 import { hasSlip, siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
+import { openAt } from './company-open';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import './rock-visit.css';
@@ -94,7 +96,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
         const skip = props.ui.skip();
         const seen = siteLook(game(), props.id, clock);
         return seen && {
-          look: seen, shot: shot(), clear: room(performance.now()),
+          look: seen, shot: shot(), clear: room(performance.now()), ships: callersOff(game(), props.id), now: clock,
           skip: skip && { share: (clock - skip.from) / Math.max(1, skip.until - skip.from), hours: (skip.until - skip.from) / 3600 },
         };
       }, () => props.deck.wake());
@@ -102,6 +104,14 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
       props.deck.visit(frame);
       setStage(view);
     }).catch(() => { if (!dead) setFailed(true); });
+    // A tap on a ship of ours opens her card, and one on the works the page of the base.
+    const tap = (event: MouseEvent) => {
+      const on = view?.at(event.clientX, event.clientY);
+      if (on) openAt(props.ui, on === 'base' ? 'bases' : 'lines', on === 'base' ? props.id : on.ship);
+    };
+    const point = (event: PointerEvent) => { pane.style.cursor = !event.buttons && view?.at(event.clientX, event.clientY) ? 'pointer' : ''; };
+    pane.addEventListener('click', tap);
+    pane.addEventListener('pointermove', point);
     const keys = (event: KeyboardEvent) => {
       // One thing at a time: a board in front has closed on this key already.
       if (event.defaultPrevented) return;

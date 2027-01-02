@@ -4002,6 +4002,10 @@ export function shipView(
       if (chartInk < 1) inkSeen = String(chartInk);
       write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
+      // Whoever lies at the pier can be picked where she is, as the marks of the charts are.
+      if (locked && station.mesh.visible && !motion.moving && blend < 0.3 && !watch && !battle)
+        for (const spot of station.spots(camera, w, h))
+          hits.push({ ...spot, y: spot.y + h / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2 });
       const busy =
         route.moving ||
         ringMoving ||

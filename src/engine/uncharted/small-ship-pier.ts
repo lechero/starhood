@@ -5,6 +5,7 @@ import { facilityKey } from '../../lib/flight/ship-stations';
 import { classMetres } from '../../lib/fitting/class-frames';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
+import { FIELD_MARK } from '../../lib/flight/chart-field';
 import { roll } from '../../lib/uncharted/types';
 import { petrelMetres } from '../aurora/airframes';
 import { petrelGeometry } from '../aurora/petrel';
@@ -13,11 +14,15 @@ import { magpieCollar, magpieMetresPerUnit } from '../classes/magpie';
 import { armContacts, armSpacing, workboatMetresPerUnit } from '../docking';
 import { hullGeometry, hullMaterial } from '../hull-material';
 import { kestrelGeometry, miteGeometry } from '../mining-vessels';
+import type { Arm } from '../../lib/flight/ship-docking';
 import type { StationPier } from '../orbital-station';
 import { stock, taken } from '../shelf';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
+import { companyCraft, companyParts } from './company-craft';
+import { companyLook } from './company-look';
+import { roads } from './company-places';
 import { pointTraffic, trafficParts } from './point-traffic';
 import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
@@ -147,7 +152,10 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         stock('Pier/' + name, build);
         yield;
       }
-      if (port) yield* trafficParts(port);
+      if (port) {
+        yield* trafficParts(port);
+        yield* companyParts(companyLook()?.at(port.id) ?? []);
+      }
     },
     make(material) {
       const root = new Group();
@@ -159,8 +167,11 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const ships = new Group();
       // At a balance point there is more about: see point-rounds.ts.
       const passing = pointTraffic();
-      root.add(dock, ships, passing.root);
       const paint = hullMaterial();
+      // Our own ships take an arm that nobody lies at, or stand off ahead of her.
+      const ours = companyCraft(paint);
+      root.add(dock, ships, passing.root, ours.root);
+      let oursAt = '', oursSeen = 0;
       // Every coat of paint is a shape of its own. One is made when a ship
       // that wears it first docks, and kept for the next.
       const coats = new Map<string, BufferGeometry>();
@@ -206,9 +217,23 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         const here = look(key);
         for (const berth of Object.keys(moored) as VisitorBerth[]) {
           const { ship, hull, load } = moored[berth], paint = here[berth];
-          ship.visible = !!paint;
+          ship.visible = guests[berth] = !!paint;
           if (paint) ship.geometry = coat(hull, paint, load);
         }
+      }
+      const guests: Record<VisitorBerth, boolean> = { trader: true, lighter: true, courier: true, cutter: true };
+      /** The ships of the company at this station. Whoever takes an arm keeps it: a guest who comes later finds it taken. */
+      function company(port: Port, berth: string | undefined, elapsed: number, traders: readonly Arm[], lighters: readonly Arm[]) {
+        const look = companyLook(), key = facilityKey(port), now = performance.now(), dt = oursSeen ? (now - oursSeen) / 1000 : 0;
+        oursSeen = now;
+        if (key !== oursAt) ours.clear();
+        oursAt = key;
+        if (berth) ours.yield(berth as Arm);
+        // Without a clock nothing is to move, and the game says what time it is.
+        ours.update(look?.at(port.id) ?? [], roads[lagrangePoint(port.id) ? 'way' : 'port'], elapsed || (look?.now ?? 0), dt, !elapsed, (arm) =>
+          arm !== berth && !(guests.trader && traders.includes(arm)) && !(guests.lighter && lighters.includes(arm)));
+        trader.visible = guests.trader && !traders.some(ours.has);
+        lighter.visible = guests.lighter && !lighters.some(ours.has);
       }
 
       const shuttle = taken('Pier/petrel', boats.petrel);
@@ -255,6 +280,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
           passing.update(port, elapsed);
+          if (elapsed === undefined) ours.root.visible = false;
           for (const { path } of workboats) path.visible = !lagrangePoint(port.id);
           if (elapsed === undefined) return;
           moor(port);
@@ -270,6 +296,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
           const [x, y, z] = outer ? opposite.outer : opposite.inner;
           trader.position.set(x + keel, y - halfBeam, z);
           const [fx, fy, fz] = outer ? banks[0].inner : banks[0].outer;
+          company(port, berth, elapsed, [(berth === 'arm-b' || berth === 'arm-d' ? (outer ? 'arm-c' : 'arm-a') : outer ? 'arm-d' : 'arm-b')], outer ? ['arm-a', 'arm-b'] : ['arm-c', 'arm-d']);
           lighterAt(time, lighter.position);
           lighter.position.x += fx + keel;
           lighter.position.y += fy - halfBeam;
@@ -283,7 +310,9 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
             });
           }
         },
+        spots: (camera, width, height) => ours.spots(camera, width, height, (ship) => FIELD_MARK + 'line/' + ship),
         dispose() {
+          ours.dispose();
           passing.dispose();
           dock.geometry.dispose();
           for (const geometry of coats.values()) geometry.dispose();
