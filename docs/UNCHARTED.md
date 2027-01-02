@@ -1178,7 +1178,7 @@ Most of what is out there is on no chart. Dark rock in the plane of the planets 
 
 ### Past Neptune
 
-There is a second belt past Neptune, twenty times as wide as the first and made of ice. Its rocks are 1 to 40 km across, so the largest of them is more than forty times as long as anything in the belt. A base on one has room for 12, 16 or 20 bays. Nitrogen ice and tholins are found nowhere else, and heavy ice is less rare than it is at home.
+There is a second belt past Neptune, twenty times as wide as the first and made of ice. Its rocks are 1 to 40 km across, so the largest of them is more than forty times as long as anything in the belt. A base on one has room for 12, 16 or 20 bays. No rock of the first belt holds nitrogen ice or tholins, and heavy ice is less rare here than it is at home.
 
 It comes onto the **Scouting** tab, the dial and the Belt view when your company is a house, or when you have been past Jupiter yourself. On the dial the places out there are the small diamonds round the outside.
 
@@ -1191,9 +1191,9 @@ It comes onto the **Scouting** tab, the dial and the Belt view when your company
 
 Everything works as it does on the long belt. You moor at the buoys, look, survey, prospect and file, and a rig or a base goes down the same way. It is only much further.
 
-- **The way there** takes 630 to 900 days from Ceres, one way, on today's engines. The card says how long it is on the day, and what it burns. Any ship may go that has the fuel and the stores for it.
+- **The way there** from Ceres takes 930 to 1,350 days, one way, with the engines a ship comes with. A Torch makes it in 620 to 900. The card says how long it is on the day, and what it burns. Any ship may go that has the fuel and the stores for it.
 - **Food in the hold.** The galley's stores last a few months. After that the crew opens crates of food from the hold, and a crate keeps one person for 60 days.
-- **A depot of your own.** Nobody sells fuel out there. A company can send a tank, a hut and 60 crates of food ahead: by freighter, which is cheap and takes three years or so, or by clipper, which costs twice as much and takes less than half as long. Once it stands there you can fuel at it and load the crates, and the ship will cast off for that place.
+- **A depot of your own.** None of the four places has fuel for sale. A company can send a tank, a hut and 60 crates of food ahead: by freighter, which is cheap and takes three years or so, or by clipper, which costs twice as much and takes less than half as long. Once it stands there you can fuel at it and load the crates, and the ship will cast off for that place.
 - **Looking** takes longer. It is so cold that a rock hardly glows, and the infrared sees less of it.
 
 ### Comets
