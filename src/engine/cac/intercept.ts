@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { FIGHTER_RANGE, SORTIE_RANGE } from '../../lib/flight/ranges';
 import { craftDrive, gravity } from '../aurora/flight-physics';
-import { fighterGuns, press, pursue } from '../fighter-command';
+import { fighterGuns, postRing, press, pursue } from '../fighter-command';
 import type { AirFlight, AirPicture, AirTrack } from './types';
 
 // What an order will come to, before it is given. A flight is flown ahead of
@@ -218,9 +218,11 @@ export function watchAt({ at, velocity, deltaV, wait = 0, berth }: Flyer, post: 
   const top = Math.min(cruise, Math.sqrt(1.5 * thrust * range));
   const turn = size(minus(way.map((x) => (x * top) / range) as Vec3, velocity));
   // Full thrust up to speed, a coast, and a brake that eases off at the end.
-  const seconds = wait + range / top + turn / thrust / 2 + 9;
+  // Those who hold a post circle about it, and have no way left to go.
+  const there = !wait && range < postRing + 1500 && size(velocity) < 60;
+  const seconds = there ? 0 : wait + range / top + turn / thrust / 2 + 9;
   const drift = (size(space.pull(start)) + size(space.pull(post))) / 2;
-  const cost = Math.min(deltaV, turn + top + drift * (range / top));
+  const cost = there ? 0 : Math.min(deltaV, turn + top + drift * (range / top));
   const spare = deltaV - cost - (berth ? space.home(post, 0) : 1800);
   // The pull across the line to the world is half of that along it, and the
   // station goes through both as the carrier goes round.

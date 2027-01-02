@@ -25,7 +25,7 @@ export type Priority = (typeof priorities)[number];
 export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority; post?: Vec3 };
 export type Station = Guard & { phase: number };
 /** Metres from a post to each craft that holds it. */
-const postRing = 6000;
+export const postRing = 6000;
 /** What the guns of a fighter do: seconds between two bursts, the share of
  * them that hits, and the hit points each takes off another craft or a ship.
  * The battle has the same figures (`resolve` in vessel-battle.ts), and a test

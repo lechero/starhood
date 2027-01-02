@@ -147,3 +147,29 @@ it('counts numbers twice over in a fight between fighters', () => {
   expect(melee(8, 4).seconds).toBeLessThan(melee(5, 4).seconds);
   expect(downIn(8, 100)).toBeCloseTo(downIn(4, 100) / 2, 6);
 });
+
+it('says for how long a flight on station can hold it, until the deck calls her home', () => {
+  const { game, flight, ids } = scene('deck', undefined);
+  const post: Vec3 = [120_000, 0, 0];
+  game.commands.select(ids);
+  game.commands.issue({ kind: 'Patrol', target: game.flag.id, priority: 'Any', post });
+  const mine = ids.map((id) => game.get(id)!);
+  const off = (u: (typeof mine)[number]) =>
+    Math.hypot(...post.map((x, i) => x - (u.position[i] - game.flag.position[i])));
+  for (let t = 0; t < 1500 && mine.some((u) => off(u) > 7000); t += 10) game.advance(10);
+  game.advance(120);
+  // Little is left, so that the test does not last for hours.
+  game.commit();
+  for (const u of mine) u.deltaV = game.deck!.bingo(u) + 150;
+  const air = airPicture(game);
+  const now = air.flights.find((f) => f.id === flight.id)!;
+  const said = watchAt(flyerOf(now, air), post, air);
+  expect(said.seconds).toBe(0);
+  let held = 0;
+  while (held < 4 * 3600 && !mine.some((u) => game.deck!.returning(u))) {
+    game.advance(20);
+    held += 20;
+  }
+  // The pull changes as the carrier goes round. Over a whole orbit it evens out.
+  expect(Math.abs(said.hold - held) / held).toBeLessThan(0.35);
+});
