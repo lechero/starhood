@@ -445,7 +445,7 @@ export function battleFleet(dot: Texture) {
       marker.removeFromParent();
       for (const model of fleet.values()) model.dispose();
       if (parts)
-        for (const geometry of [...Object.values(parts.bodies), ...parts.wings, parts.struts]) geometry.dispose();
+        for (const geometry of [...Object.values(parts.bodies), ...parts.wings, parts.struts, parts.stilts]) geometry.dispose();
       for (const mesh of [dart, heavy]) mesh.geometry.dispose();
       for (const mat of [paint, ember, ...halos]) mat.dispose();
       for (const lost of wrecks.values()) lost.dispose();

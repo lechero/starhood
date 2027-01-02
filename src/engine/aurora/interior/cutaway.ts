@@ -209,7 +209,7 @@ export function parkedWing(material: Material) {
     replay = duty;
     wing = type;
     body.geometry = parts.bodies[type];
-    gear.geometry = type === 'eagle' ? parts.gear : parts.struts;
+    gear.geometry = type === 'eagle' ? parts.gear : type === 'corinari' ? parts.stilts : parts.struts;
     for (const mesh of wings) mesh.visible = type === 'eagle';
     for (const [i, { x, y }] of berths.entries()) {
       stand.compose(at.set(x, y, fighterPadZ(type)), level, size.setScalar(deckScale(type)));
@@ -229,7 +229,7 @@ export function parkedWing(material: Material) {
     equip,
     dispose() {
       marks.geometry.dispose();
-      for (const geometry of [...Object.values(parts.bodies), parts.struts, parts.gear, ...parts.legs, ...parts.wings])
+      for (const geometry of [...Object.values(parts.bodies), parts.struts, parts.stilts, parts.gear, ...parts.legs, ...parts.wings])
         geometry.dispose();
       for (const mesh of [body, gear, ...wings]) mesh.dispose();
     },

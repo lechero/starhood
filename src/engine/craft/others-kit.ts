@@ -358,6 +358,8 @@ export type Cockpit = {
   helmet: number;
   /** A frame along the crown of the canopy. */
   spine?: boolean;
+  /** How broad the instrument panel is, for a canopy that is narrow over it. */
+  board?: number;
 };
 const arch = ([, half, height, sill]: number[], x: number, a: number, grow = 0): Vec3 => {
   const bend = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.abs(v) ** (2 / 2.2));
@@ -386,7 +388,7 @@ function rim({ canopy, clear: [aft, fore] }: Cockpit, shrink: number, n: number)
 export const openCockpit = (b: HullBuilder, pit: Cockpit) => b.cutWell(rim(pit, 0.94, 9), pit.floor);
 
 export function cockpit(b: HullBuilder, pit: Cockpit) {
-  const { canopy, clear, bows, seats, floor, scale = 1, trim, frame, helmet } = pit,
+  const { canopy, clear, bows, seats, floor, scale = 1, board = 1, trim, frame, helmet } = pit,
     [aft, fore] = clear;
   const sill = (x: number) => ease(canopy, x)[3];
   // The tub: a padded rim, grey walls and a dark floor.
@@ -447,14 +449,14 @@ export function cockpit(b: HullBuilder, pit: Cockpit) {
       b.box(...at(0.15, 0, 0.46), 0.02 * u, 0.02 * u, 0.06 * u, black);
     }
     // Instrument panel under a hood: three screens that face the pilot.
-    pad(at(0.43, 0, 0.33), 0.1, 0.5, 0.24, navy);
-    pad(at(0.45, 0, 0.47), 0.2, 0.52, 0.05, black);
+    pad(at(0.43, 0, 0.33), 0.1, 0.5 * board, 0.24, navy);
+    pad(at(0.45, 0, 0.47), 0.2, 0.52 * board, 0.05, black);
     for (const [dy, w] of [
       [-0.16, 0.12],
       [0, 0.15],
       [0.16, 0.12],
     ])
-      b.box(...at(0.376, dy, 0.35), 0.012 * u, w * u, 0.13 * u, dy ? 0x2fbf9a : ice, 0.9);
+      b.box(...at(0.376, dy * board, 0.35), 0.012 * u, w * board * u, 0.13 * u, dy ? 0x2fbf9a : ice, 0.9);
   }
   // Sill rail, then the bows of the canopy, each a flat bar bent over the cockpit.
   const bar = (points: Vec3[][], paint: number, closed = false) => {
