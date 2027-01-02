@@ -1,11 +1,13 @@
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { useModal } from '~/components/ship/BattleCommand';
 import { BattleClock, NextEvent, type createBattleControls } from '~/components/ship/VesselBattle';
 import { CallLine } from './CallLine';
 import { CameraWindow } from './CameraWindow';
+import { Debrief } from './Debrief';
 import { DeckRail } from './DeckRail';
 import { FlightRail } from './FlightRail';
+import { Lesson } from './Lesson';
 import { PlotStage } from './PlotStage';
 import { TrackCard } from './TrackCard';
 import { createDesk } from './desk';
@@ -27,6 +29,13 @@ export function CacView(props: {
     (id) => props.projection('Fleet', { id, km: 4 }),
   );
   const [tab, setTab] = createSignal<(typeof tabs)[number]>('Flights');
+  // New contacts are called on the radio here, and no longer stop the clock.
+  onSettled(() => {
+    props.controls.setAirDesk(true);
+    return () => {
+      props.controls.setAirDesk(false);
+    };
+  });
   return (
     <dialog ref={modal} class="bc cac" aria-label="Combat air control" data-tab={tab()} onCancel={() => props.close()}>
       <header>
@@ -54,6 +63,7 @@ export function CacView(props: {
         <div class="cac-air">
           <PlotStage desk={desk} />
           <CallLine desk={desk} />
+          <Lesson desk={desk} />
         </div>
         <div class="cac-side" data-side="ours">
           <FlightRail desk={desk} />
@@ -62,6 +72,7 @@ export function CacView(props: {
           <TrackCard desk={desk} />
         </div>
         <CameraWindow desk={desk} />
+        <Debrief desk={desk} close={() => props.close()} />
       </div>
       <nav class="cac-tabs" aria-label="Panels">
         <For each={tabs}>

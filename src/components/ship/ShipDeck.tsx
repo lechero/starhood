@@ -155,6 +155,7 @@ import '../cac/plot.css';
 import '../cac/flights.css';
 import '../cac/deck.css';
 import '../cac/calls.css';
+import '../cac/lesson.css';
 import '../cac/cac.css';
 import './admiral-orders.css';
 import './battle-bridge.css';
@@ -7001,7 +7002,7 @@ export function ShipDeck(props: {
           }
           close={toggleBattle}
         />
-        <Show when={circular() && !encounter.hud().result}>
+        <Show when={circular() && (!encounter.hud().result || (circular() === 'Fighters' && encounter.hud().exercise))}>
           <Show when={circular() === 'Fighters'} fallback={
             <desks.BattleScope controls={encounter} projection={projection} close={() => setCircular(undefined)} />
           }>

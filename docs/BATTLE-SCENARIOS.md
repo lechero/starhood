@@ -1,6 +1,6 @@
 # Battle scenarios
 
-There are 18 fights on `/admiral`. Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
+There are 23 fights on `/admiral`, five of them [raids for the air wing](#raids-for-the-air-wing). Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
 
 ## Give orders while paused
 
@@ -38,6 +38,42 @@ For a close fight, pick **Fighter scramble**, then **Air**, or open `/admiral?ca
 
 **Recon** gives you four drones for practice. Open Sensors, place a picket on the chart and use the source on the contact plate to check who is watching. Try a silent flagship over Earth and compare the radar link with the firing ship’s line of sight. See [picket orders](ADMIRAL.md#send-a-picket).
 
+## Raids for the air wing
+
+These five are flown from [combat air control](CAC.md), and **Air wing** in the list of exercises shows only them. Every raid is announced with the ship that sent it, and it is over when the last raider is shot down, has turned back or has finished her attack.
+
+| Raid | Level | Goal | What makes it hard |
+| --- | --- | --- | --- |
+| **First watch** | Easy | No more than one bomber through to Aurora | Nothing. Lt. Park explains the view while you win it |
+| **From two sides** | Even | No more than two bombers through to Aurora | Eight from ahead go high and low, eight from behind split left and right |
+| **The feint** | Even | Lantern lives, no more than two bombers through | Six fighters come straight at Aurora and turn back. Ten bombers pass wide, then turn in on Lantern |
+| **Slow freight** | Hard | Good Fortune lives, no more than four raiders through | She is an unarmed tanker 600 km out. Bombers and fighters come for her from three sides |
+| **The long watch** | Hard | Endurance lives, no more than three raiders through | Five raids in half an hour. The squadrons need fuel between them |
+
+Open one with its address: `/admiral?cac=first-watch`, `two-sides`, `feint`, `slow-freight` or `long-watch`.
+
+**What raiders do.** Bombers let go their missiles at just under 300 km, so the fight is won or lost before that. A wave that was given no target picks one at 600 km: the ship with the fewest fighters near her. Bombers turn back when only a third of them are left, fighters when half are. A raider counts as *through* when she has pressed her attack for 45 seconds.
+
+**What helps.** Launch two squadrons at once. Put one flight beside every ship that has to live. Keep the rest on **Defend** and send them when a group is two minutes out. Two flights on a large group are worth more than four that arrive one by one. Whoever sends everything out at once spends the fuel on the way, and that is how the *Beginner* below loses four of the five.
+
+The debrief afterwards says what came of it: raiders and rounds stopped, fighters lost, the lowest tank, the farthest kill, what went well and one thing to try next.
+
+### How often they are won
+
+`node --import tsx scripts/air-raids.ts 12` flies every raid twelve times for each of five watches. *Nobody* launches nothing. *Free* launches both squadrons and lets them choose. *Beginner* does what the first lesson teaches: a guard for a ship that has none, and every other flight at a group as soon as it is out. *Slow* launches after two minutes and looks at the plot once a minute. *Controller* looks every ten seconds.
+
+| Raid | Nobody | Free | Beginner | Slow | Controller | Through: nobody | Through: controller | Fighters lost: controller | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| First watch | 0 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 3.3 of 6 | 0.0 | 0.0 | 12.8 |
+| From two sides | 0 of 12 | 0 of 12 | 0 of 12 | 12 of 12 | 12 of 12 | 11.0 of 16 | 0.0 | 3.4 | 9.7 |
+| The feint | 0 of 12 | 0 of 12 | 0 of 12 | 3 of 12 | 12 of 12 | 2.2 of 16 | 0.0 | 0.6 | 9.5 |
+| Slow freight | 2 of 12 | 2 of 12 | 0 of 12 | 10 of 12 | 10 of 12 | 7.0 of 12 | 3.3 | 5.5 | 22.7 |
+| The long watch | 0 of 12 | 0 of 12 | 0 of 12 | 12 of 12 | 12 of 12 | 3.4 of 28 | 0.0 | 1.3 | 31.4 |
+
+Run the script again after any change to fighters, their weapons or their orders. A raid is fair when *Controller* wins nearly always and *Nobody* hardly ever.
+
+## Exercises and the voyage
+
 A scenario is an exercise. Aurora starts with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
 
 In a named exercise, use **Timeline → Next raid** to change the opening before restarting. **Pursuit** works for other scenarios too. The attackers overtake the flagship along her local flight path.
@@ -62,6 +98,11 @@ In a named exercise, use **Timeline → Next raid** to change the opening before
 | Torpedo run | Hard | 2 Jung strike destroyers, 2 corvettes | Aurora EV-01 | Inbound |
 | Battle line | Hard | Jung battleship, cruiser, 2 destroyers | Defender, Intrepid, Takaran battleship, 2 picket fighters | Inbound |
 | Battle platform | Hard | Ton-Emora | Avendahl, Intrepid, Takaran cruiser, 2 picket fighters | High orbit |
+| First watch | Easy | 6 bombers in two groups | 24 Falcons, 2 picket fighters | Inbound |
+| From two sides | Even | 16 bombers from two sides | 24 Falcons, 4 picket fighters | Inbound |
+| The feint | Even | 6 fighters, 10 bombers | Lantern, 24 Falcons, 4 picket fighters | Inbound |
+| Slow freight | Hard | 8 bombers, 4 fighters | Tanker Good Fortune, 24 Falcons, 4 picket fighters | Inbound |
+| The long watch | Hard | 24 bombers, 4 fighters in five raids | Aurora EV-01, 48 Falcons, 4 picket fighters | Inbound |
 
 ## What a ship brings
 
@@ -109,4 +150,5 @@ A battle also ends when the last raiders have broken off without the fuel to lea
 1. Add an entry to `exercises` in [battle-scenarios.ts](../src/engine/battle-scenarios.ts). Up to six ships against her and up to four beside her. Give each a name no other ship on the chart has. For an independent exercise, set `location.world` and `location.radius` in km. Add `location.approach` for radial and transverse speeds in km/s, or omit it to start in a circular orbit.
 2. A class that has not fought in a scenario yet needs a row in `fits`, and her thrust in `src/lib/flight/ranges.ts`.
 3. Run `node --import tsx scripts/battle-scenarios.ts 20 <id>` and set the level by what it prints.
-4. `battle-scenarios.test.ts` checks the ships, and `battle-simulation-easy.test.ts`, `-even` and `-hard` play each scenario of their level to its end.
+4. An exercise for the air wing has a `raid` as well: the goal, whom to keep, how many may get through, and its waves, each with a bearing, a distance, a speed and a tactic (`Straight`, `Split`, `High and low`, `Feint` or `Late turn`). They are flown by [air-raid.ts](../src/engine/air-raid.ts). Measure it with `scripts/air-raids.ts 12 <id>`.
+5. `battle-scenarios.test.ts` checks the ships, and `battle-simulation-easy.test.ts`, `-even` and `-hard` play each scenario of their level to its end.

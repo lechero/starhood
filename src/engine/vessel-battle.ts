@@ -3,6 +3,8 @@ import { priorities, pursue } from './fighter-command';
 import { Recon, type Mission, type ReconKind } from './battle-recon';
 import { batteryFor, type Fits } from './battle-loadout';
 import { AdmiralOrbit } from './admiral-orbit';
+import { AirRaidForce, type AirRaid, type Raider } from './air-raid';
+import { Ledger } from './cac/ledger';
 import type { OrbitField } from './orbit-field';
 import { AdmiralDeck } from './admiral-deck';
 import type { DeckCraft } from './aurora/live-sortie';
@@ -116,6 +118,8 @@ export interface Unit {
   jink?: boolean;
   /** Who she fights as when nobody gives her orders. */
   mind?: Mind;
+  /** Her part in a raid by craft alone. */
+  raid?: Raider;
   /** Fighters still aboard. */
   docked?: number;
   wingModel?: 'jung-bomber';
@@ -220,6 +224,8 @@ export interface BattleScenario {
   /** The ally aimed at by the first volley of a scramble. */
   openingTarget?: string;
   message?: string;
+  /** A raid by craft alone. The hostile ships stay far outside and only send it. */
+  raid?: AirRaid;
   // How the raid comes in, when that has been settled beforehand.
   start?: RaidStart;
 }
@@ -413,6 +419,9 @@ export class VesselBattle {
   cast = '';
   allied: string[] = [];
   private fates: Record<string, number> = {};
+  /** What the air wing has done in this fight, and the raid it is up against. */
+  ledger = new Ledger();
+  raid?: AirRaidForce;
   // Vipers that fly with each raider against a carrier deck: a flight of
   // four between them. A Starhood choice. Four a raider downed a whole
   // squadron as it left the tubes a pair at a time.
@@ -680,6 +689,9 @@ export class VesselBattle {
       cast?.message ||
       (near ? 'Raiders on a close pass · Hold them off' : 'Raid warning · Nothing on the sensors yet');
     this.log.push({ time: this.time, kind: 'order', text: this.message });
+    this.ledger = new Ledger();
+    this.raid = cast?.raid && new AirRaidForce(this, cast.raid);
+    this.raid?.open(seed);
     this.watch(0);
     if (start === 'Scramble') {
       // Start on the first volley. Use the actual magazines and sensor
@@ -737,6 +749,8 @@ export class VesselBattle {
       queue: this.queue,
       stock: this.stock,
       defense: this.defense.checkpoint(),
+      ledger: this.ledger.checkpoint(),
+      raid: this.raid?.checkpoint(),
       units: this.units.map((unit) => ({ ...unit, deck: undefined })),
       tracks: this.tracks.checkpoint(),
       selected: [...commands.selected],
@@ -802,7 +816,7 @@ export class VesselBattle {
     const patrol = s.recon?.patrol === true;
     if (patrol && (!s.mustered || !s.deck || recovery || s.units.some(u => !u.friendly)))
       throw new Error('Invalid patrol');
-    if (recovery && (!s.deck || !['Aurora defended','Sector clear','Aurora disabled'].includes(recovery.result)
+    if (recovery && (!s.deck || !['Aurora defended','Sector clear','Aurora disabled','The raid got through'].includes(recovery.result)
       || !Number.isFinite(recovery.finished) || !recovery.fates || (!s.deck.slots.some(slot => slot.flight) && !s.units.some(u => u.recon))
       || s.units.some(u => !u.friendly))) throw new Error('Invalid recovery');
     const flag = s.units.find((u) => u.id === s.flag);
@@ -868,6 +882,9 @@ export class VesselBattle {
     Object.assign(this.stock, s.stock);
     this.defense.restore(s.defense);
     this.tracks.restore(s.tracks);
+    // A fight saved before the wing had a ledger starts one here.
+    if (s.ledger) this.ledger.restore(s.ledger);
+    this.raid = s.raid && AirRaidForce.resume(this, s.raid);
     this.commands.select(s.selected);
     this.commands.formation = s.formation;
     this.commands.tasks.clear();
@@ -1522,7 +1539,7 @@ export class VesselBattle {
     const commanded = this.commands.pilot(u, seconds);
     if (commanded) return commanded;
     if (!this.fighting || u.kind !== 'Fighter') return [u.velocity, 0];
-    return this.dogfight(u);
+    return u.raid && this.raid ? this.raid.pilot(u) : this.dogfight(u);
   }
 
   // A round steers on its fleet's track of the target, and on its own seeker
@@ -1641,6 +1658,7 @@ export class VesselBattle {
       this.note('hit', target.friendly ? target : source, tale, !target.hp || !more);
     }
     else this.message = tale;
+    this.ledger.hit(this, target, source);
   }
 
   private resolve() {
@@ -1688,8 +1706,12 @@ export class VesselBattle {
           struck: round.id,
           kill: hit,
         });
-      if (hit) this.note('stopped', by, by.name + ' stops ' + round.name);
+      if (!hit) continue;
+      this.note('stopped', by, by.name + ' stops ' + round.name);
+      this.ledger.stop(this, by, round);
     }
+    this.ledger.tend(this.units);
+    this.raid?.tend();
     for (const unit of this.units)
       if (!unit.hp && !isRound(unit) && unit !== this.flag) this.wrecks.push({ unit, time });
     for (const u of this.units) if (!u.hp && u.deployment) this.lost.push(u.deployment);
@@ -1753,7 +1775,8 @@ export class VesselBattle {
       }
     } else if (!this.flag.hp) this.result = 'Aurora disabled';
     else if (!ships.length) this.result = 'Sector clear';
-    else if (this.over(ships)) this.result = 'Aurora defended';
+    else if (this.raid?.over) this.result = this.raid.won ? 'Aurora defended' : 'The raid got through';
+    else if (!this.raid && this.over(ships)) this.result = 'Aurora defended';
     if (this.result) {
       this.queue = [];
       // The ships leave the plot once it is decided, so how each came out of it

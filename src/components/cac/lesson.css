@@ -1,0 +1,59 @@
+/* The first lesson and the debrief, over the plot. */
+.cac-lesson {
+  position:absolute;z-index:1;left:50%;top:84px;translate:-50% 0;width:min(470px,calc(100vw - 2*clamp(232px,20vw,300px) - 72px));padding:14px 16px;
+  color:#efe9fb;background:#1b1529f5;border:1px solid #c4a4ff8c;border-radius:16px;box-shadow:0 14px 44px #0009
+}
+.cac-lesson[hidden] {display:none}
+.cac-lesson p {margin:0;font:500 15px/1.5 var(--font-sans);text-wrap:pretty}
+.cac-lesson b {margin-right:5px;color:#c4a4ff}
+.bc .cac-lesson footer {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:9px 0 0;padding:0;border:0;background:none}
+.cac-steps {display:flex;gap:6px}
+.cac-steps i {width:8px;height:8px;border:1.5px solid #c4a4ff;border-radius:50%}
+.cac-steps i[data-done=yes] {background:#c4a4ff}
+.cac-steps i[data-done=now] {width:20px;border-radius:6px;background:#c4a4ff}
+.bc .cac-lesson button {min-height:36px;padding:5px 11px;color:#cdbdec;background:#ffffff12}
+/* The part of the view a step is about. On a phone it is behind a tab, so the tab is marked too. */
+.cac[data-lesson=flights] .cac-side[data-side=ours]>*,.cac[data-lesson=contacts] .cac-side[data-side=theirs]>*,
+.cac[data-lesson=deck]>footer,.cac[data-lesson=clock] .vb-clock,
+.cac[data-lesson=flights] .cac-tabs button:nth-child(1),.cac[data-lesson=contacts] .cac-tabs button:nth-child(2),
+.cac[data-lesson=deck] .cac-tabs button:nth-child(3) {outline:2px solid #c4a4ff;outline-offset:-1px;animation:cac-point 1.6s ease-in-out infinite}
+.cac[data-lesson=clock] .vb-clock {border-radius:10px;outline-offset:3px}
+@keyframes cac-point {50% {outline-color:#c4a4ff4d}}
+
+.cac-debrief {
+  position:absolute;z-index:4;inset:0;margin:auto;width:min(620px,calc(100% - 24px));height:fit-content;max-height:calc(100% - 24px);padding:24px;overflow:auto;
+  color:#f0f3f5;background:#0e131af7;border:1px solid #83f0cb66;border-radius:20px;box-shadow:0 24px 80px #000b
+}
+.cac-debrief[data-won=no] {border-color:#ffa39180}
+.bc .cac-debrief header {display:block;padding:0;border:0;background:none}
+.cac-debrief h2 {margin:3px 0 4px;font:600 27px/1.15 var(--font-sans);color:var(--mint);text-wrap:balance}
+.cac-debrief[data-won=no] h2 {color:var(--alert)}
+.cac-debrief header p {margin:0;color:#b9c5ce}
+.cac-debrief dl {display:grid;grid-template-columns:repeat(3,1fr);gap:16px 18px;margin:20px 0}
+.cac-debrief dt {color:#93a5b2;font-size:12px}
+.cac-debrief dd {margin:1px 0 0;font:600 20px/1.25 var(--font-mono)}
+.cac-debrief .cac-note {font:500 12px/1.4 var(--font-sans);color:#a9b8c3}
+.cac-debrief ul {display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.cac-debrief li {display:flex;gap:10px;align-items:flex-start;padding:10px 13px;background:#83f0cb14;border-radius:11px}
+.cac-debrief li svg {flex:none;margin-top:1px;color:var(--mint)}
+.cac-debrief li[data-kind=better] {background:#ffc56214}
+.cac-debrief li[data-kind=better] svg {color:#ffc562}
+.bc .cac-debrief footer {display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;border:0;background:none}
+.cac-debrief footer button {min-height:46px;flex:1 1 auto}
+.bc .cac-debrief .cac-next {color:#190d2c;background:#c4a4ff}
+
+@media (max-width:900px) {
+  .cac-lesson {left:8px;right:8px;top:auto;bottom:8px;translate:none;width:auto;padding:10px 12px}
+  .cac-lesson p {font-size:13px;line-height:1.4}
+  .bc .cac-lesson button {min-height:44px}
+  .cac-debrief {position:fixed;padding:16px;border-radius:16px}
+  .cac-debrief h2 {font-size:22px}
+  .cac-debrief dl {grid-template-columns:repeat(2,1fr);gap:11px 14px;margin:14px 0}
+  .cac-debrief dd {font-size:17px}
+  .cac-debrief li {font-size:13px}
+}
+@media (max-height:520px) and (max-width:900px) {
+  .cac-debrief dl {grid-template-columns:repeat(3,1fr)}
+  .bc .cac-debrief footer {position:sticky;bottom:-16px;margin:10px -16px -16px;padding:8px 16px 10px;background:#0e131a}
+}
+@media (prefers-reduced-motion:reduce) {.cac[data-lesson] * {animation:none}}

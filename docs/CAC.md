@@ -23,6 +23,20 @@ One finger turns the plot, two carry and zoom it, and a double tap fits the batt
 | Dashed rings | Point defense, where fighters turn back, and the guns of the flight in hand |
 | *hot*, *cold* | Coming closer, going away |
 
+**Lt. Park** calls what changes: a new group with its bearing, range and course, a group that splits or turns in, missiles on the way and how long they take, kills, losses, low fuel. The flights and the deck answer her. Tap a call to mark whom it is about. The list beside it keeps the last 80 calls with their times, and the speaker turns the sound on.
+
+**Alerts** wait at the edge of the plot, on the side where the trouble is, and one tap goes there:
+
+| Alert | It means |
+| --- | --- |
+| *Nobody on …* | A group comes in and no flight is on it |
+| *Only 2 on …* | Some are on it, but not enough |
+| *… rounds on …* | Missiles or torpedoes will hit one of ours, with the seconds left |
+| *No guard on …* | A ship far from the carrier has no flight beside her |
+| *… cannot get home* | No fuel to turn around |
+
+New here? `/admiral?cac=first-watch` teaches the view in two minutes, and four [raids for the air wing](BATTLE-SCENARIOS.md#raids-for-the-air-wing) follow it.
+
 The thin bar under a flight is the fuel of the craft that has the least. It turns amber when little is left over after the way home.
 
 ## How it is made
@@ -46,6 +60,23 @@ The plot draws on a flat canvas and not in three dimensions, so that it stays li
 
 Ranges come from [`ranges.ts`](../src/lib/flight/ranges.ts). Whatever moves on its own must stop when the player asks for reduced motion (`scene.still`).
 
+## The voice
+
+```
+AirPicture, and the one before ──► Watchkeeper ──► reports ──► Radio ──► one call at a time ──► CallLine, sound
+AirPicture ──► alerts() ──► CallAlerts
+```
+
+- **[`calls.ts`](../src/engine/cac/calls.ts)** compares two pictures and says what is new. It reads nothing else, so a call can never know more than the plot. A report carries a function for its words, and they are made when its turn comes: what is no longer true is not said.
+- **[`radio.ts`](../src/engine/cac/radio.ts)** lets one voice speak at a time, by the clock on the wall. Danger goes first and may cut a routine call short. What has waited too long goes to the list unsaid.
+- **[`alerts.ts`](../src/engine/cac/alerts.ts)** says what needs somebody now. Each kind has its own sign and words, and the urgent ones a thicker edge, so that nothing depends on colour.
+- **[`sound.ts`](../src/engine/cac/sound.ts)** makes every sound from oscillators and noise. It is off until the player turns it on, stays as it was left, and falls silent when the clock is held or the page is hidden.
+- **[`lesson.ts`](../src/engine/cac/lesson.ts)** is the first watch. A step is over when the player has done it, also ahead of time.
+- **[`ledger.ts`](../src/engine/cac/ledger.ts)** counts during the fight, and **[`debrief.ts`](../src/engine/cac/debrief.ts)** turns the sums into words.
+- **[`air-raid.ts`](../src/engine/air-raid.ts)** flies the raiders. They know only what their own sensors have.
+
+While the view is open, a new contact slows the clock to 1× and does not stop it. Outside, **Auto-pause** works as before.
+
 ## The parts
 
 Each part has its own files, so that several people can build at once. That goes for styles as well: a new one is imported in `ShipDeck.tsx` before `cac.css`, which comes last because it holds the phone layout.
@@ -57,4 +88,4 @@ Each part has its own files, so that several people can build at once. That goes
 | Deck | `DeckRail.tsx`, `admiral-deck.ts` | No turn-round between sorties, only Aurora has a deck |
 | Weapons | `WeaponsCard.tsx` | Modules in the bays do not count in a fight |
 | Camera | `CameraWindow.tsx` | Empty |
-| Calls | `CallLine.tsx` | The last message, without a voice |
+| Calls | `CallLine.tsx`, `CallAlerts.tsx`, `Lesson.tsx`, `Debrief.tsx`, `calls.ts`, `radio.ts`, `alerts.ts`, `sound.ts`, `air-raid.ts` | Words only, no spoken voice |

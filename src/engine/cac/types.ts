@@ -5,6 +5,7 @@ import type { TrackSource } from '../battle-tracks';
 import type { SquadronStatus } from '../admiral-deck';
 import type { Priority } from '../fighter-command';
 import type { BattleKind } from '../vessel-battle';
+import type { Deed, Ledger } from './ledger';
 import type { PlotFrame, PlotView } from './view';
 
 // What combat air control sees and what its plot is made of. Every part of
@@ -33,6 +34,8 @@ export interface AirTrack {
   lost: boolean;
   /** A world stands between her and the carrier. */
   masked: boolean;
+  /** Seconds until a round reaches whom it is after. */
+  due?: number;
   /** Percent of her hull, once she is held well enough to be told. */
   hull?: number;
   /** Whom she is after: always known for ours and for rounds, never for their craft. */
@@ -72,7 +75,7 @@ export interface AirFlight {
 /** Hostiles near one another and going the same way. A salvo of rounds is a group too. */
 export interface AirGroup {
   id: string;
-  /** As the controller calls it: "Lead group", or the class and number of a salvo. */
+  /** As the controller calls it: "Lead group", or the class and number of a salvo. A group of craft keeps its name for the whole fight. */
   name: string;
   kind: 'Craft' | 'Ships' | 'Ordnance';
   members: AirTrack[];
@@ -95,8 +98,25 @@ export interface AirPicture {
   flights: AirFlight[];
   groups: AirGroup[];
   squadrons: SquadronStatus[];
+  /** What was shot down, hit and stopped, oldest first. */
+  deeds: readonly Deed[];
   /** Metres at which her close weapons stop a round. */
   screen: number;
+}
+
+/** How a fight went, for the debrief. The fight is over, so it may say what
+ * our sensors did not have while it was on. */
+export interface AirReport {
+  exercise?: { id: string; name: string };
+  goal: string;
+  won: boolean;
+  seconds: number;
+  raiders: Ledger['raiders'];
+  /** So many may get through before the raid is lost. */
+  allowed?: number;
+  sums: Ledger['sums'];
+  /** Ships that fought beside the carrier and what is left of them, from 0 to 1. She is the first. */
+  ships: { name: string; left: number }[];
 }
 
 /** What the controller is about to order. Nothing flies before it is sent. */

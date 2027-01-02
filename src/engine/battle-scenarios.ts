@@ -1,3 +1,4 @@
+import type { AirRaid } from './air-raid';
 import { capitals } from './capital-table';
 import type { RaidStart } from './raid-start';
 import { exerciseRaiders, type BattleScenario, type BattleShip } from './vessel-battle';
@@ -56,6 +57,9 @@ const ship = (name: string, hull: FitHull, over: Partial<BattleShip> = {}): Batt
   ...over,
 });
 
+// The ship a raid by craft alone comes from. She stays far outside the fight.
+const sender = (name: string, hull: FitHull = 'jung-carrier') => ship(name, hull, { rounds: [0, 0, 0, 0], guns: 0, fighters: 0 });
+
 // Set by what the simulation shows for a gunner who never moves the ship. Easy
 // is won with hardly a mark, Even costs plating or the odd ship, and Hard
 // costs a ship nearly every time, or now and then Aurora herself.
@@ -84,6 +88,8 @@ export interface Exercise {
   pickets: number;
   picketModel?: BattleScenario['picketModel'];
   openingTarget?: string;
+  /** A raid by craft alone, for the controller of the air wing. */
+  raid?: AirRaid;
 }
 
 // The two raiders a battle has when nobody asks for another one.
@@ -168,6 +174,125 @@ export const exercises: readonly Exercise[] = [
     openingTarget: 'Haven',
     pickets: 2,
     picketModel: 'falcon',
+  },
+  // For the controller of the air wing. The numbers of these five are set with
+  // scripts/air-raids.ts: nobody in command loses them, and a controller who
+  // reads the plot wins them more often than not.
+  {
+    id: 'first-watch',
+    name: 'First watch',
+    location: { world: 'ceres', radius: 5400 },
+    note: 'Lt. Park shows you the watch in two minutes: read a contact, send a flight, launch the next one, bring them home.',
+    level: 'Easy',
+    start: 'Inbound',
+    message: 'First watch · Follow Lt. Park',
+    hostiles: [sender('Deep Well', 'jung-tanker')],
+    allies: [],
+    pickets: 1,
+    raid: {
+      goal: 'Let no more than one bomber get through to Aurora.',
+      keep: [],
+      leaks: 1,
+      lesson: true,
+      wing: 24,
+      waves: [
+        { craft: 2, kind: 'Bombers', from: 0, km: 560, speed: 800, missiles: 2 },
+        { craft: 4, kind: 'Bombers', from: 70, km: 900, speed: 800, missiles: 2 },
+      ],
+    },
+  },
+  {
+    id: 'two-sides',
+    name: 'From two sides',
+    location: { world: 'ceres', radius: 5600 },
+    note: 'Two raids come in from opposite sides at once. Share out your flights before they arrive, or one side is open.',
+    level: 'Even',
+    start: 'Inbound',
+    message: 'Two raids inbound · Cover both sides',
+    hostiles: [sender('Nightjar'), sender('Blackthorn')],
+    allies: [],
+    pickets: 2,
+    raid: {
+      goal: 'Let no more than two bombers get through to Aurora.',
+      keep: [],
+      leaks: 2,
+      wing: 24,
+      waves: [
+        { craft: 8, kind: 'Bombers', from: 0, km: 700, speed: 1150, missiles: 6, tactic: 'High and low' },
+        { craft: 8, kind: 'Bombers', from: 170, km: 800, speed: 1150, missiles: 6, tactic: 'Split' },
+      ],
+    },
+  },
+  {
+    id: 'feint',
+    name: 'The feint',
+    location: { world: 'ceres', radius: 5800 },
+    note: 'A loud raid comes straight at Aurora. Somewhere behind it is the one that means it, and the base Lantern has no guns.',
+    level: 'Even',
+    start: 'Inbound',
+    message: 'Raid inbound · Keep Lantern covered',
+    hostiles: [sender('Nightjar')],
+    allies: [ship('Lantern', 'karuzara', { hp: 120, post: [60_000, -210_000, 24_000] })],
+    pickets: 2,
+    raid: {
+      goal: 'Keep Lantern alive. Let no more than two bombers get through.',
+      keep: ['Lantern'],
+      leaks: 2,
+      wing: 24,
+      waves: [
+        { craft: 6, kind: 'Fighters', from: 180, km: 660, speed: 1300, tactic: 'Feint', aim: 'Aurora' },
+        { craft: 10, kind: 'Bombers', from: 25, km: 1050, speed: 1200, missiles: 6, tactic: 'Late turn', aim: 'Lantern' },
+      ],
+    },
+  },
+  {
+    id: 'slow-freight',
+    name: 'Slow freight',
+    location: { world: 'ceres', radius: 5200 },
+    note: 'Good Fortune is a tanker taken from the Jung. She is unarmed, slow and 600 km out. They want her gone before she is home.',
+    level: 'Hard',
+    start: 'Inbound',
+    message: 'Good Fortune inbound · Bring her home',
+    hostiles: [sender('Blackthorn')],
+    allies: [ship('Good Fortune', 'jung-tanker', { hp: 220, rounds: [0, 0, 0, 0], guns: 0, post: [-420_000, 400_000, 60_000] })],
+    pickets: 2,
+    raid: {
+      goal: 'Bring Good Fortune home. Let no more than four raiders get through.',
+      keep: ['Good Fortune'],
+      leaks: 4,
+      wing: 24,
+      beside: ['Good Fortune', 'Good Fortune'],
+      convoy: { name: 'Good Fortune', speed: 700, home: 60 },
+      waves: [
+        { craft: 4, kind: 'Bombers', from: 20, km: 1150, speed: 1150, missiles: 6, aim: 'Good Fortune' },
+        { craft: 4, kind: 'Fighters', from: -60, km: 1350, speed: 1200, aim: 'Good Fortune' },
+        { craft: 4, kind: 'Bombers', from: 75, km: 1700, speed: 1200, missiles: 6, tactic: 'Split' },
+      ],
+    },
+  },
+  {
+    id: 'long-watch',
+    name: 'The long watch',
+    location: { world: 'ceres', radius: 6200 },
+    note: 'Five raids in half an hour. No flight has the fuel for all of them. Bring some home while others fight.',
+    level: 'Hard',
+    start: 'Inbound',
+    message: 'Long watch · Save fuel for the last raid',
+    hostiles: [sender('Nightjar'), sender('Deep Well', 'jung-tanker')],
+    allies: [ship('Endurance', 'ev-01')],
+    pickets: 2,
+    raid: {
+      goal: 'Keep Endurance alive. Let no more than three raiders through in five raids.',
+      keep: ['Endurance'],
+      leaks: 3,
+      waves: [
+        { craft: 4, kind: 'Bombers', from: 0, km: 650, speed: 1100, missiles: 6 },
+        { craft: 4, kind: 'Fighters', from: 120, km: 1000, speed: 1200 },
+        { craft: 6, kind: 'Bombers', from: 220, km: 1450, speed: 1200, missiles: 6, tactic: 'High and low' },
+        { craft: 6, kind: 'Bombers', from: 60, km: 1950, speed: 1200, missiles: 6, tactic: 'Late turn' },
+        { craft: 8, kind: 'Bombers', from: 290, km: 2400, speed: 1200, missiles: 6, tactic: 'Split' },
+      ],
+    },
   },
   {
     id: 'yard-raid',
@@ -348,8 +473,8 @@ export const exerciseById = (id: string) => exercises.find((exercise) => exercis
 export const exerciseOf = (cast: string) => (cast.startsWith(tag) ? exerciseById(cast.slice(tag.length)) : undefined);
 export function castOf(exercise: Exercise): BattleScenario | undefined {
   if (exercise === standard) return;
-  const { id, hostiles, allies, pickets, picketModel, openingTarget, message } = exercise;
-  return { tag: tag + id, hostiles, allies, pickets, picketModel, openingTarget, message };
+  const { id, hostiles, allies, pickets, picketModel, openingTarget, message, raid } = exercise;
+  return { tag: tag + id, hostiles, allies, pickets, picketModel, openingTarget, message, raid };
 }
 const className = (hull: string) => capitals.find((c) => c.hull === hull)?.name ?? hull;
 /** The ships of one side by class, such as "2 Jung corvettes, Jung cruiser". */
