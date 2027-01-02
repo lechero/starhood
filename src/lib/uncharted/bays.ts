@@ -323,7 +323,8 @@ export function flows(game: Game, deed: Deed) {
   const add = (goods: GoodsId, way: 'in' | 'out', n: number) => { const row = (out[goods] ??= { in: 0, out: 0 }); row[way] += n; };
   const ore = siteOf(deed.site)?.ore, { light, lightWant, people, hands, machines } = balance(deed, at);
   const pace = Math.min(share(light, lightWant), share(people + machines.hands, hands));
-  if (machines.pods) add('drones', 'out', machines.pods / MACHINE_DAYS);
+  const drones = machinesFor(deed.site, hands - people);
+  if (drones) add('drones', 'out', drones / MACHINE_DAYS);
   if (ore && deed.outpost && !isDeep(game, deed) && leftIn(game, deed) > 0) add(ore, 'in', paceOf(deed));
   for (const bay of working(deed, at)) {
     const k = kindHere(deed, bay, at);

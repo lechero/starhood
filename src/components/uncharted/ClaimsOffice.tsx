@@ -13,7 +13,7 @@ import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE, addWork, buildOutpost, bunker, collect,
   collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, tugName, warnings, workDoes, workHold, works,
 } from '~/lib/uncharted/outposts';
-import { tugLine } from '~/lib/uncharted/rock-site';
+import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { isMoonTown } from '~/lib/uncharted/moon-office';
 import { moonOf, moonSite } from '~/lib/uncharted/moon-sites';
@@ -32,7 +32,7 @@ import { Deed } from './Deed';
 import { Finds } from './Finds';
 import { Icon } from './icons';
 import { MoonFace } from './MoonDrawing';
-import { GroundFacts, MoonGroups } from './MoonParts';
+import { GroundFacts, MoonGroups, setGroundRead } from './MoonParts';
 import { usePlay, type Ui } from './play';
 import { left, span, spoken } from '~/lib/uncharted/readings';
 
@@ -68,6 +68,7 @@ export function ClaimsOffice(props: OfficeProps) {
   const [pin, pick] = createSignal<string>();
   const [chosen, choose] = createSignal<string>();
   const sites = createMemo(() => listing(game()));
+  onSettled(() => { if (isMoonTown(props.town)) setGroundRead(props.town); });
   const alerts = createMemo(() => warnings(game()));
   const selected = createMemo(() => game().deeds.find(d => d.site === chosen()) ?? game().deeds[0]);
   const mapped = createMemo(() => sites().find(s => s.id === pin()));
@@ -203,6 +204,14 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
     const answer = apart(last());
     setReply(answer.figure || answer.words);
   }
+  /** To the bridge, and from there down to the ground. */
+  function see() {
+    const { id } = site(), { ui } = props.office;
+    close();
+    props.office.onLeave();
+    ui.setBoard(undefined);
+    ui.visit(id);
+  }
   const close = () => dialog.close();
   onSettled(() => {
     dialog.showModal();
@@ -225,6 +234,9 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
         </div>
         <Show when={reply()}><p aria-live="polite">{reply()}</p></Show>
         <GroundFacts site={site().id} />
+        <Show when={moonSite(site().id) && !visitHold(game(), site().id)}>
+          <CounterOrder icon="seen" label="Look at the ground" note="From where the rig would stand. The office is open when you come back." onOrder={see} />
+        </Show>
         <CounterOrder icon="deed" label="Read the paper" note={game().assays[site().id] ? 'Review the original listing.' :
           'A prospector aboard can narrow the range for free.'} onOrder={() => run(look)} />
         <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site(), game())} purse={game().purse}

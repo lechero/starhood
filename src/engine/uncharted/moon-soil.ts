@@ -94,7 +94,7 @@ export function soil(s: MoonSite, light: SoilLight) {
         float land=mNoise(vSoil.xy*.0021+5.), broad=mNoise(vSoil.xy*.013+9.), mid=mix(.5,mNoise(vSoil.xy*.071),mSeen(14.)), fine=mix(.5,mNoise(vSoil.xy*.44),mSeen(2.4)), grit=mix(.5,mNoise(vSoil.xy*2.6),mSeen(.5));
         // Where people have been at work with a plough there is no crater left.
         float wild=flat_*smoothstep(84.,118.,length(vSoil.xy));
-        vec3 pit1=wild*mBowl(vSoil.xy/74.,.6)*mSeen(74.), pit2=wild*mBowl(vSoil.xy/23.,1.7)*mSeen(23.), pit3=wild*mBowl(vSoil.xy/7.,2.5)*mSeen(7.), pit4=flat_*mBowl(vSoil.xy/2.1,.2)*mSeen(2.1);
+        vec3 pit1=wild*mBowl(vSoil.xy/74.,.6)*mSeen(74.), pit2=wild*mBowl(vSoil.xy/23.,1.7)*mSeen(23.), pit3=wild*mBowl(vSoil.xy/7.,2.5)*mSeen(7.), pit4=(.35+.65*wild)*flat_*mBowl(vSoil.xy/2.1,.2)*mSeen(2.1);
         float layer=.5+(mNoise(side*vec2(.6,1.6))-.5)*.5*mSeen(5.)+(mNoise(side*vec2(2.6,3.4)+3.)-.5)*.4*mSeen(1.7)+(mNoise(side*8.+1.)-.5)*.24*mSeen(.7); fine=mix(layer,fine,flat_); grit=mix(.5,grit,flat_); mid=mix(.5,mid,flat_);
         float blotch=smoothstep(${(0.78 - own.spread * 0.6).toFixed(2)},${(0.98 - own.spread * 0.6).toFixed(2)},.45*land+.4*broad+.2*mid+.08*fine);
         diffuseColor.rgb*=.58+.34*broad+.28*mid+.26*fine+.22*grit;

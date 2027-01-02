@@ -1,6 +1,7 @@
-import { moonSite } from './moon-sites';
+import { groundsOf, isMoonSite, moonSite } from './moon-sites';
+import { moons } from './moons';
 import { towns, type Town } from './towns';
-import type { Game, TownId } from './types';
+import { cr, type Game, type TownId } from './types';
 
 // Who lets the ground of a moon. A paper of the belt is sold to anybody with
 // the money. A moon is another thing: somebody lives under it, and a hole in
@@ -24,4 +25,16 @@ export function moonHold(game: Pick<Game, 'inPort' | 'world' | 'company'>, id: s
   const site = moonSite(id)!, town = moonTowns.find((t) => towns[t].world === site.near);
   if (!game.inPort || game.world !== site.near) return site.name + ' is seen from ' + (town ? towns[town].name : 'its port') + '.';
   if (!letsGround(game, town)) return 'Nobody is let down there without a company.';
+}
+
+/** What a captain keeps back for the next berth when they buy ground. */
+const AWAY = 2_000;
+/** What Pip says of it at such a port, for as long as we have no ground on any moon and could pay for some. */
+export function groundTip(game: Pick<Game, 'company' | 'call' | 'deeds' | 'purse'>): string | undefined {
+  const town = game.call?.town;
+  if (!letsGround(game, town) || game.deeds.some((deed) => isMoonSite(deed.site))) return;
+  const [first] = [...groundsOf(towns[town].world)].sort((a, b) => a.price - b.price);
+  if (game.purse < first.price + AWAY) return;
+  const { said, good } = moons[first.moon];
+  return 'They let ground on ' + said + ' here, Captain, but only to a company. We are one now. Papers start at ' + cr(first.price) + '. ' + good;
 }

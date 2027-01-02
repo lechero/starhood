@@ -90,7 +90,7 @@ export function tradeOf(game: Game, deed: Deed): Trade {
       return { goods: f.goods, aDay: f.in - f.out, to: next && baseName(next), best: bestBuyer(game, f.goods) };
     }).sort((a, b) => b.aDay * (b.best?.price ?? 0) - a.aDay * (a.best?.price ?? 0)),
     lacks: rows.filter((f) => f.out > f.in && !parts[f.goods]).map((f) => {
-      const from = others.find((d) => has(d, f.goods)), port = sourcesOf(f.goods).find((s) => game.tally.visited.includes(s.town));
+      const from = others.find((d) => has(d, f.goods)), port = sourcesOf(f.goods, deed.site).find((s) => game.tally.visited.includes(s.town));
       return { goods: f.goods, aDay: f.out - f.in, days: Math.floor(inStore(deed.gallery, f.goods) / (f.out - f.in)), from: from ? baseName(from) : port && towns[port.town].name };
     }).sort((a, b) => Number(isEaten(a.goods)) - Number(isEaten(b.goods)) || a.days - b.days),
   };

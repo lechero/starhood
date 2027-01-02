@@ -136,7 +136,7 @@ export function makeRound(form: MoonForm) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(xyz), 3));
   geometry.setIndex(index);
-  const material = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const material = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.27, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const tracks = new Mesh(geometry, material);
   tracks.name = 'Tracks';
   return {

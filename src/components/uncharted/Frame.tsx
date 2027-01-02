@@ -37,7 +37,8 @@ import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
-import { townFor } from '~/lib/uncharted/moon-office';
+import { groundTip, townFor } from '~/lib/uncharted/moon-office';
+import { groundRead } from './MoonParts';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
@@ -416,6 +417,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (company) return { label: company.label === 'Answer them' ? company.label : boardFaces[company.page].name, title: company.label, hint: company.text, run: () => openStep(ui(), game(), company) };
     const offer = own && offerTip(g, offerRead());
     if (offer) return { label: boardFaces[offer.page].name, title: offer.label, hint: offer.text, run: () => openAt(ui(), offer.page, offer.about) };
+    const ground = own && groundRead() !== here && groundTip(g);
+    if (ground) return { label: placeName(towns[here], 'claims'), title: 'Go ashore to the ground office', hint: ground, run: () => ashore('claims') };
     const order = own && tip.board !== 'navigation' ? undefined : nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {

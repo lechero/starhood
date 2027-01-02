@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BackSide, BufferAttribute, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
+  AdditiveBlending, BackSide, BufferAttribute, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D,
   PerspectiveCamera, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry, type WebGLRenderer,
 } from 'three';
 import type { Caller } from '~/lib/uncharted/company-callers';
@@ -163,6 +163,20 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
   let shot = '', range = 0, clock = 0, run = 0, odd = false, filmed: MoonPicture['day'], film = 0, last = 0, hits: MapHit[] = [];
   const pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(0, 0, 1), toPlanet = new Vector3(), pole = new Vector3(), v = new Vector3(), w = new Vector3(), q = new Quaternion(), Y = new Vector3(0, 1, 0), haze = new Color(), white_ = new Color(0xc87f36);
 
+  /** What is not drawn yet, by its paint. A card takes a while over each paint it meets for the first time, so it meets one in every picture. */
+  let veiled: Object3D[][] = [];
+  function veil(root: Group) {
+    const by = new Map<unknown, Object3D[]>();
+    root.traverse((o) => {
+      const { material } = o as Mesh;
+      if (!material) return;
+      o.layers.set(1);
+      const kind = Array.isArray(material) ? material[0] : material;
+      by.set(kind, [...(by.get(kind) ?? []), o]);
+    });
+    veiled = [...by.values()];
+  }
+
   /** Everything about a claim, made a piece at a time: nobody waits for any of it. */
   function* make(look: MoonPictureLook, key: string): Generator<void> {
     const s = look.site, form = moonForm(s), based = !!look.base;
@@ -252,7 +266,7 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
       // From where a person stands: on the far side of the base from what there is to see over it, and wide enough for both.
       const [x, y] = standAt(s.form, seen ? Math.atan2(toPlanet.x, toPlanet.y) : 0.24), high = seen ? Math.asin(clamp(toPlanet.z, -1, 1)) / rad : 12;
       const upper = Math.min(89, high + wide / 2 + 3), sees = clamp((upper + 4) / 0.8, 46, 74);
-      return { at: target.set(x, y, s.form.high(x, y) + 3.4), az: seen ? Math.atan2(-toPlanet.x, toPlanet.y) : Math.atan2(x, -y), polar: Math.PI / 2 + (upper + 0.16 * sees - sees / 2) * rad, range: 0.1, sees };
+      return { at: target.set(x, y, s.form.high(x, y) + 3.4), az: seen ? Math.atan2(-toPlanet.x, toPlanet.y) : Math.atan2(x, -y), polar: Math.PI / 2 + Math.max(7, upper + 0.16 * sees - sees / 2) * rad, range: 0.1, sees };
     }
     if (to === 'driver' && s.rail) return { at: target.copy(s.rail.look), az: 0.74, polar: 1.43, range: 118 };
     if (to === 'driver') to = 'plain';
@@ -349,7 +363,7 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
       prepare(s, look, picture);
       const made = (renderer as WebGLRenderer).compileAsync(scene, camera);
       renderer.shadowMap.enabled = on;
-      void made.catch(() => undefined).then(() => { if (site === s) { s.root.visible = true; wake(); } });
+      void made.catch(() => undefined).then(() => { if (site === s) { veil(s.root); s.root.visible = true; wake(); } });
     }
     let moving = false, settling = false, lighting = false;
     if (s) {
@@ -405,6 +419,7 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
       shipOrbit(-0.3, 1.5, camera.quaternion);
       camera.position.set(0, 0, 20);
     }
+    for (const o of veiled.shift() ?? []) o.layers.set(0);
     camera.aspect = aspect;
     const shift = (clear.bottom - clear.top) / 2;
     if (Math.abs(shift) > 1) camera.setViewOffset(rect.width, rect.height, 0, shift, rect.width, rect.height);
@@ -470,14 +485,14 @@ export function moonView(el: HTMLElement, read: () => MoonPicture | undefined, w
       });
     }
 
-    const stays = !!(moving || settling || lighting || skip || filmed || !s?.root.visible), surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
+    const stays = !!(moving || settling || lighting || skip || filmed || veiled.length || !s?.root.visible), surface = renderer.domElement, whole = surface.getBoundingClientRect(), shadows = renderer.shadowMap.enabled;
     if (s) s.spray.uniforms.px.value = renderer.getPixelRatio() * rect.height;
     renderer.setViewport(rect.left - whole.left, whole.bottom - rect.bottom, rect.width, rect.height);
     try {
       renderer.shadowMap.enabled = true;
       sun.shadow.autoUpdate = false;
       // In the dark nothing throws one. On a phone they are drawn on every other frame.
-      sun.shadow.needsUpdate = sun.intensity > 0.01 && (!light || (reduced && !stays) || (odd = !odd));
+      sun.shadow.needsUpdate = sun.intensity > 0.01 && !veiled.length && (!light || (reduced && !stays) || (odd = !odd));
       renderer.render(scene, camera);
     } finally {
       renderer.shadowMap.enabled = shadows;

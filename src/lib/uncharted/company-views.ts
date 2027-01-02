@@ -288,7 +288,7 @@ export const callersAt = (game: Game, site: string) => (game.company?.lines ?? [
 /** The parts a base still waits for, where each is sold, and how much of it is on its way in our ships. */
 export function wantedAt(game: Game, deed: Deed) {
   const lacks = lacking(deed), on = coming(game, deed.site);
-  return goodsIn(lacks).map((goods) => ({ goods, pods: lacks[goods]!, coming: Math.min(lacks[goods]!, on[goods] ?? 0), from: sourcesOf(goods).slice(0, 2).map((s) => ({ name: towns[s.town].name, each: s.each })) }));
+  return goodsIn(lacks).map((goods) => ({ goods, pods: lacks[goods]!, coming: Math.min(lacks[goods]!, on[goods] ?? 0), from: sourcesOf(goods, deed.site).slice(0, 2).map((s) => ({ name: towns[s.town].name, each: s.each })) }));
 }
 /** She lies by it, so pods can go over by hand. */
 export const liesBy = (game: Game, site: string) => !!game.inPort && !!game.world && game.world === siteOf(site)?.near;

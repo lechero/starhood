@@ -1,4 +1,4 @@
-import { For, Show, createMemo, type Accessor } from 'solid-js';
+import { For, Show, createMemo, createSignal, type Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
 import type { Site } from '~/lib/uncharted/claims';
@@ -13,6 +13,9 @@ import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, type Deed, type Did, type Game, type TownId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import './moons.css';
+
+/** The ground office the captain has been in since the page was opened: Pip has nothing more to say of it. */
+export const [groundRead, setGroundRead] = createSignal<TownId>();
 
 type Props = { game: Game; deed: Deed };
 const days = (n: number) => daysOf(Math.max(1, Math.round(n)));
@@ -39,7 +42,7 @@ export function Driver(props: Props & { run: (move: (game: Game) => Did) => void
         <h4>Mass driver <span>{Math.floor(now().most)} pods a day at most</span></h4>
         <p>{now().ships ? 'It puts the ore into orbit for our own ships. They load in half the time, and lift nothing.'
           : (now().threw?.pods ? 'Yesterday it threw ' + many(now().threw!.pods, 'pod') + ', for ' + cr(now().threw!.cr) + '.' : 'It threw nothing yesterday.') +
-            (now().now ? ' ' + now().town + ' gives ' + cr(now().now) + ' for a pod of ' + goodsNames[now().ore].toLowerCase() + ' today' + (now().low ? ', and less with every one that comes in' : '') + '. It keeps ' + Math.round(CATCHER * 100) + '% for catching them.' : '')}</p>
+            ' ' + (now().buys ? now().town + ' gives ' : now().town + ' has no use for it. Passing haulers give ') + cr(now().now) + ' for a pod of ' + goodsNames[now().ore].toLowerCase() + ' today' + (now().low ? ', and less with every one that comes in' : '') + '. The port keeps ' + Math.round(CATCHER * 100) + '% for catching them, and that is taken off.' + (now().ours ? ' A hold full stays here for our next ship.' : '')}</p>
         <div class="uc-driver-aim" role="group" aria-label="Where it is aimed">
           <button class="uc-co-chip" aria-pressed={now().ships ? 'false' : 'true'} onClick={() => { const { site } = props.deed; props.run((game) => aimDriver(game, site, 'port')); }}><Icon name="exchange" size={15} />Sell at {now().town}</button>
           <button class="uc-co-chip" aria-pressed={now().ships ? 'true' : 'false'} onClick={() => { const { site } = props.deed; props.run((game) => aimDriver(game, site, 'ships')); }}><Icon name="lines" size={15} />For our ships</button>
