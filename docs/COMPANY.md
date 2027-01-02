@@ -252,7 +252,7 @@ Every port has tanks. What is in them makes the price at its hose, from the day 
 
 ### The refinery and the tank farm
 
-The **still** is the small man's plant: 3 pods of ice a day make 2 of propellant, and the rest is lost. A **fuel refinery** takes 6 pods and loses nothing: 4.7 propellant and 1.3 liquid oxygen. It takes methane as well, which comes out as propellant pod for pod. On the Bases page it can be told to press **fuel pellets** instead: 0.12 heavy ice and 0.18 helium-3 a day make 0.3. A pod of pellets runs a reactor bay for most of a year, and the ports that want them pay 4,500 to 7,400 cr for one.
+The **still** is the small man's plant: 3 pods of ice a day make 2 of propellant, and the rest is lost. A **fuel refinery** takes 6 pods and loses nothing: 4.7 propellant and 1.3 liquid oxygen. It takes methane as well, which comes out as propellant pod for pod. On the Bases page it can be told to press **fuel pellets** instead: 0.12 heavy ice and 0.18 helium-3 a day make 0.3. A pod of pellets runs a reactor bay for most of a year, and the ports that want them pay 4,500 to 7,400 cr for one. The fast engines on Windfall’s own mounts burn them too, when there is nothing else aboard for them: a pod lasts half as long again as what they were built for.
 
 A **tank farm** has room for 400 pods more of each of propellant, oxygen and methane, and it has a hose. Ships that are not ours fill up there, about a tonne a day, and ours do too, for nothing. Choose what strangers pay:
 

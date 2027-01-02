@@ -68,8 +68,10 @@ export function TankerRaid(props: { game: Game; answer: Run; later: () => void }
       <AskCard alert label="Raiders at our convoy" topic={called(convoy())} title={raidWords(convoy())} leave={() => props.later()}>
         <p>{convoy().ships.length} ships of ours are out there, and we are not. Their captain waits for a word until {dateAt(props.game, convoy().raid!.until)}. After that {standingWords[convoy().standing]}</p>
         <Ways ways={waysOf(props.game, convoy(), props.answer)} />
-        <Odds game={props.game} convoy={convoy()} />
-        <button class="uc-counter-action" data-quiet onClick={() => props.later()}>Answer later, on the Lines page</button>
+        <div class="uc-raid-end">
+          <Odds game={props.game} convoy={convoy()} />
+          <button class="uc-counter-action" data-quiet onClick={() => props.later()}>Answer later, on the Lines page</button>
+        </div>
       </AskCard>
     }</Show>
   );
