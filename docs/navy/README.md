@@ -68,6 +68,8 @@ A start, and not a drawing. Do better where you can.
 
 The old piers stay as they are. The new ships lie in **the Roads**, an anchorage of its own below the piers: long arms that take hold of a ship by her collars, with gangways, hoses and lamps, and no pretense of a quay. The player has to see old and new together from the berth, and see at once that a Decatur and a Farragut are equally long. What lies where, and what moves, is in [norfolk.md](norfolk.md).
 
+Away from home she has eight bases, from Halfway to Titan, and ships of the same classes with names and numbers of their own lie there: [bases.md](bases.md).
+
 The harbor asks `collarsOf` where to take hold of a ship, and `room` what to keep free. A hull that keeps to both can change without an edit there.
 
 ## To build one

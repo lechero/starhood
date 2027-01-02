@@ -60,7 +60,7 @@ function build(c: Ctx, number: string) {
   bow(c);
   sail(c, number);
   back(c, spine);
-  flanks(c);
+  flanks(c, number);
   belly(c, store);
   stern(c);
 }

@@ -52,6 +52,12 @@ export const forces: Organisation[] = [
           ],
         },
         {
+          title: 'Away from home',
+          text: [
+            'The newest ships are made for space and have no wish to lie at a quay. Eight bases keep them busy, from Halfway to Titan: a beehive of fighters, a rock with boats in it, a ring of islands with a bar, a town on a slab of ice. Their names come from harbors of the old sea. Each lies beside the berths of a place that you would go to anyway, so that nobody can say they were hiding.',
+          ],
+        },
+        {
           title: 'The reserve list',
           text: [
             'Free captains of good standing can hold a reserve commission. They keep their own ship, draw a retainer and carry out orders from the board. An officer who does that well enough is lent a frigate of the line. The navy will want it back, in the same color.',

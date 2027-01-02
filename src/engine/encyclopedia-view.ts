@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
+import { Box3, Group, InstancedMesh, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import type { Berth } from '../lib/flight/ship-docking';
@@ -10,11 +10,13 @@ import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
 import { navy, type NavyId } from '../lib/world/navy';
+import { navyBases, type NavyBaseId } from '../lib/world/navy-bases';
 import { pointShipIds, pointShips, type PointShipId } from '../lib/world/point-ships';
 import { everySpaceNavyId, spaceNavy, type SpaceNavyId } from '../lib/world/space-navy';
 import { larkMetres, makeLark } from './uncharted/lark';
 import { pointShip } from './point-ships';
 import { spaceNavyGeometry } from './space-navy/hulls';
+import { navyBases as basesOf } from './uncharted/navy-bases/scene';
 import { navyGeometry } from './uncharted/navy-ships';
 import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
@@ -192,8 +194,7 @@ function worn(root: Group, skin: Material) {
   return { coat };
 }
 // Every specimen is drawn the same size, about its own middle.
-function centre(root: Group) {
-  const bounds = new Box3().setFromObject(root, true);
+function centre(root: Group, bounds = new Box3().setFromObject(root, true)) {
   const size = bounds.getSize(new Vector3());
   root.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
   root.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-root.scale.x);
@@ -215,6 +216,33 @@ function vessel(hull: Class) {
   return { root, ...worn(root, skin), dispose: () => disposeModel(root) };
 }
 
+// A base of the Navy, with the ships that lie there and whoever flies about it. It has
+// its own paint, and is lit from over the shoulder of whoever looks at it.
+function navyBase(id: NavyBaseId) {
+  const root = new Group(),
+    front = new Group(),
+    clock = { value: 0 },
+    { world } = navyBases[id],
+    base = basesOf({ value: new Vector3(-0.52, 0.5, 0.69).normalize() }, clock, Infinity);
+  base.update(world, 0);
+  // At a berth it is turned towards the visitor. Here it stands straight.
+  front.rotation.z = -base.stand.rotation.z;
+  root.add(front.add(base.root));
+  root.updateMatrixWorld(true);
+  // The picture is fitted to what stands there. Those who fly go a long way out.
+  const bounds = new Box3();
+  for (const part of base.stand.children) if (!(part instanceof InstancedMesh)) bounds.expandByObject(part, true);
+  centre(root, bounds);
+  return {
+    root,
+    live(seconds: number) {
+      clock.value = seconds;
+      base.update(world, seconds);
+    },
+    dispose: () => base.dispose(),
+  };
+}
+
 // A part of the catalog, alone and turning. Its model is shared, so it is copied.
 function component(id: string) {
   const part = partById(id)!,
@@ -228,7 +256,7 @@ function component(id: string) {
 function objectView(
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
-  source: { body: Body } | { model: Specimen } | { sol: Class } | { part: string },
+  source: { body: Body } | { model: Specimen } | { sol: Class } | { part: string } | { base: NavyBaseId },
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -251,13 +279,17 @@ function objectView(
         ? vessel(source.sol)
         : 'part' in source
           ? component(source.part)
-          : undefined;
+          : 'base' in source
+            ? navyBase(source.base)
+            : undefined;
   if (craft) scene.add(craft.root);
   if (world) scene.add(world.pole);
   if (star) scene.add(star.sun);
   const extent = 'body' in source && source.body.rings ? source.body.rings.outerKm / source.body.radiusKm : 1;
   let previous = -1,
-    angle = 0;
+    angle = 0,
+    seconds = 0;
+  const live = craft && 'live' in craft ? craft.live : undefined;
   const reset = () => {
     previous = -1;
     wake();
@@ -276,6 +308,7 @@ function objectView(
     }
     const moving = input.update(reduced ? 10 : dt);
     if (spin) angle += dt * 0.23;
+    if (live && !reduced) live((seconds += dt));
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
     shipOrbit(input.azimuth + angle, input.polar, camera.quaternion);
     const distance = (craft ? 3.7 : 4.15) * Math.max(1, 1 / camera.aspect) * extent * input.distance;
@@ -288,7 +321,7 @@ function objectView(
     world?.rotate(jd, true, light.toArray(), [light.x + 1, light.y, light.z], camera, 0);
     if (day) day.render(camera, middle, 1.8);
     else renderer.render(scene, camera);
-    return moving || spin;
+    return moving || spin || (!!live && !reduced);
   };
   return {
     render,
