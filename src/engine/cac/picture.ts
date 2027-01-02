@@ -5,8 +5,9 @@ import { craftDrive } from '../aurora/flight-physics';
 import { bearing } from '../battle-bearing';
 import { salvo } from '../battle-outlook';
 import { spareOf, threatClass } from '../fighter-command';
-import { facing, isRound, type Unit, type VesselBattle } from '../vessel-battle';
-import type { AirFlight, AirGroup, AirPicture, AirTrack } from './types';
+import { OrbitField } from '../orbit-field';
+import { facing, isRound, ratedG, type BattleEffect, type Unit, type VesselBattle } from '../vessel-battle';
+import type { AirFilm, AirFlight, AirGroup, AirPicture, AirTrack, FilmBody, FilmSky } from './types';
 
 const length = (v: Vec3) => Math.hypot(v[0], v[1], v[2]);
 const unitOf = (v: Vec3): Vec3 | undefined => {
@@ -206,5 +207,115 @@ export function airPicture(game: VesselBattle): AirPicture {
     groups: groupsOf(game, tracks),
     squadrons: game.deck?.squadrons ?? [],
     screen: 1000 * PD_RANGE,
+  };
+}
+
+// ── For the flight camera ─────────────────────────────────────────────────
+
+const struck = new WeakMap<BattleEffect, number>();
+let strikes = 0;
+/** The same hit keeps one number for as long as the battle remembers it. */
+function numberOf(hit: BattleEffect) {
+  let key = struck.get(hit);
+  if (key === undefined) struck.set(hit, (key = ++strikes));
+  return key;
+}
+
+/** How large somebody is taken to be whom nobody has made out yet. */
+const guessed = ({ kind }: Unit) => (kind === 'Ship' ? 200 : 20);
+
+function filmBody(game: VesselBattle, u: Unit): FilmBody {
+  const told = u.friendly || game.tracks.stage(u, length(subtract(u.position, game.flag.position))) === 'Solution';
+  const coasts = isRound(u) && u.age < u.ignition;
+  const push = !told || coasts ? 0 : Math.min(1, u.load / Math.max(0.1, ratedG(u)));
+  const from = u.launcher ? game.get(u.launcher) : undefined;
+  const pose = u.friendly ? u.deck?.pose : undefined;
+  return {
+    length: told ? u.length : guessed(u),
+    push,
+    way: push > 0.02 && u.acceleration ? unitOf(u.acceleration) : undefined,
+    trigger: told && u.kind === 'Fighter' ? u.nextFire : 0,
+    launcher: from && (from.friendly || game.tracks.known(from)) ? from.id : undefined,
+    deck: pose && {
+      stage: u.deck!.stage,
+      phase: u.deck!.phase,
+      yaw: pose.yaw,
+      pitch: pose.pitch,
+      bank: pose.bank,
+      gear: pose.gear,
+    },
+  };
+}
+
+function skyOf({ space, flag, origin }: VesselBattle): FilmSky {
+  const here = subtract(flag.position, origin);
+  // A field without worlds has one Sun, over the shoulder.
+  if (!(space instanceof OrbitField))
+    return { sun: [-0.6, -0.7, 0.39], lit: true, worlds: [], axes: [0, 0, 0, 1], jd: 2_461_400 };
+  const all = space.worlds(),
+    star = all.find((w) => w.id === 'sun')?.position ?? [-1, 0, 0];
+  return {
+    sun: unitOf(subtract(star, here)) ?? [-1, 0, 0],
+    lit: space.sunlit(flag.position, origin),
+    worlds: all
+      .filter((w) => w.id !== 'sun')
+      .map(({ id, position, radius }) => ({
+        id,
+        at: subtract(position, here),
+        radius,
+        fromSun: subtract(position, star),
+      })),
+    axes: space.axes.toArray() as FilmSky['axes'],
+    jd: space.epoch + space.elapsed / 86_400,
+  };
+}
+
+/** What a camera needs on top of the picture, and no more than our sensors have. */
+export function airFilm(game: VesselBattle): AirFilm {
+  const { flag, tracks } = game;
+  const seen = game.contacts.filter((u) => u !== flag && u.hp > 0);
+  // A hit says where the shot came from. Whoever was there then has flown on since.
+  const firedFrom = ({ from, friendly, time }: BattleEffect) => {
+    if (!from) return undefined;
+    let best: Unit | undefined,
+      least = 3000;
+    for (const u of game.contacts) {
+      if (u.friendly !== friendly || isRound(u) || !(u.friendly || tracks.known(u))) continue;
+      const back = u.position.map((x, i) => x - u.velocity[i] * (game.now - time) - from[i]) as Vec3;
+      if (length(back) < least) [best, least] = [u, length(back)];
+    }
+    return best?.id;
+  };
+  return {
+    bodies: new Map(seen.map((u) => [u.id, filmBody(game, u)])),
+    hits: game.effects.map((hit) => ({
+      key: numberOf(hit),
+      by: firedFrom(hit),
+      to: hit.struck,
+      at: subtract(hit.position, flag.position),
+      weapon: hit.weapon ?? 'Guns',
+      kill: !!hit.kill,
+      time: hit.time,
+    })),
+    wrecks: game.wrecks
+      .filter(({ unit }) => unit.friendly || tracks.known(unit))
+      .map(({ unit: u, time }) => ({
+        u,
+        time,
+        told: u.friendly || tracks.stage(u, length(subtract(u.position, flag.position))) === 'Solution',
+      }))
+      .map(({ u, time, told }) => ({
+        id: u.id,
+        name: u.name,
+        model: told ? u.model : 'unknown',
+        kind: u.kind,
+        friendly: u.friendly,
+        length: told ? u.length : guessed(u),
+        at: subtract(u.position, flag.position),
+        velocity: subtract(u.velocity, flag.velocity),
+        time,
+      })),
+    carrier: Math.min(1, flag.load / Math.max(0.1, ratedG(flag))),
+    sky: skyOf(game),
   };
 }

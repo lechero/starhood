@@ -17,7 +17,7 @@ import { missile } from '../../fitting/parts/launchers';
 import { ember, type Pen } from '../../fitting/shapes';
 import { leafMatrix } from '../bay-kit';
 import type { CraftPose, WeaponBay } from '../types';
-import { actionOf, moveAt, type Action, type Skyline } from './actions';
+import { actionOf, inBattle, moveAt, type Action, type Skyline } from './actions';
 import { leafGeometry, leafPose, leavesOf } from './doors';
 import { bayEffects } from './effects';
 import { bayFrame, roomOf } from './frame';
@@ -53,7 +53,7 @@ export const trueMeters = (bay: WeaponBay, plan: { metres: number; mesh: number 
 const MOST_REAL = 1.03;
 
 /** What is in a bay: the pieces of a module, one of each for every station. */
-function moduleRig(id: string, bay: WeaponBay, real: number, skin: Material, hull?: Skyline) {
+function moduleRig(id: string, bay: WeaponBay, real: number, skin: Material, hull?: Skyline, range = true) {
   const module: Module | undefined = craftModules[id],
     part = partById(id);
   if (!module || !part) return undefined;
@@ -73,7 +73,8 @@ function moduleRig(id: string, bay: WeaponBay, real: number, skin: Material, hul
     hostile = keep(shape(id === 'bay-decoy' ? (pen) => missile(pen, [-1.6, 1.6], 0, 0, 0.15, ember) : undefined, 8)),
     carriage = keep(carriageGeometry(bay.size, l * real * 0.84));
   const seats = load?.seats(l) ?? [];
-  const action: Action = actionOf(id, bay.size, lanes, real, hull),
+  const shown = actionOf(id, bay.size, lanes, real, hull),
+    action: Action = range ? shown : inBattle(shown),
     effects = bayEffects(id, action, { own: round, hostile: hostile ?? frame }, skin);
 
   const root = new Group();
@@ -137,7 +138,7 @@ function moduleRig(id: string, bay: WeaponBay, real: number, skin: Material, hul
 }
 
 /** The doors of one bay, and the room behind them once somebody looks in. */
-function bayUnit(bay: WeaponBay, scale: number, real: number, skin: Material, hull?: BufferGeometry) {
+function bayUnit(bay: WeaponBay, scale: number, real: number, skin: Material, hull?: BufferGeometry, range = true) {
   const room = roomOf(bay),
     leaves = leavesOf(bay.doors);
   const root = new Group(),
@@ -214,7 +215,7 @@ function bayUnit(bay: WeaponBay, scale: number, real: number, skin: Material, hu
     },
     update(id: string | undefined, seconds: number, reduced: boolean) {
       let rig = id ? loaded.get(id) : undefined;
-      if (id && !rig && (rig = moduleRig(id, bay, real, skin, sky()))) {
+      if (id && !rig && (rig = moduleRig(id, bay, real, skin, sky(), range))) {
         loaded.set(id, rig);
         inside.add(rig.root);
         root.add(rig.effects.root);
@@ -262,17 +263,21 @@ const LAMP = 9,
 
 /**
  * All bays of a craft. `scale` turns units of her builder into those of the picture. The paint stays the caller's, and
- * so does her hull, in that scale and with its bays open: the shots go round what stands in their way.
+ * so does her hull, in that scale and with its bays open: the shots go round what stands in their way. On the `range`
+ * there are targets to shoot at. Over a battle there are not.
  */
 export function bayRig(
   plan: { bays: readonly WeaponBay[]; metres: number; mesh: number },
   scale: number,
   skin: Material,
   hull?: BufferGeometry,
+  { range = true } = {},
 ) {
   const root = new Group();
   root.name = 'Weapons bays';
-  const units = new Map(plan.bays.map((bay) => [bay.id, bayUnit(bay, scale, trueMeters(bay, plan), skin, hull)]));
+  const units = new Map(
+    plan.bays.map((bay) => [bay.id, bayUnit(bay, scale, trueMeters(bay, plan), skin, hull, range)]),
+  );
   for (const unit of units.values()) root.add(unit.root);
   // One lamp for the flames, there from the start: a lamp that comes later makes every paint compile again.
   const lamp = new PointLight(0xffffff, 0),
