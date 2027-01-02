@@ -10,7 +10,7 @@ The two jump fighters of the Karuzari. The Falcon is Ryk Brown's design, measure
 | Engines | One on the spine, one under the keel, two slots between them | Two on the back, and a slot across the whole stern |
 | Guns | Ball turret with two guns | The same turret, and a cannon in each wing root |
 | Bays | Two in the belly | Four in the belly |
-| Triangles, close and parked | 39,212 and 3,916 | 57,404 and 4,780 |
+| Triangles in flight, full and coarse | 39,212 and 3,916 | 57,404 and 4,780 |
 
 ## Where the code is
 
