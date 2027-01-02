@@ -26,9 +26,9 @@ body:has(.cv) .sh-header { display: none; }
 /* ---- Names over the picture. */
 .cv-pins { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .cv-pins button { position: absolute; top: 0; left: 0; width: 0; height: 0; padding: 0; border: 0; background: none; visibility: hidden; }
-.cv-pins span { position: absolute; left: 0; bottom: 10px; translate: -50% 0; padding: 5px 11px; border: 1px solid var(--edge-strong); border-radius: 99px; background: #061424d9; font-size: 13px; font-weight: 550; line-height: 1.3; white-space: nowrap; pointer-events: auto; transition: background 0.15s, color 0.15s; }
+.cv-pins span { position: absolute; left: 0; bottom: 10px; translate: calc(-50% + var(--in, 0px)) 0; padding: 5px 11px; border: 1px solid var(--edge-strong); border-radius: 99px; background: #061424d9; font-size: 13px; font-weight: 550; line-height: 1.3; white-space: nowrap; pointer-events: auto; transition: background 0.15s, color 0.15s; }
 .cv-pins span::before { position: absolute; inset: -9px -6px -12px; content: ''; }
-.cv-pins span::after { position: absolute; top: 100%; left: 50%; width: 1px; height: 10px; content: ''; background: var(--ice); }
+.cv-pins span::after { position: absolute; top: 100%; left: calc(50% - var(--in, 0px)); width: 1px; height: 10px; content: ''; background: var(--ice); }
 .cv-pins button:hover span { background: var(--ice); color: #03121e; }
 
 /* ---- The name of what is on show. */

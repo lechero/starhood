@@ -265,14 +265,14 @@ describe('heat and signals on the chart', () => {
 
   it('rings the hulls a captain decides about, each layer in its own ink', () => {
     const heat = draw({ heat: true, signals: false }, 'vigil');
-    // Six ships under your flag round Earth, all under way: each shows past the
+    // Seven ships under your flag round Earth, all under way: each shows past the
     // edge of the chart, so none has a ring. Off Neptune, every hostile hull
     // whose reach fits the chart: 100 km to the pixel, and a ring is dropped
     // past 450 pixels. The raider's reach is wider than that.
     const deep = draw({ heat: true, signals: false }, undefined, neptune);
     const flagged = heat.picture.all.filter((one) => one.side === 'ours' && commandable(one.vessel));
     const fitting = deep.picture.all.filter((one) => one.side === 'theirs' && heatReach(one) < 45_000);
-    expect(flagged).toHaveLength(6);
+    expect(flagged).toHaveLength(7);
     expect(fitting.length).toBeGreaterThan(0);
     expect(deep.picture.all.some((one) => one.id === 'ton-emora')).toBe(true);
     expect(fitting.some((one) => one.id === 'ton-emora')).toBe(false);
@@ -285,14 +285,14 @@ describe('heat and signals on the chart', () => {
     expect(heat.gradients).toHaveLength(heat.picture.all.length);
     for (const [, , inner, , , outer] of heat.gradients) expect(outer).toBeGreaterThan(inner);
     const signals = draw({ heat: false, signals: true });
-    expect(signals.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(6);
+    expect(signals.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(7);
     expect(signals.gradients).toEqual([]);
     fleetBook.emit('vigil', 'silent', epoch);
     // Silent, Vigil has a reach worth reading, and it is drawn.
     expect(cold(draw({ heat: true, signals: false }, 'vigil').strokes)).toHaveLength(1);
     fleetBook.emit('scout', 'radar', epoch);
     const ordered = draw({ heat: false, signals: true });
-    expect(ordered.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(4);
+    expect(ordered.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(5);
     expect(ordered.strokes.filter((line) => line.color.startsWith('#b8a6ff') && !line.dash.length)).toHaveLength(1);
   });
 

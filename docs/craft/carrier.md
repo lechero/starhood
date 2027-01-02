@@ -51,7 +51,7 @@ One tower over the starboard wall sees the whole lane. Seen from above she is a 
 
 ## The sum behind her size
 
-`sizing` in `src/engine/carrier/ship.ts` does this sum from the true size of every craft in `plans.ts`, finished or not. These are its numbers on 2027-01-02. They move a little when a craft is rebuilt, and `layout.test.ts` fails if she no longer has the room.
+`sizing` in `src/engine/carrier/ship.ts` does this sum from the true size of every craft in `plans.ts`, finished or not. `layout.test.ts` fails if she no longer has the room.
 
 | She carries | Of each kind |
 | --- | --- |
@@ -60,20 +60,22 @@ One tower over the starboard wall sees the whole lane. Seen from above she is a 
 | Large craft | 2 |
 | One more of each | On show in the gallery |
 
-| What it asks | Needed | She has |
-| --- | --- | --- |
-| Craft in the wing, with ten kinds | 132 | |
-| Small craft in line behind 30 tubes | 96, so 4 to a tube | 4 to a tube |
-| One tube, its lock and its line | 226 m | 226 m |
-| Heavy hangar, craft along both walls | 763 m | 780 m |
-| Gallery, one of each | 352 m | 480 m |
-| Rounds for ten flights each | 6,720, or 235,200 m³ | |
-| Fuel for ten flights each | 645,567 m³ | |
-| Magazine and tanks together | 880,767 m³ | 2,376,000 m³ in the keel |
-| Crew | 252 fly, 912 work the decks, 600 run the ship | |
-| Berths, at 40 m² a head | 70,560 m² | 492,000 m² |
+“The ten” is what the craft measured on 2027-01-02, on the branches that rebuilt them. The next column adds a gunship of 100 by 50 by 20 m, as the reader gives it.
 
-With a gunship of 100 by 50 by 20 m, as the reader gives it, the wing is 128, the hangar needs 742 m and the gallery 409 m.
+| What it asks | The ten | With a gunship | She has |
+| --- | --- | --- | --- |
+| Craft in the wing | 124 | 126 | |
+| Small craft in line behind 30 tubes | 96, so 4 to a tube | 96 | 4 to a tube |
+| One tube, its lock and its line | 226 m | 226 m | 226 m |
+| Heavy hangar, craft along both walls | 500 m | 606 m | 780 m |
+| Gallery, one of each | 349 m | 420 m | 480 m |
+| Rounds for ten flights each | 6,720, or 235,200 m³ | 7,200, or 252,000 m³ | |
+| Fuel for ten flights each | 565,711 m³ | 732,378 m³ | |
+| Magazine and tanks together | 800,911 m³ | 984,378 m³ | 2,376,000 m³ in the keel |
+| Crew: fly, work the decks, run the ship | 252, 888, 600 | 270, 948, 600 | |
+| Berths, at 40 m² a head | 69,600 m² | 72,720 m² | 492,000 m² |
+
+The hangar is long because it was first measured for craft up to 100 m: those ten ask for 763 m. The room left over is for what comes next.
 
 The rooms in a row make 1,920 m. Aurora is 1,477 m with 48 fighters and 12 shuttles, by the author’s own sheet. The Simurgh is a third longer and carries a little over twice as many.
 
@@ -83,7 +85,7 @@ The largest craft she takes is 120 m long, 64 m across and 30 m high.
 
 `arrange` in `layout.ts` places any number of craft of any size. Small ones stand nearest the lift, in two rows, on tables that turn. A craft that is too long to turn gets a fixed berth. Nothing in it is written for one craft by name: a craft is on show as soon as her plan says `ready: true`.
 
-The tests hold these for the ten craft as they are, the ten as planned, one alone, ten of the largest, and forty random wings:
+The tests hold these for the ten craft on this branch, the ten as the other branches built them, the same with a gunship, one alone, ten of the largest, and forty random wings:
 
 - No stand, bench or way of a craft overlaps another.
 - Every craft clears her doors, the lift, the mouth and the lane, with room to spare.
@@ -112,6 +114,12 @@ The page is in `src/components/carrier`. It loads the scene only when it is open
 ## To fill the place for the weapons bays
 
 `bay-demo.ts` holds one empty hook, and the page works without it. Set `bayDemo.make` to a function. It gets the chosen craft on her raised post: her frame in builder units, her hull, her paint, and an empty bench beside her for loose modules. It returns the modules to choose from, and what opens the doors. The page then shows the buttons by itself. Give the craft a hull without doors with `craftGeometry(id, { openBays: true })`.
+
+## Where she keeps out of the way
+
+- She is under your flag in Admiral, and you can steer and refit her. She cannot be sent alone against a raider: see `posted` in `fleet-intercepts.ts`.
+- Uncharted offers her as no stop, because she has no captain. One needs a name, a greeting and a portrait in `src/lib/uncharted/captains.ts`.
+- Aurora’s wings, saves and money are as they were.
 
 ## What a live battle would take
 

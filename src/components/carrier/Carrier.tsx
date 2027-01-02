@@ -82,13 +82,18 @@ export function Carrier() {
     const pins = ([...layer.children] as HTMLElement[])
       .map((pin) => ({ pin, at: marks[pin.dataset.id as SightId] }))
       .sort((a, b) => (b.at?.y ?? 0) - (a.at?.y ?? 0));
-    const shown: { x: number; y: number }[] = [];
+    const shown: { x: number; y: number }[] = [],
+      wide = canvas.clientWidth;
     for (const { pin, at } of pins) {
       const free = at && !shown.some(({ x, y }) => Math.abs(x - at.x) < 104 && Math.abs(y - at.y) < 30);
       pin.style.visibility = free ? 'visible' : 'hidden';
       if (!free) continue;
       shown.push(at);
       pin.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+      // A name at the edge moves in, and its stem stays on the spot.
+      const half = 4 * pin.textContent.length + 18;
+      const inward = Math.max(0, half - at.x) - Math.max(0, at.x + half - wide);
+      pin.style.setProperty('--in', `${Math.max(14 - half, Math.min(half - 14, inward)).toFixed(1)}px`);
     }
     if (busy) wake();
   }
@@ -366,14 +371,16 @@ export function Carrier() {
                   <Glyph name={news().raised ? 'reverse' : 'up'} size={17} />{' '}
                   {news().raised ? 'Set her down' : 'Look under her'}
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={news().turning ? 'true' : 'false'}
-                  disabled={!ready()}
-                  onClick={() => show?.turn(!news().turning)}
-                >
-                  <Glyph name="orbit" size={17} /> Turntable
-                </button>
+                <Show when={news().turns !== false}>
+                  <button
+                    type="button"
+                    aria-pressed={news().turning && !news().raised ? 'true' : 'false'}
+                    disabled={!ready() || news().raised}
+                    onClick={() => show?.turn(!news().turning)}
+                  >
+                    <Glyph name="orbit" size={17} /> Turntable
+                  </button>
+                </Show>
               </div>
               <Show when={news().demo}>
                 {(modules) => (

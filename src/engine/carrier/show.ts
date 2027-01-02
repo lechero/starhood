@@ -70,6 +70,8 @@ export type News = {
   sight?: SightId;
   raised: boolean;
   turning: boolean;
+  /** Her stand is a turntable. A long craft lies in a fixed berth. */
+  turns?: boolean;
   playing: boolean;
   seconds: number;
   end: number;
@@ -582,6 +584,9 @@ export function carrierShow(
       name = 'homeward';
       const k = Math.min(1, 52 / (1.5 * near));
       beside(-1.02, 0.25, 0.44, k);
+      // A large one fills the shaft: look down on her from its after corner.
+      const more = Math.max(0, near - 40);
+      want.eye.add(ray.set(-0.6 * more, Math.min(0.5 * more, 24), 0.8 * more));
       want.eye.x = Math.max(want.eye.x, lift.x - lift.length / 2 + 4);
     } else {
       name = 'berth';
@@ -713,7 +718,15 @@ export function carrierShow(
     leave();
     const one = exhibits.find((e) => e.id === id);
     if (!one) return;
-    say({ place: 'craft', craft: id, sight: undefined, raised: false, playing: false, demo: undefined });
+    say({
+      place: 'craft',
+      craft: id,
+      turns: one.stand.turns,
+      sight: undefined,
+      raised: false,
+      playing: false,
+      demo: undefined,
+    });
     // From ahead and from the aisle, so that her nose and her name are both in the picture.
     const from = one.stand.side ? Math.PI / 2 - one.stand.side * 0.5 : Math.PI / 2 - 0.45;
     frameUp(from, 1.3, [0.42, 1.9]);

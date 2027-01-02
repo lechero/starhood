@@ -28,7 +28,9 @@ function resume(session: ShipSession) {
 
 describe('Windfall at a fleet collar', () => {
   it('uses a distinct captain for each local hull and independent bridge art', () => {
-    const targets = townIds.flatMap((id) => fleetFor(towns[id].world, true)).map(fleetKey);
+    // The Simurgh has no captain yet, so no course leads to her.
+    const targets = townIds.flatMap((id) => fleetFor(towns[id].world, true)).map(fleetKey).filter((to) => to !== 'fleet/simurgh');
+    expect(captainOf('fleet/simurgh')).toBeUndefined();
     expect(new Set(targets).size).toBe(28);
     expect(new Set(callers.map((person) => person.name)).size).toBe(targets.length);
     for (const ship of merchantShips) expect(fleetFor(ship.id)).not.toContain(ship);
