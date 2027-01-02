@@ -268,13 +268,15 @@ The eighth chapter stays as it is. Its suggestions no longer end the story: chap
 
 Every bay that is open stands on the rock: mirrors that turn with the sun, a reactor with its radiators, lit windows, a greenhouse, a smelter that glows, tanks at the still, and a slip where the hull grows a little every day. The plants of the second step show what they make: panes of glass in their racks, a flame over the cracker, blue sheet over the rollers, a drill head that turns, green jars at the vat house, the ribs of a hull, drones on their pads. A larger bay has two stores with a lit belt behind it, or four, and scaffolding again while it grows. A bay that is being cut has scaffolding and work lights, and a plant that stands still is dark. A base of twelve has its name in lights, beacons, and small craft about it. **Look at it** on the Belt board goes there, and a tap on the works opens **Bases**.
 
-Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
+Your ships lie where you lie, at an arm or standing off, in the company's colours and with their names on the side. They come in and cast off at the second their line says. Go close and there is somebody aboard: hatches, rails, lit windows, and a part or two that moves. The Ox swings her cranes, the crane of the Abacus runs the length of her deck, the Dormouse turns her wheel, and a radar bar goes round on most masts. After a burn the bells and radiators of a ship stay red for a while, longest just after she comes in. A ship on a slip, and one in the works, is dark and still. Tap one for her card under **Lines**. The more your lines feed a port, the more pods travel along its pier.
 
 Three days get a picture of their own: the first ship of the company casts off, a hull leaves the slip, a base becomes a town. Touch the picture and the camera is yours again. A day that passes while you skip ahead is shown when the skip is over. With reduced motion nothing flies: ships are there or gone, and a new hull or a new town is a line of text.
 
 ## How it is built
 
 One plain object in the save, and functions from one game to the next, as everywhere in Uncharted. A save without a company stays valid. Bases are reckoned by whole days of the clock and ships by the second they arrive, in the order of time, so a long skip and many short ones end the same.
+
+A ship of ours is one draw call, and five more do for all of them together: moving parts, name boards, flames, lamps and tags. Her hull has 4,400 to 16,000 triangles and the moving parts up to 3,100 more. The small things stand at the end of the hull's list of triangles, so a ship that fills less than a sixth of the picture's height leaves them out, which takes a quarter to a half off. Only the Cathedral keeps nearly all of hers. All the moving parts of a view are one shader with a clock: nothing is moved by the processor. Measured on a production build in headless Chrome at 1440 × 900, with six ships at Highport: 86 draw calls and 451,000 triangles a frame, where it was 83 and 432,000 before, and 2.3 ms a frame against 2.2. A test holds nine ships at one port to 95,000 corners.
 
 `node --import tsx scripts/uncharted-company.ts` plays it without a screen and prints what a day brings in: each kind of line, a base with plants, and two captains who put everything back. Hired out, a Mule earns 80 cr a day. On a good line she earns 100 to 180, a full iron base adds about 350, and the last rank comes after two to three years.
 
@@ -289,6 +291,9 @@ One plain object in the save, and functions from one game to the next, as everyw
 | Types | `src/lib/uncharted/company-types.ts` |
 | Refits: the steps and what they do, and who fits them | `src/lib/uncharted/refits.ts`, `src/lib/uncharted/refit-orders.ts` |
 | How a refit looks on each hull, and the picture of a fitted ship | `src/engine/hull-refits.ts`, `src/engine/ship-picture.ts` |
+| What is on a hull when you come close | `src/engine/hull-details.ts`: one drawing a class, from a few shared fittings. `t.near` in `hull-tools.ts` says whether small things are drawn at all |
+| Parts that move or glow with heat | `t.gear(motion, draw)` marks a part of a hull as one that spins, swings, slides or heats. `src/engine/hull-gear.ts` takes those parts off the hull, `src/engine/uncharted/live-gear.ts` draws those of up to twenty ships in one call. A ship on a slip stands still, and so does all of it for a captain who asks for less motion |
+| The paint of a ship of ours, and the light in her windows | `src/engine/uncharted/company-paint.ts` |
 | People in the halls, and what they pay | `src/lib/uncharted/passengers.ts` |
 | The slip and the keel on it | `src/lib/uncharted/slip.ts` |
 | What a line will earn, and the loops that are suggested | `src/lib/uncharted/company-plans.ts` |

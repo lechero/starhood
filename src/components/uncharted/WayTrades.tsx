@@ -172,7 +172,7 @@ export function WayDealer(props: TradeProps) {
       <article class="uc-oldship" data-open={picked() === offer().id}>
         <button class="uc-oldship-head" aria-expanded={picked() === offer().id ? 'true' : 'false'} onClick={() => pick((now) => (now === offer().id ? undefined : offer().id))}>
           <img src={hullPicture(offer().hull)} alt={kind().name + ', a ' + kind().was} />
-          <span><small>{kind().name} · {kind().was} · {kind().metres} m</small><strong>{offer().name}</strong></span>
+          <span><small>{kind().name} · {kind().was} · {kind().metres + '\u00a0m'}</small><strong>{offer().name}</strong></span>
           <b>{cr(offer().price)}</b>
         </button>
         <Show when={picked() === offer().id}>
