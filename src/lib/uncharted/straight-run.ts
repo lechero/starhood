@@ -10,7 +10,7 @@ import { dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { DAY, cr, daysOf, did, goodsIds, no, type Did, type Game, type GoodsId, type TownId } from './types';
 import { sheet } from './upgrades';
 import { dateAt } from './readings';
-import { storesHold } from './larder';
+import { sparePods, storesHold } from './larder';
 
 // Straight there, or by way of Mars. Two questions are answered here for the
 // Exchange, Navigation and Pip: whether the worlds stand well for a crossing
@@ -282,9 +282,9 @@ export function buyLoad(game: Game, town: TownId, load: readonly Load[]): Did {
  * on their way to a port that pays better.
  */
 export const wares = (game: Game, town: TownId) =>
-  towns[town].wants.filter((goods) => ownCost(game, goods) > 0)
-    .map((goods) => ({ goods, pods: ownPods(game, goods), pays: quoteSell(game, town, goods, ownPods(game, goods))! }))
-    .filter((row) => row.pays >= ownCost(game, row.goods) * 1.1)
+  towns[town].wants.filter((goods) => ownCost(game, goods) > 0 && sparePods(game, town, goods) > 0)
+    .map((goods) => ({ goods, pods: sparePods(game, town, goods), pays: quoteSell(game, town, goods, sparePods(game, town, goods))! }))
+    .filter((row) => row.pays >= ownCost(game, row.goods) * (row.pods / ownPods(game, row.goods)) * 1.1)
     .sort((a, b) => b.pays - a.pays);
 
 const holds = {

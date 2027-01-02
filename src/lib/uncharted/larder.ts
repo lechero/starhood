@@ -2,7 +2,7 @@ import { heads } from './crew';
 import { isFarTown } from './far-ports';
 import { ownPods, unstow } from './goods';
 import { note } from './money';
-import { daysOf, townIds, type Game, type TownId } from './types';
+import { daysOf, townIds, type Game, type GoodsId, type TownId } from './types';
 import { towns, typicalDays } from './towns';
 import { sheet } from './upgrades';
 import { say } from './words';
@@ -41,6 +41,9 @@ export function keepFood(game: Game, town: TownId) {
   const days = Math.min(...towns[town].lanes.map((to) => typicalDays(town, to, game)));
   return Math.min(ownPods(game, 'food'), Math.max(0, Math.ceil(((days - sheet(game).provisionsDays) * heads(game)) / POD_DAYS)));
 }
+
+/** What of our own goods we can sell here and still get away. */
+export const sparePods = (game: Game, town: TownId, goods: GoodsId) => ownPods(game, goods) - (goods === 'food' ? keepFood(game, town) : 0);
 
 /** What the way back from a far port asks of the store room, said on the way out. */
 export function backWords(game: Game, to: TownId, days: number): string | undefined {

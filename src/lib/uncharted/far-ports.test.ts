@@ -15,6 +15,8 @@ import { postings } from './joint';
 import { guestsAt, relayHold, relayOf, troubleOf } from './lounge';
 import { liftsAt, liftsPosted, rushOn } from './orbit-work';
 import { stations } from './stations';
+import { wares } from './straight-run';
+import { exchangeNotice } from './street';
 import { lay } from './planner';
 import { procurement } from './procurement';
 import { readGame } from './save';
@@ -139,6 +141,9 @@ describe('food in the hold', () => {
     expect(keep).toBeGreaterThan(0);
     expect(keep).toBeLessThan(30);
     expect(keepFood(food(fitted('occator'), 30), 'occator')).toBe(0);
+    expect(wares(food(fitted('titania'), keep), 'titania')).toEqual([]);
+    expect(wares(there, 'titania')).toMatchObject([{ goods: 'food', pods: 30 - keep }]);
+    expect(exchangeNotice('titania', food(fitted('titania'), keep), 'x')).toMatch(/^Buy/);
     const owner = { id: 'longline', name: 'Longline Deep Space', kind: 'corporation' } as StationOwner;
     for (let week = 0; week < 30; week++) for (const own of [keep, 30]) {
       const game = { ...food(fitted('titania'), own), at: week * 7 * DAY };
