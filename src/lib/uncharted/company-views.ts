@@ -12,6 +12,7 @@ import { working, type OldShip } from './old-hulls';
 import { isLiner } from './passengers';
 import { left } from './readings';
 import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
+import { powersWord } from './powers-views';
 import { market, NOTICE, type Swing } from './market';
 import { goodsIn, type Kit } from './rooms';
 import { towns } from './towns';
@@ -24,18 +25,22 @@ import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId 
 
 /** There is something to say about a company: it is entered, or there is ground to enter one for. */
 export const companyShown = (game: Pick<Game, 'company' | 'deeds'>) => !!game.company || game.deeds.length > 0;
-export type CompanyPageId = 'company' | 'lines' | 'bases';
+export type CompanyPageId = 'company' | 'lines' | 'bases' | 'powers';
 /** The page an alert or a line of news opens: a ship lies on the lines, a claim among the bases. */
 export function pageAbout(game: Pick<Game, 'oldShips' | 'deeds'>, about?: string): CompanyPageId {
   if (about && shipOf(game, about)) return 'lines';
+  if (about && /^(power|rival|contract)\//.test(about)) return 'powers';
   return about && deedAt(game, about) ? 'bases' : 'company';
 }
-/** What will not wait. A ship that earns her hire could do better, and that is no alarm. */
-export const pressing = (list: readonly Alert[]) => list.filter((a) => !a.id.startsWith('free/'));
+/** A ship that earns her hire could do better, and a contract could be signed. That is no alarm. */
+export const isSoft = (a: Pick<Alert, 'id'>) => a.id.startsWith('free/') || a.id.startsWith('offer/');
+/** What will not wait. */
+export const pressing = (list: readonly Alert[]) => list.filter((a) => !isSoft(a));
 
 /** What the one at the desk says of each page. */
 export function companyWord(game: Game, page: CompanyPageId): string {
   const c = game.company;
+  if (page === 'powers') return powersWord(game);
   if (!c) {
     const hold = charterHold(game);
     if (page === 'lines') return 'A ship on a line of our own earns more than one that is hired out. The company comes first, Captain.';

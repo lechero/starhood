@@ -13,17 +13,17 @@ import { nameBars } from './name-board';
 export const livery = { coat: 0x1b8d88, plate: 0x0d1a26, edge: 0x2fb7ac, ink: 0xfdf3dc, gold: 0xffb640 };
 
 /** Her hull, bow along +y. While the yard has her she keeps the paint she was found in. */
-export function companyHull({ hull, use, fit, sound, works }: Pick<Caller, 'hull' | 'use' | 'fit' | 'sound' | 'works'>, detail = 0.8): BufferGeometry {
+export function companyHull({ hull, use, fit, sound, works, coat }: Pick<Caller, 'hull' | 'use' | 'fit' | 'sound' | 'works' | 'coat'>, detail = 0.8): BufferGeometry {
   const ready = use && !works, look = { use: ready ? use : undefined, fit, sound } as HullLook;
   const geometry = oldHullGeometry(hull, look, detail);
   if (!ready) return geometry;
-  const paint = geometry.getAttribute('color'), was = new Color(hullShapes[hull].fresh), now = new Color(livery.coat);
+  const paint = geometry.getAttribute('color'), was = new Color(hullShapes[hull].fresh), now = new Color(coat ?? livery.coat);
   for (let i = 0; i < paint.count; i++)
     if (Math.abs(paint.getX(i) - was.r) + Math.abs(paint.getY(i) - was.g) + Math.abs(paint.getZ(i) - was.b) < 0.01) paint.setXYZ(i, now.r, now.g, now.b);
   return geometry;
 }
 /** One word for all that makes two of them look alike. */
-export const hullKey = ({ hull, use, fit, works, sound }: Pick<Caller, 'hull' | 'use' | 'fit' | 'sound' | 'works'>) => 'Company/' + JSON.stringify([hull, works ? undefined : use, fit, use && !works ? 0 : Math.round(sound / 10)]);
+export const hullKey = ({ hull, use, fit, works, sound, coat }: Pick<Caller, 'hull' | 'use' | 'fit' | 'sound' | 'works' | 'coat'>) => 'Company/' + JSON.stringify([hull, works ? undefined : use, fit, use && !works ? 0 : Math.round(sound / 10), coat]);
 
 export type Bell = [x: number, y: number, z: number, radius: number];
 /** Her engine bells: whatever is round and ends at her stern. */
@@ -53,7 +53,7 @@ export function bellsOf(geometry: BufferGeometry): Bell[] {
 }
 
 /** Her name on both sides and on her back, in the frame of the hull. Nothing when it has no letter that can be lit. */
-export function nameBoards(name: string, geometry: BufferGeometry): BufferGeometry | undefined {
+export function nameBoards(name: string, geometry: BufferGeometry, edge: string | number = livery.edge, mark: string | number = livery.gold): BufferGeometry | undefined {
   const { bars, wide } = nameBars(name, 18);
   if (!bars.length) return;
   const girth = girthOf(geometry), long = girth.bow - girth.stern, mid = girth.stern + long * 0.56;
@@ -70,7 +70,7 @@ export function nameBoards(name: string, geometry: BufferGeometry): BufferGeomet
     (u, v, out) => [-v, mid + u, deck + out],
   ];
   for (const put of masts ? boards.slice(0, 2) : boards) {
-    const quad = (corners: [number, number][], out: number, color: number) => {
+    const quad = (corners: [number, number][], out: number, color: string | number) => {
       const n = xyz.length / 3;
       tone.set(color);
       for (const [u, v] of corners) {
@@ -80,11 +80,11 @@ export function nameBoards(name: string, geometry: BufferGeometry): BufferGeomet
       for (let i = 2; i < corners.length; i++) index.push(n, n + i - 1, n + i);
     };
     const box = (x: number, y: number, w: number, h: number): [number, number][] => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]];
-    quad(box(0, 0, cells + 0.7, 7.7), 0.5, livery.edge);
+    quad(box(0, 0, cells + 0.7, 7.7), 0.5, edge);
     quad(box(0, 0, cells, 7), 0.62, livery.plate);
-    const mark = -cells / 2 + 3;
-    quad([[mark - 2, 0], [mark, -2.5], [mark + 2, 0], [mark, 2.5]], 0.74, livery.gold);
-    quad([[mark - 0.8, 0], [mark, -1], [mark + 0.8, 0], [mark, 1]], 0.86, livery.plate);
+    const at = -cells / 2 + 3;
+    quad([[at - 2, 0], [at, -2.5], [at + 2, 0], [at, 2.5]], 0.74, mark);
+    quad([[at - 0.8, 0], [at, -1], [at + 0.8, 0], [at, 1]], 0.86, livery.plate);
     for (const [x, y, w, h] of bars) quad(box(x + 2.5, y, w, h), 0.74, livery.ink);
   }
   const out = new BufferGeometry();

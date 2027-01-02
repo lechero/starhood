@@ -4,10 +4,13 @@ import { goodsNames } from '~/lib/uncharted/goods';
 import { opensAt, swingSign } from '~/lib/uncharted/market';
 import { listed } from '~/lib/uncharted/partners';
 import { freightOf } from '~/lib/uncharted/port-kit';
+import { othersAt } from '~/lib/uncharted/powers-views';
 import { dateAt } from '~/lib/uncharted/readings';
+import { many } from '~/lib/uncharted/ship-desks';
 import { towns } from '~/lib/uncharted/towns';
 import type { Game, TownId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
+import { EnvoyHead } from './PowerCards';
 import './market.css';
 
 const FIRST = 4;
@@ -18,7 +21,10 @@ export function MarketNews(props: { game: Game; town?: TownId }) {
     const list = marketRows(props.game), here = props.town;
     return here ? [...list.filter((row) => row.town === here), ...list.filter((row) => row.town !== here)] : list;
   });
+  // Who else brings things here: a price that is down has somebody's name on it.
+  const others = createMemo(() => (props.town ? othersAt(props.game, props.town) : []));
   return (
+    <>
     <Show when={props.game.at >= opensAt(props.game)}>
       <section class="uc-supply uc-market" data-part="market">
         <header><Icon name="news" size={22} /><div><h3>What goes on at the ports</h3><small>A price moves with it, for us and for our lines</small></div></header>
@@ -30,6 +36,17 @@ export function MarketNews(props: { game: Game; town?: TownId }) {
         </Show>
       </section>
     </Show>
+    <Show when={others().length}>
+      <section class="uc-supply uc-others" data-part="others">
+        <header><Icon name="powers" size={22} /><div><h3>Who else sells here</h3><small>What they unload brings the price down for a month or two</small></div></header>
+        <ul>
+          <For each={others()} keyed={(row) => row.id}>{(row) =>
+            <li><EnvoyHead id={row().head} ink={row().ink} size={42} /><span><b>{row().name}</b>, {many(row().ships, 'ship')}: {listed(row().goods.map((g) => g.name.toLowerCase()))}</span></li>
+          }</For>
+        </ul>
+      </section>
+    </Show>
+    </>
   );
 }
 function Event(props: { game: Game; row: MarketRow; here: boolean }) {

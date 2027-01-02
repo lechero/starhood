@@ -17,9 +17,9 @@ export const tierOf = (value: number): Tier => tiers.findLast((t) => value >= ti
 
 const MARKS = 60, FRESH = 120 * DAY;
 /** As far as the captain’s own name carries the company, and how far trade alone does. A partner is somebody who signs. */
-export const CAPTAIN_MOST = 20, TRADE_MOST = 45;
+export const CAPTAIN_MOST = 20, TRADE_MOST = 35;
 /** Pods for a point, and the points a week brings at most. */
-export const PODS_A_POINT = 50;
+export const PODS_A_POINT = 60;
 /** People for a point with Meridian, and days of a cutter for one with Ironvale. */
 const PEOPLE_A_POINT = 120, GUARD_A_POINT = 90;
 /** Weeks without a pod after which good standing fades, and how far down that goes. */
@@ -79,7 +79,7 @@ export function fed(game: Game, town: TownId, goods: GoodsId, pods: number): Gam
   if (!game.company || pods <= 0) return game;
   const p = powersOf(game), host = ownerAt(town).id;
   let bucket = add(p.fed, host, pods * (shortOf(host, goods) ? 2 : 1));
-  for (const id of desksAt(town)) if (shortOf(id, goods)) bucket = add(bucket, id, pods);
+  for (const id of desksAt(town)) if (shortOf(id, goods)) bucket = add(bucket, id, pods / 2);
   return withPowers(game, { fed: bucket });
 }
 /** People got off a liner of ours. Between its own ports they are Meridian’s, and from anywhere else they are a favour to it. */

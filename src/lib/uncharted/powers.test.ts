@@ -92,7 +92,7 @@ describe('what they think of us', () => {
     expect(standingWith({ ...plain, ownerTrust: { selene: 300 } }, 'selene')).toBe(20);
   });
   test('what we bring earns a point a week at most, and what is short counts double', () => {
-    const food = weigh(fed(plain, 'occator', 'food', 25), START), ore = weigh(fed(plain, 'occator', 'pgm', 25), START);
+    const food = weigh(fed(plain, 'occator', 'food', 30), START), ore = weigh(fed(plain, 'occator', 'pgm', 30), START);
     expect(standingWith(food, 'occator')).toBe(1);
     expect(standingWith(ore, 'occator')).toBe(0);
     expect(standingWith(food, 'jovian')).toBe(0);
@@ -242,10 +242,10 @@ describe('the other companies', () => {
     expect(filed).toBe(true);
     expect(sites.length).toBeGreaterThan(8);
   });
-  test('lie at the ports of their lanes, a few days at a time', () => {
+  test('lie at the ports of their lanes, two weeks at a time, and are seen to go', () => {
     const game = run(plain, 30);
     let here = 0;
-    for (let day = 0; day < 200; day++) for (const s of rivalsAt({ ...game, at: game.at + day * DAY }, 'occator')) { here++; expect(hullClasses[s.ship.hull].trim).toBeTruthy(); if (s.left) expect(s.left).toBeGreaterThan(game.at + day * DAY); }
+    for (let day = 0; day < 200; day++) for (const s of rivalsAt({ ...game, at: game.at + day * DAY }, 'occator')) { here++; expect(hullClasses[s.ship.hull].trim).toBeTruthy(); if (s.left) expect(s.left).toBeGreaterThan(game.at + (day - 1) * DAY); else expect(s.due).toBeGreaterThan(game.at + day * DAY); }
     expect(here).toBeGreaterThan(10);
   });
   test('can be bought by a large company, with their ships', () => {

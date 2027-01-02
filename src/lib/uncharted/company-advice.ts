@@ -3,6 +3,7 @@ import { alerts, buyVi, charterHold, CHARTER, rankOf, register, startLine, trans
 import { suggestLines } from './company-plans';
 import { freeShips, hauls } from './lines';
 import { isLiner } from './passengers';
+import { powerCalls } from './powers-views';
 import { kitPods } from './rooms';
 import { nextOrder } from './story';
 import { cr, no, type Did, type Game } from './types';
@@ -10,7 +11,7 @@ import { cr, no, type Did, type Game } from './types';
 // What Pip says about the company: one thing at a time, and only what can be
 // done where she is. Everything else about it waits on the Company pages.
 
-export type CompanyPage = 'company' | 'lines' | 'bases';
+export type CompanyPage = 'company' | 'lines' | 'bases' | 'powers';
 export interface CompanyStep {
   page: CompanyPage;
   /** A ship or a base to open there. */
@@ -45,9 +46,10 @@ export function companyStep(game: Game): CompanyStep | undefined {
     return { page: 'lines', move: 'line', about: free.id, label: 'Give her a line', text: free.name + ' has nowhere to be. Give her a line, and she earns while we’re elsewhere. I’ve worked out a few loops.' };
   if (liner && c.lines.length && c.lines.length < rankOf(game).lines)
     return { page: 'lines', move: 'line', about: liner.id, label: 'Give her a line', text: liner.name + ' shows people the view and brings them back. There are halls full of them who would rather arrive somewhere.' };
-  const [worst] = alerts(game).filter((a) => a.kind !== 'ship' || a.id.startsWith('laid/'));
+  const [worst] = alerts(game).filter((a) => (a.kind !== 'ship' || a.id.startsWith('laid/')) && !a.id.startsWith('offer/'));
   if (worst) {
     if (worst.kind === 'money') return game.call && game.purse > KEEP * 2 ? { page: 'company', label: 'Pay in', text: worst.text } : undefined;
+    if (worst.kind === 'power') return { page: 'powers', about: worst.about, label: 'Contracts', text: worst.text };
     return { page: worst.kind === 'ship' ? 'lines' : 'bases', about: worst.about, label: worst.kind === 'ship' ? 'Lines' : 'Bases', text: worst.text };
   }
   // The story asks for a bay, a ship calls at a base of ours, and there is money for the parts.
@@ -57,6 +59,11 @@ export function companyStep(game: Game): CompanyStep | undefined {
     const busy = base?.gallery?.bays.some((b) => b.ready === undefined || b.ready > game.at);
     if (base && !busy && order.id in { sun: 1, habitat: 1, plant: 1 }) return { page: 'bases', about: base.site, label: 'Bases', text: order.text + ' at ' + baseName(base) + '. ' + order.hint };
   }
+}
+/** A contract nobody has looked at yet. It is a thing to read, and never the next step of a captain who follows Pip to the letter. */
+export function offerTip(game: Game, read: string): CompanyStep | undefined {
+  const call = powerCalls(game).find((c) => c.soft && c.about !== read);
+  return call && { page: 'powers', about: call.about, label: 'Read the offer', text: call.text };
 }
 /** Do it, as a captain would who takes the first thing offered. */
 export function doCompany(game: Game, step: CompanyStep): Did {

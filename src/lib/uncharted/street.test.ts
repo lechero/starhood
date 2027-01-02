@@ -8,6 +8,7 @@ import { faces, pipPortrait } from './faces';
 import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
 import { hullPictures } from './old-hulls';
 import { portPictures } from './pictures';
+import { envoyPictures } from './powers-views';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
 import { decorations, exchangeNotice, marketCargo, serviceDetail } from './street';
 import { stationFiles } from './stations';
@@ -28,6 +29,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
     ...deskPictures(),
+    ...envoyPictures(),
   ];
   const actual = readdirSync('public/uncharted', { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.webp'))

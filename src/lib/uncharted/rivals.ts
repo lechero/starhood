@@ -233,8 +233,10 @@ export function buyOut(game: Game, id: RivalId): Did {
 // ── What is seen of them ───────────────────────────────────────────────
 
 /** How long a ship of theirs lies at a port, in days. */
-const LIES = 3;
-/** When one of theirs is at a port: she comes, lies three days and goes, by a timetable that needs nothing but the clock. */
+const LIES = 14;
+/** And how much longer the list names her, so that she is seen to go. */
+const GOES = 0.8;
+/** When one of theirs is at a port: she comes, lies two weeks for a full load and goes, by a timetable that needs nothing but the clock. */
 export interface Seen { id: string; house: House; ship: RivalShip; due?: number; left?: number }
 const usual = new Map<string, number>();
 export function rivalsAt(game: Game, town: TownId, t = game.at): Seen[] {
@@ -246,8 +248,8 @@ export function rivalsAt(game: Game, town: TownId, t = game.at): Seen[] {
     if (!usual.has(key)) usual.set(key, Math.max(4, daysBetween({ ...game, epoch: undefined }, lane.a, lane.b, 0)));
     const way = usual.get(key)! / pace, round = 2 * (way + LIES), begins = roll(game.seed, r.id, s.name) * round + end * (way + LIES);
     const into = (((t / DAY - begins) % round) + round) % round, came = t - into * DAY, id = 'rival/' + r.id + '/' + i;
-    // In port, or due within the day.
-    if (into < LIES) return [{ id, house, ship: s, due: came, left: came + LIES * DAY }];
+    // In port, just gone, or due within the day.
+    if (into < LIES + GOES) return [{ id, house, ship: s, due: came, left: came + LIES * DAY }];
     return round - into < 0.5 ? [{ id, house, ship: s, due: t + (round - into) * DAY }] : [];
   }));
 }

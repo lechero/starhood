@@ -222,7 +222,7 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
         <Show when={reply()}><p aria-live="polite">{reply()}</p></Show>
         <CounterOrder icon="deed" label="Read the paper" note={game().assays[site().id] ? 'Review the original listing.' :
           'A prospector aboard can narrow the range for free.'} onOrder={() => run(look)} />
-        <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site())} purse={game().purse}
+        <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site(), game())} purse={game().purse}
           note={span(ASSAY_HOURS * HOUR) + ' · Within 10% of the reserve'}
           off={unchecked() ? 'Assays are available at Occator and Rheasilvia.' : !props.listed ? 'Listing expired' :
             assayed(game(), site()) ? 'Already assayed' : undefined} onOrder={() => run(assay)} />
