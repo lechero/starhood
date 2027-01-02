@@ -5,7 +5,7 @@ Two heavy strike craft of our own. They are for targets a fighter cannot hurt, a
 | | Dragon | Super Dragon |
 | --- | --- | --- |
 | Length | 55 m | 72 m |
-| Wingspan | 52 m | 65 m |
+| Wingspan | 52 m | 63 m |
 | Height on her shoes | 15 m | 19 m |
 | Crew | 3 | 4 |
 | Guns | Two heavy plasma guns | Four horn rails |
@@ -60,7 +60,7 @@ One unit of her builder is 2 m.
 
 - **Two throats.** They stand on either side of a keel trunk, which ends in a ram of pale armor. She can lose one and fly on.
 - **Gun horns.** A boom on each shoulder carries two rails past the cockpit. The crew does not look into the flash, and there is room behind the guns for a bay.
-- **Four wings.** The great wings have four fingers. The small ones forward cool the guns.
+- **Four wings.** The great wings have four fingers. They stay under 64 m from tip to tip, the widest craft that the lift of the carrier takes. The small ones forward cool the guns.
 - **Scales and keel plates.** A ridge of brass and iron plates runs down her back over the seam between the two reactors.
 - **Six drives and a tail.** The tail parts the drives into two groups of three. It carries three vanes, and it holds the bay that looks astern.
 - **Neck.** Short and thick, because the horns already hold her guns forward.

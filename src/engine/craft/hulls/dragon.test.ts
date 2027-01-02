@@ -74,6 +74,13 @@ describe.each([
       [length, width / stations, depth].forEach((v, k) => expect(v * unit).toBeGreaterThan(made[size][k] * 0.98));
   });
 
+  it('fits the lift of a carrier', () => {
+    // It takes craft up to 120 by 64 by 30 m: docs/craft/dragon.md.
+    shut.geometry.computeBoundingBox();
+    const size = shut.geometry.boundingBox!.getSize(new Vector3()).multiplyScalar(plan.metres / plan.mesh);
+    size.toArray().forEach((v, k) => expect(v).toBeLessThan([120, 64, 30][k]));
+  });
+
   it('fires past her own hull', () => {
     for (const gun of plan.guns) {
       const muzzle = new Vector3(...gun).add(new Vector3(2.4, 0, 0));
